@@ -41738,7 +41738,7 @@ RG.gestalten=gestalten;
    Champions/Elite multiplizieren wie bisher darauf. Bosse/Wächter unverändert (haben eigenes Mindestleben).
    Etwas mehr Schaden der Gegner ab Stufe 4 (Normal +12 %, Schwer +18 %). Etwas mehr Erfahrung je Kill bei hochgezogenem Leben.
    Präfix zh. Abschalten: window.__hsZAEH.aus=1 */
-window.__hsZAEH={v:2,aus:0,T:4,st:{n:0,mul:0},HK:{ezekiel:0.85,barradin:0.95}};/* v2 (Bot-Messung 28.11.): Ezekiel und Barradin brauchten pro Gegner 3–5 s statt ~2,5 s – Mindestleben für sie etwas kleiner */
+window.__hsZAEH={v:2,aus:0,T:4,st:{n:0,mul:0},HK:{ezekiel:0.85}};/* v2 (Bot-Messung 28.11.): Ezekiel brauchte pro Gegner 3–5 s statt ~2,5 s – Mindestleben für ihn etwas kleiner (Barradin nach Nachmessung wieder 1,0) */
 (function(){try{
 const ZH=window.__hsZAEH;
 function boden(){let s=0;for(const q of mpL()){if(!q||!q.st||q.netGone)continue;const d=dpsOf(q.st);s=Math.max(s,Math.max(d.m,d.r)*(GUARD_HK[q.id]||1.5)*((ZH.HK&&ZH.HK[q.id])||1))}return s}
