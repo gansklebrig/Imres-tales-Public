@@ -1469,3 +1469,7 @@ neu zugeschnitten aus vorhandenen Aufnahmen:
   fx_luftzug: 6-s-Windschleife aus amb/a_wind_n4.mp3 – klankbeeld (freesound.org/s/337083) – CC BY 3.0
     (https://creativecommons.org/licenses/by/3.0/) – über github.com/Fris0uman/CDDA-Soundpacks. Gekürzt, Höhen angehoben,
     zur Schleife überblendet, im Pegel angeglichen, neu kodiert (bearbeitete Fassung ebenfalls CC BY 3.0, Urheber klankbeeld).
+
+Amboss (klang/amboss.mp3, neu gemischt am 28.11.2026) – die frühere Fassung hatte keinen gesicherten Herkunftsnachweis und wurde
+ersetzt. Neu zusammengesetzt aus zwei gemeinfreien Kenney-Aufnahmen (CC0 1.0, kenney.nl): „impactMetal_heavy_000“ aus
+Impact Sounds und „metalRinging“ aus RPG Audio; überlagert, mit Hall verlängert, ausgeblendet und im Pegel angeglichen.
