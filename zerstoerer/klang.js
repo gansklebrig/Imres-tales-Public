@@ -92,6 +92,12 @@
 
   /* Wassertropfen: Sinus mit schnell steigender Tonhöhe („Plink“), läuft durch den Tropfhall */
   function drip() {
+    /* W57 Echtton: echte Tropfen-Aufnahmen durch denselben Tropfhall (Pegel wie der Synth-Tropfen: −40 dB ± 3 dB); Synth als Rückfall */
+    if (net && net.drip && KL.ECHT && echt(KL.ECHT.tropfen, { ziel: -40, k: 0.7 + Math.random() * 0.6, bus: net.drip, pan: (Math.random() - 0.5) * 1.6, offset: 0.018, rate: 0.85 + Math.random() * 0.4, tag: "w57drip" })) {
+      KL.stats.drips++;
+      if (Math.random() < 0.25) setTimeout(() => { if (A.ok && KL.R && KL.R.drip && !Z.paused) drip(); }, 180 + Math.random() * 300);
+      return;
+    }
     const c = A.ctx, t = c.currentTime + 0.01, f = 900 + Math.random() * 1500;
     const o = c.createOscillator(), g = c.createGain(), p = c.createStereoPanner ? c.createStereoPanner() : null;
     o.type = "sine"; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * (1.6 + Math.random() * 0.6), t + 0.045);
@@ -134,8 +140,53 @@
     const b = A.buf[path]; if (!b) { if (b === undefined) A.load(path); return null; }
     const g = normOf(path, -20), d = o.delay > 0 ? o.delay : 0;
     KL.stats.shots = (KL.stats.shots || 0) + 1;
-    return A.play(path, { vol: (o.vol || 0.3) * g, rate: o.rate || 1, pan: o.pan || 0, delay: d, verb: o.verb == null ? 0.5 : o.verb, bus: o.bus, dur: o.dur, vary: o.vary, gap: o.gap != null ? o.gap : 0.05, tag: o.tag || "", must: o.must });
+    return A.play(path, { vol: (o.vol || 0.3) * g, rate: o.rate || 1, pan: o.pan || 0, delay: d, verb: o.verb == null ? 0.5 : o.verb, bus: o.bus, dur: o.dur, vary: o.vary, gap: o.gap != null ? o.gap : 0.05, tag: o.tag || "", must: o.must, offset: o.offset });
   }
+  /* W57 Echtton: echte Aufnahmen statt der bisher im Browser erzeugten Geräusche (Tropfen, Staub, Luftwische, ferne Klänge aus
+     atmo56.js …). echt(liste, o) wählt zufällig eine schon geladene Datei der Liste (die übrigen werden nachgeladen) und spielt sie
+     mit dem Pegel des alten Synth-Klangs: o.ziel = dessen gemessene Kurzzeit-Lautheit (lautestes 0,4-s-Fenster, dB) vor dem Bus;
+     die Datei wird beim ersten Gebrauch genauso vermessen (Spitze höchstens 0,9). o.lp: Tiefpass davor (fern), o.bus: Ausgang
+     (Standard Effekte). Rückgabe false = noch nichts geladen bzw. Datei fehlt (offline, altes PC-Paket) → der Aufrufer spielt
+     weiter den Synth-Klang als Rückfall. */
+  const STN = {};
+  function stNorm(path, b) {
+    if (STN[path] != null) return STN[path];
+    const d = b.getChannelData(0), n = d.length, sr = b.sampleRate, w = Math.max(1, Math.floor(sr * 0.4)), hop = Math.max(1, Math.floor(sr * 0.05)), st = 2;
+    let pk = 1e-4, best = 1e-10;
+    for (let i = 0; i < n; i++) { const v = d[i] < 0 ? -d[i] : d[i]; if (v > pk) pk = v; }
+    for (let a = 0; a === 0 || a + w <= n; a += hop) { let s = 0, k = 0; for (let i = a, e = Math.min(n, a + w); i < e; i += st) { s += d[i] * d[i]; k++; } const m = s / Math.max(1, k); if (m > best) best = m; if (a + w >= n) break; }
+    return (STN[path] = { db: 10 * Math.log10(best), pk });
+  }
+  function echt(list, o) {
+    if (!A.ok || !A.ctx || !list || !list.length || KL.echtAus) return false; /* KL.echtAus = true: zum Vergleich wieder die Synth-Klänge */
+    const ok = []; for (const p of list) { const b = A.buf[p]; if (b) ok.push(p); else if (b === undefined) A.load(p); }
+    if (!ok.length) return false;
+    if (Z.quiet) return true;
+    const p = ok[(Math.random() * ok.length) | 0], b = A.buf[p], m = stNorm(p, b), c = A.ctx;
+    let g = Math.pow(10, ((o.ziel == null ? -30 : o.ziel) - m.db) / 20) * (o.k == null ? 1 : o.k);
+    g = Math.min(g, 0.9 / m.pk); if (!isFinite(g) || g <= 0) return true;
+    let bus = o.bus || A.sfx, f = null;
+    if (o.lp) { f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = o.lp; f.Q.value = 0.6; f.connect(bus); bus = f; }
+    A.play(p, { vol: g, rate: (o.rateOf && o.rateOf[p] || 1) * (o.rate || 1), pan: o.pan || 0, delay: o.delay || 0, verb: o.verb == null ? 0 : o.verb, bus, dur: o.dur, vary: o.vary == null ? 0.08 : o.vary, gap: 0, tag: o.tag || "", must: o.must, offset: o.offset, noHook: true });
+    if (f) setTimeout(() => { try { f.disconnect(); } catch (_) {} }, 1000 * ((o.delay || 0) + Math.min(o.dur || 99, b.duration / ((o.rateOf && o.rateOf[p] || 1) * (o.rate || 1))) + 2));
+    KL.stats.echt = (KL.stats.echt || 0) + 1;
+    return true;
+  }
+  KL.echt = echt;
+  /* Stand einer Liste: 1 = mindestens eine Datei bereit, 0 = wird (nach)geladen, −1 = alle fehlen (dann Synth) */
+  KL.echtStand = list => { let warte = false; for (const p of list || []) { const b = A.buf[p]; if (b) return 1; if (b === undefined) { warte = true; if (A.ctx) A.load(p); } } return warte ? 0 : -1; };
+  /* Dateilisten (nur gemeinfreie/CC0- und CC-BY-Aufnahmen, Nachweis in der Lizenzdatei) */
+  const ECHT = {
+    tropfen: [6, 8, 9, 12, 14, 15, 16, 18, 20, 23].map(i => AM("n_tropfen_" + i)),
+    staub: RA("n_kies_", 8),
+    wisch: RK("fx_ba_swish_", [2, 3, 4]),
+    hauch: RA("g_schatten_", 3),
+    sturz: [AM("n_windstoss_1"), AM("g_schatten_4")],
+    gitter: [AM("g_schatten_5"), AM("g_schatten_4")],
+    luftzug: KS("fx_luftzug")
+  };
+  KL.ECHT = ECHT;
+  KL._w57 = { tropfen: () => drip(), staub: (x, y, v, l) => dustNoise(x, y, v, l), wisch: (v, l) => whoosh(v, l), netz: () => net }; /* Prüfhilfen */
   /* Stereo und Lautstärke aus der Weltposition (wie Z.audio.play), far > 1 = trägt weiter */
   function posMix(x, y, far) {
     const c = Z.cam; if (!c) return [1, 0];
@@ -678,12 +729,15 @@
     const c = A.ctx; if (!noiseB || noiseB.sampleRate !== c.sampleRate) mkNoise();
     if (!RISS.white || RISS.white.sampleRate !== c.sampleRate) { const wb = RISS.white = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = wb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     const s = { src: c.createBufferSource(), srcW: c.createBufferSource(), bp: c.createBiquadFilter(), lp: c.createBiquadFilter(), gw: c.createGain(), ga: c.createGain(), g: c.createGain(), pn: c.createStereoPanner ? c.createStereoPanner() : null };
-    s.src.buffer = noiseB; s.src.loop = true; s.srcW.buffer = RISS.white; s.srcW.loop = true;
+    /* W57 Echtton: Quelle ist eine Windaufnahme (Schleife, Höhen angehoben) statt Rauschen – dieselben Filter machen daraus das
+       gestimmte Pfeifen; Ausgleich gemessen: Pfeifen ×3,1·(f/1200 Hz), Lufthauch ×3,07 ergibt den Pegel des Rauschens */
+    const lz = A.buf[ECHT.luftzug]; s.echt = !!lz;
+    s.src.buffer = lz || noiseB; s.src.loop = true; s.srcW.buffer = lz || RISS.white; s.srcW.loop = true;
     s.bp.type = "bandpass"; s.bp.Q.value = 16; s.lp.type = "bandpass"; s.lp.frequency.value = 520; s.lp.Q.value = 0.9;
-    s.gw.gain.value = 1; s.ga.gain.value = 0.5; s.g.gain.value = 0;
+    s.gw.gain.value = lz ? 3.1 : 1; s.ga.gain.value = lz ? 3.07 : 0.5; s.g.gain.value = 0;
     s.srcW.connect(s.bp); s.bp.connect(s.gw); s.gw.connect(s.g); s.src.connect(s.lp); s.lp.connect(s.ga); s.ga.connect(s.g);
     if (s.pn) { s.g.connect(s.pn); s.pn.connect(roomBus() || A.amb); } else s.g.connect(roomBus() || A.amb);
-    s.src.start(0, Math.random() * 1.5); s.srcW.start(0, Math.random() * 1.5); return s;
+    const o0 = lz ? 5.5 : 1.5; s.src.start(0, Math.random() * o0); s.srcW.start(0, Math.random() * o0); return s;
   }
   function rissTick(dt, lv, P) {
     const now = A.ctx.currentTime;
@@ -697,13 +751,14 @@
       }
       const kampf = (M.tier || 0) >= 2 ? 0.35 : 1;
       RISS.f = best < 7 ? Math.pow(1 - best / 7, 1.4) * kampf : 0; RISS.x = bx; RISS.d = best;
+      if (best < 12 && A.buf[ECHT.luftzug] === undefined) A.load(ECHT.luftzug); /* W57 Echtton: Windschleife rechtzeitig laden */
       if (RISS.f > 0.02) RISS.stats.luftzug++;
     }
     let s = RISS.slot;
     if (RISS.f > 0.02 && !s) {
       s = RISS.slot = rissSlot();
       const hz = 440 * Math.pow(2, ((ton(4, (M.prof ? M.prof.root : 50)) + 36) - 69) / 12); s.hz = Math.min(2400, Math.max(900, hz));
-      s.bp.frequency.value = s.hz;
+      s.bp.frequency.value = s.hz; if (s.echt) s.gw.gain.value = 3.1 * s.hz / 1200;
     }
     if (!s) return;
     /* Böen: alle 1,2–3 s neues Ziel (60–100 %), Tonhöhe schwankt leicht mit */
@@ -894,6 +949,14 @@
   function mkNoise() { const c = A.ctx; noiseB = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = noiseB.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { b = b * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = b * 6; } }
   function dustNoise(x, y, vol, len) {
     const [v, pan] = posMix(x, y, 1.2); if (v < 0.03 || !A.ok) return;
+    /* W57 Echtton: rieselnder Kies (tief, gedämpft, drei Körner über die Länge verteilt) statt Rauschen; Pegel wie bisher
+       (Synth bei vol 0,1/1,6 s: −29 dB Kurzzeit-Lautheit) */
+    const L0 = len || 1.6, zl = -29 + 20 * Math.log10(Math.max(1e-3, vol * v) / 0.1) + 10 * Math.log10(Math.min(1, L0 / 1.6)); /* kürzer = leiser (gemessen) */
+    if (echt(ECHT.staub, { ziel: zl, pan, lp: 1400, rate: 0.5 + Math.random() * 0.12, tag: "w57st0" })) {
+      echt(ECHT.staub, { ziel: zl - 3, pan, lp: 900, rate: 0.42 + Math.random() * 0.1, delay: L0 * 0.25, tag: "w57st1" });
+      echt(ECHT.staub, { ziel: zl - 7, pan, lp: 600, rate: 0.36 + Math.random() * 0.08, delay: L0 * 0.55, tag: "w57st2" });
+      return;
+    }
     const c = A.ctx; if (!noiseB || noiseB.sampleRate !== c.sampleRate) mkNoise();
     const t = c.currentTime + 0.02, L = len || 1.6, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), pn = c.createStereoPanner ? c.createStereoPanner() : null;
     s.buffer = noiseB; s.loop = true; f.type = "lowpass"; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(260, t + L);
@@ -1410,7 +1473,10 @@
      schnellerer Rückweg in die Ruhe (M.raumFrei). Alles in der Tonart, leise; Handheld: ohne Chor. */
   const FG = { dodges: -1, stats: { ausweichen: 0, parade: 0, raumFrei: 0 }, nah: 0, kills: 0 }; KL.gefuehl = FG;
   function whoosh(vol, len) {
-    if (!A.ok) return; const c = A.ctx; if (!noiseB || noiseB.sampleRate !== c.sampleRate) mkNoise();
+    if (!A.ok) return;
+    /* W57 Echtton: kurzer Luftwisch (Ausweichen) bzw. längerer Schattenhauch (Runen) aus Aufnahmen; Synth bei vol 0,05: −48 dB */
+    if (echt(len < 0.4 ? ECHT.wisch : ECHT.hauch, { ziel: -48 + 20 * Math.log10(Math.max(1e-3, vol) / 0.05), rate: len < 0.4 ? 1.1 + Math.random() * 0.15 : 0.75 + Math.random() * 0.15, dur: len + 0.25, verb: 0.3, tag: "w57wh" })) return;
+    const c = A.ctx; if (!noiseB || noiseB.sampleRate !== c.sampleRate) mkNoise();
     const t = c.currentTime + 0.005, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     s.buffer = RISS.white || noiseB; s.loop = true; f.type = "bandpass"; f.Q.value = 1.6; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(3800, t + len * 0.6);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + len * 0.3); g.gain.linearRampToValueAtTime(0, t + len);
@@ -1470,7 +1536,10 @@
     const T = Z.TILE || 16, tx = Math.floor((P.x + P.w / 2) / T), ty = Math.floor((P.y + P.h / 2) / T);
     const drin = lv.abkuerzungen.some(a => tx >= a.x && tx <= a.x + 1 && ty > a.y0 && ty < a.y1);
     if (drin && !FS.in && P.vy > 60) {
-      FS.stats.sturz++; if (!A.ok) return; const c = A.ctx; if (!noiseB || noiseB.sampleRate !== c.sampleRate) mkNoise();
+      FS.stats.sturz++; if (!A.ok) return;
+      /* W57 Echtton: Windstoß, tiefer gespielt (Synth: −43 dB) */
+      if (echt(ECHT.sturz, { ziel: -43, rate: 0.72 + Math.random() * 0.1, dur: 1, lp: 2600, verb: 0.3, tag: "w57fs" })) { FS.in = drin; return; }
+      const c = A.ctx; if (!noiseB || noiseB.sampleRate !== c.sampleRate) mkNoise();
       const t = c.currentTime + 0.01, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
       s.buffer = RISS.white || noiseB; s.loop = true; f.type = "bandpass"; f.Q.value = 1.2; f.frequency.setValueAtTime(2400, t); f.frequency.exponentialRampToValueAtTime(500, t + 0.9);
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.06, t + 0.25); g.gain.linearRampToValueAtTime(0, t + 0.95);
@@ -1523,7 +1592,9 @@
     const G = Z.runen && Z.runen.level && Z.runen.level(), T = Z.TILE || 16;
     let drin = false;
     if (G && G.grate && G.lv === Z.level && G.nGrate) { const tx = Math.floor((P.x + P.w / 2) / T), ty = Math.floor((P.y + P.h / 2) / T); drin = !!G.grate[ty * G.lv.W + tx]; }
-    if (drin && !RU.gitter) { RU.stats.gitter++; const c = A.ctx; if (!noiseB || noiseB.sampleRate !== c.sampleRate) mkNoise();
+    if (drin && !RU.gitter && echt(ECHT.gitter, { ziel: -40, rate: 0.9 + Math.random() * 0.15, dur: 0.75, lp: 1800, verb: 0.4, tag: "w57rg" })) { /* W57 Echtton: Nebelhauch (Synth: −40 dB) */
+      RU.stats.gitter++; [4, 9].forEach((d, i) => tuned("glas", d, 3, 0.05, 0.08 + i * 0.12, "rug" + i)); }
+    else if (drin && !RU.gitter) { RU.stats.gitter++; const c = A.ctx; if (!noiseB || noiseB.sampleRate !== c.sampleRate) mkNoise();
       const t = c.currentTime + 0.005, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
       s.buffer = noiseB; s.loop = true; f.type = "bandpass"; f.Q.value = 3; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(900, t + 0.5);
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.1, t + 0.15); g.gain.linearRampToValueAtTime(0, t + 0.6);
@@ -1672,6 +1743,8 @@
     for (const p of Z.pickups || []) { if (p.open) W.seenChest.add(p); }
     W.chall = (Z.stats && Z.stats.challenges) || 0; W.trials = (Z.stats && Z.stats.pruefungen) || 0;
     KL.setRaum(raumFor(lv));
+    /* W57 Echtton: kleine Aufnahmen für Staub, Sturz und (in tropfenden Räumen) Tropfen vorladen */
+    preload(ECHT.staub.concat(ECHT.sturz, ECHT.wisch, ECHT.hauch, ECHT.gitter)); if (KL.R && KL.R.drip > 0) preload(ECHT.tropfen);
     /* Raumkulisse zurücksetzen (neue Karte) */
     if (RM.slot) fadeSlot(RM.slot, 0.8);
     TR.doors = new Set(); TR.near = null; TR.zugF = 0;
@@ -1738,6 +1811,7 @@
     W.chall = ch; W.trials = tr;
     /* Tropfen im Keller und in Grüften */
     if (KL.R && KL.R.drip > 0 && net && KL.drips < 6) {
+      if (A.buf[ECHT.tropfen[0]] === undefined) preload(ECHT.tropfen); /* W57 Echtton */
       W.dripT -= dt;
       if (W.dripT <= 0) { W.dripT = (0.6 + Math.random() * 1.8) / KL.R.drip; drip(); }
     }

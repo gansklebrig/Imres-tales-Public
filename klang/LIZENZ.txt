@@ -1460,3 +1460,12 @@ für Imres Tales ausgeschnitten, gefiltert, in Mono umgewandelt, im Pegel angegl
   o_verandaregen: ezwa – Wikimedia Commons, https://commons.wikimedia.org/wiki/File:Rain_on_a_veranda_and_t.ogg – Public domain
   o_windspiel: stephan – Wikimedia Commons, https://commons.wikimedia.org/wiki/File:Windchime.ogg – Public domain
   o_pfeifkessel: Luisalvaz – Wikimedia Commons, https://commons.wikimedia.org/wiki/File:Tea_kettle_whistle.ogg – CC BY-SA 4.0
+
+Glut und Asche · W57 Echtton (klang/fx_herz_*.mp3, klang/fx_luftzug.mp3) – für die bisher im Browser erzeugten Geräusche
+neu zugeschnitten aus vorhandenen Aufnahmen:
+  fx_herz_1–3: Herzschlag (je ein Doppelschlag) aus amb/a_herzschlag.mp3 – daandraait (freesound.org/s/249716) – CC0 – über
+    github.com/MeseCraft/mesecraft (Mod dfcaverns von FaceDeer); bart (OpenGameArt „Heartbeat sounds“) – CC0 – über
+    github.com/ValyriaTear/ValyriaTear. Gekürzt, ausgeblendet, im Pegel angeglichen, neu kodiert.
+  fx_luftzug: 6-s-Windschleife aus amb/a_wind_n4.mp3 – klankbeeld (freesound.org/s/337083) – CC BY 3.0
+    (https://creativecommons.org/licenses/by/3.0/) – über github.com/Fris0uman/CDDA-Soundpacks. Gekürzt, Höhen angehoben,
+    zur Schleife überblendet, im Pegel angeglichen, neu kodiert (bearbeitete Fassung ebenfalls CC BY 3.0, Urheber klankbeeld).

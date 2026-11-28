@@ -349,9 +349,14 @@
     S.ng.gain.setTargetAtTime(v, t, 0.0012); S.ng.gain.setTargetAtTime(0, t + 0.004, dec || 0.022);
   }
   /* Herzschlag: Lub-Dub */
-  function heart(t, v, beat) {
+  function heart(t, v, beat, bus) {
     const S = M.syn; if (!S) return;
+    /* W57 Echtton: aufgenommener Herzschlag (Doppelschlag) auf dem Musik-Ausgang, Pegel wie der Sinus-Schlag (im Spiel gemessen −7,3 dB bei v = 1);
+       der Sinus bleibt Rückfall, solange die Aufnahme fehlt */
+    const K = Z.klang;
+    if (K && K.echt && A && A.ctx && A.SFX && A.SFX.herz && K.echt(A.SFX.herz, { bus: bus || M.out, verb: 0, ziel: -7.3 + 20 * Math.log10(Math.max(1e-3, v)), delay: Math.max(0, t - A.ctx.currentTime), lp: 700, rate: 1 + Math.min(0.15, Math.max(0, 0.3 - beat) * 0.5), vary: 0.02, tag: "w57mh", must: true })) return;
     const dub = t + Math.min(0.2, beat * 0.55);
+    if (bus) { S.hg.connect(bus); setTimeout(() => { try { S.hg.disconnect(bus); } catch (_) {} }, 1500); } /* Prüfhilfe: Sinus-Schlag mithören */
     for (const [tt, vv, f0] of [[t, v, 62], [dub, v * 0.7, 56]]) {
       S.ho.frequency.setValueAtTime(f0, tt); S.ho.frequency.exponentialRampToValueAtTime(34, tt + 0.11);
       S.hg.gain.setTargetAtTime(vv, tt, 0.004); S.hg.gain.setTargetAtTime(0, tt + 0.03, 0.05);
@@ -736,6 +741,7 @@
   /* Helfer für klang.js (Gegnerstimmen, Raumkulissen): Leiterton der laufenden Tonart (Stufe 0 = Grundton, 4 = Quinte),
      passende Aufnahme eines Instruments samt Abspielrate, nächster Achtel-Rasterpunkt samt Achtel-Nummer (für Muster im Takt) */
   M.ton = (stufe, basis) => { const p = M.prof || PROF.torhof; return deg(p.scale, stufe, basis != null ? basis : p.root); };
+  M._herz = (v, bus) => heart(A.ctx.currentTime + 0.05, v, 0.5, bus); /* W57 Prüfhilfe */
   M.probe = (inst, midi) => { if (!INST[inst]) return null; midi = fit(inst, midi); const n = nearest(inst, midi); return { path: K(inst + "_" + n), rate: Math.pow(2, (midi - n) / 12), midi }; };
   M.raster = (ahead) => {
     if (!A.ctx) return null;

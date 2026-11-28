@@ -264,6 +264,34 @@
     /* fernes Grollen (Stein setzt sich) */
     grollen: (dst) => { noise({ ft: "lowpass", f: 140, q: 0.7, a: 0.4, d: 1.8, peak: 0.35, dst }); }
   };
+  /* W57 Echtton: echte Aufnahmen für die fernen Klänge, den Herzschlag und den Chronik-Zupfer (über Z.klang.echt). Pegel: die
+     bisherigen Synth-Klänge wurden nachgebildet und gemessen (lautestes 0,4-s-Fenster vor dem Ausgang): Amboss je Schlag −24 dB,
+     Bojenglocke −15, Krabbeln −48, Kichern −34, Tropfen −34, Grollen −39, Herzschlag −20, Zither je Ton −27. Fehlt eine Datei
+     (offline, altes PC-Paket), klingt wie bisher der Synth-Klang; lädt sie noch, wartet das Ereignis kurz. */
+  const AMB = n => "amb/" + n + ".mp3", KLG = n => "klang/" + n + ".mp3";
+  const ECHT56 = {
+    amboss: [KLG("amboss"), AMB("e_hammer_1"), AMB("e_hammer_4")],
+    boje: [AMB("e_glocke_1"), AMB("e_glocke_2"), AMB("n_glocke_4")],
+    krabbeln: [1, 2, 3, 4, 5].map(i => AMB("e_kaefer_" + i)).concat([2, 3, 6].map(i => AMB("e_spinne_" + i))),
+    kichern: [AMB("e_hexe_5"), AMB("e_hexe_1"), AMB("n_lachen_boese_6"), AMB("n_lachen_boese_7"), AMB("n_lachen_boese_9")],
+    tropfen: [6, 8, 9, 12, 14, 15, 16, 18, 20, 23].map(i => AMB("n_tropfen_" + i)),
+    grollen: [1, 4, 5, 13, 14].map(i => AMB("n_donner_" + i)),
+    herz: [1, 2, 3].map(i => KLG("fx_herz_" + i))
+  };
+  /* Tonhöhe je Datei: Glocken auf ~200 Hz (wie die alte Boje), Amboss-Hammer etwas tiefer */
+  const RATE56 = {}; RATE56[AMB("e_glocke_1")] = 0.55; RATE56[AMB("e_glocke_2")] = 0.85; RATE56[AMB("n_glocke_4")] = 0.4; RATE56[AMB("e_hammer_1")] = 0.8; RATE56[AMB("e_hammer_4")] = 0.8;
+  const KLe = () => Z.klang && Z.klang.echt ? Z.klang : null;
+  function e56(k, dst, o) { const K = KLe(); return !!(K && K.echt(ECHT56[k], Object.assign({ bus: dst, verb: 0, rateOf: RATE56 }, o))); }
+  const FERN_ECHT = {
+    amboss: (dst) => { const n = 2 + (rnd() < 0.5 ? 1 : 0), r = 0.9 + rnd() * 0.15; let ok = false; for (let i = 0; i < n; i++) ok = e56("amboss", dst, { ziel: -24, rate: r, delay: i * (0.42 + rnd() * 0.08), lp: 5200, vary: 0.03, tag: "w57am" + i }) || ok; return ok; },
+    boje: (dst) => e56("boje", dst, { ziel: -15, rate: rnd() < 0.5 ? 1 : 1.12, lp: 2600, vary: 0.02, tag: "w57bj" }),
+    krabbeln: (dst) => { const ok = e56("krabbeln", dst, { ziel: -48, rate: 1.1 + rnd() * 0.4, tag: "w57kr0" }); if (ok && rnd() < 0.6) e56("krabbeln", dst, { ziel: -51, rate: 1.2 + rnd() * 0.4, delay: 0.25 + rnd() * 0.3, tag: "w57kr1" }); return ok; },
+    kichern: (dst) => e56("kichern", dst, { ziel: -34, rate: 1.12 + rnd() * 0.18, lp: 2400, tag: "w57ki" }),
+    tropfen: (dst) => e56("tropfen", dst, { ziel: -34, rate: 0.85 + rnd() * 0.4, offset: 0.018, tag: "w57tr" }),
+    grollen: (dst) => e56("grollen", dst, { ziel: -39, rate: 0.55 + rnd() * 0.15, lp: 260, dur: 3.2, tag: "w57gr" })
+  };
+  function preZit() { const K = KLe(), M = Z.music; if (!K || !M || !M.probe) return; for (const m of [62, 69]) { const pr = M.probe("zit", m); if (pr) K.echtStand([pr.path]); } }
+  function stand56(k) { const K = KLe(); return K && K.echtStand ? K.echtStand(ECHT56[k]) : -1; }
   const FERN_JE = {
     glut: [["amboss", 9, 16]], schmiede: [["amboss", 11, 20], ["grollen", 40, 30]],
     hafen: [["boje", 22, 18]], schlund: [["krabbeln", 12, 14], ["tropfen", 9, 10]],
@@ -273,7 +301,7 @@
   const kl = { next: {}, lv: null, beat: 0, beatOn: false };
   function klangTick(dt) {
     const lv = Z.level, b = bus(); if (!lv || !b || Z.paused || lv.hub || A.ctx.state !== "running") return;
-    if (kl.lv !== lv) { kl.lv = lv; kl.next = {}; kl.beat = 2; }
+    if (kl.lv !== lv) { kl.lv = lv; kl.next = {}; kl.beat = 2; for (const [k] of FERN_JE[lv.biome] || []) stand56(k); if (lv.biome === "see" || lv.id === "demogorgon") stand56("herz"); preZit(); } /* W57: vorladen */
     if (A.fxAn && !A.fxAn()) return;
     const calm = calmNear(320);
     const list = FERN_JE[lv.biome] || [];
@@ -281,9 +309,10 @@
       if (kl.next[k] == null) kl.next[k] = base * 0.4 + rnd() * jit;
       kl.next[k] -= dt;
       if (kl.next[k] > 0) continue;
+      const sd = stand56(k); if (sd === 0) { kl.next[k] = 1.5; continue; } /* W57 Echtton: Aufnahme lädt noch → kurz warten */
       kl.next[k] = base + rnd() * jit;
       if (!calm) continue;
-      safe("fern", () => { FERN[k](out(rnd() * 1.6 - 0.8, 0.45)); AT.stats.klang++; AT.log.push(["klang", k]); });
+      safe("fern", () => { const d = out(rnd() * 1.6 - 0.8, 0.45); if (!(sd > 0 && FERN_ECHT[k](d))) { FERN[k](d); AT.stats.synth = (AT.stats.synth | 0) + 1; } else AT.stats.echt = (AT.stats.echt | 0) + 1; AT.stats.klang++; AT.log.push(["klang", k]); });
     }
     /* Herzschlag: im Herz des Sees deutlich (schneller, wenn Demogorgon wütet), am schwarzen See tief unten ganz leise */
     let hv = 0, bpm = 46;
@@ -293,15 +322,21 @@
       kl.beat -= dt;
       if (kl.beat <= 0) {
         kl.beat = 60 / bpm;
-        safe("herz", () => { const d = out(0, hv); tone({ f: 58, f2: 40, d: 0.22, peak: 0.6, dst: d }); tone({ f: 52, f2: 36, d: 0.26, peak: 0.42, at: 0.24, dst: d }); });
+        safe("herz", () => { const d = out(0, hv); if (stand56("herz") > 0 && e56("herz", d, { ziel: -20, rate: clamp56(0.95 + (bpm - 46) / 140, 0.9, 1.2), lp: 900, vary: 0.02, tag: "w57hz" })) return; tone({ f: 58, f2: 40, d: 0.22, peak: 0.6, dst: d }); tone({ f: 52, f2: 36, d: 0.26, peak: 0.42, at: 0.24, dst: d }); });
         AT.stats.herz = (AT.stats.herz | 0) + 1;
       }
     }
   }
   /* Chronik-Zupfer: zwei leise Zithertöne (Quinte) */
+  const clamp56 = (v, a, b) => v < a ? a : v > b ? b : v;
   function zither() {
     const b = bus(); if (!b || A.ctx.state !== "running") return;
     const d = out(0, 0.35), f = 293.7;
+    /* W57 Echtton: echte Zither (D4 und A4 aus den Instrumentenproben) */
+    const K = KLe(), M = Z.music, p1 = M && M.probe ? M.probe("zit", 62) : null, p2 = M && M.probe ? M.probe("zit", 69) : null;
+    if (K && p1 && p2 && K.echtStand([p1.path]) > 0 && K.echtStand([p2.path]) > 0) {
+      if (K.echt([p1.path], { bus: d, verb: 0, ziel: -27, rate: p1.rate, vary: 0, lp: 2400, tag: "w57zi1" })) { K.echt([p2.path], { bus: d, verb: 0, ziel: -28, rate: p2.rate, vary: 0, delay: 0.16, lp: 2400, tag: "w57zi2" }); return; }
+    }
     tone({ f, type: "triangle", d: 1.2, peak: 0.18, lp: 2400, dst: d }); tone({ f: f * 1.5, type: "triangle", d: 1.4, peak: 0.14, at: 0.16, lp: 2400, dst: d });
   }
 
@@ -362,6 +397,10 @@
   /* Prüfhilfen */
   AT.sagen = (txt) => { if (Z.player) sagen(Z.player, txt, { ez: true }); };
   AT.ez = kind => ezSag(kind, true);
+  /* W57 Prüfhilfen: ferner Klang k (synth = true: alter Synth-Klang), Herzschlag, Zither */
+  AT.fern = (k, synth) => { const d = out(0, 1); if (synth || !FERN_ECHT[k] || !FERN_ECHT[k](d)) FERN[k](d); };
+  AT.herz = synth => { const d = out(0, 1); if (!synth && e56("herz", d, { ziel: -20, lp: 900, vary: 0.02, tag: "w57hz" })) return; tone({ f: 58, f2: 40, d: 0.22, peak: 0.6, dst: d }); tone({ f: 52, f2: 36, d: 0.26, peak: 0.42, at: 0.24, dst: d }); };
+  AT.zither = () => zither();
   AT.worte = () => WORTE.map(w => ({ txt: w.txt, ez: w.ez, t: +w.t.toFixed(2) }));
   AT.chronik = () => ({ pending: pending ? { b: pending.b, i: pending.i, t: +pending.t.toFixed(2) } : null, shown: shown ? { t: +shown.t.toFixed(2), txt: box && box.textContent } : null, mem: memLoad().c });
   AT.fern = k => { const b = bus(); if (!b || !FERN[k]) return false; FERN[k](out(0, 0.45)); return true; };

@@ -494,7 +494,8 @@
     unsheathe: [K("fx_rp_sword_unsheathe4"), K("fx_rp_sword_unsheathe5")],
     ui: [K("clave1"), K("clave2")],
     uiOk: [K("glock_91")],
-    crit: [K("fx_0_swordhit_13a"), K("fx_0_swordhit_13b")]
+    crit: [K("fx_0_swordhit_13a"), K("fx_0_swordhit_13b")],
+    herz: [K("fx_herz_1"), K("fx_herz_2"), K("fx_herz_3")] /* W57 Echtton: Herzschlag (wenig Leben, Herz des Sees) */
   };
   /* W39 Leistung: Rollen in A.lazy (z. B. Wunder-Ereignisse, die ihre Klänge beim Start selbst vorladen) nicht beim Spielstart dekodieren –
      sparte ~40 MB dekodiertes PCM (von 182 MB) und ~90 gleichzeitige Dekodierungen in der ersten Sekunde */
