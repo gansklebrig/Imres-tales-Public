@@ -42,7 +42,7 @@
     { key: "charme", karte: "charme-karte", held: "barradin.jpg", bilder: ["vorschau/charme-5.webp?v=1", "vorschau/charme-1.webp?v=6", "vorschau/charme-2.webp?v=6", "vorschau/charme-6.webp?v=1", "vorschau/charme-3.webp?v=6", "vorschau/charme-4.webp?v=6"],
       plakat: "vorschau/plakat-charme.webp?v=6", pos: "center 40%", farbe: "#ff7aa2", clip: "vorschau/charme-clip.mp4?v=1", ton: "gloeckchen.mp3", art: "update", stand: "2026-11-22" },
     { key: "tne", karte: "tne", extern: "tales-never-end.html", held: "barradin.jpg", bilder: ["vorschau/tne-1.webp?v=3", "vorschau/tne-2.webp?v=3", "vorschau/tne-3.webp?v=3"],
-      plakat: "vorschau/plakat-tne.webp?v=1", pos: "center 40%", farbe: "#e8b14e", clip: "vorschau/tne-clip.mp4?v=2", ton: "gong.mp3", art: "update", stand: "2026-11-28" },
+      plakat: "vorschau/plakat-tne.webp?v=1", pos: "center 40%", farbe: "#e8b14e", clip: "vorschau/tne-clip.mp4?v=3", ton: "gong.mp3", art: "update", stand: "2026-11-28" },
     { key: "waldbuch", karte: "waldbuch", extern: "waldbuch.html", held: "friedrich.jpg", bilder: ["vorschau/waldbuch-1.webp?v=1", "vorschau/waldbuch-2.webp?v=1", "vorschau/waldbuch-3.webp?v=1"],
       plakat: "vorschau/plakat-waldbuch.webp?v=1", pos: "center 35%", farbe: "#a9c27a", clip: "vorschau/waldbuch-clip.mp4?v=1", ton: "harfe_101.mp3", art: "neu", stand: "2026-11-23" },
     { key: "kehle", karte: "kehle", held: "barradin.jpg", bilder: ["vorschau/kehle-6.webp?v=1", "vorschau/kehle-7.webp?v=1", "vorschau/kehle-8.webp?v=1", "vorschau/kehle-4.webp?v=2"],
