@@ -8,6 +8,7 @@ Wants=jack2.service imres-bruecke.service
 Environment=HOME=/root
 WorkingDirectory=/zynthian/zynthian-my-data/imres
 ExecStart=/usr/bin/startx /zynthian/zynthian-my-data/imres/seite/zynthian/kiosk.sh -- -nocursor -s 0
+ExecStopPost=/bin/rm -f /run/imres-buehne.laeuft
 Restart=on-failure
 RestartSec=3
 # Vorrang vor allem, was nebenher läuft (Brücke, Wache, Web-Seiten) – weniger Ruckler, wenn es eng wird.

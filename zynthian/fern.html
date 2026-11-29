@@ -249,7 +249,7 @@ function lastZeigen(l) {
 async function status() {
   try {
     const r = await fetch("/zyn/status", { cache: "no-store" }); const j = await r.json();
-    const m = j.modus === "imres" ? "🎻 Imres-Bühne" : j.modus === "hintergrund" ? "🎛+🎻 zusammen" : j.modus === "zynthian" ? "🎛 Mischpult" : "?";
+    const m = j.modus === "imres" ? "🎻 Imres-Bühne" : j.modus === "zynthian" ? "🎛 Mischpult" : "?";
     $("status").textContent = m + (j.modus !== "zynthian" && j.text ? " · " + j.text : "") + (j.aufnahme ? " · ⏺ REC" : "");
     aufnahme = !!j.aufnahme; const rk = $("rec"); rk.classList.toggle("an", aufnahme); rk.firstChild.textContent = aufnahme ? "⏹ Aufnahme beenden" : "⏺ Aufnahme starten";
     if (j.optionen && !optOffen) optZeichnen(j.optionen);
@@ -287,7 +287,7 @@ const OPTS = [
   ["steuerKanal", "🎛 Steuer-Kanal", kanaele(true), "Noten 36–43, CC 20–23, CC 119"],
   ["noten", "Noten → F1–F4", null, null, 1], ["regler", "CC 20–23 → Drehregler", null, null, 1],
   ["programmWechsel", "🔢 Program Change → Stimmung", null],
-  ["umschaltCC", "🔀 Umschalten per CC 119", null, "0–42 Zynthian · 43–85 zusammen · 86–127 Imres"]
+  ["umschaltCC", "🔀 Umschalten per CC 119", null, "Wert unter 64 → zurück zum Mischpult"]
 ];
 function optZeichnen(o) {
   const el = $("opt");

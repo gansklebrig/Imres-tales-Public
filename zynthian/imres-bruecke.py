@@ -60,7 +60,7 @@ OPT_STANDARD = {
     "kickDucken": False, "kickKanal": 10, "kickNote": 36, "duckTiefe": 40,
     "steuerKanal": 16,        # Kanal für Noten/Regler/Umschalten (0 = alle)
     "programmWechsel": True,  # Program Change wählt Stimmung bzw. Klangwelt
-    "umschaltCC": True,       # CC 119: 0–42 Zynthian · 43–85 Imres im Hintergrund · 86–127 Imres-Bühne
+    "umschaltCC": True,       # CC 119 unter 64 → von der Bühne zurück zum Mischpult
     "noten": True, "regler": True,
 }
 OPT_ERLAUBT = {
@@ -134,7 +134,7 @@ VORHANG_CSS = (
     "@keyframes imresRing{0%{transform:scale(.6);opacity:.5}100%{transform:scale(2.2);opacity:0}}")
 VORHANG_JS = (
     "(function(){try{var q=new URLSearchParams(location.search);"
-    "if(!q.has('zyn')||q.has('hinter')||sessionStorage.getItem('imres-zyn-hinter')==='1')return;"
+    "if(!q.has('zyn'))return;"
     "var h=document.documentElement;h.classList.add('imres-vorhang');"
     "if(sessionStorage.getItem('imres-logo')!=='1')h.classList.add('imres-logo-frueh');"
     "setTimeout(function(){h.classList.remove('imres-vorhang')},20000)}catch(e){}})();")
@@ -177,13 +177,14 @@ umschalt_zuletzt = {"wert": None, "zeit": 0.0}
 
 def midi_ereignis(e):
     senden(e)
-    # MIDI-Befehl zum Umschalten (wirkt auch, wenn gerade der normale Zynthian läuft)
+    # MIDI-Befehl zum Umschalten. MIDI hört die Brücke nur mit, solange die Bühne läuft (buehne_laeuft) –
+    # darum führt er nur von der Bühne weg; hin geht es über die Menüs, „⇄ Apps“ oder das Handy.
     if e.get("art") == "cc" and e.get("cc") == 119 and OPT.get("umschaltCC"):
         k = OPT.get("steuerKanal", 16)
         if k and e.get("kanal") != k:
             return
         w = e.get("wert", 0)
-        ziel = "zynthian" if w < 43 else "hintergrund" if w < 86 else "imres"
+        ziel = "zynthian" if w < 64 else "imres"
         jetzt = time.monotonic()
         if ziel != umschalt_zuletzt["wert"] or jetzt - umschalt_zuletzt["zeit"] > 10:
             umschalt_zuletzt.update(wert=ziel, zeit=jetzt)
@@ -528,14 +529,23 @@ leds_lock = threading.Condition()
 zustand = {"seite": None, "modus": None, "text": "", "zeit": 0, "fern": None}
 
 
+BUEHNE_MARKE = "/run/imres-buehne.laeuft"     # legt kiosk.sh an, solange die Bühne im Vollbild läuft
+
+
+def buehne_laeuft():
+    """Nur dann hört die Brücke MIDI mit. Im Mischpult, DJ-Pult usw. gehört MIDI allein dem jeweiligen Programm –
+    die Bühne spielt dort nicht mit, und das Mitlesen jeder MIDI-Clock kostete nebenher Rechenzeit."""
+    return bool(ARGS.test) or os.path.exists(BUEHNE_MARKE)
+
+
 def modus_jetzt():
     """imres oder zynthian – je nachdem, welcher Dienst läuft"""
     if ARGS.test:
         return "imres"
     try:
-        r = subprocess.run(["systemctl", "is-active", "imres-buehne", "imres-hintergrund"], capture_output=True, text=True, timeout=3)
+        r = subprocess.run(["systemctl", "is-active", "imres-buehne"], capture_output=True, text=True, timeout=3)
         z = r.stdout.split()
-        return "imres" if z[:1] == ["active"] else "hintergrund" if z[1:2] == ["active"] else "zynthian"
+        return "imres" if z[:1] == ["active"] else "zynthian"
     except Exception:
         return "unbekannt"
 
@@ -915,7 +925,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.json_antwort({"ok": True, "an": an})
         if p == "/zyn/system":
             aktion = str(d.get("aktion", ""))
-            if aktion not in ("imres", "zynthian", "hintergrund", "dj", "bardhero", "tekk", "zynsimple-update", "zynthian-update", "neustart", "aus", "seite-neu", "aktualisieren", "zurueck", "start-imres", "start-zynthian", "start-hintergrund"):
+            if aktion not in ("imres", "zynthian", "dj", "bardhero", "tekk", "zynsimple-update", "zynthian-update", "neustart", "aus", "seite-neu", "aktualisieren", "zurueck", "start-imres", "start-zynthian"):
                 return self.json_antwort({"ok": False, "fehler": "unbekannte Aktion"}, 400)
             if aktion == "seite-neu":
                 senden({"typ": "neu-laden"})
@@ -1557,7 +1567,7 @@ def main():
         print("Seite nicht gefunden:", SEITE)
     global takt
     if imres_midi and not ARGS.kein_midi:
-        imres_midi.MidiEin(midi_ereignis).start()
+        imres_midi.MidiEin(midi_ereignis, buehne_laeuft).start()
         takt = imres_midi.MidiTakt()
         takt.an = OPT.get("takt") == "master"
         takt.start()

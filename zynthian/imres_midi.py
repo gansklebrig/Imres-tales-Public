@@ -66,9 +66,25 @@ def ports(richtung):
 class MidiEin(threading.Thread):
     """ruft melden(ereignis) für jedes Ereignis auf"""
 
-    def __init__(self, melden):
+    def __init__(self, melden, aktiv=None):
         super().__init__(daemon=True)
         self.melden = melden
+        self.aktiv = aktiv or (lambda: True)   # False = gerade nicht mithören (die Bühne läuft nicht)
+
+    def _waechter(self, proc):
+        """beendet das Mithören, sobald die Bühne nicht mehr läuft"""
+        while proc.poll() is None:
+            time.sleep(2)
+            if not self.aktiv():
+                try:
+                    proc.terminate()
+                    proc.wait(timeout=3)
+                except Exception:
+                    try:
+                        proc.kill()
+                    except Exception:
+                        pass
+                return
 
     def run(self):
         try:
@@ -77,6 +93,9 @@ class MidiEin(threading.Thread):
             print("aseqdump fehlt – kein MIDI-Eingang")
             return
         while True:
+            if not self.aktiv():
+                time.sleep(2)
+                continue
             p = ports("i")
             if not p:
                 time.sleep(5)
@@ -93,6 +112,7 @@ class MidiEin(threading.Thread):
             except Exception:
                 time.sleep(5)
                 continue
+            threading.Thread(target=self._waechter, args=(proc,), daemon=True).start()
             self.lesen(proc, p)
             time.sleep(1)
 

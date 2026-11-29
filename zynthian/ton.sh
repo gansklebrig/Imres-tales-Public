@@ -1,6 +1,6 @@
 #!/bin/bash
 # Imres-Ton: eigenes ALSA-Gerät "imres", das direkt in JACK spielt (unabhängig von ~/.asoundrc).
-# Wird von kiosk.sh, hintergrund.sh und "imres-modus pruefen" eingebunden (als root).
+# Wird von kiosk.sh und "imres-modus pruefen" eingebunden (als root).
 IMRES_ALSA_CONF=/etc/alsa/conf.d/99-imres.conf
 imres_ton_einrichten() {
   mkdir -p /etc/alsa/conf.d

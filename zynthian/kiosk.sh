@@ -37,7 +37,9 @@ done
 echo "Imres: Tasten/LEDs mit $PY"
 "$PY" "$HIER/imres-tasten.py" &
 TASTEN=$!
-trap 'kill $TASTEN 2>/dev/null' EXIT
+# Marke für die Brücke: nur solange die Bühne läuft, hört sie MIDI mit
+touch /run/imres-buehne.laeuft 2>/dev/null
+trap 'kill $TASTEN 2>/dev/null; rm -f /run/imres-buehne.laeuft' EXIT
 
 # warten, bis die Brücke antwortet
 for i in $(seq 1 40); do curl -s -o /dev/null http://127.0.0.1:8790/zyn/status && break; sleep 0.5; done

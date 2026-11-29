@@ -1,5 +1,5 @@
 #!/bin/bash
-# imres-modus aufraeumen|imres|zynthian|hintergrund|dj|zynsimple-update|zynthian-update|neustart|aus|aktualisieren|einrichten|pruefen|start-imres|start-zynthian|start-hintergrund|boot
+# imres-modus aufraeumen|imres|zynthian|dj|zynsimple-update|zynthian-update|neustart|aus|aktualisieren|einrichten|pruefen|start-imres|start-zynthian|boot
 HIER="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 # Datenordner: neben der Seite – oder fest, wenn dieses Skript als Kopie in /usr/local/bin liegt
 case "$HIER" in */seite/zynthian) DATEN="$(dirname "$(dirname "$HIER")")" ;; *) DATEN="${IMRES_DATEN:-/zynthian/zynthian-my-data/imres}" ;; esac
@@ -10,23 +10,22 @@ if [ ! -d "$DATEN/seite" ]; then
   else ALT=$(ls -d "$DATEN"/seite.alt-* 2>/dev/null | sort | tail -1); [ -n "$ALT" ] && mv "$ALT" "$DATEN/seite"; fi
 fi
 case "$1" in
-  imres)       systemctl stop imres-hintergrund zynthian; systemctl start imres-buehne ;;
-  zynthian)    systemctl stop imres-buehne imres-hintergrund zynsimple-dj 2>/dev/null; systemctl start zynthian ;;
-  hintergrund) systemctl stop imres-buehne; systemctl start zynthian; sleep 4; systemctl start imres-hintergrund ;;
-  dj)        if [ -x /usr/local/bin/zynsimple-dj ]; then systemctl stop imres-hintergrund; exec /usr/local/bin/zynsimple-dj dj
+  imres)       systemctl stop zynthian; systemctl start imres-buehne ;;
+  zynthian)    systemctl stop imres-buehne zynsimple-dj 2>/dev/null; systemctl start zynthian ;;
+  dj)        if [ -x /usr/local/bin/zynsimple-dj ]; then exec /usr/local/bin/zynsimple-dj dj
              else echo "DJ-Pult nicht installiert (kommt mit ZynSimple 2.6)."; exit 1; fi ;;
   bardhero|tekk)
              # andere Apps: fertig eingerichtet → direkt starten, sonst lädt ZynSimple sie im Mischpult (mit Anzeige)
              B=/usr/local/bin/bard-hero; [ "$1" = tekk ] && B=/usr/local/bin/tekk-maschine
              if [ -x "$B" ] && "$B" bereit >/dev/null 2>&1; then
-               systemctl stop imres-buehne imres-hintergrund 2>/dev/null; exec "$B" start
+               systemctl stop imres-buehne 2>/dev/null; exec "$B" start
              fi
              echo "$1" > /run/zynsimple-start-aktion
-             systemctl stop imres-buehne imres-hintergrund zynsimple-dj 2>/dev/null; systemctl start zynthian ;;
+             systemctl stop imres-buehne zynsimple-dj 2>/dev/null; systemctl start zynthian ;;
   zynsimple-update|zynthian-update)
              # zurück zum Mischpult – ZynSimple startet dort das Update
              echo "$1" > /run/zynsimple-start-aktion
-             systemctl stop imres-buehne imres-hintergrund zynsimple-dj 2>/dev/null; systemctl start zynthian ;;
+             systemctl stop imres-buehne zynsimple-dj 2>/dev/null; systemctl start zynthian ;;
   neustart)  systemctl reboot ;;
   aus)       systemctl poweroff ;;
   aktualisieren)
@@ -176,10 +175,17 @@ PY
   einrichten)
     [ -n "$IMRES_TEST" ] && { echo "(Test) einrichten"; exit 0; }
     # Dienste und Rechte nach einem Update auf den neuesten Stand bringen
-    chmod +x "$S/kiosk.sh" "$S/hintergrund.sh" "$S/imres-modus" "$S/ton.sh" 2>/dev/null
+    chmod +x "$S/kiosk.sh" "$S/imres-modus" "$S/ton.sh" 2>/dev/null
     # als Kopie (nicht als Verweis) – so funktioniert der Befehl auch, wenn „seite“ gerade getauscht wird
     rm -f /usr/local/bin/imres-modus; install -m 755 "$S/imres-modus" /usr/local/bin/imres-modus
     cp "$S/dienste/"imres-*.service /etc/systemd/system/
+    # Altlast: „Bühne im Hintergrund neben dem Zynthian“ gibt es nicht mehr (Bühne und Mischpult spielen nie zusammen)
+    if [ -f /etc/systemd/system/imres-hintergrund.service ]; then
+      systemctl disable --now imres-hintergrund.service >/dev/null 2>&1
+      rm -f /etc/systemd/system/imres-hintergrund.service
+    fi
+    rm -rf "$DATEN/profil-hintergrund"
+    [ "$(cat "$DATEN/start-modus" 2>/dev/null)" = hintergrund ] && echo zynthian > "$DATEN/start-modus"
     mkdir -p /etc/systemd/system/zynthian.service.d
     cp "$S/dienste/zynthian-conflicts.conf" /etc/systemd/system/zynthian.service.d/imres.conf
     # Farbige Symbole (Emoji) für die Oberfläche – einmalig, braucht Internet
@@ -196,7 +202,6 @@ PY
       systemctl is-active -q zynthian && systemctl restart imres-knopf.service
     fi
     systemctl is-active -q imres-buehne && systemctl restart imres-buehne.service
-    systemctl is-active -q imres-hintergrund && systemctl restart imres-hintergrund.service
     echo "Imres ist eingerichtet und auf dem neuesten Stand."
     systemctl restart imres-bruecke.service
     ;;
@@ -218,12 +223,10 @@ PY
   # Was beim Einschalten startet
   start-imres)    echo imres > "$DATEN/start-modus"; echo "Beim Einschalten startet jetzt die Imres-Bühne." ;;
   start-zynthian) echo zynthian > "$DATEN/start-modus"; echo "Beim Einschalten startet jetzt der normale Zynthian." ;;
-  start-hintergrund) echo hintergrund > "$DATEN/start-modus"; echo "Beim Einschalten startet der Zynthian, Imres läuft im Hintergrund mit." ;;
   boot)
     case "$(cat "$DATEN/start-modus" 2>/dev/null)" in
       imres) systemctl stop zynthian; systemctl start imres-buehne ;;
-      hintergrund) sleep 6; systemctl start imres-hintergrund ;;
     esac
     ;;
-  *) echo "Benutzung: imres-modus imres|zynthian|hintergrund|dj|zynsimple-update|zynthian-update|neustart|aus|aktualisieren|zurueck|einrichten|pruefen|start-imres|start-zynthian|start-hintergrund"; exit 1 ;;
+  *) echo "Benutzung: imres-modus imres|zynthian|dj|zynsimple-update|zynthian-update|neustart|aus|aktualisieren|zurueck|einrichten|pruefen|start-imres|start-zynthian"; exit 1 ;;
 esac

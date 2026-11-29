@@ -178,7 +178,7 @@ Gesteuert wird über den **Steuer-Kanal** (Standard: Kanal 16, einstellbar, auch
 
 - **Noten 36–39** → wie F1–F4 · **Noten 40–43** → wie ALT + F1–F4
 - **CC 20–23** → wie die Drehregler 1–4 der aktuellen Bank
-- **CC 119** → umschalten: 0–42 nur Zynthian · 43–85 Zynthian + die Bühne im Hintergrund · 86–127 Barden Beats. **Das klappt auch, wenn gerade der normale Zynthian läuft.**
+- **CC 119** unter 64 → von der Bühne zurück zum Mischpult. MIDI hört Barden Beats nur mit, solange die Bühne läuft – im Mischpult und im DJ-Pult gehört MIDI allein dem jeweiligen Programm.
 - **Program Change** (jeder Kanal) → Stimmung Nummer *n* (mit Abend-Set: dessen Stimmungen der Reihe nach) bzw. Klangwelt *n*. So kann ein Patternwechsel der TR-8S die Stimmung wechseln.
 
 **🥁 Pumpen auf die Bassdrum:** Schickt die TR-8S ihre Noten raus (Bassdrum = Kanal 10, Note 36), duckt sich alles bei jedem Kick kurz weg – der Groove kommt durch. Kanal, Note und Tiefe sind einstellbar.
@@ -320,11 +320,9 @@ Auch im Mischpult (CTRL) gibt es so eine zweite Reihe mit ALT.
 
 ---
 
-## 8. Zusammen mit dem Zynthian
+## 8. Bühne und Mischpult sind getrennt
 
-**MENU lang → System → „Zusammen mit Zynthian“** (oder Handy, oder CC 119 = 64): Die normale Zynthian-Oberfläche kommt zurück, mit allen Synths – und die Bühne spielt **unsichtbar im Hintergrund weiter**. Beides klingt gemeinsam aus den Ausgängen.
-
-Bedienen kannst du die Bühne dann über **MIDI** (Steuer-Kanal, siehe oben) und die **Fernbedienung am Handy** – die Tasten des Geräts gehören in dieser Zeit dem Zynthian. Die Lautstärke der Bühne regelst du mit CC 20 (oder am Handy), nicht im Zynthian-Mixer.
+Die Bühne läuft im Vollbild **statt** des Mischpults, nie daneben. (Die frühere Betriebsart „Zusammen mit Zynthian“, bei der die Bühne unsichtbar im Hintergrund weiterspielte, gibt es nicht mehr – sie wurde nicht gebraucht und kostete Rechenzeit.) Gewechselt wird über das System-Menü, „⇄ Apps“ im Mischpult oder das Handy.
 
 ---
 
@@ -356,10 +354,9 @@ Dort gibt es alle Tasten, die Drehregler (+/−), **alle Optionen** (Master/Slav
 
 ## 11. Zwischen Zynthian und die Bühne wechseln
 
-- **Barden Beats (Vollbild):** Handy → „Barden Beats starten“ · CC 119 ≥ 86 · per SSH `imres-modus imres`
-- **Zusammen:** System-Menü → „Zusammen mit Zynthian“ · CC 119 = 43–85 · `imres-modus hintergrund`
-- **Nur Zynthian:** MENU lang → System → „Zurück zum Zynthian“ · CC 119 ≤ 42 · `imres-modus zynthian`
-- **Was beim Einschalten startet:** System-Menü bzw. Handy → „Beim Einschalten …“ · oder `imres-modus start-imres` / `start-hintergrund` / `start-zynthian`
+- **Barden Beats (Vollbild):** Handy → „Barden Beats starten“ · per SSH `imres-modus imres`
+- **Nur Zynthian:** MENU lang → System → „Zurück zum Zynthian“ · CC 119 unter 64 · `imres-modus zynthian`
+- **Was beim Einschalten startet:** System-Menü bzw. Handy → „Beim Einschalten …“ · oder `imres-modus start-imres` / `start-zynthian`
 
 ## 12. Aktualisieren
 
@@ -383,5 +380,5 @@ Mit Internet: **MENU → F4 System → ⬇ Bühne aktualisieren** (oder Fernbedi
 - **Ruckelt / knackt:** Im Pult weniger Spuren gleichzeitig laufen lassen. Der Raspberry Pi 5 ist schnell, aber Chromium mit vielen Instrumenten + Kulisse ist viel Arbeit.
 - **Alles rückgängig machen:**
   ```
-  systemctl disable --now imres-bruecke imres-start; systemctl stop imres-hintergrund imres-buehne; rm -r /etc/systemd/system/imres-* /etc/systemd/system/zynthian.service.d/imres.conf; systemctl daemon-reload
+  systemctl disable --now imres-bruecke imres-start; systemctl stop imres-buehne; rm -r /etc/systemd/system/imres-* /etc/systemd/system/zynthian.service.d/imres.conf; systemctl daemon-reload
   ```

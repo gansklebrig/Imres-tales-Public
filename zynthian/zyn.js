@@ -11,7 +11,6 @@
   "use strict";
   const Q = new URLSearchParams(location.search);
   if (Q.has("zyn")) { try { sessionStorage.setItem("imres-zyn", "1"); } catch (_) {} }
-  if (Q.has("hinter")) { try { sessionStorage.setItem("imres-zyn-hinter", "1"); } catch (_) {} }
   let aktiv = false; try { aktiv = sessionStorage.getItem("imres-zyn") === "1"; } catch (_) {}
   if (!aktiv && !Q.has("zyn")) return;
   if (window.__imresZyn) return; window.__imresZyn = true;
@@ -34,8 +33,6 @@
 
   const EN = (() => { try { return localStorage.getItem("imres-lang") === "en"; } catch (_) { return false; } })();
   const W = (de, en) => EN ? en : de;
-  /* im Hintergrund (zusammen mit dem Zynthian): kein Bildschirm, keine Tasten – Steuerung über MIDI und Handy */
-  const HINTER = (() => { try { return sessionStorage.getItem("imres-zyn-hinter") === "1"; } catch (_) { return false; } })();
   const SEITE = /ambient\.html$/.test(location.pathname) ? "welten" : "buehne";
   /* Start-Logo: TheAlmightyGoose aus dem Heldensturm – einmal nach dem Einschalten, Antippen überspringt.
      Die Brücke legt schon beim ersten Byte einen schwarzen Vorhang und das Logo über die Seite (vorhang_html),
@@ -46,8 +43,7 @@
     const vorhangAuf = () => { if (geladen && logoAus) setTimeout(() => h.classList.remove("imres-vorhang"), 350); };
     window.addEventListener("load", () => { geladen = true; vorhangAuf(); });
     let zeigenLogo = false;
-    try { zeigenLogo = !HINTER && sessionStorage.getItem("imres-logo") !== "1"; } catch (_) {}
-    if (HINTER) h.classList.remove("imres-vorhang");
+    try { zeigenLogo = sessionStorage.getItem("imres-logo") !== "1"; } catch (_) {}
     if (!zeigenLogo) { logoAus = true; vorhangAuf(); const e = document.getElementById("imres-logo"); if (e) e.remove(); return; }
     let el = document.getElementById("imres-logo");
     if (!el) {   /* Seite ohne Vorhang (älterer Weg): Logo selbst bauen */
@@ -87,7 +83,7 @@
   /* gleiche Seite: wirklich neu laden (nur den Anker zu ändern lädt nichts) */
   const seiteLaden = ziel => { if (ziel === (/ambient\.html$/.test(location.pathname) ? "welten" : "buehne")) location.reload(); else location.replace(ADRESSE[ziel]); };
   if (MODI[modus].seite !== SEITE) { location.replace(ADRESSE[MODI[modus].seite]); return; }
-  document.documentElement.classList.add("zyn", "zyn-" + SEITE, "zyn-m-" + modus); if (lies("imres-zyn-band", "0") === "1") document.documentElement.classList.add("zyn-band"); if (HINTER) document.documentElement.classList.add("zyn-hinter");
+  document.documentElement.classList.add("zyn", "zyn-" + SEITE, "zyn-m-" + modus); if (lies("imres-zyn-band", "0") === "1") document.documentElement.classList.add("zyn-band");
 
   /* ---------- Aussehen: nur das Pult, passend für 800 × 480 ---------- */
   const css = document.createElement("style");
@@ -123,9 +119,6 @@ html.zyn-welten .welt .sym { font-size: 1.2rem !important; }
 html.zyn-welten .welt .nm { font-size: .98rem !important; margin: 0 !important; }
 html.zyn-welten h2.abschnitt small { display: none !important; }
 html.zyn-welten body { padding-bottom: 90px; }
-/* im Hintergrund: nichts bewegen, spart Rechenzeit für den Ton */
-html.zyn-hinter *, html.zyn-hinter *::before, html.zyn-hinter *::after { animation: none !important; transition: none !important; }
-html.zyn-hinter .lw-buehne, html.zyn-hinter .lw-karte, html.zyn-hinter svg { visibility: hidden !important; }
 .zyn-menue .zyn-opt { max-height: 74vh; overflow: auto; padding-right: 4px; }
 .zyn-menue .zyn-opt button { padding: 8px 12px; font-size: 15px; }
 .zyn-menue .zyn-opt button b { color: #f2cf6a; font-weight: 700; }
@@ -535,7 +528,7 @@ html.zyn-hinter .lw-buehne, html.zyn-hinter .lw-karte, html.zyn-hinter svg { vis
       zeile("steuerKanal", "🎛 " + W("Steuer-Kanal", "Control channel"), OPT.steuerKanal ? OPT.steuerKanal : W("alle", "all"), W("für Noten 36–43, CC 20–23 und CC 119", "for notes 36–43, CC 20–23 and CC 119")) +
       zeile("noten", "· " + W("Noten → F1–F4", "Notes → F1–F4"), an(OPT.noten)) + zeile("regler", "· " + W("CC 20–23 → Drehregler", "CC 20–23 → knobs"), an(OPT.regler)) +
       zeile("programmWechsel", "🔢 Program Change", an(OPT.programmWechsel), W("wählt Stimmung (im Abend-Set: dessen Stimmungen) bzw. Klangwelt", "picks mood / soundscape")) +
-      zeile("umschaltCC", "🔀 " + W("Umschalten per CC 119", "Switch via CC 119"), an(OPT.umschaltCC), W("0–42 Zynthian · 43–85 zusammen · 86–127 Bühne", "0–42 Zynthian · 43–85 together · 86–127 the stage")) +
+      zeile("umschaltCC", "🔀 " + W("Umschalten per CC 119", "Switch via CC 119"), an(OPT.umschaltCC), W("Wert unter 64 → zurück zum Mischpult", "value below 64 → back to the mixing desk")) +
       '<button type="button" data-zm="zu">✕ ' + W("Fertig", "Done") + "</button></div>";
     const zyklus = (k, l) => { const i = l.indexOf(OPT[k]); return l[(i + 1) % l.length]; };
     const a = { zu: menueZu };
@@ -885,7 +878,7 @@ html.zyn-hinter .lw-buehne, html.zyn-hinter .lw-karte, html.zyn-hinter svg { vis
   const ledHell = () => { const v = +lies("imres-zp-hell", "1"); return LED_STUFEN.includes(v) ? v : 1; };
   const dimmHex = (h, fk) => { const n = parseInt(String(h).slice(1, 7), 16) || 0, c = x => Math.round(x * fk).toString(16).padStart(2, "0"); return "#" + c((n >> 16) & 255) + c((n >> 8) & 255) + c(n & 255); };
   function ledsMelden() {
-    if (PULT && zpRuhe && !HINTER) { /* Ruhebild: nur die Flammen-Balken, schnell */
+    if (PULT && zpRuhe) { /* Ruhebild: nur die Flammen-Balken, schnell */
       const f = {}; zpLeds(f); const hl = ledHell(); if (hl < .999) Object.keys(f).forEach(k => { f[k] = dimmHex(f[k], hl); });
       const s = JSON.stringify(f); if (s === ledMerk) return; ledMerk = s;
       fetch("/zyn/leds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ farben: f }) }).catch(() => {}); return;
@@ -920,7 +913,6 @@ html.zyn-hinter .lw-buehne, html.zyn-hinter .lw-karte, html.zyn-hinter svg { vis
     /* nichts bleibt ganz dunkel (außer leeren Kacheln im Pult und den Balken im Ruhebild): warme Glut */
     if (!(PULT && !$(".zyn-menue"))) Object.keys(f).forEach(k => { if (f[k] === "#000000") f[k] = "#1a0c03"; });
     const hl = ledHell(); if (hl < .999) Object.keys(f).forEach(k => { f[k] = dimmHex(f[k], hl); });
-    if (HINTER) return;
     const s = JSON.stringify(f); if (s === ledMerk) return; ledMerk = s;
     fetch("/zyn/leds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ farben: f }) }).catch(() => {});
   }
@@ -981,7 +973,7 @@ html.zyn-hinter .lw-buehne, html.zyn-hinter .lw-karte, html.zyn-hinter svg { vis
      Seiten: 🎵 Stimmung · 🌲 Ort · ⚡ Momente · 🌿 Klangwelt. Je Seite 8 Kacheln (F1–F4, ALT + F1–F4),
      rechts die vier Drehregler mit ihrer aktuellen Belegung. Alte Ansicht: Menü → „Alte Ansicht“.
      ===================================================================== */
-  const PULT = !HINTER && lies("imres-zyn-pult", "1") !== "0";
+  const PULT = lies("imres-zyn-pult", "1") !== "0";
   /* Jeder Modus hat seine eigenen Seiten: Bühnen-Pult und Klangwelten sind getrennt (Wechsel nur über MENU → Modus) */
   const ZP_SEITEN = SEITE === "welten" ? [
     { id: "welt", sym: "🌿", name: W("Klangwelten", "Soundscapes"), seite: "welten", farbe: "#e8a49a", led: "#ff9a80" },

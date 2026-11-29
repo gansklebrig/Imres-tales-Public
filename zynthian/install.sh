@@ -10,12 +10,12 @@ echo "== Barden Beats für den Zynthian =="
 echo "-- Pakete (Chromium, ALSA→JACK) …"
 apt-get update -q
 apt-get install -y -q chromium || apt-get install -y -q chromium-browser
-apt-get install -y -q libasound2-plugins alsa-utils git curl unclutter xvfb jack-capture coreutils xinput x11-xserver-utils fonts-noto-color-emoji || true
+apt-get install -y -q libasound2-plugins alsa-utils git curl unclutter jack-capture coreutils xinput x11-xserver-utils fonts-noto-color-emoji || true
 
 echo "-- Seite herunterladen (ca. 250 MB, dauert etwas) …"
 mkdir -p "$ORT"
 if [ -d "$ORT/seite/.git" ]; then git -C "$ORT/seite" fetch --depth 1 origin main && git -C "$ORT/seite" reset --hard origin/main; else git clone --depth 1 "$REPO" "$ORT/seite"; fi
-chmod +x "$ORT/seite/zynthian/kiosk.sh" "$ORT/seite/zynthian/hintergrund.sh" "$ORT/seite/zynthian/imres-modus"
+chmod +x "$ORT/seite/zynthian/kiosk.sh" "$ORT/seite/zynthian/imres-modus"
 rm -f /usr/local/bin/imres-modus; install -m 755 "$ORT/seite/zynthian/imres-modus" /usr/local/bin/imres-modus
 
 echo "-- Ton: Chromium spielt über JACK …"
@@ -59,6 +59,5 @@ echo
 echo "Fertig!"
 echo "  Barden Beats starten:  imres-modus imres"
 echo "  Zurück zum Zynthian:      imres-modus zynthian   (oder MENU lang drücken → System)"
-echo "  Zusammen mit Zynthian:    imres-modus hintergrund"
 echo "  Immer mit der Bühne starten: imres-modus start-imres"
 echo "  Fernbedienung am Handy:   http://${IP:-zynthian.local}:8790/zyn/fern"
