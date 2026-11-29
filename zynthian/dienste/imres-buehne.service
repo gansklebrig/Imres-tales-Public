@@ -10,3 +10,9 @@ WorkingDirectory=/zynthian/zynthian-my-data/imres
 ExecStart=/usr/bin/startx /zynthian/zynthian-my-data/imres/seite/zynthian/kiosk.sh -- -nocursor -s 0
 Restart=on-failure
 RestartSec=3
+# Vorrang vor allem, was nebenher läuft (Brücke, Wache, Web-Seiten) – weniger Ruckler, wenn es eng wird.
+# Der Ton-Server (JACK) hat ohnehin Echtzeit-Vorrang und bleibt darüber.
+Nice=-6
+OOMScoreAdjust=-400
+# Programmwechsel: hängt der Browser beim Beenden, nach 6 s hart beenden (sonst wartet systemd 90 s)
+TimeoutStopSec=6

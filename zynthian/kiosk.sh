@@ -48,6 +48,18 @@ mkdir -p "$PROFIL"
 # nach einem Stromausfall keine "Wiederherstellen?"-Frage
 sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"[^"]*"/"exit_type":"Normal"/' "$PROFIL/Default/Preferences" 2>/dev/null
 
+# Sparflamme: alles abschalten, was Chromium nebenher für sich selbst tut (Update-Suche für Bausteine, Meldungen
+# nach Hause, Erweiterungen, Passwort-Speicher, Abgleich). Das sind genau die Dinge, die mitten im Spielen kurz
+# Rechenzeit und Kartenzugriffe ziehen. Am Pult selbst ändert sich nichts.
+# Abschalten (falls je nötig): IMRES_CHROMIUM_SPAR=0 in einstellungen.sh
+SPAR=""
+if [ "${IMRES_CHROMIUM_SPAR:-1}" != "0" ]; then
+  SPAR="--disable-background-networking --disable-component-update --disable-sync --disable-extensions --disable-default-apps
+        --no-default-browser-check --disable-breakpad --disable-domain-reliability --disable-client-side-phishing-detection
+        --password-store=basic --disable-background-timer-throttling --disable-renderer-backgrounding
+        --disable-backgrounding-occluded-windows"
+fi
+
 GRAFIK="$HIER/../../grafik.sh"; SCHNELL=0
 while true; do
   # Test „Grafikchip zum Zeichnen“ (Pult → System): Schalter aus grafik.sh – stürzt der Browser damit zweimal gleich ab, wird er zurückgenommen
@@ -55,7 +67,8 @@ while true; do
   START=$(date +%s)
   "$BROWSER" --no-sandbox --kiosk --user-data-dir="$PROFIL" \
     --autoplay-policy=no-user-gesture-required --alsa-output-device=imres --alsa-input-device=imresin --audio-buffer-size=${IMRES_AUDIO_PUFFER:-1024} --use-fake-ui-for-media-stream --noerrdialogs --disable-infobars --no-first-run \
-    --disable-session-crashed-bubble --disable-translate --disable-features=Translate,MediaRouter \
+    --disable-session-crashed-bubble --disable-translate --disable-features=Translate,MediaRouter,CalculateNativeWinOcclusion,OptimizationHints \
+    $SPAR \
     --overscroll-history-navigation=0 --disable-pinch --check-for-update-interval=31536000 \
     --window-size=800,480 --window-position=0,0 \
     ${IMRES_CHROMIUM_EXTRA} ${IMRES_CHROMIUM_GPU} \
