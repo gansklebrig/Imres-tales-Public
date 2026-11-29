@@ -196,7 +196,10 @@ PY
     systemctl daemon-reload
     systemctl enable imres-bruecke.service imres-start.service >/dev/null 2>&1
     if [ -f /etc/systemd/system/zynsimple-knopf.service ]; then
-      systemctl disable --now imres-knopf.service >/dev/null 2>&1   # ZynSimple hat den ♪-Knopf (→ DJ-Pult)
+      # ZynSimple hat den ♪-Knopf (→ DJ-Pult). Unseren ganz entfernen – zwei Knöpfe übereinander lösten zwei Starts aus
+      systemctl disable --now imres-knopf.service >/dev/null 2>&1
+      rm -f /etc/systemd/system/imres-knopf.service /etc/systemd/system/zynthian.service.wants/imres-knopf.service
+      systemctl daemon-reload
     else
       systemctl enable imres-knopf.service >/dev/null 2>&1
       systemctl is-active -q zynthian && systemctl restart imres-knopf.service
