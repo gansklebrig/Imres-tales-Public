@@ -830,6 +830,8 @@ html.zyn-welten body { padding-bottom: 90px; }
   }
   function dreh(nr, d) {
     if (PULT && zpAktiv()) return;
+    /* nach dem Aufwecken per Drehregler: das restliche Weiterdrehen derselben Bewegung schlucken, bis kurz Pause ist */
+    if (PULT && performance.now() < zpWachBis) { zpWachBis = performance.now() + 300; return; }
     if (PULT && !$(".zyn-menue")) tourMelde("dreh" + nr);
     if (fokusRegler && nr === 3 && document.contains(fokusRegler)) {
       const el = fokusRegler, st = +(el.step || 1) || 1, lo = +el.min || 0, hi = +(el.max || 100);
@@ -3255,7 +3257,16 @@ html.zyn-welten body { padding-bottom: 90px; }
   const RUHE_STUFEN = [10, 30, 60, 0];
   const ruheSek = () => { const v = +lies("imres-zp-ruhe", "10"); return RUHE_STUFEN.includes(v) ? v : 10; };
   const bildHinten = () => lies("imres-zp-bild", "0") === "1";
-  function zpAktiv() { zpLetzte = Date.now(); if (zpRuhe) { zpRuheAus(); return true; } return false; }
+  /* Aufwecken aus dem Ruhebild: der weckende Tipp / Dreh / Tastendruck holt nur das Pult zurück und löst nichts aus.
+     Beim Touch kommen nach dem Aufwecken noch pointerup und click – die landen sonst auf der Kachel darunter. */
+  let zpWachBis = 0, zpWachZeiger = false;
+  function zpAktiv(zeiger) { zpLetzte = Date.now(); if (zpRuhe) { zpRuheAus(); zpWachBis = performance.now() + 700; if (zeiger) zpWachZeiger = true; return true; } return false; }
+  ["pointerdown", "pointerup", "pointercancel", "mousedown", "mouseup", "click", "dblclick", "contextmenu", "touchstart", "touchend", "touchmove"].forEach(typ => window.addEventListener(typ, e => {
+    if (!zpWachZeiger && performance.now() >= zpWachBis) return;
+    if (e.target === zpRuheEl && typ === "pointerdown") return;   /* der weckende Tipp selbst */
+    if (typ === "pointerup" || typ === "pointercancel" || typ === "touchend") { zpWachZeiger = false; zpWachBis = Math.max(zpWachBis, performance.now() + 400); }
+    if (e.cancelable) e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();
+  }, { capture: true, passive: false }));
   /* ===================== 🧭 Raum (Klangwelten): wo steht welches Geräusch? =====================
      Draufsicht: du in der Mitte, vorn ist oben. Jede Schicht (Teppich) und jede Geräuschart der Welt steht an ihrem Platz –
      ziehen verschiebt sie, nah = lauter und klarer, fern = leiser, dumpfer und halliger. Erklingt ein Geräusch, zieht ein Ring. */
@@ -3906,7 +3917,7 @@ html.zyn-ruhe .zp-ruhe { display: block; }
     document.head.appendChild(st);
     zpEl.className = "zp"; document.body.appendChild(zpEl);
     zpRuheEl = document.createElement("div"); zpRuheEl.className = "zp-ruhe"; document.body.appendChild(zpRuheEl);
-    zpRuheEl.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); zpAktiv(); });
+    zpRuheEl.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); zpAktiv(true); });
     document.documentElement.classList.toggle("zyn-bb", bildHinten() && SEITE === "buehne");
     setInterval(() => { const s = ruheSek(); if (!zpRuhe && s && Date.now() - zpLetzte > s * 1000 && !$(".zyn-menue")) zpRuheAn(); if (zpRuhe) zpRuheZeichnen(); }, 1000);
     setInterval(() => { if (zpRuhe) { try { ledsMelden(); } catch (_) {} } }, 200);
