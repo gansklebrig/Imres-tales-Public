@@ -66,6 +66,7 @@ Der Bildschirm zeigt ein eigenes Pult für 800 × 480 – nichts scrollt, alles 
 - **Farben:** Jede Taste leuchtet in der Farbe dessen, was sie tut – dieselbe Farbe wie auf dem Bildschirm (Punkt in der Fußleiste, Seitenfarbe auf F1–F4, Bankfarbe auf MIXER und am Reglerfeld). CTRL leuchtet in der Farbe der nächsten Seite, ZS3 in der der vorigen. Hell = läuft gerade, gedimmt = bereit, blinkend = kommt am Taktende.
 - **🎛 Belegung ändern (MENU):** jeden Drehregler (je Seite, Bank B, Bank FX) und die Tasten PLAY, STOP, PAD, REC, TEMPO, ZS3, CTRL (auch mit ALT) frei belegen. ◀ ▶ oder SEL ändert, „Standard wiederherstellen“ setzt zurück. Die Belegung bleibt gespeichert.
 - **BACK 3 Sekunden halten:** System-Menü (Zynthian, DJ-Pult, Updates, Ausschalten).
+- **BACK 10 Sekunden am Stück halten:** Notausgang – zurück ins Mischpult, auch wenn die Bühne hängt. Gilt genauso in DJ-Pult, Bard Hero und Tekk-Maschine.
 - **Vom Zynthian zur Bühne:** in der Zynthian-Oberfläche oben rechts den kleinen **♫**-Knopf 1 Sekunde halten. Andere Ecke oder aus: in `einstellungen.sh` `IMRES_KNOPF=lo` (links oben), `ru`, `lu` oder `aus`.
 
 Die alte Ansicht (die Webseite) gibt es weiter: MENU → „Alte Ansicht“, zurück mit MENU → „Neues Pult“.
@@ -356,7 +357,7 @@ Dort gibt es alle Tasten, die Drehregler (+/−), **alle Optionen** (Master/Slav
 
 - **Barden Beats (Vollbild):** Handy → „Barden Beats starten“ · per SSH `imres-modus imres`
 - **Nur Zynthian:** MENU lang → System → „Zurück zum Zynthian“ · CC 119 unter 64 · `imres-modus zynthian`
-- **Was beim Einschalten startet:** System-Menü bzw. Handy → „Beim Einschalten …“ · oder `imres-modus start-imres` / `start-zynthian`
+- **Was beim Einschalten startet:** Standard ist das **zuletzt offene Programm** (Barden Beats, Mischpult, DJ-Pult, Bard Hero oder Tekk-Maschine – was zuletzt mindestens 20 s lief). Ändern: System-Menü → „🔌 Beim Einschalten“ (SEL schaltet um: zuletzt offen · Barden Beats · Mischpult) oder im Mischpult unter Einstellungen → Spielen → ⏻ · per SSH `imres-modus start-letztes` / `start-imres` / `start-zynthian`. Mit ZynSimple entscheidet ZynSimple, Barden Beats stellt nur dort um.
 
 ## 12. Aktualisieren
 

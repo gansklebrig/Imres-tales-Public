@@ -221,12 +221,35 @@ PY
     for k in /zynthian/venv/bin/python3 /usr/bin/python3; do [ -x "$k" ] && echo "$k: $("$k" -c 'import board, neopixel_spi; print("LED-Bibliotheken ok")' 2>&1 | tail -1)"; done
     ;;
   # Was beim Einschalten startet
-  start-imres)    echo imres > "$DATEN/start-modus"; echo "Beim Einschalten startet jetzt die Imres-Bühne." ;;
-  start-zynthian) echo zynthian > "$DATEN/start-modus"; echo "Beim Einschalten startet jetzt der normale Zynthian." ;;
+  # Ist ZynSimple installiert, entscheidet ZynSimple (Einstellung „Nach dem Einschalten“, Standard: zuletzt offenes Programm).
+  # Diese Befehle stellen dann dort um; ohne ZynSimple gilt die eigene Datei start-modus.
+  start-imres|start-zynthian|start-letztes)
+    wahl="${1#start-}"
+    echo "$wahl" > "$DATEN/start-modus"
+    ZSJ=/zynthian/zynthian-my-data/zynsimple/zynsimple.json
+    if [ -d "$(dirname "$ZSJ")" ]; then
+      /usr/bin/python3 - "$ZSJ" "$wahl" <<'PY'
+import json, os, sys
+pfad, wahl = sys.argv[1], sys.argv[2]
+try:
+    with open(pfad, encoding="utf-8") as f:
+        d = json.load(f)
+except Exception:
+    d = {}
+d["start_modus"] = wahl
+d["start_modus_v2"] = True
+with open(pfad + ".tmp", "w", encoding="utf-8") as f:
+    json.dump(d, f, indent=2, ensure_ascii=False)
+os.replace(pfad + ".tmp", pfad)
+PY
+    fi
+    case "$wahl" in imres) echo "Beim Einschalten startet jetzt Barden Beats." ;; zynthian) echo "Beim Einschalten startet jetzt das Mischpult." ;;
+      *) echo "Beim Einschalten startet jetzt das zuletzt offene Programm." ;; esac ;;
   boot)
+    [ -d /zynthian/zynthian-my-data/zynsimple ] && exit 0      # ZynSimple entscheidet (sonst starten zwei Stellen gleichzeitig)
     case "$(cat "$DATEN/start-modus" 2>/dev/null)" in
       imres) systemctl stop zynthian; systemctl start imres-buehne ;;
     esac
     ;;
-  *) echo "Benutzung: imres-modus imres|zynthian|dj|zynsimple-update|zynthian-update|neustart|aus|aktualisieren|zurueck|einrichten|pruefen|start-imres|start-zynthian"; exit 1 ;;
+  *) echo "Benutzung: imres-modus imres|zynthian|dj|zynsimple-update|zynthian-update|neustart|aus|aktualisieren|zurueck|einrichten|pruefen|start-letztes|start-imres|start-zynthian"; exit 1 ;;
 esac

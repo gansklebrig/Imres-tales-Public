@@ -391,7 +391,12 @@ html.zyn-welten body { padding-bottom: 90px; }
       }).catch(() => { /* Brücke startet neu: das gehört am Ende dazu */ if (++weg > 1) { ziel = Math.max(ziel, 92); text.textContent = "🔄 " + W("Die Bühne startet neu …", "The stage is restarting …"); } });
     }, 1000);
   }
+  /* Womit das Gerät nach dem Einschalten startet – ZynSimple entscheidet, die Brücke liest dessen Einstellung */
+  let startWahl = "letztes", startWahlZeit = 0;
+  const startWahlName = () => ({ letztes: W("zuletzt offenes Programm", "last open app"), imres: "Barden Beats", zynthian: W("Mischpult", "Mixing desk"), bardhero: "Bard Hero", tekk: W("Tekk-Maschine", "Tekk machine"), dj: W("DJ-Pult", "DJ deck") })[startWahl] || startWahl;
+  function startWahlHolen() { if (Date.now() - startWahlZeit < 5000) return; fetch("/zyn/startmodus").then(r => r.json()).then(j => { if (j && j.wahl && j.wahl !== startWahl) { startWahl = j.wahl; if (menueArt === "system") systemMenue(); } }).catch(() => {}); }
   function systemMenue() {
+    startWahlHolen();
     if (gesperrt()) return;
     const post = aktion => fetch("/zyn/system", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ aktion }) }).catch(() => {});
     menue("<h3>⚙ " + W("System", "System") + '</h3><div class="reihe">' +
@@ -403,8 +408,7 @@ html.zyn-welten body { padding-bottom: 90px; }
       '<button type="button" data-zm="upd">⬇ ' + W("Barden Beats aktualisieren", "Update Barden Beats") + "<small>" + W("holt die neueste Version (Internet nötig) und startet neu", "fetches the latest version (needs internet) and restarts") + "</small></button>" +
       '<button type="button" data-zm="auf">' + (aufnahmeAn ? "⏹ " + W("Aufnahme beenden", "Stop recording") : "⏺ " + W("Aufnahme starten", "Start recording")) + "<small>" + (aufnahmeAn && aufSeit ? "⏺ " + zeitText((Date.now() - aufSeit) / 1000) + " · " : "") + W("alles, was rauskommt – als WAV ", "everything you hear – as WAV ") + (aufStick ? W("auf den USB-Stick (Ordner BardenBeats)", "to the USB stick (folder BardenBeats)") : W("in den Zynthian-Ordner „capture“ · USB-Stick stecken = dorthin", "to the Zynthian capture folder · plug a USB stick to record there")) + "</small></button>" +
       '<button type="button" data-zm="aufart">🎚 ' + W("Aufnahme als: ", "Record as: ") + "<b>" + (spurenWahl ? W("Einzelspuren", "separate tracks") : W("kompletter Mix", "full mix")) + "</b><small>" + (spurenWahl ? W("eigener Ordner: Gesamt + Band, Kulisse, Live, Effekte je als WAV", "own folder: full mix + band, ambience, live, effects as WAVs") : W("eine WAV-Datei mit allem · SEL = Einzelspuren", "one WAV with everything · SEL = separate tracks")) + "</small></button>" +
-      '<button type="button" data-zm="start">🔌 ' + W("Beim Einschalten: ", "At power-on: ") + "<b>" + W("Barden Beats", "Barden Beats") + "</b><small>" + W("so startet das Gerät ab jetzt", "the device starts like this from now on") + "</small></button>" +
-      '<button type="button" data-zm="startz">🔌 ' + W("Beim Einschalten: ", "At power-on: ") + "<b>" + W("Mischpult", "Mixing desk") + "</b></button>" +
+      '<button type="button" data-zm="start">🔌 ' + W("Beim Einschalten: ", "At power-on: ") + "<b>" + startWahlName() + "</b><small>" + W("SEL = umschalten · Notausgang: BACK 10 s halten = Mischpult", "SEL = change · emergency exit: hold BACK 10 s = mixer") + "</small></button>" +
       '<button type="button" data-zm="neu">🔄 ' + W("Seite neu laden", "Reload page") + "</button>" +
       '<button type="button" data-zm="gpu">🖥 ' + W("Grafikchip zum Zeichnen: ", "Draw with the GPU: ") + "<b>" + (GPU.an ? W("an (Test)", "on (test)") : W("aus", "off")) + "</b><small>" + esc2(GPU.text) + "</small></button>" +
       '<button type="button" data-zm="hg">⏱ ' + W("Hänger-Protokoll", "Hang log") + "<small>" + W("wann es gehakt hat – Ton, Bedienung, Prozessor, Hitze", "when it stuttered – audio, controls, CPU, heat") + "</small></button>" +
@@ -427,9 +431,8 @@ html.zyn-welten body { padding-bottom: 90px; }
       zurueck: () => { menueZu(); zeige("↺ " + W("Vorige Version wird geholt …", "Restoring previous version …")); post("zurueck"); updateVerfolgen(); },
       auf: () => { menueZu(); aufnahme(); },
       aufart: () => { if (aufnahmeAn) { zeige("⏺ " + W("Erst Aufnahme beenden", "Stop recording first")); return; } spurenWahl = !spurenWahl; schreib("imres-zp-spuren", spurenWahl ? "1" : "0"); systemMenue(); },
-      start: () => { post("start-imres"); zeige("🔌 " + W("Startet künftig mit Barden Beats", "Will start with Barden Beats")); menueZu(); },
+      start: () => { const l = ["letztes", "imres", "zynthian"]; startWahl = l[(l.indexOf(startWahl) + 1) % l.length]; startWahlZeit = Date.now(); post("start-" + startWahl); zeige("🔌 " + W("Beim Einschalten: ", "At power-on: ") + startWahlName()); systemMenue(); },
       auftrittaus: () => { post("auftritt-aus"); zeige("🎤 " + W("Auftritts-Modus aus – Updates sind wieder möglich", "Performance mode off – updates possible again")); menueZu(); },
-      startz: () => { post("start-zynthian"); zeige("🔌 " + W("Startet künftig mit dem Mischpult", "Will start with the mixing desk")); menueZu(); },
       neu: () => location.reload(), neustart: () => post("neustart"), aus: () => { zeige("⏻ " + W("Fährt herunter …", "Shutting down …")); post("aus"); }, zu: menueZu });
     menueArt = "system";
     /* Auftritts-Modus an (im Mischpult eingeschaltet, gilt für alle Programme)? Dann steht ganz oben, wie man ihn ausschaltet */
@@ -4012,6 +4015,7 @@ html.zyn-ruhe .zp-ruhe { display: block; }
         else if (e.typ === "midi") midi(e);
         else if (e.typ === "neu-laden") location.reload();
         else if (e.typ === "optionen") optSetzen(e.optionen || {}, true);
+        else if (e.typ === "notausgang") { zeige("⏏ " + W("Notausgang: zurück ins Mischpult …", "Emergency exit: back to the mixer …")); }
         else if (e.typ === "aufnahme") { const war = aufnahmeAn; aufnahmeStand(e); if (!e.an && SPUR.an) spurenStopp(true); if (e.an && e.spuren && !SPUR.an) spurenStart().catch(() => {}); if (e.an && !war) aufSeit = Date.now(); leisteZeichnen(); if (PULT) zpZeichnen(true); }
         else if (e.typ === "spieler") spielerEreignis(e);
         else if (e.typ === "szene") szeneAnwenden(e);

@@ -669,6 +669,21 @@ class Handler(SimpleHTTPRequestHandler):
                                       "fern": zustand.get("fern"), "last": last_messen(), "sperre": SPERRE["an"]})
         if p == "/zyn/optionen":
             return self.json_antwort(dict(OPT))
+        if p == "/zyn/startmodus":
+            # womit das Gerät nach dem Einschalten startet (ZynSimple entscheidet, falls installiert)
+            wahl = "letztes"
+            try:
+                with open("/zynthian/zynthian-my-data/zynsimple/zynsimple.json", encoding="utf-8") as f:
+                    zs = json.load(f)
+                if zs.get("start_modus_v2"):
+                    wahl = zs.get("start_modus", "letztes")
+            except Exception:
+                try:
+                    with open(os.path.normpath(os.path.join(ZYN, "..", "..", "start-modus")), encoding="utf-8") as f:
+                        wahl = f.read().strip() or "letztes"
+                except Exception:
+                    pass
+            return self.json_antwort({"wahl": wahl})
         if p == "/zyn/midigeraete":
             # externe MIDI-Geräte, an die die Begleitung gezielt senden kann (z. B. Streichfett)
             return self.json_antwort({"geraete": [{"adr": a, "name": n} for a, n in (noten.geraete(True) if noten else [])]})
@@ -956,7 +971,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.json_antwort({"ok": True, "an": an})
         if p == "/zyn/system":
             aktion = str(d.get("aktion", ""))
-            if aktion not in ("imres", "zynthian", "dj", "bardhero", "tekk", "zynsimple-update", "zynthian-update", "neustart", "aus", "seite-neu", "aktualisieren", "zurueck", "start-imres", "start-zynthian", "auftritt-aus"):
+            if aktion not in ("imres", "zynthian", "dj", "bardhero", "tekk", "zynsimple-update", "zynthian-update", "neustart", "aus", "seite-neu", "aktualisieren", "zurueck", "start-imres", "start-zynthian", "start-letztes", "auftritt-aus"):
                 return self.json_antwort({"ok": False, "fehler": "unbekannte Aktion"}, 400)
             if aktion == "seite-neu":
                 senden({"typ": "neu-laden"})

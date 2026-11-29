@@ -13,6 +13,7 @@ import ctypes
 import json
 import os
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -47,6 +48,24 @@ def schicken(ereignis):
 # ---------------------------------------------------------------------------------------------------------
 # Tasten und Drehregler über die zyncore-Bibliothek des Zynthian
 # ---------------------------------------------------------------------------------------------------------
+NOTAUSGANG_S = 10.0                  # BACK so lange am Stück halten = zurück ins Mischpult, auch wenn die Bühne hängt
+
+
+def notausgang():
+    """BACK 10 s: losgelöst ins Mischpult wechseln – dieser Helfer wird dabei mit der Bühne beendet.
+    zynsimple-notfall (aus ZynSimple) merkt sich außerdem das Mischpult als zuletzt offen."""
+    befehl = "/usr/local/bin/zynsimple-notfall"
+    cmd = [befehl, "imres"] if os.path.exists(befehl) else ["/usr/local/bin/imres-modus", "zynthian"]
+    try:
+        subprocess.Popen(["systemd-run", "--no-block", "--collect", "--quiet", "--unit=zynsimple-notfall-" + str(os.getpid())] + cmd,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        try:
+            subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+
+
 def hardware():
     try:
         lib = ctypes.cdll.LoadLibrary(LIB)
@@ -74,6 +93,7 @@ def hardware():
         pass
     gedrueckt = {}
     lang_gemeldet = set()
+    notaus = set()
     print("Tasten bereit:", letzter + 1, "Schalter,", npots, "Drehregler")
     while True:
         jetzt = time.monotonic()
@@ -81,6 +101,11 @@ def hardware():
             name = TASTEN.get(idx - 3)
             if not name:
                 continue
+            t_roh = gedrueckt.get(idx)                  # Notausgang hängt an der echten BACK-Taste, nie an einer Umbelegung
+            if name == "BACK" and t_roh is not None and idx not in notaus and jetzt - t_roh >= NOTAUSGANG_S:
+                notaus.add(idx)
+                schicken({"typ": "notausgang"})
+                notausgang()
             if name in tb.TASTEN["barden"]:
                 name = tb.funktion("barden", name)      # umbelegt? dann zählt die Funktion
             d = lib.get_zynswitch(idx, 20 * 1000000)
@@ -90,6 +115,7 @@ def hardware():
             elif d > 0:
                 ms = d / 1000
                 gedrueckt.pop(idx, None)
+                notaus.discard(idx)
                 if idx in lang_gemeldet:
                     lang_gemeldet.discard(idx)
                     schicken({"typ": "taste", "name": name, "art": "los"})
