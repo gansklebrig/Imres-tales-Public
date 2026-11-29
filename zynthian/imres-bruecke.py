@@ -529,6 +529,19 @@ leds_lock = threading.Condition()
 zustand = {"seite": None, "modus": None, "text": "", "zeit": 0, "fern": None}
 
 
+# Dauertest von ZynSimple (dj/dauertest.py): solange seine Marke frisch ist (alle 10 s erneuert, zählt 90 s),
+# drückt er wahllos Tasten. Dann darf nichts passieren, was über die Bühne hinausgeht.
+DAUERTEST_GESPERRT = ("/zyn/system", "/zyn/audio", "/zyn/netz", "/zyn/grafik", "/zyn/aufnahme", "/zyn/tasten",
+                      "/zyn/optionen", "/zyn/sicherung", "/zyn/sperre")
+
+
+def dauertest_laeuft():
+    try:
+        return time.time() - os.path.getmtime("/run/zynsimple-dauertest.laeuft") < 90
+    except OSError:
+        return False
+
+
 BUEHNE_MARKE = "/run/imres-buehne.laeuft"     # legt kiosk.sh an, solange die Bühne im Vollbild läuft
 
 
@@ -749,6 +762,9 @@ class Handler(SimpleHTTPRequestHandler):
             ok = bool(daten) and spur_schreiben((q.get("spur") or ["Spur"])[0], sr, max(1, min(2, ch)), daten)
             return self.json_antwort({"ok": ok})
         d = self.koerper(8 * 1024 * 1024 if p == "/zyn/sicherung" else 65536)
+        if p in DAUERTEST_GESPERRT and dauertest_laeuft():
+            # Dauertest (ZynSimple): es werden wahllos Tasten gedrückt – nichts schalten, was über die Bühne hinausgeht
+            return self.json_antwort({"ok": False, "fehler": "Dauertest läuft – BACK lange halten beendet ihn"})
         if p == "/zyn/sicherung":
             return self.json_antwort(sicherung(d if isinstance(d, dict) else {}))
         if p == "/zyn/haenger":
@@ -774,6 +790,12 @@ class Handler(SimpleHTTPRequestHandler):
         if p == "/zyn/hw":
             # von imres-tasten.py: Tasten, Drehregler, MIDI
             if isinstance(d, dict):
+                if d.get("typ") == "taste" and d.get("name") == "BACK" and d.get("art") == "lang" and dauertest_laeuft():
+                    try:                              # BACK lange halten beendet den Dauertest
+                        open("/run/zynsimple-dauertest.stopp", "w").close()
+                    except OSError:
+                        pass
+                    return self.json_antwort({"ok": True})
                 senden(d)
             return self.json_antwort({"ok": True})
         if p == "/zyn/taste":
