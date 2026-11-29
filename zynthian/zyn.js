@@ -428,9 +428,17 @@ html.zyn-welten body { padding-bottom: 90px; }
       auf: () => { menueZu(); aufnahme(); },
       aufart: () => { if (aufnahmeAn) { zeige("⏺ " + W("Erst Aufnahme beenden", "Stop recording first")); return; } spurenWahl = !spurenWahl; schreib("imres-zp-spuren", spurenWahl ? "1" : "0"); systemMenue(); },
       start: () => { post("start-imres"); zeige("🔌 " + W("Startet künftig mit Barden Beats", "Will start with Barden Beats")); menueZu(); },
+      auftrittaus: () => { post("auftritt-aus"); zeige("🎤 " + W("Auftritts-Modus aus – Updates sind wieder möglich", "Performance mode off – updates possible again")); menueZu(); },
       startz: () => { post("start-zynthian"); zeige("🔌 " + W("Startet künftig mit dem Mischpult", "Will start with the mixing desk")); menueZu(); },
       neu: () => location.reload(), neustart: () => post("neustart"), aus: () => { zeige("⏻ " + W("Fährt herunter …", "Shutting down …")); post("aus"); }, zu: menueZu });
     menueArt = "system";
+    /* Auftritts-Modus an (im Mischpult eingeschaltet, gilt für alle Programme)? Dann steht ganz oben, wie man ihn ausschaltet */
+    fetch("/zyn/status", { cache: "no-store" }).then(r => r.json()).then(j => {
+      const r = $(".zyn-menue .reihe"); if (!j.auftritt || menueArt !== "system" || !r || r.querySelector('[data-zm="auftrittaus"]')) return;
+      const b = document.createElement("button"); b.type = "button"; b.dataset.zm = "auftrittaus";
+      b.innerHTML = "🎤 " + W("Auftritts-Modus ist an – ausschalten", "Performance mode is on – turn off") + "<small>" + W("solange er an ist: keine Updates", "while on: no updates") + "</small>";
+      r.insertBefore(b, r.firstChild);
+    }).catch(() => {});
   }
   function hilfe() {
     const z = (k, t) => "<div><b>" + k + "</b><span>" + t + "</span></div>";

@@ -542,6 +542,15 @@ def dauertest_laeuft():
         return False
 
 
+# Auftritts-Modus (schaltet ZynSimple im Mischpult ein, gilt für alle Programme): solange die Datei da ist,
+# gibt es keine Updates. Ausschalten kann ihn jedes Programm – hier über das System-Menü.
+AUFTRITT_DATEI = "/zynthian/zynthian-my-data/auftritt-modus"
+
+
+def auftritt_an():
+    return os.path.exists(AUFTRITT_DATEI)
+
+
 BUEHNE_MARKE = "/run/imres-buehne.laeuft"     # legt kiosk.sh an, solange die Bühne im Vollbild läuft
 
 
@@ -654,7 +663,7 @@ class Handler(SimpleHTTPRequestHandler):
         if p in ("/zyn/start", "/zyn/start.html"):
             return self.datei_antwort(os.path.join(ZYN, "start.html"), "text/html; charset=utf-8")
         if p == "/zyn/status":
-            return self.json_antwort({"modus": modus_jetzt(), "seite": zustand["seite"], "seitenModus": zustand["modus"], "aufnahme": aufnahme_laeuft(),
+            return self.json_antwort({"kennt_dauertest": True, "auftritt": auftritt_an(), "modus": modus_jetzt(), "seite": zustand["seite"], "seitenModus": zustand["modus"], "aufnahme": aufnahme_laeuft(),
                                       "master": bool(takt and takt.seq), "optionen": dict(OPT),
                                       "text": zustand["text"], "vor": round(time.time() - zustand["zeit"], 1) if zustand["zeit"] else None,
                                       "fern": zustand.get("fern"), "last": last_messen(), "sperre": SPERRE["an"]})
@@ -947,11 +956,19 @@ class Handler(SimpleHTTPRequestHandler):
             return self.json_antwort({"ok": True, "an": an})
         if p == "/zyn/system":
             aktion = str(d.get("aktion", ""))
-            if aktion not in ("imres", "zynthian", "dj", "bardhero", "tekk", "zynsimple-update", "zynthian-update", "neustart", "aus", "seite-neu", "aktualisieren", "zurueck", "start-imres", "start-zynthian"):
+            if aktion not in ("imres", "zynthian", "dj", "bardhero", "tekk", "zynsimple-update", "zynthian-update", "neustart", "aus", "seite-neu", "aktualisieren", "zurueck", "start-imres", "start-zynthian", "auftritt-aus"):
                 return self.json_antwort({"ok": False, "fehler": "unbekannte Aktion"}, 400)
             if aktion == "seite-neu":
                 senden({"typ": "neu-laden"})
                 return self.json_antwort({"ok": True})
+            if aktion == "auftritt-aus":            # Auftritts-Modus (für alle Programme) wieder ausschalten
+                try:
+                    os.remove(AUFTRITT_DATEI)
+                except OSError:
+                    pass
+                return self.json_antwort({"ok": True})
+            if auftritt_an() and aktion in ("aktualisieren", "zurueck", "zynsimple-update", "zynthian-update"):
+                return self.json_antwort({"ok": False, "fehler": "Auftritts-Modus ist an – erst ausschalten (System-Menü)"})
             if SPERRE["an"]:
                 return self.json_antwort({"ok": False, "fehler": "Bühnen-Sperre ist an – erst am Pult entsperren (MENU 3 s halten)"})
             system_befehl(aktion)
