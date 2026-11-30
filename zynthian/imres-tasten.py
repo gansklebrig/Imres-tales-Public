@@ -21,6 +21,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tastenbelegung as tb  # noqa: E402   eigene Tastenbelegung (Menü → Tastenbelegung → Tasten tauschen)
+import kombis  # noqa: E402   eigene Hotkeys (Kopie aus ZynSimple dj/kombis.py) – Zentrale → Tasten · Mischpult → Hotkeys
 
 BRUECKE = os.environ.get("IMRES_BRUECKE", "http://127.0.0.1:8790")
 LIB = os.environ.get("ZYNCORE_LIB", "/zynthian/zyncoder/build/libzyncore.so")
@@ -92,8 +93,38 @@ def hardware():
     except Exception:
         pass
     gedrueckt = {}
-    lang_gemeldet = set()
     notaus = set()
+    erk = kombis.Erkenner("barden")
+    durch = {}                      # Taste → seit wann ihr „druck“ an die Seite ging
+    lang_gemeldet = set()
+    benutzt = set()                 # Teil einer Hotkey-Kombination: beim Loslassen kein kurz/mittel/lang
+
+    def ausgeben(ereignisse):
+        for e in ereignisse:
+            if e[0] == "taste":
+                n, an = e[1], e[2]
+                if an:
+                    durch[n] = time.monotonic()
+                    schicken({"typ": "taste", "name": n, "art": "druck"})
+                    continue
+                t0 = durch.pop(n, None)
+                if n in benutzt or n in lang_gemeldet:
+                    benutzt.discard(n)
+                    lang_gemeldet.discard(n)
+                else:
+                    ms = (time.monotonic() - t0) * 1000 if t0 else 0
+                    schicken({"typ": "taste", "name": n, "art": "lang" if ms >= (BACK_LANG_MS if n == "BACK" else LANG_MS)
+                              else "mittel" if ms >= MITTEL_MS else "kurz"})
+                schicken({"typ": "taste", "name": n, "art": "los"})
+            elif e[0] == "benutzt":
+                benutzt.add(e[1])
+            elif e[0] == "aktion":
+                schicken({"typ": "kombi", "id": e[1], "an": bool(e[2])})
+            elif e[0] == "drehen":
+                schicken({"typ": "kombi-dreh", "id": e[1], "d": int(e[2])})
+            elif e[0] == "regler":
+                schicken({"typ": "dreh", "nr": e[1] - 1, "d": int(e[2])})
+
     print("Tasten bereit:", letzter + 1, "Schalter,", npots, "Drehregler")
     while True:
         jetzt = time.monotonic()
@@ -111,26 +142,22 @@ def hardware():
             d = lib.get_zynswitch(idx, 20 * 1000000)
             if d == 0:
                 gedrueckt[idx] = jetzt
-                schicken({"typ": "taste", "name": name, "art": "druck"})
+                ausgeben(erk.druck(name, True, jetzt))
             elif d > 0:
-                ms = d / 1000
                 gedrueckt.pop(idx, None)
                 notaus.discard(idx)
-                if idx in lang_gemeldet:
-                    lang_gemeldet.discard(idx)
-                    schicken({"typ": "taste", "name": name, "art": "los"})
-                else:
-                    schicken({"typ": "taste", "name": name, "art": "lang" if ms >= (BACK_LANG_MS if name == "BACK" else LANG_MS) else "mittel" if ms >= MITTEL_MS else "kurz"})
-                    schicken({"typ": "taste", "name": name, "art": "los"})
-            # lange gehalten: schon während des Haltens melden
-            t0 = gedrueckt.get(idx)
-            if t0 is not None and idx not in lang_gemeldet and (jetzt - t0) * 1000 >= (BACK_LANG_MS if name == "BACK" else LANG_MS):
-                lang_gemeldet.add(idx)
-                schicken({"typ": "taste", "name": name, "art": "lang"})
+                ausgeben(erk.druck(name, False, jetzt))
+        if erk.wartet():
+            ausgeben(erk.tick(jetzt))
+        # lange gehalten: schon während des Haltens melden (nur Tasten, die normal wirken)
+        for n, t0 in list(durch.items()):
+            if n not in lang_gemeldet and n not in benutzt and (jetzt - t0) * 1000 >= (BACK_LANG_MS if n == "BACK" else LANG_MS):
+                lang_gemeldet.add(n)
+                schicken({"typ": "taste", "name": n, "art": "lang"})
         for i in range(npots):
             v = lib.get_value_zynpot(i)
             if v:
-                schicken({"typ": "dreh", "nr": i, "d": int(v)})
+                ausgeben(erk.drehen(i + 1, int(v), jetzt))
         time.sleep(0.01)
 
 

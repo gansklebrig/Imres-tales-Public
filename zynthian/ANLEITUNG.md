@@ -80,6 +80,18 @@ soll – die beiden Tasten tauschen ihre Aufgabe (ALT- und Halten-Belegung wande
 „↺ Standard“ stellt alles wie ab Werk. BACK bleibt immer BACK. Dieselbe Einstellung gibt es in ZynSimple
 (Einstellungen → Bedienung → Tasten belegen) – dort lassen sich auch Mischer und DJ-Pult umbelegen.
 
+## 1d. Hotkeys – eigene Tasten-Kombinationen (neu)
+
+Jede Funktion der Bühne (▶ Musik, Drop, Stimmung weiter, Filter zu, Stotter …) und jeder Regler (Filter, Delay,
+Spannung …) lässt sich auf eine eigene Kombination legen: **bis zu drei Tasten zusammen** – die zuletzt gedrückte löst
+aus, die anderen hältst du – oder **Tasten halten + Drehregler drehen**.
+
+- Einstellen: im Mischpult unter Einstellungen → Bedienung → **Hotkeys**, Reiter „Barden Beats“ (Funktion antippen,
+  dann die Tasten drücken), oder in der Zynthian-Zentrale bzw. der Zentrale-App unter **Tasten**.
+- Ohne eigene Hotkeys ist alles wie bisher. BACK und STOP bleiben fest.
+- Gemeinsame Datei aller Programme: `/zynthian/zynthian-my-data/tasten-kombis.json`; die Liste der Funktionen steht in
+  `zynthian/tasten-aktionen.json`, der Erkenner in `zynthian/kombis.py` (Kopie aus ZynSimple).
+
 ## 2. Die vier Modi
 
 **MENU** kurz drücken → auswählen mit **F1–F4**:

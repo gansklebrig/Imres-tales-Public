@@ -1,0 +1,350 @@
+[
+ {
+  "id": "play",
+  "name": "▶ Musik an/aus",
+  "gruppe": "Bühne",
+  "art": "tipp"
+ },
+ {
+  "id": "stop",
+  "name": "■ Alles aus",
+  "gruppe": "Bühne",
+  "art": "tipp"
+ },
+ {
+  "id": "passiert",
+  "name": "⚡ Etwas passiert",
+  "gruppe": "Bühne",
+  "art": "tipp"
+ },
+ {
+  "id": "stille",
+  "name": "🤫 Stille",
+  "gruppe": "Bühne",
+  "art": "tipp"
+ },
+ {
+  "id": "neubesetzen",
+  "name": "🎲 Neu besetzen",
+  "gruppe": "Bühne",
+  "art": "tipp"
+ },
+ {
+  "id": "drop",
+  "name": "⚡ Drop auslösen",
+  "gruppe": "Bühne",
+  "art": "tipp"
+ },
+ {
+  "id": "hg",
+  "name": "🌲 Hintergrund an/aus",
+  "gruppe": "Bühne",
+  "art": "tipp"
+ },
+ {
+  "id": "sprechen",
+  "name": "🎙 Sprechen",
+  "gruppe": "Bühne",
+  "art": "tipp"
+ },
+ {
+  "id": "autopilot",
+  "name": "🤖 Autopilot umschalten",
+  "gruppe": "Bühne",
+  "art": "tipp"
+ },
+ {
+  "id": "stimmung_vor",
+  "name": "Stimmung weiter",
+  "gruppe": "Stimmung & Ort",
+  "art": "tipp"
+ },
+ {
+  "id": "stimmung_zurueck",
+  "name": "Stimmung zurück",
+  "gruppe": "Stimmung & Ort",
+  "art": "tipp"
+ },
+ {
+  "id": "ort_vor",
+  "name": "Ort weiter",
+  "gruppe": "Stimmung & Ort",
+  "art": "tipp"
+ },
+ {
+  "id": "ort_zurueck",
+  "name": "Ort zurück",
+  "gruppe": "Stimmung & Ort",
+  "art": "tipp"
+ },
+ {
+  "id": "szene_weiter",
+  "name": "📜 Nächste Szene (Abend-Ablauf)",
+  "gruppe": "Ablauf",
+  "art": "tipp"
+ },
+ {
+  "id": "szene_zurueck",
+  "name": "📜 Vorige Szene",
+  "gruppe": "Ablauf",
+  "art": "tipp"
+ },
+ {
+  "id": "set_weiter",
+  "name": "🎬 Nächster Song im Set",
+  "gruppe": "Ablauf",
+  "art": "tipp"
+ },
+ {
+  "id": "set_zurueck",
+  "name": "🎬 Voriger Song im Set",
+  "gruppe": "Ablauf",
+  "art": "tipp"
+ },
+ {
+  "id": "check",
+  "name": "✅ Auftritts-Check",
+  "gruppe": "Ablauf",
+  "art": "tipp"
+ },
+ {
+  "id": "filterzu",
+  "name": "🎛 Filter zu",
+  "gruppe": "Live-Effekte",
+  "art": "halten"
+ },
+ {
+  "id": "filterhoch",
+  "name": "🎛 Hochpass",
+  "gruppe": "Live-Effekte",
+  "art": "halten"
+ },
+ {
+  "id": "echowurf",
+  "name": "🔁 Echo-Wurf",
+  "gruppe": "Live-Effekte",
+  "art": "halten"
+ },
+ {
+  "id": "stotter",
+  "name": "🔂 Stotter 1/16",
+  "gruppe": "Live-Effekte",
+  "art": "halten"
+ },
+ {
+  "id": "rueckwaerts",
+  "name": "⏪ Rückwärts",
+  "gruppe": "Live-Effekte",
+  "art": "halten"
+ },
+ {
+  "id": "bandstop",
+  "name": "⏏ Tape-Stop",
+  "gruppe": "Live-Effekte",
+  "art": "halten"
+ },
+ {
+  "id": "crushhalt",
+  "name": "👾 Bitcrush voll",
+  "gruppe": "Live-Effekte",
+  "art": "halten"
+ },
+ {
+  "id": "fx_aus",
+  "name": "✨ Effekte zurücksetzen",
+  "gruppe": "Live-Effekte",
+  "art": "tipp"
+ },
+ {
+  "id": "loop",
+  "name": "🔁 Looper: nächste Schicht",
+  "gruppe": "Looper & Aufnahme",
+  "art": "tipp"
+ },
+ {
+  "id": "overdub",
+  "name": "⏺ Overdub auf die letzte Schicht",
+  "gruppe": "Looper & Aufnahme",
+  "art": "tipp"
+ },
+ {
+  "id": "aufnahme",
+  "name": "⏺ Aufnahme an/aus",
+  "gruppe": "Looper & Aufnahme",
+  "art": "tipp"
+ },
+ {
+  "id": "tap",
+  "name": "⏱ Tap-Tempo",
+  "gruppe": "Takt & Ansicht",
+  "art": "tipp"
+ },
+ {
+  "id": "takt",
+  "name": "⏱ MIDI-Takt umschalten",
+  "gruppe": "Takt & Ansicht",
+  "art": "tipp"
+ },
+ {
+  "id": "seite_vor",
+  "name": "➡ Nächste Seite",
+  "gruppe": "Takt & Ansicht",
+  "art": "tipp"
+ },
+ {
+  "id": "seite_zurueck",
+  "name": "⬅ Vorige Seite",
+  "gruppe": "Takt & Ansicht",
+  "art": "tipp"
+ },
+ {
+  "id": "bank",
+  "name": "⟲ Reglerbank wechseln",
+  "gruppe": "Takt & Ansicht",
+  "art": "tipp"
+ },
+ {
+  "id": "mischer",
+  "name": "🎚 Mischpult ein/aus",
+  "gruppe": "Takt & Ansicht",
+  "art": "tipp"
+ },
+ {
+  "id": "beats",
+  "name": "🥁 Drumpad auf/zu",
+  "gruppe": "Takt & Ansicht",
+  "art": "tipp"
+ },
+ {
+  "id": "spurmix",
+  "name": "🎛 Spuren der Stimmung",
+  "gruppe": "Takt & Ansicht",
+  "art": "tipp"
+ },
+ {
+  "id": "mixab",
+  "name": "🎚 Mischung A/B umschalten",
+  "gruppe": "Takt & Ansicht",
+  "art": "tipp"
+ },
+ {
+  "id": "d:musik",
+  "name": "🎵 Musik-Lautstärke",
+  "gruppe": "Drehregler",
+  "art": "drehen"
+ },
+ {
+  "id": "d:hg",
+  "name": "🌲 Hintergrund-Lautstärke",
+  "gruppe": "Drehregler",
+  "art": "drehen"
+ },
+ {
+  "id": "d:los",
+  "name": "Wie viel passiert",
+  "gruppe": "Drehregler",
+  "art": "drehen"
+ },
+ {
+  "id": "d:spannung",
+  "name": "Spannung",
+  "gruppe": "Drehregler",
+  "art": "drehen"
+ },
+ {
+  "id": "d:tempo",
+  "name": "Tempo",
+  "gruppe": "Drehregler",
+  "art": "drehen"
+ },
+ {
+  "id": "d:hall",
+  "name": "Hall",
+  "gruppe": "Drehregler",
+  "art": "drehen"
+ },
+ {
+  "id": "d:fxlaut",
+  "name": "💥 Effekt-Lautstärke",
+  "gruppe": "Drehregler",
+  "art": "drehen"
+ },
+ {
+  "id": "d:echohall",
+  "name": "Echo-Hall",
+  "gruppe": "Drehregler",
+  "art": "drehen"
+ },
+ {
+  "id": "d:filter",
+  "name": "🎛 Filter",
+  "gruppe": "Drehregler",
+  "art": "drehen"
+ },
+ {
+  "id": "d:reso",
+  "name": "〰 Resonanz",
+  "gruppe": "Drehregler",
+  "art": "drehen"
+ },
+ {
+  "id": "d:delay",
+  "name": "🔁 Delay",
+  "gruppe": "Drehregler",
+  "art": "drehen"
+ },
+ {
+  "id": "d:rueck",
+  "name": "↻ Rückkopplung",
+  "gruppe": "Drehregler",
+  "art": "drehen"
+ },
+ {
+  "id": "d:zeit",
+  "name": "⏱ Delay-Länge",
+  "gruppe": "Drehregler",
+  "art": "drehen"
+ },
+ {
+  "id": "d:drive",
+  "name": "🔥 Drive",
+  "gruppe": "Drehregler",
+  "art": "drehen"
+ },
+ {
+  "id": "d:crush",
+  "name": "👾 Bitcrusher",
+  "gruppe": "Drehregler",
+  "art": "drehen"
+ },
+ {
+  "id": "d:rate",
+  "name": "📉 Sample-Rate",
+  "gruppe": "Drehregler",
+  "art": "drehen"
+ },
+ {
+  "id": "d:ring",
+  "name": "🔔 Ringmodulator",
+  "gruppe": "Drehregler",
+  "art": "drehen"
+ },
+ {
+  "id": "d:flanger",
+  "name": "🌀 Flanger",
+  "gruppe": "Drehregler",
+  "art": "drehen"
+ },
+ {
+  "id": "d:gate",
+  "name": "✂ Trance-Gate",
+  "gruppe": "Drehregler",
+  "art": "drehen"
+ },
+ {
+  "id": "d:wobble",
+  "name": "〽 Wobble",
+  "gruppe": "Drehregler",
+  "art": "drehen"
+ }
+]

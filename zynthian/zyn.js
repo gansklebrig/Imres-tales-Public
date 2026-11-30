@@ -981,6 +981,22 @@ html.zyn-welten body { padding-bottom: 90px; }
     setTimeout(fernMelden, 250);
   }
 
+  /* Eigene Hotkeys (Kombinationen aus bis zu 3 Tasten, Tasten + Regler): imres-tasten.py erkennt sie mit kombis.py
+     und schickt {typ:"kombi", id, an} bzw. {typ:"kombi-dreh", id:"d:<Regler>", d}. Liste: tasten-aktionen.json */
+  function kombiAktion(id, an) {
+    if (!id) return;
+    if (!HALTEN[id] && !an) return;
+    fernBefehl({ typ: "aktion", id: id, art: an ? "druck" : "los" });
+  }
+  function kombiDreh(id, schritte) {
+    const k = String(id || "").replace(/^d:/, ""), d = ZP_PARAM[k];
+    if (!d || !d.schritt || !schritte) return;
+    const v = rasten(d.lies() + schritte * d.schritt, d);
+    d.setz(v);
+    zeige((d.name || k) + ": " + (d.text ? d.text(v) : d.wort ? d.wort(v) : Math.round(proz(v, d.lo, d.hi) * 100) + " %"));
+    try { if (PULT) zpZeichnen(true); } catch (_) {}
+  }
+
   /* =====================================================================
      Imres-Pult: eigene Oberfläche für 800 × 480 – nichts scrollt, alles liegt auf Tasten und Reglern.
      Seiten: 🎵 Stimmung · 🌲 Ort · ⚡ Momente · 🌿 Klangwelt. Je Seite 8 Kacheln (F1–F4, ALT + F1–F4),
@@ -4012,6 +4028,8 @@ html.zyn-ruhe .zp-ruhe { display: block; }
       try {
         if (e.typ === "taste") taste(e.name, e.art);
         else if (e.typ === "dreh") dreh(e.nr, e.d);
+        else if (e.typ === "kombi") kombiAktion(e.id, e.an);
+        else if (e.typ === "kombi-dreh") kombiDreh(e.id, e.d);
         else if (e.typ === "midi") midi(e);
         else if (e.typ === "neu-laden") location.reload();
         else if (e.typ === "optionen") optSetzen(e.optionen || {}, true);
