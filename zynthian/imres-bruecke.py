@@ -196,7 +196,7 @@ UPDATE_LOG = os.path.normpath(os.path.join(ZYN, "..", "..", "update.log"))
 
 
 def diagnose():
-    """kurze Prüfung für das Pult: ♫-Knopf, Touch, Dienste, Ton – ohne Testtöne"""
+    """kurze Prüfung für das Pult: Touch, Dienste, Ton – ohne Testtöne"""
     if ARGS.test:
         return {"ok": True, "text": "(Testmodus)"}
     teile = []
@@ -204,9 +204,8 @@ def diagnose():
         c, t = _lauf(["bash", "-c", befehl], 10)
         zeilen = [z for z in t.splitlines() if z.strip()][-n:]
         teile.append("== " + titel + "\n" + ("\n".join(zeilen) or "–"))
-    lauf("♫-Knopf", "echo \"Dienst: $(systemctl is-active imres-knopf) / $(systemctl is-enabled imres-knopf 2>&1)\"; journalctl -u imres-knopf -n 40 --no-pager 2>&1 | grep -v '^--' | tail -6")
     lauf("Touch", "export DISPLAY=:0; xinput list --name-only 2>&1 | grep -i -E 'touch|ft5|goodix|ili|edt'; for g in $(xinput list --id-only 2>/dev/null); do xinput list-props $g 2>/dev/null | grep -q 'Coordinate Transformation' && echo \"$(xinput list --name-only $g 2>/dev/null): $(xinput list-props $g | grep 'Coordinate Transformation' | cut -d: -f2)\"; done; xrandr 2>/dev/null | grep ' connected'", 6)
-    lauf("Dienste", "for d in jack2 zynthian imres-buehne imres-bruecke imres-knopf; do echo \"$d: $(systemctl is-active $d)\"; done")
+    lauf("Dienste", "for d in jack2 zynthian imres-buehne imres-bruecke; do echo \"$d: $(systemctl is-active $d)\"; done")
     lauf("Ton", "jack_lsp 2>&1 | grep -E 'system:(capture|playback)' | tr '\\n' ' '; echo; amixer scontents 2>/dev/null | grep -E \"Simple mixer|Capture.*\\[|Playback.*\\[\" | head -12", 14)
     lauf("WLAN", "nmcli radio wifi 2>&1 | sed 's/^/Funk: /'; nmcli -t -f DEVICE,STATE,CONNECTION dev 2>&1 | grep -i wl; tail -5 '%s' 2>/dev/null" % WLAN_LOG, 10)
     teile[-1] += "\ngemerkt: " + (", ".join(_wlan_lesen().keys()) or "–")

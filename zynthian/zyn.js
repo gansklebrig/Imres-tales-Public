@@ -412,7 +412,7 @@ html.zyn-welten body { padding-bottom: 90px; }
       '<button type="button" data-zm="neu">🔄 ' + W("Seite neu laden", "Reload page") + "</button>" +
       '<button type="button" data-zm="gpu">🖥 ' + W("Grafikchip zum Zeichnen: ", "Draw with the GPU: ") + "<b>" + (GPU.an ? W("an (Test)", "on (test)") : W("aus", "off")) + "</b><small>" + esc2(GPU.text) + "</small></button>" +
       '<button type="button" data-zm="hg">⏱ ' + W("Hänger-Protokoll", "Hang log") + "<small>" + W("wann es gehakt hat – Ton, Bedienung, Prozessor, Hitze", "when it stuttered – audio, controls, CPU, heat") + "</small></button>" +
-      '<button type="button" data-zm="diag">🩺 ' + W("Diagnose anzeigen", "Show diagnostics") + "<small>" + W("♫-Knopf, Touch, Ton, Update – zum Abfotografieren", "♫ button, touch, sound, update – to take a photo") + "</small></button>" +
+      '<button type="button" data-zm="diag">🩺 ' + W("Diagnose anzeigen", "Show diagnostics") + "<small>" + W("Touch, Ton, Update – zum Abfotografieren", "touch, sound, update – to take a photo") + "</small></button>" +
       '<button type="button" data-zm="zurueck">↺ ' + W("Vorige Version zurückholen", "Restore previous version") + "<small>" + W("falls nach einem Update etwas nicht stimmt (die letzten 5 werden aufgehoben)", "if an update broke something (last 5 are kept)") + "</small></button>" +
       '<button type="button" data-zm="neustart">↻ ' + W("Neu starten", "Restart") + "</button>" +
       '<button type="button" data-zm="aus">⏻ ' + W("Ausschalten", "Shut down") + "<small>" + W("Danach den Strom trennen", "Then unplug power") + "</small></button>" +

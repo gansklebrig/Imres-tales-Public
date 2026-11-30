@@ -195,14 +195,11 @@ PY
     fi
     systemctl daemon-reload
     systemctl enable imres-bruecke.service imres-start.service >/dev/null 2>&1
-    if [ -f /etc/systemd/system/zynsimple-knopf.service ]; then
-      # ZynSimple hat den ♪-Knopf (→ DJ-Pult). Unseren ganz entfernen – zwei Knöpfe übereinander lösten zwei Starts aus
+    # den ♫-Rückholknopf gibt es nicht mehr – alten Dienst entfernen, falls noch da
+    if [ -f /etc/systemd/system/imres-knopf.service ]; then
       systemctl disable --now imres-knopf.service >/dev/null 2>&1
       rm -f /etc/systemd/system/imres-knopf.service /etc/systemd/system/zynthian.service.wants/imres-knopf.service
       systemctl daemon-reload
-    else
-      systemctl enable imres-knopf.service >/dev/null 2>&1
-      systemctl is-active -q zynthian && systemctl restart imres-knopf.service
     fi
     systemctl is-active -q imres-buehne && systemctl restart imres-buehne.service
     echo "Imres ist eingerichtet und auf dem neuesten Stand."
@@ -220,7 +217,6 @@ PY
     echo "== Testton 2: default =="; timeout 6 speaker-test -D default -c 2 -t sine -l 1 2>&1 | tail -2
     echo "== Log =="; journalctl -u imres-buehne -n 60 --no-pager 2>&1 | grep -i -E "alsa|audio|jack|pulse|error|Imres:" | tail -10
     echo "== Tasten & LEDs =="; journalctl -u imres-buehne -n 400 --no-pager 2>&1 | grep -i -E "LED|zyncore|zyncontrol|Tasten" | tail -6
-    echo "== ♫-Knopf =="; echo "Dienst: $(systemctl is-active imres-knopf) / $(systemctl is-enabled imres-knopf 2>&1)"; journalctl -u imres-knopf -n 30 --no-pager 2>&1 | grep -v "^--" | tail -5
     for k in /zynthian/venv/bin/python3 /usr/bin/python3; do [ -x "$k" ] && echo "$k: $("$k" -c 'import board, neopixel_spi; print("LED-Bibliotheken ok")' 2>&1 | tail -1)"; done
     ;;
   # Was beim Einschalten startet

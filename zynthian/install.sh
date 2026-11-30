@@ -45,14 +45,11 @@ cp "$ORT/seite/zynthian/dienste/zynthian-conflicts.conf" /etc/systemd/system/zyn
 systemctl daemon-reload
 systemctl enable --now imres-bruecke.service
 systemctl enable imres-start.service
-# ♫-Knopf nur ohne ZynSimple – mit ZynSimple gibt es dort den ♪-Knopf (→ DJ-Pult)
-if [ -f /etc/systemd/system/zynsimple-knopf.service ]; then
+# den ♫-Rückholknopf gibt es nicht mehr – alten Dienst entfernen, falls noch da
+if [ -f /etc/systemd/system/imres-knopf.service ]; then
   systemctl disable --now imres-knopf.service >/dev/null 2>&1 || true
   rm -f /etc/systemd/system/imres-knopf.service /etc/systemd/system/zynthian.service.wants/imres-knopf.service
   systemctl daemon-reload
-else
-  systemctl enable imres-knopf.service
-  systemctl is-active -q zynthian && systemctl restart imres-knopf.service || true
 fi
 [ -f "$ORT/start-modus" ] || echo zynthian > "$ORT/start-modus"
 
