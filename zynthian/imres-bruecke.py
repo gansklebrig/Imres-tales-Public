@@ -1138,7 +1138,7 @@ def _hg_xruns():
             if pfad not in sys.path:
                 sys.path.append(pfad)
     try:
-        import jack
+        import jack  # noqa: F811
     except ImportError:
         print("Hänger-Rekorder: Python-Modul jack fehlt – Xruns werden nicht mitgezählt")
         return
