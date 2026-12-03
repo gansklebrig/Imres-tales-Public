@@ -44108,6 +44108,14 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
  const ua=updAmb;updAmb=function(dt){const r=ua.apply(this,arguments);try{if(!SP.aus)upd(Math.min(0.05,dt||0))}catch(e){SP.err=String(e&&e.stack||e);SP.aus=1}return r};
  const dc=drawCorpses;drawCorpses=function(){try{if(!SP.aus)zeichne()}catch(e){SP.err=String(e&&e.stack||e)}return dc.apply(this,arguments)};
 }catch(e){console.error('spur',e)}})();
+/* Regen trifft den Boden: kleine Spritzringe und hüpfende Tröpfchen (nur draußen, nicht unter Dach) – window.__hsREGEN2 */
+(function(){try{if(window.__hsREGEN2)return;const RG=window.__hsREGEN2={v:1,aus:0,L:[],t:0};
+ const dw=drawWeather;drawWeather=function(t){const r=dw.apply(this,arguments);try{const x=WX();if(RG.aus||!x||(x.w!=='regen'&&x.w!=='gewitter')||(typeof REDUCED!=='undefined'&&REDUCED)||G.room||G.state!=='play')return r;
+  let drin=false;try{drin=!OUTDOOR.has(G.themeKey)}catch(e){}if(drin)return r;const dt=Math.min(0.05,Math.max(0,t-(RG.t||t)));RG.t=t;const c=cx,N=(fxQ()>1?70:30)*(x.w==='gewitter'?1.4:1);
+  if(!G.paused){let n=N*dt;while(n>0){if(Math.random()<n)RG.L.push({x:Math.random()*W,y:Math.random()*H,t:0,l:0.35+Math.random()*0.15,s:0.7+Math.random()*0.6});n-=1}for(const s of RG.L)s.t+=dt;RG.L=RG.L.filter(s=>s.t<s.l)}
+  c.save();c.lineWidth=1;for(const s of RG.L){const k=s.t/s.l,R=(2+k*7)*s.s*(typeof ZOOM==='number'?Math.min(1.6,Math.max(0.7,ZOOM)):1);c.globalAlpha=0.5*(1-k);c.strokeStyle='rgb(225,218,200)';c.beginPath();c.ellipse(s.x,s.y,R,R*0.42,0,0,TAU);c.stroke();
+   if(k<0.5){const h=Math.sin(k/0.5*Math.PI)*5*s.s;c.fillStyle='rgb(230,224,206)';c.fillRect(s.x-2.5*s.s-k*3,s.y-h,1.2,1.2);c.fillRect(s.x+2*s.s+k*3,s.y-h*0.8,1.2,1.2)}}c.restore()}catch(e){RG.err=String(e&&e.stack||e);RG.aus=1}return r};
+}catch(e){console.error('regen2',e)}})();
 
 /* «/echo2» */
 /* «padziel» */
