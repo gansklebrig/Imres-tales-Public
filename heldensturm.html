@@ -44052,6 +44052,30 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
    d[i]=r;d[i+1]=gg;d[i+2]=b}
   g.putImageData(D,0,0)}catch(e){KZ.err=String(e&&e.stack||e)}return cv}
 }catch(e){console.error('karte2',e)}})();
+/* ================= Schornsteine mit Rauch auf den Dächern der Siedlungen – window.__hsSCHLOT =================
+   Auf etwa jedem zweiten Haus steht ein gemauerter Schornstein; aus bewohnten Häusern steigt Rauch, der mit dem Wind treibt
+   (nachts mit einzelnen Funken, in der Zwergenstadt dunkler Essenrauch). Verlassene Orte und Ruinen rauchen nicht. Abschalten: __hsSCHLOT.aus=1 */
+(function(){try{if(window.__hsSCHLOT)return;const SC=window.__hsSCHLOT={v:1,aus:0,n:0};
+ const TH={dorf:1,markt:1,slums:1,gracklstugh:2,geisterdorf:0,wurzeldorf:0};
+ const h=(a,b,c)=>{const s=Math.sin(a*12.9898+b*78.233+c*37.719)*43758.5453;return s-Math.floor(s)};
+ const PF={};const puff=col=>{if(PF[col])return PF[col];const C=document.createElement('canvas');C.width=C.height=48;const g=C.getContext('2d'),gr=g.createRadialGradient(24,24,2,24,24,24);gr.addColorStop(0,`rgba(${col},1)`);gr.addColorStop(0.45,`rgba(${col},.75)`);gr.addColorStop(1,`rgba(${col},0)`);g.fillStyle=gr;g.fillRect(0,0,48,48);return PF[col]=C};
+ function liste(K){if(K._sch)return K._sch;const L=[];if(K.lots)for(const o of K.lots){const rh=o.front?o.h-22:o.h;if(o.w<40||rh<30)continue;const r=h(o.x,o.y,11);if(r>0.55)continue;
+   const hor=o.w>=o.h,u=0.22+0.56*h(o.x,o.y,12);const x=hor?o.x+o.w*u:o.x+o.w/2+7,y=hor?o.y+rh/2-5:o.y+rh*u;L.push({x,y,s:h(o.x,o.y,13),raucht:r<0.42})}
+  K._sch=L;return L}
+ function zeichne(t){const K=G.ka;if(SC.aus||!K||!K.an||!K.lots||G.room||!K.T||K.T.mas!=='haus'||K.T.ruin||!(G.themeKey in TH))return;if(!G.cam)return;
+  const art=TH[G.themeKey],L=liste(K),c=cx,vw=W/ZOOM,vh=H/ZOOM,x0=G.cam.x-vw/2-40,y0=G.cam.y-vh/2-120,x1=x0+vw+80,y1=y0+vh+200;
+  let leicht=false;try{leicht=spLeicht()}catch(e){}let wx='klar',zt='tag';try{const q=WX();if(q){wx=q.w;zt=q.z}}catch(e){}
+  const wind=wx==='gewitter'?1.8:wx==='regen'?1.2:0.7,nacht=zt==='nacht'||(G.theme&&G.theme.dark>0.4),rauchCol=art===2?'92,84,78':nacht?'176,170,162':'206,200,190';
+  for(const s of L){if(s.x<x0||s.x>x1||s.y<y0||s.y>y1)continue;SC.n++;
+   /* Schornstein */c.fillStyle='rgba(0,0,0,.28)';c.fillRect(s.x-3,s.y-4,13,7);c.fillStyle='#5e3a2a';c.fillRect(s.x-5,s.y-12,10,12);c.fillStyle='#4a2c20';c.fillRect(s.x+1,s.y-12,4,12);
+   c.fillStyle='rgba(30,18,12,.55)';for(let r=0;r<3;r++)c.fillRect(s.x-5,s.y-9+r*4,10,0.8);c.fillStyle='#7e5644';c.fillRect(s.x-6,s.y-15,12,4);c.fillStyle='#1a1210';c.fillRect(s.x-4,s.y-14.2,8,2.2);
+   if(!s.raucht||art===0)continue;
+   /* Rauch: sieben Wölkchen steigen auf, werden größer und blasser */
+   const N=leicht?4:7;for(let q=0;q<N;q++){const ph=(t*0.22+q/N+s.s)%1,yy=s.y-15-ph*80,xx=s.x+ph*ph*46*wind+Math.sin(t*1.3+q*1.7+s.s*9)*3*ph,r=3.5+ph*15,a=0.7*(1-ph)*Math.min(1,ph*6);
+    c.globalAlpha=a;c.drawImage(puff(rauchCol),xx-r*1.5,yy-r*1.3,r*3,r*2.6)}c.globalAlpha=1;
+   if(nacht||art===2){const ph=(t*0.9+s.s*3)%1;if(ph<0.5){c.fillStyle=`rgba(255,170,70,${(0.9*(1-ph*2)).toFixed(3)})`;c.fillRect(s.x+Math.sin(s.s*40+Math.floor(t*0.9))*3+ph*10*wind,s.y-16-ph*34,1.6,1.6)}}}}
+ SC.z=zeichne;const dp=drawPartsNormal;drawPartsNormal=function(){const r=dp.apply(this,arguments);try{zeichne(G.time)}catch(e){SC.err=String(e&&e.stack||e);SC.aus=1}return r};
+}catch(e){console.error('schlot',e)}})();
 
 /* «/echo2» */
 /* «padziel» */
