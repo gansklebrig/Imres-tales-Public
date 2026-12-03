@@ -43340,13 +43340,13 @@ document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.
  if(a==='sl-nhero'&&SPL.view==='nhero'){const id=b.dataset.id;if(!okHero(id))return;ev.stopImmediatePropagation();ev.preventDefault();audioInit();sfx('ui');const alt=SPL.nw||{};SPL.nw=Object.assign(alt,{h:id,mode:alt.mode||'soft',d:alt.d||0,hd:alt.hd||0});if(!alt.bau||alt.bauH!==id){SPL.nw.bau={s:'',st:null};SPL.nw.bauH=id}G.sel=id;SPL.view='nbau';SPL.ask=null;showTitle();return}
  if(a==='sl-back'&&(SPL.view==='nbau'||SPL.view==='nmode')){ev.stopImmediatePropagation();ev.preventDefault();sfx('ui');SPL.view=SPL.view==='nbau'?'nhero':'nbau';SPL.ask=null;showTitle();return}
  if(a.indexOf('atb-')!==0||SPL.view!=='nbau')return;ev.stopImmediatePropagation();ev.preventDefault();audioInit();const B=SPL.nw.bau;
- if(a==='atb-st'){B.st=b.dataset.id;sfx('ui')}
+ if(a==='atb-st'){if(B.st===b.dataset.id)B.zuW=1;B.st=b.dataset.id;sfx('ui')}
  else if(a==='atb-p'){if(B.s.length<5){B.s+=K.indexOf(b.dataset.k);sfx('ui')}}
  else if(a==='atb-m'){const i=B.s.lastIndexOf(String(K.indexOf(b.dataset.k)));if(i>=0){B.s=B.s.slice(0,i)+B.s.slice(i+1);sfx('ui')}}
  else if(a==='atb-null'){B.s='';sfx('ui')}
  else if(a==='atb-empf'){B.s=empf(SPL.nw.h,B.st,5).map(k=>K.indexOf(k)).join('');sfx('ui')}
  else if(a==='atb-weiter'){if(B.s.length<5)B.s+=empf(SPL.nw.h,B.st,5).slice(B.s.length).map(k=>K.indexOf(k)).join('');sfx('ui');SPL.view='nmode';SPL.ask=null;showTitle();return}
- const fk=b.dataset.k?`[data-act="${a}"][data-k="${b.dataset.k}"]`:b.dataset.id?`[data-act="${a}"][data-id="${b.dataset.id}"]`:`[data-act="${a}"]`;showTitle();const nb=scr.querySelector(fk);if(nb&&!nb.disabled)try{nb.focus({preventScroll:true})}catch(e){}else{const w=scr.querySelector('[data-act="atb-weiter"]');if(w)try{w.focus({preventScroll:true})}catch(e){}}
+ const fk=b.dataset.k?`[data-act="${a}"][data-k="${b.dataset.k}"]`:b.dataset.id?`[data-act="${a}"][data-id="${b.dataset.id}"]`:`[data-act="${a}"]`;showTitle();/* zweimal dieselbe Fähigkeit bestätigt → weiter zu „Weiter“ (Enter/A-Taste läuft so flüssig durch) */const nb=B.zuW?null:scr.querySelector(fk);B.zuW=0;if(nb&&!nb.disabled)try{nb.focus({preventScroll:true})}catch(e){}else{const w=scr.querySelector('[data-act="atb-weiter"]');if(w)try{w.focus({preventScroll:true})}catch(e){}}
  }catch(e){aErr(e)}},true);
 /* Spielplatz anlegen: Builder-Ergebnis speichern */
 document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest('[data-act="sl-nstart"]');if(!b||b.disabled||A.aus)return;const W=SPL.nw;if(!W||!W.bau||!W.h)return;const bau={h:W.h,s:W.bau.s,st:W.bau.st};
@@ -44035,6 +44035,13 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
  /* Platscher, wenn ein Frosch ins Wasser springt */
  HFX.tierPlatsch=(f,k,c)=>{c.globalAlpha=(1-k)*0.7;c.strokeStyle='#d8d4c0';c.lineWidth=1;c.beginPath();c.ellipse(f.x,f.y,3+k*12,1.5+k*5,0,0,TAU);c.stroke();c.beginPath();c.ellipse(f.x,f.y,1+k*6,0.6+k*2.5,0,0,TAU);c.stroke()};
 }catch(e){console.error('tierleben',e);window.__hsTIER={v:1,err:[String(e&&e.stack||e)]}}})();
+/* Menüs: Enter/Leertaste wirkt sofort auf die hervorgehobene Standard-Schaltfläche, auch wenn noch nichts den Fokus hat
+   (vorher musste man erst eine Pfeiltaste drücken – „Neues Spiel“ leuchtete, reagierte aber nicht) */
+addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.metaKey)return;if(ev.key!=='Enter'&&ev.key!==' '&&ev.code!=='NumpadEnter')return;
+ const ae=document.activeElement;if(ae&&ae!==document.body&&ae!==document.documentElement)return;if(!scr||scr.hidden||(G.state==='play'&&!G.overlay))return;
+ let d=scr.querySelector('[data-sl-def="1"]')||scr.querySelector('.slcard.on')||scr.querySelector('.slcard.empty')||scr.querySelector('.slb.main')||scr.querySelector('.slbtn.gold');if(!d||d.disabled||!d.offsetParent)return;
+ /* schon gewählte Option (z. B. Softcore) → gleich den goldenen Bestätigen-Knopf nehmen */if(d.classList.contains('on')){const g=scr.querySelector('[data-act="sl-nstart"]')||scr.querySelector('.slbtn.gold');if(g&&g!==d&&!g.disabled&&g.offsetParent)d=g}
+ ev.preventDefault();ev.stopPropagation();try{d.focus({preventScroll:true})}catch(e){}d.click()}catch(e){}},true);
 
 /* «/echo2» */
 /* «padziel» */
