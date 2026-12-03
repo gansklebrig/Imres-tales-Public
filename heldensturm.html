@@ -43975,10 +43975,16 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
   /* die ganze Gruppe mit */for(const q of TI.L)if(q!==o&&q.grp===o.grp&&q.st!=='flieh'&&q.st!=='weg')schreck(q,fx+rnd(-20,20),fy+rnd(-20,20))}
  TI.test=function(k,x,y,n){const g=++TI.n;for(let q=0;q<(n||4);q++)TI.L.push(neu(k,x+rnd(-20,20)*(q?1:0),y+rnd(-12,12)*(q?1:0),g))};
  TI.laerm=function(x,y,R){if(!TI.L.length)return;for(const o of TI.L){const dx=o.x-x,dy=o.y-y;if(dx*dx+dy*dy<R*R)schreck(o,x,y)}};
- function upd(dt,camX,camY,vw,vh){const key=G.stage+'|'+G.themeKey+'|'+(G.room?1:0)+'|'+(G.ka&&G.ka.an?G.ka.n:0);if(key!==TI.key){TI.key=key;TI.L.length=0;TI.spT=0;TI.erst=1;TI.gl={}}
+ function upd(dt,camX,camY,vw,vh){const key=G.stage+'|'+G.themeKey+'|'+(G.room?1:0)+'|'+(G.ka&&G.ka.an?G.ka.n:0);if(key!==TI.key){TI.key=key;TI.L.length=0;TI.spT=0;TI.erst=1;TI.gl={};TI.zug=null;TI.zT=null}
   const N=soll();if(!N){TI.L.length=0;return}if(G.paused||G.overlay)return;dt=Math.min(dt,0.05);
   if(TI.erst){TI.erst=0;for(let q=0;q<3;q++)gruppe(camX,camY,vw,vh,true)}
   TI.spT-=dt;if(TI.spT<=0&&TI.L.length<N){TI.spT=rnd(1.2,2.6);gruppe(camX,camY,vw,vh,false)}
+  /* Zugvögel: ab und zu zieht hoch oben ein Schwarm über die Szene, ihre Schatten huschen über den Boden */
+  {let drauss=false;try{drauss=OUTDOOR.has(G.themeKey)}catch(e){}const z=tagZ(),w_=wetter();if(drauss&&z!=='nacht'&&w_!=='gewitter'&&w_!=='nebel'){TI.zT=(TI.zT==null?rnd(8,20):TI.zT)-dt;
+   if(TI.zT<=0&&!TI.zug){TI.zT=rnd(25,60);const a=rnd(TAU),cx0=camX+vw/2,cy0=camY+vh/2,R=Math.max(vw,vh)*0.75+200,sx=cx0-Math.cos(a)*R,sy=cy0-Math.sin(a)*R,n=ri(5,9),v=rnd(130,170),B=[];
+    for(let q=0;q<n;q++){const row=Math.ceil(q/2),sd=q===0?0:(q%2?1:-1);B.push({dx:-Math.cos(a)*row*22+(-Math.sin(a))*sd*row*18,dy:-Math.sin(a)*row*22+Math.cos(a)*sd*row*18,ph:rnd(TAU)})}
+    TI.zug={x:sx,y:sy,vx:Math.cos(a)*v,vy:Math.sin(a)*v,B,t:0,L:2*R/v,kr:Math.random()<0.4};if(TI.zug.kr)try{sfxAt('tierKrah',cx0,cy0)}catch(e){}}}
+   if(TI.zug){const Z_=TI.zug;Z_.t+=dt;Z_.x+=Z_.vx*dt;Z_.y+=Z_.vy*dt;if(Z_.t>Z_.L)TI.zug=null}}
   const helden=(G.mp&&typeof PL!=='undefined'&&PL.length?PL:[P]).concat(G.allies.filter(a=>a&&!a.dead&&(a.kind==='rex'||a.kind==='pet')));
   for(let i=TI.L.length-1;i>=0;i--){const o=TI.L[i];o.t+=dt;const S=SP[o.k];
    if(o.x<camX-500||o.x>camX+vw+500||o.y<camY-500||o.y>camY+vh+500){TI.L.splice(i,1);continue}
@@ -44025,7 +44031,10 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
   c.strokeStyle='#7a6a3e';c.lineWidth=1.4;c.lineCap='round';c.beginPath();c.moveTo(-1,0);c.quadraticCurveTo(-5,w*1.6,-9,w*-1.2);c.stroke();ell(c,0.8,0,3,1.3,'#8a7a4a');ell(c,4.2,-0.2,1.6,1.1,'#8a7a4a');circ(c,4.8,-0.7,0.35,'#100c0c');
   ln(c,'#6a5a34',0.8,2,0.4,3+w,2,-0.6,0.4,-1.4-w,2,2,-0.4,3-w,-1.8,-0.6,-0.4,-1.4+w,-1.8);ell(c,0.4,-0.4,1.6,0.5,'#a8985e');c.restore()}
  const ZE={spatz:vogel,taube:vogel,kraehe:vogel,ratte,fleder,frosch,falter,eidechse};
- function zeichne(oben,t){if(!TI.L.length||!G.cam)return;const c=cx,vw=W/ZOOM,vh=H/ZOOM,x0=G.cam.x-vw/2-30,y0=G.cam.y-vh/2-30,x1=x0+vw+60,y1=y0+vh+60;for(const o of TI.L){const yy=o.y-o.z;if(o.x<x0||o.x>x1||yy<y0||yy>y1)continue;const hoch=o.z>8||o.k==='fleder'||o.k==='falter';if(hoch!==oben)continue;c.save();try{c.translate(o.x,o.y);c.scale(TI.GR,TI.GR);c.translate(-o.x,-o.y);ZE[o.k](c,o,t)}catch(e){}c.restore()}c.globalAlpha=1}
+ function zug(oben,t){const Z_=TI.zug;if(!Z_)return;const c=cx;for(const b of Z_.B){const x=Z_.x+b.dx,y=Z_.y+b.dy,f=Math.sin(t*9+b.ph),ang=Math.atan2(Z_.vy,Z_.vx);
+  if(!oben){c.save();c.globalAlpha=0.14;c.translate(x+70,y+150);c.rotate(ang);c.scale(2.6,2.6);c.fillStyle='#000';c.beginPath();c.ellipse(0,0,4,1.6,0,0,TAU);c.fill();c.beginPath();c.moveTo(0,0);c.lineTo(-2,-7-3*f);c.lineTo(2,0);c.lineTo(-2,7+3*f);c.closePath();c.fill();c.restore()}
+  else{c.save();c.globalAlpha=0.85;c.translate(x,y);c.rotate(ang);c.scale(1.9,1.9);c.fillStyle=Z_.kr?'#1e1b20':'#3a3430';c.beginPath();c.ellipse(0,0,4,1.4,0,0,TAU);c.fill();c.beginPath();c.moveTo(1,0);c.quadraticCurveTo(-2,-4,-3,-7-3*f);c.lineTo(-0.5,0);c.quadraticCurveTo(-2,4,-3,7+3*f);c.closePath();c.fill();c.beginPath();c.arc(4,0,1.2,0,TAU);c.fill();c.restore()}}}
+ function zeichne(oben,t){try{zug(oben,t)}catch(e){TI.zerr=String(e&&e.stack||e)}if(!TI.L.length||!G.cam)return;const c=cx,vw=W/ZOOM,vh=H/ZOOM,x0=G.cam.x-vw/2-30,y0=G.cam.y-vh/2-30,x1=x0+vw+60,y1=y0+vh+60;for(const o of TI.L){const yy=o.y-o.z;if(o.x<x0||o.x>x1||yy<y0||yy>y1)continue;const hoch=o.z>8||o.k==='fleder'||o.k==='falter';if(hoch!==oben)continue;c.save();try{c.translate(o.x,o.y);c.scale(TI.GR,TI.GR);c.translate(-o.x,-o.y);ZE[o.k](c,o,t)}catch(e){}c.restore()}c.globalAlpha=1}
  /* Einhängen: Aktualisieren neben dem Staub, Bodentiere unter den Figuren, Flieger darüber */
  const ua=updAmb;updAmb=function(dt,camX,camY,vw,vh){const r=ua.apply(this,arguments);try{upd(dt,camX,camY,vw,vh)}catch(e){TI.err=String(e&&e.stack||e);TI.aus=1}return r};
  const dc=drawCorpses;drawCorpses=function(iv,t){const r=dc.apply(this,arguments);try{zeichne(false,t)}catch(e){TI.err=String(e&&e.stack||e)}return r};
