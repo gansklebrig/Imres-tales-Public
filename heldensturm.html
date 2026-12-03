@@ -44076,6 +44076,26 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
    if(nacht||art===2){const ph=(t*0.9+s.s*3)%1;if(ph<0.5){c.fillStyle=`rgba(255,170,70,${(0.9*(1-ph*2)).toFixed(3)})`;c.fillRect(s.x+Math.sin(s.s*40+Math.floor(t*0.9))*3+ph*10*wind,s.y-16-ph*34,1.6,1.6)}}}}
  SC.z=zeichne;const dp=drawPartsNormal;drawPartsNormal=function(){const r=dp.apply(this,arguments);try{zeichne(G.time)}catch(e){SC.err=String(e&&e.stack||e);SC.aus=1}return r};
 }catch(e){console.error('schlot',e)}})();
+/* ================= Fußspuren auf weichem Boden – window.__hsSPUR =================
+   Helden hinterlassen auf Waldboden, Erde, Uferschlamm und Friedhofserde eine kurze Spur (verblasst nach einigen Sekunden),
+   bei Schnee überall draußen und länger sichtbar; Rex hinterlässt Pfotenabdrücke. Abschalten: __hsSPUR.aus=1 */
+(function(){try{if(window.__hsSPUR)return;const SP=window.__hsSPUR={v:1,aus:0,L:[],key:''};
+ const WEICH=new Set(['wald','strasse','nacht','see','teich','hof','wurzeldorf','geisterdorf','grab','pilze','ruine']);
+ const draussen=()=>{try{return OUTDOOR.has(G.themeKey)}catch(e){return false}};
+ function boden(){let w='klar';try{const q=WX();if(q)w=q.w}catch(e){}if(w==='schnee'&&draussen())return'schnee';return WEICH.has(G.themeKey)?'erde':null}
+ function schritt(o,pfote,art){const x=o.x,y=o.y,m=o._sp||(o._sp={x,y,s:0});const dx=x-m.x,dy=y-m.y,d=Math.hypot(dx,dy);if(d>120){m.x=x;m.y=y;return}const st=pfote?11:15;if(d<st)return;
+  const a=Math.atan2(dy,dx),sd=(m.s^=1)?1:-1,o2=pfote?2.2:3.2;SP.L.push({x:x-Math.sin(a)*o2*sd,y:y+6+Math.cos(a)*o2*sd*0.6,a,t:0,p:pfote?1:0,sn:art==='schnee'?1:0});m.x=x;m.y=y;if(SP.L.length>140)SP.L.splice(0,SP.L.length-140)}
+ function upd(dt){const key=G.stage+'|'+G.themeKey+'|'+(G.room?1:0);if(key!==SP.key){SP.key=key;SP.L.length=0}
+  if(SP.aus||G.state!=='play'||G.room)return;const art=boden();for(const s of SP.L)s.t+=dt;while(SP.L.length&&SP.L[0].t>(SP.L[0].sn?16:7))SP.L.shift();if(!art||G.paused||G.overlay)return;
+  const H=G.mp&&typeof PL!=='undefined'&&PL.length?PL:[P];for(const q of H){if(!q||q.dead||q.down||q.flying)continue;try{if(blkPunkt(q.x,q.y+6,2)||wlLoPunkt(q.x,q.y+6,2))continue}catch(e){}schritt(q,false,art)}
+  for(const a of G.allies)if(a&&!a.dead&&a.kind==='rex')schritt(a,true,art)}
+ function zeichne(){if(!SP.L.length)return;const c=cx;for(const s of SP.L){const life=s.sn?16:7,k=s.t/life,al=(s.sn?0.5:0.36)*Math.min(1,(1-k)*2.2);if(al<=0.01)continue;
+   c.save();c.translate(s.x,s.y);c.rotate(s.a+Math.PI/2);c.scale(1.7,1.7);c.globalAlpha=al;c.fillStyle=s.sn?'#6e6a64':'#2a2018';
+   if(s.p){c.beginPath();c.ellipse(0,0.8,1.6,1.3,0,0,TAU);c.fill();for(const [px,py] of [[-1.6,-1.4],[-0.55,-2.2],[0.55,-2.2],[1.6,-1.4]]){c.beginPath();c.arc(px,py,0.6,0,TAU);c.fill()}}
+   else{c.beginPath();c.ellipse(0,-1,1.7,2.4,0,0,TAU);c.fill();c.beginPath();c.ellipse(0,2.4,1.3,1.2,0,0,TAU);c.fill()}c.restore()}c.globalAlpha=1}
+ const ua=updAmb;updAmb=function(dt){const r=ua.apply(this,arguments);try{if(!SP.aus)upd(Math.min(0.05,dt||0))}catch(e){SP.err=String(e&&e.stack||e);SP.aus=1}return r};
+ const dc=drawCorpses;drawCorpses=function(){try{if(!SP.aus)zeichne()}catch(e){SP.err=String(e&&e.stack||e)}return dc.apply(this,arguments)};
+}catch(e){console.error('spur',e)}})();
 
 /* «/echo2» */
 /* «padziel» */
