@@ -44042,6 +44042,16 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
  let d=scr.querySelector('[data-sl-def="1"]')||scr.querySelector('.slcard.on')||scr.querySelector('.slcard.empty')||scr.querySelector('.slb.main')||scr.querySelector('.slbtn.gold');if(!d||d.disabled||!d.offsetParent)return;
  /* schon gewählte Option (z. B. Softcore) → gleich den goldenen Bestätigen-Knopf nehmen */if(d.classList.contains('on')){const g=scr.querySelector('[data-act="sl-nstart"]')||scr.querySelector('.slbtn.gold');if(g&&g!==d&&!g.disabled&&g.offsetParent)d=g}
  ev.preventDefault();ev.stopPropagation();try{d.focus({preventScroll:true})}catch(e){}d.click()}catch(e){}},true);
+/* Minikarte lesbarer: begangene Böden heller und warm getönt, Wandkanten als feine helle Linie (wie gezeichnet) – window.__hsMMHELL */
+(function(){try{if(window.__hsMMHELL)return;const KZ=window.__hsMMHELL={v:1,aus:0};
+ const mb=wlMiniBau;wlMiniBau=function(){const cv=mb.apply(this,arguments);if(KZ.aus||!cv||!cv.getContext)return cv;try{const S=cv.width,g=cv.getContext('2d'),D=g.getImageData(0,0,S,S),d=D.data,N=S*S,wand=new Uint8Array(N);
+  for(let q=0;q<N;q++){const i=q*4;wand[q]=(d[i]+d[i+1]+d[i+2])<60?1:0}
+  for(let q=0;q<N;q++){const i=q*4;if(wand[q]){d[i]=22;d[i+1]=17;d[i+2]=13;continue}
+   let r=Math.min(255,d[i]*1.5+14),gg=Math.min(255,d[i+1]*1.45+10),b=Math.min(255,d[i+2]*1.3+4);
+   const x=q%S,y=(q/S)|0;if((x>0&&wand[q-1])||(x<S-1&&wand[q+1])||(y>0&&wand[q-S])||(y<S-1&&wand[q+S])){r=r*0.4+216*0.6;gg=gg*0.4+192*0.6;b=b*0.4+150*0.6}
+   d[i]=r;d[i+1]=gg;d[i+2]=b}
+  g.putImageData(D,0,0)}catch(e){KZ.err=String(e&&e.stack||e)}return cv}
+}catch(e){console.error('karte2',e)}})();
 
 /* «/echo2» */
 /* «padziel» */
