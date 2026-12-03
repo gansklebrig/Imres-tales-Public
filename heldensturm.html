@@ -44116,6 +44116,19 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
   c.save();c.lineWidth=1;for(const s of RG.L){const k=s.t/s.l,R=(2+k*7)*s.s*(typeof ZOOM==='number'?Math.min(1.6,Math.max(0.7,ZOOM)):1);c.globalAlpha=0.5*(1-k);c.strokeStyle='rgb(225,218,200)';c.beginPath();c.ellipse(s.x,s.y,R,R*0.42,0,0,TAU);c.stroke();
    if(k<0.5){const h=Math.sin(k/0.5*Math.PI)*5*s.s;c.fillStyle='rgb(230,224,206)';c.fillRect(s.x-2.5*s.s-k*3,s.y-h,1.2,1.2);c.fillRect(s.x+2*s.s+k*3,s.y-h*0.8,1.2,1.2)}}c.restore()}catch(e){RG.err=String(e&&e.stack||e);RG.aus=1}return r};
 }catch(e){console.error('regen2',e)}})();
+/* Schnee bleibt liegen: draußen bekommt der Boden mit der Zeit eine dünne weiße Decke mit Flocken-Sprenkeln (unter den Figuren) – window.__hsSCHNEE2 */
+(function(){try{if(window.__hsSCHNEE2)return;const SN=window.__hsSCHNEE2={v:1,aus:0,a:0,key:'',spr:null};
+ const spr=()=>{if(SN.spr)return SN.spr;const C=document.createElement('canvas');C.width=C.height=256;const g=C.getContext('2d');for(let i=0;i<520;i++){const x=Math.random()*256,y=Math.random()*256,r=0.6+Math.random()*1.8;g.fillStyle=`rgba(250,250,246,${(0.25+Math.random()*0.5).toFixed(2)})`;g.beginPath();g.ellipse(x,y,r*1.4,r,0,0,TAU);g.fill()}
+  for(let i=0;i<26;i++){const x=Math.random()*256,y=Math.random()*256,r=6+Math.random()*16;const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(246,246,240,.35)');gr.addColorStop(1,'rgba(246,246,240,0)');g.fillStyle=gr;g.fillRect(x-r,y-r,2*r,2*r)}return SN.spr=C};
+ const dc=drawCorpses;drawCorpses=function(){try{const x=WX();const key=G.stage+'|'+G.themeKey;if(key!==SN.key){SN.key=key;SN.a=0}
+  let drin=true;try{drin=!OUTDOOR.has(G.themeKey)}catch(e){}
+  if(!SN.aus&&x&&x.w==='schnee'&&!drin&&!G.room&&G.cam){if(!G.paused)SN.a=Math.min(1,SN.a+1/60/45);const k=0.25+0.75*SN.a,vw=W/ZOOM,vh=H/ZOOM,x0=G.cam.x-vw/2-20,y0=G.cam.y-vh/2-20,c=cx;
+   c.save();c.globalAlpha=0.16*k;c.fillStyle='#f2f2ec';c.fillRect(x0,y0,vw+40,vh+40);c.globalAlpha=0.55*k;const S=256,P0=c.createPattern(spr(),'repeat');if(P0){c.fillStyle=P0;c.fillRect(x0,y0,vw+40,vh+40)}c.restore()}}catch(e){SN.err=String(e&&e.stack||e);SN.aus=1}return dc.apply(this,arguments)};
+ /* Atemwölkchen in der Kälte */
+ const dp=drawPartsNormal;drawPartsNormal=function(){const r=dp.apply(this,arguments);try{const x=WX();let drin=true;try{drin=!OUTDOOR.has(G.themeKey)}catch(e){}if(SN.aus||!x||x.w!=='schnee'||drin||G.room)return r;const c=cx,t=G.time;
+  const H=(G.mp&&typeof PL!=='undefined'&&PL.length?PL:[P]);let i=0;for(const q of H){if(!q||q.dead||q.down)continue;i++;const ph=((t+i*0.7)%1.8)/1.8;if(ph>0.6)continue;const k=ph/0.6,fx=q.flip?-1:1;
+   c.save();c.globalAlpha=0.5*(1-k)*Math.min(1,k*5);const gr=c.createRadialGradient(0,0,0,0,0,1);c.translate(q.x+fx*(7+k*10),q.y-24-k*8);c.scale(3+k*7,2.4+k*5);gr.addColorStop(0,'rgba(245,245,240,1)');gr.addColorStop(1,'rgba(245,245,240,0)');c.fillStyle=gr;c.beginPath();c.arc(0,0,1,0,TAU);c.fill();c.restore()}}catch(e){}return r};
+}catch(e){console.error('schnee2',e)}})();
 
 /* «/echo2» */
 /* «padziel» */
