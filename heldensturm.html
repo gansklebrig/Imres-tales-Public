@@ -43935,7 +43935,7 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
  const TI=window.__hsTIER={v:1,aus:0,GR:1.7,L:[],key:'',spT:0,n:0,flieh:0};
  /* Arten je Thema (Gewicht); tag = nur bei Tag/Dämmerung, nacht = nur nachts */
  const ART={
-  strasse:[['spatz',3,'tag'],['falter',2,'tag'],['hase',2,'tag']],wald:[['spatz',2,'tag'],['falter',3,'tag'],['hase',2,'tag'],['ente',2,'tag'],['frosch',1],['fleder',1,'nacht'],['eule',1,'nacht']],
+  strasse:[['spatz',3,'tag'],['falter',2,'tag'],['hase',2,'tag'],['reh',1,'tag']],wald:[['spatz',2,'tag'],['falter',3,'tag'],['hase',2,'tag'],['ente',2,'tag'],['reh',1,'tag'],['frosch',1],['fleder',1,'nacht'],['eule',1,'nacht']],
   dorf:[['spatz',2,'tag'],['taube',2,'tag'],['ente',1,'tag'],['ratte',2,'nacht'],['katze',1]],markt:[['taube',3,'tag'],['spatz',2,'tag'],['ratte',2,'nacht'],['katze',1]],
   hof:[['spatz',2,'tag'],['taube',2,'tag'],['ratte',1],['katze',1]],turm:[['taube',3,'tag'],['falter',1,'tag']],slums:[['ratte',3],['taube',2,'tag'],['katze',1]],
   schloss:[['taube',2,'tag'],['ratte',2]],nacht:[['fleder',2],['frosch',1],['eule',1]],
@@ -43946,7 +43946,7 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
   schmiede:[['ratte',2]],gracklstugh:[['ratte',2]]};
  /* Gruppengröße, Schreckradius, Fluchttempo */
  const SP={spatz:{g:[3,6],r:125,v:210,fl:1},taube:{g:[2,5],r:110,v:180,fl:1},kraehe:{g:[2,4],r:150,v:190,fl:1},falter:{g:[1,3],r:55,v:60,fl:1},
-  fleder:{g:[3,6],r:165,v:230,fl:1},ratte:{g:[1,2],r:115,v:175},katze:{g:[1,1],r:105,v:200},eule:{g:[1,1],r:140,v:150,fl:1},krabbe:{g:[1,3],r:90,v:120},frosch:{g:[1,3],r:85,v:90},eidechse:{g:[1,2],r:95,v:260},hase:{g:[1,2],r:150,v:235},ente:{g:[2,4],r:135,v:170,fl:1}};
+  fleder:{g:[3,6],r:165,v:230,fl:1},ratte:{g:[1,2],r:115,v:175},katze:{g:[1,1],r:105,v:200},eule:{g:[1,1],r:140,v:150,fl:1},krabbe:{g:[1,3],r:90,v:120},frosch:{g:[1,3],r:85,v:90},eidechse:{g:[1,2],r:95,v:260},hase:{g:[1,2],r:150,v:235},ente:{g:[2,4],r:135,v:170,fl:1},reh:{g:[1,3],r:230,v:250}};
  const FARB={falter:['#e89a48','#e8c850','#ece4d0','#b8503a','#c87ab0']};
  const tagZ=()=>{try{const x=WX();return x?x.z:'tag'}catch(e){return'tag'}},wetter=()=>{try{const x=WX();return x?x.w:'klar'}catch(e){return'klar'}};
  const boden=(x,y,r)=>{if(x<40||y<40||x>WORLD-40||y>WORLD-40)return false;const K=G.ka;if(K&&K.an){const i=Math.floor(x/K.Z),j=Math.floor(y/K.Z);if(i<0||j<0||i>=K.n||j>=K.n||K.M[j*K.n+i])return false}
@@ -43968,7 +43968,7 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
     if(imBild&&(x<camX||x>camX+vw||y<camY||y>camY+vh))continue}
    if(k==='ente'){const T_=teiche();if(!T_.length)return;const o=pick(T_);if(o.t==='c'){const a=rnd(TAU),d=Math.sqrt(Math.random())*(o.r-26);x=o.x+Math.cos(a)*d;y=o.y+Math.sin(a)*d}else{x=o.x+rnd(26,o.w-26);y=o.y+rnd(22,o.h-22)}
     if(Math.hypot(x-P.x,y-P.y)<180)continue;const n=ri(S.g[0],S.g[1]),grp=++TI.n;for(let q=0;q<n;q++){const px=x+rnd(-18,18)*(q?1:0),py=y+rnd(-10,10)*(q?1:0);if(!imTeich(o,px,py,14))continue;const e_=neu(k,px,py,grp);e_.wo=o;e_.erpel=Math.random()<0.5;TI.L.push(e_)}return}
-   if(Math.hypot(x-P.x,y-P.y)<(imBild?260:200))continue;if(k!=='fleder'&&!boden(x,y))continue;if(k==='ratte'&&!wandNah(x,y))continue;
+   if(Math.hypot(x-P.x,y-P.y)<(imBild?260:200))continue;if(k!=='fleder'&&!boden(x,y))continue;if((k==='reh'||k==='hase')&&G.deco&&G.deco.some(d=>d.k==='tree'&&Math.abs(d.x-x)<70&&d.y-y<90&&y-d.y<30))continue;if(k==='ratte'&&!wandNah(x,y))continue;
    if(G.enemies.some(e=>!e.dead&&Math.abs(e.x-x)<120&&Math.abs(e.y-y)<120))continue;
    const n=ri(S.g[0],S.g[1]),grp=++TI.n;for(let q=0;q<n;q++){const px=x+rnd(-22,22)*(q?1:0),py=y+rnd(-14,14)*(q?1:0);if(k!=='fleder'&&k!=='falter'&&!boden(px,py))continue;TI.L.push(neu(k,px,py,grp))}return}}
  function laut(o){try{if(!TI.gl)TI.gl={};if(TI.gl[o.grp])return;TI.gl[o.grp]=1;const n={katze:'tierKatze',eule:'tierEule',spatz:'tierFlatter',taube:'tierFlatter',kraehe:'tierKrah',ratte:'tierFiep',frosch:'tierQuak',fleder:'tierFleder',ente:'tierEnte'}[o.k];if(n&&Math.hypot(o.x-P.x,o.y-P.y)<520)sfxAt(n,o.x,o.y)}catch(e){}}
@@ -44008,7 +44008,7 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
    if(o.x<camX-500||o.x>camX+vw+500||o.y<camY-500||o.y>camY+vh+500){TI.L.splice(i,1);continue}
    if(o.k==='feder'){o.z=Math.max(0,o.z-dt*7);o.x+=Math.sin(o.t*2.4+o.ph)*dt*14;if(o.t>5){TI.L.splice(i,1)}continue}
    if(o.k==='fisch'){const T=0.62,k=o.t/T;if(k>=1){TI.L.splice(i,1);try{G.fxs.push({k:'tierPlatsch',x:o.x,y:o.y,t:0,life:0.5})}catch(e){}continue}o.x=o.x0+o.dir*k*22;o.z=Math.sin(k*Math.PI)*20;o.rot=o.dir*(k-0.5)*2.4;continue}
-   if(o.st==='ruhe'){/* Gefahr? */for(const h of helden){if(!h||h.dead)continue;if(o.zahm&&h.kind!=='rex'&&h.kind!=='pet'&&!(h.dash>0||h.dashT>0||h.rollT>0))continue;const dx=o.x-h.x,dy=o.y-h.y,R=S.r*(h.dash>0||h.dashT>0?1.4:1);if(dx*dx+dy*dy<R*R){schreck(o,h.x,h.y);if(h.kind==='rex'&&!G.rexBub&&G.time-(TI.wuff||-99)>25&&Math.random()<0.5&&!G.enemies.some(e=>!e.dead&&Math.abs(e.x-h.x)<300&&Math.abs(e.y-h.y)<300)){TI.wuff=G.time;try{erfolgZaehl('tierWuff',1)}catch(e){}try{G.rexBub={t:0,txt:pick(o.k==='ratte'?['WUFF! Ratte!','Wuff wuff!']:o.k==='frosch'?['Wuff?','WUFF! Frosch!']:o.k==='falter'?['Wuff?','*schnapp*']:o.k==='hase'?['WUFF! Hase!','*will hinterher*','Wuff wuff wuff!']:['WUFF!','Wuff wuff!','WUFF! Vögel!'])};sfxAt('bark',h.x,h.y)}catch(e){}}break}}
+   if(o.st==='ruhe'){/* Gefahr? */for(const h of helden){if(!h||h.dead)continue;if(o.zahm&&h.kind!=='rex'&&h.kind!=='pet'&&!(h.dash>0||h.dashT>0||h.rollT>0))continue;const dx=o.x-h.x,dy=o.y-h.y,R=S.r*(h.dash>0||h.dashT>0?1.4:1);if(dx*dx+dy*dy<R*R){schreck(o,h.x,h.y);if(h.kind==='rex'&&!G.rexBub&&G.time-(TI.wuff||-99)>25&&Math.random()<0.5&&!G.enemies.some(e=>!e.dead&&Math.abs(e.x-h.x)<300&&Math.abs(e.y-h.y)<300)){TI.wuff=G.time;try{erfolgZaehl('tierWuff',1)}catch(e){}try{G.rexBub={t:0,txt:pick(o.k==='ratte'?['WUFF! Ratte!','Wuff wuff!']:o.k==='frosch'?['Wuff?','WUFF! Frosch!']:o.k==='falter'?['Wuff?','*schnapp*']:o.k==='reh'?['WUFF! Reh!','Wuff wuff wuff!','*schaut sehnsüchtig hinterher*']:o.k==='hase'?['WUFF! Hase!','*will hinterher*','Wuff wuff wuff!']:['WUFF!','Wuff wuff!','WUFF! Vögel!'])};sfxAt('bark',h.x,h.y)}catch(e){}}break}}
     if(o.st==='ruhe'&&(o.ck&3)===3&&o.k!=='katze'&&(o.k==='spatz'||o.k==='taube'||o.k==='ratte'))for(const q of TI.L){if(q.k!=='katze'||q.st!=='ruhe')continue;const dx=o.x-q.x,dy=o.y-q.y;if(dx*dx+dy*dy<70*70){schreck(o,q.x,q.y);break}}
     if(o.st==='ruhe'&&((++o.ck)&3)===0)for(const e of G.enemies){if(e.dead)continue;const dx=o.x-e.x,dy=o.y-e.y,R=S.r*0.65+(e.r||10);if(dx*dx+dy*dy<R*R){schreck(o,e.x,e.y);break}}}
    if(o.st==='ruhe'){o.wT-=dt;
@@ -44024,6 +44024,9 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
     else if(o.k==='ente'){const wo=o.wo;if(o.wT<=0){o.wT=rnd(1.5,4);const r_=Math.random();if(r_<0.25)o.gruend=rnd(1.2,2.2);else if(wo){for(let tt=0;tt<6;tt++){const a=rnd(TAU),d=rnd(16,46),nx=o.x+Math.cos(a)*d,ny=o.y+Math.sin(a)*d*0.6;if(imTeich(wo,nx,ny,14)){o.hx=nx;o.hy=ny;break}}}}
      if(o.gruend>0)o.gruend-=dt;o.lauf=0;if(o.hx!=null&&!(o.gruend>0)){const dx=o.hx-o.x,dy=o.hy-o.y,d=Math.hypot(dx,dy);if(d<1.5)o.hx=null;else{const v=Math.min(d,15*dt);o.x+=dx/d*v;o.y+=dy/d*v;o.dir=dx<0?-1:1;o.lauf=1}}
      if(Math.random()<dt*0.04&&Math.hypot(o.x-P.x,o.y-P.y)<520)try{sfxAt('tierEnte',o.x,o.y)}catch(e){}}
+    else if(o.k==='reh'){if(o.wT<=0){o.wT=rnd(2,5);if(Math.random()<0.35){const a=rnd(TAU),d=rnd(10,24),nx=o.x+Math.cos(a)*d,ny=o.y+Math.sin(a)*d*0.6;if(boden(nx,ny,6)){o.hx=nx;o.hy=ny;o.dir=nx<o.x?-1:1}}else o.kopf=Math.random()<0.6?1:0}
+     o.lauf=0;if(o.hx!=null){const dx=o.hx-o.x,dy=o.hy-o.y,d=Math.hypot(dx,dy);if(d<1.5)o.hx=null;else{const v=Math.min(d,18*dt);o.x+=dx/d*v;o.y+=dy/d*v;o.lauf=1}}
+     o.wach=0;for(const h of helden){if(!h||h.dead)continue;const dx=o.x-h.x,dy=o.y-h.y;if(dx*dx+dy*dy<(S.r*1.7)*(S.r*1.7)){o.wach=1;o.dir=h.x<o.x?-1:1;o.hx=null;break}}}
     else if(o.k==='hase'){if(o.wT<=0){o.wT=rnd(1,3.2);if(Math.random()<0.5){const a=rnd(TAU),d=rnd(9,20),nx=o.x+Math.cos(a)*d,ny=o.y+Math.sin(a)*d*0.6;if(boden(nx,ny,4)){o.hx=nx;o.hy=ny;o.hT=0.24;o.h0x=o.x;o.h0y=o.y;o.dir=nx<o.x?-1:1}}else o.mampf=rnd(0.8,2)}
      if(o.mampf>0)o.mampf-=dt;if(o.hT>0){o.hT-=dt;const u=1-Math.max(0,o.hT)/0.24;o.x=o.h0x+(o.hx-o.h0x)*u;o.y=o.h0y+(o.hy-o.h0y)*u;o.z=Math.sin(u*Math.PI)*4}else o.z=0;
      o.wach=0;for(const h of helden){if(!h||h.dead)continue;const dx=o.x-h.x,dy=o.y-h.y;if(dx*dx+dy*dy<(S.r*1.8)*(S.r*1.8)){o.wach=1;o.dir=h.x<o.x?-1:1;break}}}
@@ -44038,8 +44041,9 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
      {const nx=o.x+o.vx*dt*1.6,ny=o.y+o.vy*dt*1.6;if(o.ziel||boden(nx,ny,3)){o.x=nx;o.y=ny}}o.dir=o.vx<0?-1:1;
      if(o.ziel&&Math.hypot(o.ziel[0]-o.x,o.ziel[1]-o.y)<10){TI.L.splice(i,1);try{G.fxs.push({k:'tierPlatsch',x:o.x,y:o.y,t:0,life:0.6})}catch(e){}continue}if(o.hp2>1.6){o.weg=(o.weg||0)+dt;if(o.weg>0.4){TI.L.splice(i,1);continue}}}
     else{const nx=o.x+o.vx*dt,ny=o.y+o.vy*dt;if(boden(nx,ny,3)){o.x=nx;o.y=ny}else{/* an der Wand entlang oder ins Loch */const a=Math.atan2(o.vy,o.vx)+(Math.random()<0.5?1.3:-1.3);o.vx=Math.cos(a)*S.v;o.vy=Math.sin(a)*S.v;o.stoss=(o.stoss||0)+1;if(o.stoss>3){o.weg=1}}
+     if(o.k==='reh'){o.z=Math.abs(Math.sin(o.t*7.5+o.ph))*10}
      if(o.k==='hase'){o.zz=(o.zz||0)+dt;if(o.zz>0.32){o.zz=0;o.zs=-(o.zs||1);const a=Math.atan2(o.vy,o.vx)+o.zs*rnd(0.4,0.75);o.vx=Math.cos(a)*S.v;o.vy=Math.sin(a)*S.v}o.z=Math.abs(Math.sin(o.t*15+o.ph))*6}
-     o.dir=o.vx<0?-1:1;o.lauf=1;if(o.weg||o.t>(o.k==='hase'?2.4:1.8)){o.weg=(o.weg||0)+dt*3;if(o.weg>1.3){TI.L.splice(i,1);continue}}}}}}
+     o.dir=o.vx<0?-1:1;o.lauf=1;if(o.weg||o.t>(o.k==='hase'?2.4:o.k==='reh'?2.8:1.8)){o.weg=(o.weg||0)+dt*3;if(o.weg>1.3){TI.L.splice(i,1);continue}}}}}}
  /* ---------- Zeichnen ---------- */
  function vogel(c,o,t){const s=o.k==='taube'?1.35:o.k==='kraehe'?1.6:o.k==='eule'?1.9:1,col=o.k==='taube'?'#8c8a88':o.k==='kraehe'?'#1e1b20':o.k==='eule'?'#6a5038':'#7a5a3a',bauch=o.k==='taube'?'#a8a29a':o.k==='kraehe'?'#2e2a30':o.k==='eule'?'#a8906a':'#b89a72';
   const fl=(o.st==='flieh'||o.st==='land')&&o.t>=0,z=o.z;c.save();
@@ -44061,6 +44065,13 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
   ell(c,0,-0.6,5,2.6,kr);ell(c,0.6,-0.2,3.6,1.6,br);poly(c,kr,-4.4,-1.2,-7,-2.6,-4.6,0.2);if(erp)poly(c,'#f0ece0',-6.4,-2.4,-5.4,-2.8,-5.2,-1.8);
   ell(c,-0.6,-1.6,3,1.2,erp?'#6a5a4a':'#7a6044');ell(c,4.2,-3.8,0.9,1.8,kp);circ(c,4.6,-5.2,1.9,kp);if(erp)ln(c,'#f0ece0',0.6,3.4,-3.4,5.4,-3.4);
   poly(c,erp?'#d8b040':'#c89040',6.2,-5.4,8.4,-4.8,6.2,-4.4);circ(c,5.2,-5.7,0.42,'#0c0808');c.restore()}
+ function reh(c,o,t){const al=o.weg?Math.max(0,1-o.weg):1,z=o.z||0,fl=o.st==='flieh'&&o.t>=0,s=1.25;c.save();c.globalAlpha=al*(0.28-Math.min(0.14,z/80));ell(c,o.x,o.y+2.5,9,2.2,'#000');c.globalAlpha=al;c.translate(o.x,o.y-z);c.scale(o.dir*s,s);
+  const fell='#9a6a3e',dkl='#7a5030',hel='#bc9a72',bein='#6a4a2e';const ph=fl?Math.sin(o.t*15+o.ph):o.lauf?Math.sin(t*9+o.ph):0;
+  /* Beine */if(fl){const st=Math.max(0,ph);ln(c,bein,0.9,4,-2,7.5+st*2,-0.5-st*1.5);ln(c,bein,0.9,3,-2,6.5+st*2,0.2-st);ln(c,bein,0.9,-4,-2,-7.5-st*2,-0.6-st*1.2);ln(c,bein,0.9,-3,-2,-6.5-st*2,0.4-st)}
+  else{ln(c,bein,0.9,3.6,-2,3.6+ph,3);ln(c,bein,0.9,2.4,-2,2.4-ph,3.2);ln(c,bein,0.9,-3.6,-2,-3.6-ph,3);ln(c,bein,0.9,-2.6,-2,-2.6+ph,3.2)}
+  ell(c,0,-3.4,6.2,3,fell);ell(c,0.2,-2.4,4.6,1.4,hel);ell(c,-5.8,-3.8,1.2,1.4,'#eee4d4');
+  const unten=!fl&&!o.wach&&o.kopf;/* Hals + Kopf */if(unten){poly(c,fell,4.2,-5,6,-4,8.6,0.6,7.4,1.2,4.6,-2.4);ell(c,8.4,1.4,2.2,1.4,fell);circ(c,10.2,2,0.6,'#2a1c14');poly(c,dkl,7.4,0,6.8,-2.2,8,-0.6)}
+  else{poly(c,fell,3.8,-5,5.6,-5.6,7.6,-11,5.8,-11.4,3.6,-6.6);ell(c,7.4,-11.6,2.4,1.6,fell);circ(c,9.4,-11.2,0.6,'#2a1c14');circ(c,7.6,-12.2,0.42,'#0c0808');poly(c,dkl,6.2,-12.6,5.4,-15.2,7,-13.2);poly(c,dkl,7.2,-12.8,7.2,-15.6,8.2,-13)}c.restore()}
  function hase(c,o,t){const al=o.weg?Math.max(0,1-o.weg):1,z=o.z||0,fl=o.st==='flieh',st=!fl&&o.wach&&!(o.hT>0),mm=o.mampf>0?Math.sin(t*22)*0.35:0;c.save();c.globalAlpha=al*(0.3-Math.min(0.15,z/60));ell(c,o.x,o.y+2.6,6.4,1.7,'#000');c.globalAlpha=al;c.translate(o.x,o.y-z);c.scale(o.dir,1);
   const fell='#8a7258',dkl='#6e5a44',hel='#b49c7e',stz=fl?(Math.sin(o.t*15+o.ph)>0?1:-1):0;
   if(st){/* aufgerichtet, Ohren hoch */ell(c,-0.6,-3.2,3.4,4,fell);ell(c,0.2,-2.2,2,2.6,hel);circ(c,-3.6,-0.6,1.6,'#f4f0e8');ell(c,1.4,-7.6,2.5,2.1,fell);
@@ -44096,7 +44107,7 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
  function eule(c,o,t){if(o.st==='flieh'&&o.t>=0)return vogel(c,o,t);c.save();c.globalAlpha=0.3;ell(c,o.x,o.y+1.5,4.5,1.4,'#000');c.globalAlpha=1;c.translate(o.x,o.y);const d=o.dreh>0?Math.sin((0.8-o.dreh)/0.8*Math.PI)*1.6:0;
   ell(c,0,-4.5,3.6,4.6,'#6a5038');ell(c,0,-3,2.4,3,'#8a7050');for(let q=0;q<3;q++)ln(c,'#5a4028',0.5,-1.2+q*1.2,-3.6,-1.2+q*1.2,-1.8);ell(c,d,-8,3.2,2.6,'#7a5e40');poly(c,'#6a5038',-2.6+d,-9.6,-2+d,-11.6,-1+d,-9.8);poly(c,'#6a5038',2.6+d,-9.6,2+d,-11.6,1+d,-9.8);ell(c,d,-7.8,2.6,1.9,'#a8906a');
   const bl=Math.sin(t*0.9+(o.ph||0))>0.96;circ(c,-1.1+d,-8,0.9,bl?'#6a5038':'#f0c040');circ(c,1.1+d,-8,0.9,bl?'#6a5038':'#f0c040');if(!bl){circ(c,-1.1+d,-8,0.4,'#100c0c');circ(c,1.1+d,-8,0.4,'#100c0c')}poly(c,'#c8a050',d-0.4,-7.2,d+0.4,-7.2,d,-6.2);ln(c,'#c8a050',0.6,-1,0,-1,0.8);ln(c,'#c8a050',0.6,1,0,1,0.8);c.restore()}
- const ZE={feder,krabbe,eule,katze,fisch,spatz:vogel,taube:vogel,kraehe:vogel,ratte,fleder,frosch,falter,eidechse,hase,ente};
+ const ZE={feder,krabbe,eule,katze,fisch,spatz:vogel,taube:vogel,kraehe:vogel,ratte,fleder,frosch,falter,eidechse,hase,ente,reh};
  function zug(oben,t){const Z_=TI.zug;if(!Z_)return;const c=cx;for(const b of Z_.B){const x=Z_.x+b.dx,y=Z_.y+b.dy,f=Math.sin(t*9+b.ph),ang=Math.atan2(Z_.vy,Z_.vx);
   if(!oben){c.save();c.globalAlpha=0.14;c.translate(x+70,y+150);c.rotate(ang);c.scale(2.6,2.6);c.fillStyle='#000';c.beginPath();c.ellipse(0,0,4,1.6,0,0,TAU);c.fill();c.beginPath();c.moveTo(0,0);c.lineTo(-2,-7-3*f);c.lineTo(2,0);c.lineTo(-2,7+3*f);c.closePath();c.fill();c.restore()}
   else{c.save();c.globalAlpha=0.85;c.translate(x,y);c.rotate(ang);c.scale(1.9,1.9);c.fillStyle=Z_.kr?'#1e1b20':'#3a3430';c.beginPath();c.ellipse(0,0,4,1.4,0,0,TAU);c.fill();c.beginPath();c.moveTo(1,0);c.quadraticCurveTo(-2,-4,-3,-7-3*f);c.lineTo(-0.5,0);c.quadraticCurveTo(-2,4,-3,7+3*f);c.closePath();c.fill();c.beginPath();c.arc(4,0,1.2,0,TAU);c.fill();c.restore()}}}
@@ -44240,7 +44251,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
   if(o.k==='spatz'||o.k==='taube'||o.k==='kraehe')erfolgZaehl('tierVogel',1);erfolgListe('tierArt',o.k);if(o.k==='katze')erfolgMelde('tier_katze');if(quelle==='rex')erfolgZaehl('tierWuff',1)}catch(e){}};
 }catch(e){console.error('tierErf',e)}})();
 /* „Neu in Heldensturm“: kleine Karte im Titel (rechts unten), einmal je Neuerungsstand; nur wer schon gespielt hat, nur auf größeren Bildschirmen */
-(function(){try{const NEU={id:'2026-12-04',t:['Lebendige Welt: Vögel, Tauben, Krähen, Eulen, Katzen, Ratten, Fledermäuse, Hasen, Enten, Frösche, Krabben und Fische – sie fliehen, wenn ihr kommt','Echte Schrittgeräusche je Untergrund, Fußspuren und Rex’ Pfoten, rauchende Schornsteine, Regenspritzer, liegender Schnee','Lesbarere Minikarte · Enter wirkt in allen Menüs sofort','Manche Katzen sind zutraulich: stehen bleiben – und streicheln (Rex übrigens auch)','Fotomodus im Pausemenü: Kamera frei bewegen, Filter wählen, Bild speichern','Rast am Lagerfeuer: am Feuer eines geräumten Lagers kommt ihr wieder zu Kräften (bis 70 %)','Neue Erfolge rund um die Tiere']};
+(function(){try{const NEU={id:'2026-12-04',t:['Lebendige Welt: Vögel, Tauben, Krähen, Eulen, Katzen, Ratten, Fledermäuse, Hasen, Rehe, Enten, Frösche, Krabben und Fische – sie fliehen, wenn ihr kommt','Echte Schrittgeräusche je Untergrund, Fußspuren und Rex’ Pfoten, rauchende Schornsteine, Regenspritzer, liegender Schnee','Lesbarere Minikarte · Enter wirkt in allen Menüs sofort','Manche Katzen sind zutraulich: stehen bleiben – und streicheln (Rex übrigens auch)','Fotomodus im Pausemenü: Kamera frei bewegen, Filter wählen, Bild speichern','Rast am Lagerfeuer: am Feuer eines geräumten Lagers kommt ihr wieder zu Kräften (bis 70 %)','Neue Erfolge rund um die Tiere']};
  function karte(){try{if(SAVE.neuGesehen===NEU.id||G.state!=='title'||typeof SPL==='undefined'||SPL.view!=='main')return;if(innerWidth<900||innerHeight<560)return;if(!(SAVE.tutDone||(SAVE.slots&&Object.keys(SAVE.slots).length)))return;
   const r=scr.querySelector('.slm-r');if(!r||r.querySelector('.hsNeu'))return;const d=document.createElement('div');d.className='hsNeu';
   d.innerHTML=`<div class="eyebrow" style="color:#e5b454;margin-bottom:4px">Neu in Heldensturm</div><ul>${NEU.t.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><button class="slbtn" data-act="hsneu-ok">Verstanden</button>`;
