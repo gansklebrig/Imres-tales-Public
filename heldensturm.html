@@ -44251,7 +44251,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
   if(o.k==='spatz'||o.k==='taube'||o.k==='kraehe')erfolgZaehl('tierVogel',1);erfolgListe('tierArt',o.k);if(o.k==='katze')erfolgMelde('tier_katze');if(quelle==='rex')erfolgZaehl('tierWuff',1)}catch(e){}};
 }catch(e){console.error('tierErf',e)}})();
 /* „Neu in Heldensturm“: kleine Karte im Titel (rechts unten), einmal je Neuerungsstand; nur wer schon gespielt hat, nur auf größeren Bildschirmen */
-(function(){try{const NEU={id:'2026-12-04',t:['Lebendige Welt: Vögel, Tauben, Krähen, Eulen, Katzen, Ratten, Fledermäuse, Hasen, Rehe, Enten, Frösche, Krabben und Fische – sie fliehen, wenn ihr kommt','Echte Schrittgeräusche je Untergrund, Fußspuren und Rex’ Pfoten, rauchende Schornsteine, Regenspritzer, liegender Schnee','Lesbarere Minikarte · Enter wirkt in allen Menüs sofort','Manche Katzen sind zutraulich: stehen bleiben – und streicheln (Rex übrigens auch)','Fotomodus im Pausemenü: Kamera frei bewegen, Filter wählen, Bild speichern','Rast am Lagerfeuer: am Feuer eines geräumten Lagers kommt ihr wieder zu Kräften (bis 70 %)','Neue Erfolge rund um die Tiere']};
+(function(){try{const NEU={id:'2026-12-04b',t:['Lebendige Welt: Vögel, Tauben, Krähen, Eulen, Katzen, Ratten, Fledermäuse, Hasen, Rehe, Enten, Frösche, Krabben und Fische – sie fliehen, wenn ihr kommt','Echte Schrittgeräusche je Untergrund, Fußspuren und Rex’ Pfoten, rauchende Schornsteine, Regenspritzer, liegender Schnee','Lesbarere Minikarte · Enter wirkt in allen Menüs sofort','Manche Katzen sind zutraulich: stehen bleiben – und streicheln (Rex übrigens auch)','Fotomodus im Pausemenü: Kamera frei bewegen, Filter wählen, Bild speichern','Rast am Lagerfeuer: am Feuer eines geräumten Lagers kommt ihr wieder zu Kräften (bis 70 %)','Neue Option „Dunkle Orte“ (Grafik): Höhlen, Kerker und Nacht heller','Neue Erfolge rund um die Tiere']};
  function karte(){try{if(SAVE.neuGesehen===NEU.id||G.state!=='title'||typeof SPL==='undefined'||SPL.view!=='main')return;if(innerWidth<900||innerHeight<560)return;if(!(SAVE.tutDone||(SAVE.slots&&Object.keys(SAVE.slots).length)))return;
   const r=scr.querySelector('.slm-r');if(!r||r.querySelector('.hsNeu'))return;const d=document.createElement('div');d.className='hsNeu';
   d.innerHTML=`<div class="eyebrow" style="color:#e5b454;margin-bottom:4px">Neu in Heldensturm</div><ul>${NEU.t.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><button class="slbtn" data-act="hsneu-ok">Verstanden</button>`;
@@ -44321,7 +44321,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
   h.innerHTML=t;if(img){const i=document.createElement('img');i.src=img;i.alt='Foto';i.style.cssText='display:block;max-width:100%;max-height:40vh;margin:6px auto 0;border-radius:6px';h.appendChild(i)}clearTimeout(FM.hT);FM.hT=setTimeout(()=>{try{h.remove()}catch(e){}},img?15000:4000)}
  function shot(){try{const L=lagen();if(!L.length)return;const w=cv.width,h=cv.height;const o=document.createElement('canvas');o.width=w;o.height=h;const g=o.getContext('2d');
    g.fillStyle='#000';g.fillRect(0,0,w,h);const fs=FM.F[FM.f][1];try{g.filter=fs||'none'}catch(e){}
-   for(const c of L){try{g.drawImage(c,0,0,w,h)}catch(e){}}try{g.filter='none'}catch(e){}
+   for(const c of L){try{g.drawImage(c,0,0,w,h)}catch(e){}}try{g.filter='none'}catch(e){}try{const H_=window.__hsHELL,c_=H_&&H_.farbe&&H_.farbe();if(c_){g.globalCompositeOperation='screen';g.fillStyle=c_;g.fillRect(0,0,w,h);g.globalCompositeOperation='source-over'}}catch(e){}
    const v=VIG[FM.f];if(v){const r=Math.hypot(w,h)/2,gr=g.createRadialGradient(w/2,h/2,r*0.52*Math.min(1,h/w*1.6),w/2,h/2,r);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(10,6,4,'+v+')');g.fillStyle=gr;g.fillRect(0,0,w,h)}
    const fz=Math.max(12,Math.round(h/48));g.font='700 '+fz+'px "Alegreya SC","Alegreya Sans",serif';g.textAlign='right';g.textBaseline='bottom';g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=fz*0.4;g.fillStyle='rgba(240,226,200,.82)';
    const ort=(()=>{try{const S=STAGES[G.stage];return S&&(S.name||S.n)||''}catch(e){return''}})();g.fillText('Heldensturm'+(ort?' · '+ort:'')+' · imrestales.de',w-fz*0.9,h-fz*0.7);
@@ -44402,6 +44402,23 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
   /* im Kampfgetümmel leiser */let kampf=0;for(const e of G.enemies){if(!e.dead&&!e.wlZz&&Math.abs(e.x-P.x)<300&&Math.abs(e.y-P.y)<300){kampf=1;break}}
   FK.v=0.16*FK.pv*(kampf?0.5:1);sfxAt('feuerNah',FK.f.x,FK.f.y);FK.n++}catch(e){FK.err=String(e&&e.stack||e)}});
 }catch(e){console.error('feuerklang',e)}})();
+/* ================= Paket „hell“: Helligkeit dunkler Orte – window.__hsHELL =================
+   Rückmeldung von Handys bei Tageslicht: Höhlen, Kerker und Nacht sind schwer zu erkennen. Option in den Grafik-Einstellungen:
+   Normal (wie bisher) · Heller · Hell. Eine warme Aufhell-Ebene (mix-blend-mode: screen) über der Spielwelt, unter der Oberfläche:
+   hebt dunkle Stellen deutlich, helle kaum (wie eine Gamma-Anhebung) – gleich für 2D- und WebGL-Welt, kostet einen Zusammensetz-Schritt. */
+(function(){try{if(window.__hsHELL)return;const HL=window.__hsHELL={};
+ const FARBE=[null,[24,21,16],[40,34,26]],N=['Normal','Heller','Hell'];const stufe=()=>{const v=SAVE.hell|0;return v>=0&&v<3?v:0};
+ /* nur so stark, wie der Ort dunkel ist: draußen am Tag nichts, Höhlen/Nacht voll */
+ HL.farbe=()=>{const s=stufe();if(!s||G.state!=='play'||!G.theme)return null;let d=0;try{d=opDunkel()}catch(e){d=G.theme.dark||0}const k=Math.max(0,Math.min(1,(d-0.12)/0.5));if(k<0.05)return null;const F=FARBE[s];return'rgb('+Math.round(F[0]*k)+','+Math.round(F[1]*k)+','+Math.round(F[2]*k)+')'};
+ const el=document.createElement('div');el.id='hsHellLift';el.setAttribute('aria-hidden','true');el.setAttribute('data-foto-v','1');el.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:5;mix-blend-mode:screen;display:none';document.body.appendChild(el);
+ let alt='';HL.upd=()=>{const f=HL.farbe(),k=f||'';if(k===alt)return;alt=k;if(f){el.style.background=f;el.style.display='block'}else el.style.display='none'};
+ hook('tick',()=>{try{HL.upd()}catch(e){}});setInterval(()=>{try{HL.upd()}catch(e){}},500);
+ const zeile=()=>{const s=stufe();return`<div class="row" data-hell-row style="margin-top:6px;align-items:center"><span class="muted" style="margin-right:4px">Dunkle Orte:</span>${N.map((n,i)=>`<button class="btn small ${s===i?'gold':''}" data-act="hell" data-v="${i}" title="${i?'Höhlen, Kerker und Nacht heller darstellen – gut fürs Handy bei Tageslicht':'Wie gedacht: dunkle Orte bleiben dunkel'}">${n}</button>`).join('')}</div>`};
+ let plan=false;function einsetzen(){plan=false;try{for(const box of document.querySelectorAll('#gfxBox')){const alt_=box.querySelector('[data-hell-row]');if(alt_){alt_.outerHTML=zeile();continue}const r=box.querySelector('[data-wl2-row]')||box.querySelector('[data-kgr-row]')||(box.querySelector('[data-act="perf"]')&&box.querySelector('[data-act="perf"]').closest('.row'));if(r)r.insertAdjacentHTML('afterend',zeile())}}catch(e){}}
+ if(typeof ulKnopf==='function'){const _uk=ulKnopf;ulKnopf=function(){const r=_uk.apply(this,arguments);try{if(!plan){plan=true;Promise.resolve().then(()=>Promise.resolve()).then(()=>Promise.resolve()).then(einsetzen)}}catch(e){}return r}}
+ document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest?ev.target.closest('[data-act="hell"]'):null;if(!b)return;ev.stopPropagation();ev.preventDefault();try{sfx('ui')}catch(e){}SAVE.hell=+b.dataset.v||0;try{persist()}catch(e){}HL.upd();
+  const fo=document.activeElement===b;einsetzen();if(fo){const n=document.querySelector(`[data-act="hell"][data-v="${b.dataset.v}"]`);if(n)try{n.focus({preventScroll:true});n.classList.add('padf')}catch(e){}}},true);
+}catch(e){console.error('hell',e)}})();
 
 /* «/echo2» */
 /* «padziel» */
