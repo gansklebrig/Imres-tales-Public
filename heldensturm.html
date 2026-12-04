@@ -44081,7 +44081,7 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
      if(o.k==='hase'){o.zz=(o.zz||0)+dt;if(o.zz>0.32){o.zz=0;o.zs=-(o.zs||1);const a=Math.atan2(o.vy,o.vx)+o.zs*rnd(0.4,0.75);o.vx=Math.cos(a)*S.v;o.vy=Math.sin(a)*S.v}o.z=Math.abs(Math.sin(o.t*15+o.ph))*6}
      o.dir=o.vx<0?-1:1;o.lauf=1;if(o.weg||o.t>(o.k==='hase'?2.4:o.k==='reh'||o.k==='fuchs'?2.8:1.8)){o.weg=(o.weg||0)+dt*3;if(o.weg>1.3){TI.L.splice(i,1);continue}}}}}}
  /* ---------- Zeichnen ---------- */
- function vogel(c,o,t){const s=o.k==='taube'?1.35:o.k==='kraehe'?1.6:o.k==='eule'?1.9:1,col=o.k==='taube'?'#8c8a88':o.k==='kraehe'?'#1e1b20':o.k==='eule'?'#6a5038':'#7a5a3a',bauch=o.k==='taube'?'#a8a29a':o.k==='kraehe'?'#2e2a30':o.k==='eule'?'#a8906a':'#b89a72';
+ function vogel(c,o,t){const s=o.k==='taube'?1.35:o.k==='kraehe'?1.6:o.k==='eule'?1.9:1,col=o.k==='taube'?'#8c8a88':o.k==='kraehe'?'#1e1b20':o.k==='eule'?'#6a5038':'#7a5a3a',bauch=o.rk?'#d8603a':o.k==='taube'?'#a8a29a':o.k==='kraehe'?'#2e2a30':o.k==='eule'?'#a8906a':'#b89a72';
   const fl=(o.st==='flieh'||o.st==='land')&&o.t>=0,z=o.z;c.save();
   /* Schatten am Boden */c.globalAlpha=(fl?Math.max(0.05,0.3-z/300):0.3);ell(c,o.x,o.y+1.5*s,3.6*s,1.2*s,'#000');c.globalAlpha=1;
   c.translate(o.x,o.y-z-2*s);c.scale(o.dir*s*(fl?1+Math.min(0.5,z/160):1),s*(fl?1+Math.min(0.5,z/160):1));
@@ -44246,7 +44246,7 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
  /* Echo bleibt still stehen – ein Spatz landet auf seinem Geweih (draußen, tagsüber, ruhig) */
  hook('tick',()=>{try{if(TI.aus||G.state!=='play'||G.paused||!P||P.id!=='echo'||P.form||G.bot)return;if(TI.stillT<7||G.time<(TI.gewT||0))return;if(!OUTDOOR.has(G.themeKey)||tagZ()==='nacht')return;
   if(TI.L.some(o=>o.anker===P))return;const A=arten().map(a=>a[0]);const k=A.indexOf('spatz')>=0?'spatz':A.indexOf('taube')>=0?'taube':null;if(!k)return;TI.gewT=G.time+40;
-  const vh=H/ZOOM,C=G.cam||P,o=neu(k,P.x,P.y,++TI.n);o.anker=P;o.aox=rnd(-5,5);o.aoy=-1;o.zZ=23;o.st='land';o.sx=P.x+rnd(-140,140);o.sy=C.y-vh/2-40;o.x=o.sx;o.y=o.sy;o.z=60;o.z0=60;o.t=0;o.dur=1.6;o.dir=P.x>o.sx?1:-1;TI.L.push(o);try{sfxAt('tierFlatter',P.x,P.y)}catch(e){}}catch(e){TI.err=String(e&&e.stack||e)}});
+  const vh=H/ZOOM,C=G.cam||P,o=neu(k,P.x,P.y,++TI.n);o.anker=P;try{const d_=new Date();if(k==='spatz'&&(d_.getMonth()===11||d_.getMonth()===0||d_.getMonth()===1))o.rk=1}catch(e){}o.aox=rnd(-5,5);o.aoy=-1;o.zZ=23;o.st='land';o.sx=P.x+rnd(-140,140);o.sy=C.y-vh/2-40;o.x=o.sx;o.y=o.sy;o.z=60;o.z0=60;o.t=0;o.dur=1.6;o.dir=P.x>o.sx?1:-1;TI.L.push(o);try{sfxAt('tierFlatter',P.x,P.y)}catch(e){}}catch(e){TI.err=String(e&&e.stack||e)}});
  /* Friedrich bleibt still stehen – er entdeckt eine Fährte im Boden (draußen, ruhig, einmal je Gebiet) */
  HFX.faehrte=(f,k,c)=>{const n=f.n,al=Math.min(1,k*6,(1-k)*3)*0.85;c.save();c.globalAlpha=al;c.fillStyle='#2a1c10';for(let i=0;i<n;i++){const u=(i+0.5)/n;if(u>k*2.2)break;const x=f.x+Math.cos(f.a)*i*13+Math.sin(i*1.7)*2,y=f.y+Math.sin(f.a)*i*13*0.7,s=i%2?1:-1,ox=-Math.sin(f.a)*3*s,oy=Math.cos(f.a)*2*s;
    c.save();c.translate(x+ox,y+oy);c.rotate(f.a);c.scale(1.5,1.5);if(f.typ==='reh'){c.beginPath();c.ellipse(-0.8,-0.9,1.2,0.6,0,0,6.2832);c.ellipse(-0.8,0.9,1.2,0.6,0,0,6.2832);c.fill()}else{c.beginPath();c.ellipse(0,0,1.5,1.1,0,0,6.2832);c.fill();for(let j=-1;j<=1;j++){c.beginPath();c.arc(1.9,j*1.1,0.55,0,6.2832);c.fill()}}c.restore()}c.restore()};
