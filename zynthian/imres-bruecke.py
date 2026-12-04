@@ -1164,20 +1164,42 @@ def _hg_xruns():
         time.sleep(20)
 
 
+# Was zählt als „Ruckler“? Nur, was man sieht oder hört: die Bedienung stand (ui), der Ton im Browser stockte (ton),
+# JACK hatte einen Aussetzer (xrun). Bis 1.5 lieferte „liste“ auch Hinweise wie „Prozessorkern voll“, „heiß“ oder
+# „Hänger-Rekorder hört JACK mit“ – der Dauertest zählte all das als Ruckler (41–46 je Runde, ohne einen einzigen
+# Aussetzer). Jetzt: „liste“ = echte Ruckler, „alle“ = alles fürs Protokoll im Menü, „arten“ = Anzahl je Art.
+RUCKLER_ARTEN = ("ui", "ton", "xrun")
+
+
 def haenger_stand():
     with haenger_sperre:
-        return {"ok": True, "liste": list(haenger[-120:]), "sys": dict(_hg_sys), "jetzt": time.time()}
+        alle = list(haenger[-120:])
+    arten = {}
+    for e in alle:
+        arten[e.get("art", "?")] = arten.get(e.get("art", "?"), 0) + 1
+    return {"ok": True, "liste": [e for e in alle if e.get("art") in RUCKLER_ARTEN], "alle": alle, "arten": arten,
+            "sys": dict(_hg_sys), "jetzt": time.time()}
 
 
 
-# ---------- eigener WLAN-Speicher ----------
-# Der Zynthian verliert manchmal seine WLAN-Profile oder die Passwörter darin. Darum merkt sich die Brücke jedes Netz, mit dem er
-# einmal verbunden war (Name + Passwort, nur für root lesbar, im Datenordner – überlebt Updates), legt verlorene Profile in
-# NetworkManager wieder an und verbindet sich selbst, wenn das WLAN an ist, aber keine Verbindung besteht.
+# ---------- WLAN-Wache ----------
+# Grundsatz (seit 1.6, wie ZynSimple 9.6): Solange irgendeine Verbindung besteht – WLAN ODER LAN-Kabel –, sucht und
+# verbindet die Bühne nichts von selbst. Kein Suchen im Hintergrund, keine Abfragen von NetworkManager: ob Netz da ist,
+# steht ohne fremdes Programm in /proc/net/route. Erst wenn die Verbindung abreißt, stößt sie NetworkManager an – mit
+# wachsenden Pausen (1, 2, 5, 10, dann alle 30 min) – und zwar mit dessen eigenen Profilen („nmcli device connect“:
+# NetworkManager wählt selbst das passende gespeicherte Netz). Von Hand geht es jederzeit: Menü → WLAN → „Jetzt neu verbinden“.
+# Bis 1.5 versuchte die Wache alle 30 min eigene Verbindungen mit jedem gemerkten Netz, auch wenn per LAN alles lief
+# („Verbinden fehlgeschlagen: … Zeitüberschreitung“, „Gemerktes Passwort ist ungültig … nächster Versuch in 30 min“).
+# Eigener Passwort-Speicher (wlan.json): nur noch als Rückfall, wenn ZynSimple fehlt. Mit ZynSimple sichert dessen
+# WLAN-Speicher (dj/wlan_speicher.py) die NetworkManager-Profile und spielt fehlende beim Hochfahren zurück – doppelt
+# arbeiten wäre unnötig. Ein ungültiges gemerktes Passwort wird einmal gemeldet und erst nach neuer Eingabe wieder benutzt.
 WLAN_DATEI = os.path.join(os.path.dirname(SEITE), "wlan.json")
 WLAN_LOG = os.path.join(os.path.dirname(SEITE), "wlan.log")
+ZS_WLAN_SPEICHER = os.environ.get("IMRES_ZS_WLAN_SPEICHER", "/zynthian/zynthian-my-data/zynsimple/dj/wlan_speicher.py")
+ROUTEN = os.environ.get("IMRES_ROUTEN", "/proc/net/route")
+WLAN_PAUSEN = (60, 120, 300, 600, 1800)     # Rückoff nach dem Abreißen; danach bleibt es bei 30 min
 wlan_sperre = threading.Lock()
-_wlan_suche = {"letzt": 0.0, "n": 0}
+_wlan = {"da": None, "weg_seit": 0.0, "versuch": 0, "naechster": 0.0, "laeuft": False}
 
 
 def _wlan_log(text):
@@ -1282,119 +1304,138 @@ def _nm_psk(name):
     return pw, (km.strip() if c == 0 else "")
 
 
-# Fehlversuche je Netz: nach einem Fehlschlag erst nach 30 min wieder, höchstens 3× je Start – und nur Änderungen
-# ins Protokoll (bis 1.4: jede Minute zwei Zeilen „Eintragen fehlgeschlagen“, dazu nmcli dauernd auf 50–100 % Last)
-_wlan_fehl = {}
-_wlan_voll = {"letzt": 0.0}
+def _netz_da():
+    """Besteht irgendeine Verbindung (LAN oder WLAN)? → Name der Schnittstelle mit Standard-Route, sonst "".
+    Liest nur /proc/net/route – kein nmcli, kein Suchen, kostet nichts."""
+    try:
+        with open(ROUTEN, encoding="ascii", errors="replace") as f:
+            next(f, None)
+            for z in f:
+                t = z.split()
+                if len(t) >= 4 and t[1] == "00000000" and t[0] != "lo" and int(t[3], 16) & 1:
+                    return t[0]
+    except (OSError, ValueError):
+        pass
+    return ""
 
 
-def _darf_versuchen(ssid):
-    f = _wlan_fehl.get(ssid)
-    return not f or (f["n"] < 3 and time.time() - f["t"] > 1800)
+def _zs_speicher_da():
+    return os.path.exists(ZS_WLAN_SPEICHER)
 
 
-def _fehlschlag(ssid, text):
-    f = _wlan_fehl.setdefault(ssid, {"n": 0, "t": 0.0})
-    f["n"] += 1
-    f["t"] = time.time()
-    _wlan_log(text + (" – keine weiteren Versuche bis zum nächsten Neustart" if f["n"] >= 3 else " – nächster Versuch in 30 min"))
+def _wlan_geraet():
+    """(Gerät, Zustand) des WLAN-Adapters laut NetworkManager, z. B. ("wlan0", "disconnected") – eine leichte Abfrage"""
+    c, t = _lauf(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "dev"], 8)
+    for z in t.splitlines():
+        teile = z.split(":")
+        if len(teile) >= 3 and teile[1] == "wifi":
+            return teile[0], teile[2]
+    return "", ""
 
 
-def _wlan_verbunden():
-    """(WLAN-Funk an?, verbunden?) – eine einzige, leichte Abfrage"""
-    c, t = _lauf(["nmcli", "-t", "-f", "TYPE,STATE", "dev"], 8)
-    zeilen = t.splitlines()
-    if not any(z.startswith("wifi:") for z in zeilen):
-        return False, False
-    return True, any(z.startswith("wifi:connected") for z in zeilen)
-
-
-def _wlan_pruefen():
-    """einmal: bei Verbindung nur selten die Passwörter sichern; ohne Verbindung verlorene Profile reparieren und verbinden"""
-    funk, verbunden = _wlan_verbunden()
-    if not funk:
-        return
-    jetzt = time.time()
-    if verbunden:
-        _wlan_suche["n"] = 0
-        _wlan_fehl.clear()
-        # Was gerade funktioniert, ist richtig: nur übernehmen (alle 30 min), nie an NetworkManager herumschreiben
-        if jetzt - _wlan_voll["letzt"] < 1800:
+def _wlan_ungueltig_melden(ssid):
+    """ein gemerktes, ungültiges Passwort: einmal melden, im Speicher markieren, bis es neu eingegeben wird nicht benutzen"""
+    with wlan_sperre:
+        d = _wlan_lesen()
+        e = d.get(ssid)
+        if not isinstance(e, dict) or e.get("ungueltig"):
             return
-        _wlan_voll["letzt"] = jetzt
-        gemerkt = _wlan_lesen()
-        for name, ssid in _nm_wlan_profile().items():
-            pw, _ = _nm_psk(name)
-            if _pw_gueltig(pw) and (gemerkt.get(ssid) or {}).get("pw") != pw:
-                wlan_merken(ssid, pw)
+        e["ungueltig"] = True
+        _wlan_schreiben(d)
+    _wlan_log("Gemerktes Passwort ist ungültig: " + ssid + " – wird nicht mehr benutzt, bis du es im Menü (WLAN) neu eingibst")
+
+
+def _profile_reparieren():
+    """Nur ohne ZynSimple: fehlende NetworkManager-Profile aus dem eigenen Speicher wieder anlegen (nichts verbinden)."""
+    if _zs_speicher_da():
         return
-    c, radio = _lauf(["nmcli", "radio", "wifi"], 5)
-    if "enabled" not in radio:
-        return
-    # nicht verbunden: Profile nur alle 3 min (später 15 min) anfassen – Suchen kann auf dem Pi kurz den Ton stören
-    if jetzt - _wlan_suche["letzt"] < (180 if _wlan_suche["n"] < 3 else 900):
-        return
-    _wlan_suche["letzt"] = jetzt
-    _wlan_suche["n"] += 1
-    profile = _nm_wlan_profile()
     gemerkt = _wlan_lesen()
-    # 1) gültige Passwörter aus NetworkManager übernehmen (auch über die Zynthian-Weboberfläche eingerichtet)
-    for name, ssid in profile.items():
-        pw, _ = _nm_psk(name)
-        if _pw_gueltig(pw) and (gemerkt.get(ssid) or {}).get("pw") != pw and not (gemerkt.get(ssid) or {}).get("pw"):
-            wlan_merken(ssid, pw)
-    gemerkt = _wlan_lesen()
-    bekannte_ssids = {ssid: name for name, ssid in profile.items()}
-    # 2) fehlende Profile oder fehlende/kaputte Passwörter wiederherstellen – mit WPA-PSK ausdrücklich
-    for ssid, info in gemerkt.items():
-        pw = (info or {}).get("pw", "")
-        if pw and not _pw_gueltig(pw):
-            if _darf_versuchen(ssid):
-                _fehlschlag(ssid, "Gemerktes Passwort ist ungültig (8–63 Zeichen, keine Sonderzeichen außerhalb ASCII): "
-                            + ssid + " – bitte im Menü einmal neu eingeben")
-            continue
-        if not _darf_versuchen(ssid):
-            continue
-        name = bekannte_ssids.get(ssid)
-        if not name:
-            befehl = ["nmcli", "con", "add", "type", "wifi", "con-name", ssid, "ifname", "*", "ssid", ssid, "connection.autoconnect", "yes"]
-            if pw:
-                befehl += ["wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.psk", pw, "wifi-sec.psk-flags", "0"]
-            c, t = _lauf(befehl, 15)
-            if c == 0:
-                _wlan_log("wiederhergestellt: " + ssid)
-            else:
-                _fehlschlag(ssid, "Wiederherstellen fehlgeschlagen: " + ssid + " – " + t.strip()[:120])
-        elif pw:
-            nm_pw, km = _nm_psk(name)
-            if nm_pw != pw or km != "wpa-psk":
-                c, t = _lauf(["nmcli", "con", "modify", "id", name, "wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.psk-flags", "0",
-                              "wifi-sec.psk", pw, "connection.autoconnect", "yes"], 15)
-                if c == 0:
-                    _wlan_log("Passwort wieder eingetragen: " + ssid)
-                else:
-                    _fehlschlag(ssid, "Eintragen fehlgeschlagen: " + ssid + " – " + t.strip()[:120])
     if not gemerkt:
         return
-    # 3) mit dem stärksten bekannten Netz in Reichweite verbinden
-    haenger_merken("info", info="WLAN-Suche (nicht verbunden)")
-    c, t = _lauf(["nmcli", "-t", "-f", "SSID,SIGNAL", "dev", "wifi", "list", "--rescan", "yes"], 25)
-    sicht = []
+    bekannt = set(_nm_wlan_profile().values())
+    for ssid, info in gemerkt.items():
+        info = info if isinstance(info, dict) else {}
+        pw = info.get("pw", "")
+        if ssid in bekannt or info.get("ungueltig"):
+            continue
+        if pw and not _pw_gueltig(pw):
+            _wlan_ungueltig_melden(ssid)
+            continue
+        befehl = ["nmcli", "con", "add", "type", "wifi", "con-name", ssid, "ifname", "*", "ssid", ssid, "connection.autoconnect", "yes"]
+        if pw:
+            befehl += ["wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.psk", pw, "wifi-sec.psk-flags", "0"]
+        c, t = _lauf(befehl, 15)
+        _wlan_log(("Profil wiederhergestellt: " + ssid) if c == 0 else ("Profil wiederherstellen fehlgeschlagen: " + ssid + " – " + t.strip()[:120]))
+
+
+def _passwort_uebernehmen():
+    """Nur ohne ZynSimple, einmal nach jeder neuen Verbindung: das Passwort des gerade aktiven WLAN-Profils merken."""
+    if _zs_speicher_da():
+        return
+    c, t = _lauf(["nmcli", "-t", "-f", "NAME,TYPE", "con", "show", "--active"], 8)
     for z in t.splitlines():
         teile = re.split(r"(?<!\\):", z)
-        if len(teile) >= 2 and teile[0]:
-            sicht.append((int(teile[1]) if teile[1].isdigit() else 0, _nm_wert(teile[0])))
-    namen = {v: k for k, v in _nm_wlan_profile().items()}
-    for _, ssid in sorted(sicht, reverse=True):
-        if ssid in gemerkt and _darf_versuchen(ssid):
-            c, t = _lauf(["nmcli", "con", "up", "id", namen.get(ssid, ssid)], 40)
-            if c == 0:
-                _wlan_log("verbunden: " + ssid)
-                _wlan_suche["n"] = 0
-                _wlan_fehl.pop(ssid, None)
-                return
-            _fehlschlag(ssid, "Verbinden fehlgeschlagen: " + ssid + " – " + t.strip().splitlines()[0][:120] if t.strip()
-                        else "Verbinden fehlgeschlagen: " + ssid)
+        if len(teile) >= 2 and "wireless" in teile[1]:
+            name = _nm_wert(teile[0])
+            pw, _ = _nm_psk(name)
+            c2, ssid = _lauf(["nmcli", "-g", "802-11-wireless.ssid", "con", "show", "id", name], 8)
+            ssid = _nm_wert(ssid.strip()) or name
+            if _pw_gueltig(pw) and (_wlan_lesen().get(ssid) or {}).get("pw") != pw:
+                wlan_merken(ssid, pw)
+
+
+def wlan_wiederverbinden(von_hand=False):
+    """NetworkManager anstoßen, sich mit einem seiner gespeicherten Netze zu verbinden. Gibt eine kurze Meldung zurück."""
+    if _wlan["laeuft"]:
+        return "läuft schon"
+    _wlan["laeuft"] = True
+    try:
+        c, radio = _lauf(["nmcli", "radio", "wifi"], 5)
+        if "enabled" not in radio:
+            if not von_hand:
+                return "WLAN ist ausgeschaltet"
+            _lauf(["nmcli", "radio", "wifi", "on"], 8)
+            time.sleep(2)
+        _profile_reparieren()
+        geraet, zustand = _wlan_geraet()
+        if not geraet:
+            return "kein WLAN-Gerät gefunden"
+        if zustand.startswith("connecting") or (zustand == "connected" and not von_hand):
+            return "NetworkManager ist schon dabei" if zustand.startswith("connecting") else "verbunden"
+        if zustand == "connected":
+            return "WLAN ist verbunden"
+        haenger_merken("info", info="WLAN: Verbindung wird gesucht (" + ("von Hand" if von_hand else "nach Abriss") + ")")
+        c, t = _lauf(["nmcli", "dev", "connect", geraet], 45)
+        text = (t.strip().splitlines() or [""])[-1][:140]
+        _wlan_log(("verbunden" if c == 0 else "keine Verbindung") + (" (von Hand)" if von_hand else "") + (" – " + text if text else ""))
+        return "verbunden" if c == 0 else ("keine Verbindung: " + text if text else "keine Verbindung")
+    finally:
+        _wlan["laeuft"] = False
+
+
+def _wlan_pruefen(jetzt=None):
+    """einmal je Minute: nur /proc/net/route lesen; bei Abriss mit Rückoff NetworkManager anstoßen"""
+    jetzt = jetzt or time.time()
+    schnitt = _netz_da()
+    if schnitt:
+        if _wlan["da"] is False:
+            _wlan_log("Verbindung wieder da (" + schnitt + ")")
+        if _wlan["da"] is not True:
+            _passwort_uebernehmen()
+        _wlan.update(da=True, weg_seit=0.0, versuch=0, naechster=0.0)
+        return
+    if _wlan["da"] is not False:          # gerade abgerissen (oder beim Start keine Verbindung)
+        _wlan.update(da=False, weg_seit=jetzt, versuch=0, naechster=jetzt + WLAN_PAUSEN[0])
+        _wlan_log("keine Verbindung – nächster Versuch in %d min" % (WLAN_PAUSEN[0] // 60))
+        return
+    if jetzt < _wlan["naechster"]:
+        return
+    erg = wlan_wiederverbinden()
+    _wlan["versuch"] += 1
+    pause = WLAN_PAUSEN[min(_wlan["versuch"], len(WLAN_PAUSEN) - 1)]
+    _wlan["naechster"] = jetzt + pause
+    if erg != "verbunden":
+        _wlan_log("nächster Versuch in %d min" % (pause // 60))
 
 
 def _wlan_wache():
@@ -1405,7 +1446,6 @@ def _wlan_wache():
         except Exception as e:  # nie die Brücke stören
             print("WLAN-Wache:", e)
         time.sleep(60)
-
 
 
 def _ton_neu():
@@ -1424,7 +1464,9 @@ def netz(d):
         _, ip = _lauf(["hostname", "-I"], 5)
         return {"ok": c == 0, "wlan": [{"dev": w[0], "status": w[2], "netz": w[3]} for w in wlan if len(w) >= 4], "ip": ip.strip(), "fehler": "" if c == 0 else t.strip()[:200]}
     if a == "wlan_liste":
-        c, t = _lauf(["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "dev", "wifi", "list", "--rescan", "yes"], 25)
+        # Suchen nur auf Wunsch („Neu suchen“) – bei bestehender Verbindung reicht die Liste, die NetworkManager schon hat
+        rescan = "yes" if d.get("suchen") else ("no" if _netz_da() else "auto")
+        c, t = _lauf(["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "dev", "wifi", "list", "--rescan", rescan], 25)
         netze, gesehen = [], set()
         for z in t.splitlines():
             teile = re.split(r"(?<!\\):", z)
@@ -1433,7 +1475,11 @@ def netz(d):
             gesehen.add(teile[1])
             netze.append({"an": teile[0] == "*", "ssid": teile[1].replace("\\:", ":"), "signal": int(teile[2] or 0), "schutz": teile[3]})
         netze.sort(key=lambda x: (-x["an"], -x["signal"]))
-        return {"ok": c == 0, "netze": netze[:24], "fehler": "" if c == 0 else t.strip()[:200]}
+        return {"ok": c == 0, "netze": netze[:24], "fehler": "" if c == 0 else t.strip()[:200], "gesucht": rescan != "no"}
+    if a == "wlan_neu":
+        # „Jetzt neu verbinden“ (Knopf): NetworkManager wählt selbst eines seiner gespeicherten Netze
+        erg = wlan_wiederverbinden(von_hand=True)
+        return {"ok": erg in ("verbunden", "WLAN ist verbunden"), "meldung": erg}
     if a == "wlan_gespeichert":
         c, t = _lauf(["nmcli", "-t", "-f", "NAME,TYPE,TIMESTAMP-REAL", "con", "show"], 8)
         netze = []
@@ -1446,11 +1492,13 @@ def netz(d):
         for n in netze:
             c2, ssid = _lauf(["nmcli", "-g", "802-11-wireless.ssid", "con", "show", "id", n["name"]], 8)
             n["gesichert"] = (ssid.strip() or n["name"]) in gemerkt
+            n["ungueltig"] = bool((gemerkt.get(ssid.strip() or n["name"]) or {}).get("ungueltig"))
             drin.add(ssid.strip() or n["name"])
         for ssid in gemerkt:
             if ssid not in drin:
-                netze.append({"name": ssid, "zuletzt": "", "gesichert": True, "nurSpeicher": True})
-        return {"ok": c == 0, "netze": netze}
+                netze.append({"name": ssid, "zuletzt": "", "gesichert": True, "nurSpeicher": True,
+                              "ungueltig": bool((gemerkt.get(ssid) or {}).get("ungueltig"))})
+        return {"ok": c == 0, "netze": netze, "zynsimple": _zs_speicher_da()}
     if a == "wlan_vergessen":
         name = str(d.get("name", ""))[:64]
         if not name:

@@ -1,0 +1,30 @@
+# Automatische Prüfungen für Barden Beats auf dem Zynthian (Ordner zynthian/) bei jedem Push auf main, der dort etwas
+# ändert. Ändert nichts im Repo, veröffentlicht nichts. Gleiche Prüfungen lokal: bash zynthian/tests/pruefen.sh
+#  Syntax (Python, Shell, zyn.js), WLAN-Wache (falsches nmcli: keine Suche bei Verbindung, Rückoff, ungültige Passwörter),
+#  Ruckler-Zählung (nur echte Ruckler für den Dauertest)
+name: Barden Beats testen
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "zynthian/**"
+      - ".github/workflows/barden-beats-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: zynthian
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Prüfungen
+        run: bash zynthian/tests/pruefen.sh

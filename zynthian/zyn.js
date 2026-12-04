@@ -1712,9 +1712,9 @@ html.zyn-welten body { padding-bottom: 90px; }
     let p; try { p = P.pegel(); } catch (_) { return; } if (!p) return; const mi = mischAktiv(), ks = mi ? mixKeys() : [], pl = mi ? null : panelListe(), jetzt = Date.now();
     $$(".zp-mf", zpEl).forEach((el, i) => { const b = el.querySelector(".pm b"); if (!b) return; const k = ks[i], q = mi ? MX_MESS[mxGruppe(k)] : null, wb = pl && pl[i] ? pl[i].wBett : null;
       const s = q ? p[q] || 0 : wb != null ? (p.betten || [])[wb] || 0 : 0, neu = Math.max(s, (mxSpitze[i] || 0) * .8); mxSpitze[i] = neu;
-      const d = neu > 1e-5 ? 20 * Math.log10(neu) : -99; b.style.height = (100 - Math.max(0, Math.min(100, (d + 48) / 48 * 100))) + "%";
+      const d = neu > 1e-5 ? 20 * Math.log10(neu) : -99; const h = (100 - Math.max(0, Math.min(100, (d + 48) / 48 * 100))) / 100, hs = h.toFixed(2); if (b.dataset.h !== hs) { b.dataset.h = hs; b.style.transform = "scaleY(" + hs + ")"; }
       if ((q || wb != null) && (q === "gesamt" ? p.begrenzt > 4 : s >= .99)) mxClip[i] = jetzt; el.classList.toggle("clip", jetzt - (mxClip[i] || 0) < 1200); });
-  }, 60);
+  }, 80);
   /* Einstellungen des Mischers: Anzeige, Blendzeit, Mischungen, Obergrenzen */
   function mxMenue(fokusK) {
     const zz = (id, t, w, u) => '<button type="button" data-zm="' + id + '">' + t + (w != null ? "<b>" + w + "</b>" : "") + (u ? "<small>" + u + "</small>" : "") + "</button>";
@@ -2166,6 +2166,62 @@ html.zyn-welten body { padding-bottom: 90px; }
     menueArt = "hilfe";
   }
 
+  /* ===================== 🎞 Bildtakt: Bewegungen im Bild mit höchstens N Bildern pro Sekunde =====================
+     Jede laufende Animation (CSS: Takt-Leuchten, Glut, Rauch …; Skript: die Figuren im Bühnenbild über element.animate) ließ Chromium 60-mal pro Sekunde
+     das ganze Bild neu zusammensetzen – auf dem Pi ohne Grafikchip mit dem Prozessor. Darum hält der Bildtakt alle laufenden
+     Animationen an und schiebt sie selbst weiter, alle gemeinsam im festen Takt (Standard 15 Bilder/s). Sie sehen fast gleich
+     aus, laufen im Takt der Musik weiter (Phase bleibt erhalten), kosten aber nur noch einen Bruchteil. Übergänge (transition)
+     bleiben unberührt, damit Tasten und Regler sofort und weich reagieren. Den Ton berührt das nicht: der läuft im Audio-Faden. */
+  const BT_STUFEN = [12, 15, 24, 0];       /* 0 = voll (Browser entscheidet, meist 60 Bilder/s) */
+  const bildtakt = () => { const v = +lies("imres-zp-bildtakt", "15"); return BT_STUFEN.includes(v) ? v : 15; };
+  const BT = { t: 0, letzt: 0, gesteuert: new Set(), raf: 0 };
+  /* Auch Zeichnen per Skript (requestAnimationFrame: Figuren der Bühne, Bilder der Klangwelten) kommt in denselben Takt:
+     alle Wünsche eines Takts laufen gemeinsam in einem einzigen Bild – sonst ergäben 15 + 24 Bilder/s zusammen fast 40. */
+  const rafRoh = window.requestAnimationFrame.bind(window), rafWeg = window.cancelAnimationFrame.bind(window), RQ = new Map(); let rqNr = 0;
+  window.requestAnimationFrame = cb => { if (!BT.t) return rafRoh(cb); const n = --rqNr; RQ.set(n, cb); return n; };
+  window.cancelAnimationFrame = n => { if (n < 0) RQ.delete(n); else rafWeg(n); };
+  function btRafLeeren(t) { if (!RQ.size) return; const l = [...RQ.values()]; RQ.clear(); for (const cb of l) { try { cb(t); } catch (e) { setTimeout(() => { throw e; }); } } }
+  function btFreigeben() { BT.gesteuert.forEach(a => { try { if (a.playState === "paused") a.play(); } catch (_) {} }); BT.gesteuert.clear(); if (RQ.size) rafRoh(btRafLeeren); }
+  function btSchritt() {
+    BT.t = 0; const fps = bildtakt();
+    if (!fps) { btFreigeben(); return; }
+    BT.t = setTimeout(btSchritt, 1000 / fps);
+    if (!BT.raf) BT.raf = rafRoh(btBild);
+  }
+  function btBild(t) {
+    BT.raf = 0;
+    if (!document.getAnimations) { btRafLeeren(t); return; }
+    const jetzt = performance.now(), dt = BT.letzt ? Math.min(250, jetzt - BT.letzt) : 0; BT.letzt = jetzt;
+    let liste; try { liste = document.getAnimations(); } catch (_) { btRafLeeren(t); return; }
+    const noch = new Set();
+    for (const a of liste) {
+      if (typeof CSSTransition !== "undefined" && a instanceof CSSTransition) continue;   /* Übergänge laufen frei */
+      if (!BT.gesteuert.has(a)) { if (a.playState !== "running") continue; try { a.pause(); } catch (_) { continue; } BT.gesteuert.add(a); }
+      else if (a.playState !== "paused") { BT.gesteuert.delete(a); continue; }           /* jemand anderes hat übernommen */
+      noch.add(a);
+      try {
+        /* was die Seite selbst angehalten hat (animation-play-state: paused, z. B. Bühne verdeckt), bleibt stehen */
+        const ziel = a.effect && a.effect.target, ps = ziel ? getComputedStyle(ziel, a.effect.pseudoElement || null).animationPlayState : ""; if (/paused/.test(ps) && !/running/.test(ps)) continue;
+        const tm = a.effect.getComputedTiming(), ende = tm.endTime, cur = (a.currentTime || 0) + dt * (a.playbackRate || 1);
+        if (isFinite(ende) && cur >= ende) { a.finish(); BT.gesteuert.delete(a); noch.delete(a); continue; }   /* animationend wie gewohnt */
+        a.currentTime = cur;
+      } catch (_) {}
+    }
+    BT.gesteuert.forEach(a => { if (!noch.has(a)) BT.gesteuert.delete(a); });   /* entfernte Elemente vergessen */
+    btRafLeeren(t);
+  }
+  /* Neue Animationen sofort übernehmen, nicht erst beim nächsten Takt – sonst liefen z. B. die Noten, die im Bühnenbild
+     aufsteigen, bis zu 1/15 s frei mit 60 Bildern/s (gemessen: aus 15 wurden so 35 Bilder/s) */
+  function btNeu(a) {
+    if (!BT.t || !a || BT.gesteuert.has(a) || (typeof CSSTransition !== "undefined" && a instanceof CSSTransition)) return;
+    try { if (a.playState === "running" || a.pending) { a.pause(); BT.gesteuert.add(a); if (!BT.raf) BT.raf = rafRoh(btBild); } } catch (_) {}
+  }
+  document.addEventListener("animationstart", e => { try { const ziel = e.target, l = ziel.getAnimations ? ziel.getAnimations() : [];
+    for (const a of l) if (a.animationName === e.animationName) btNeu(a); } catch (_) {} }, true);
+  if (window.Element && Element.prototype.animate) { const roh = Element.prototype.animate;
+    Element.prototype.animate = function (...x) { const a = roh.apply(this, x); btNeu(a); return a; }; }
+  function btStart() { if (!BT.t && bildtakt()) { BT.letzt = 0; btSchritt(); } }
+  btStart();
   /* ===================== Auslastung des Pi ===================== */
   let lastInfo = null, lagMax = 0, lagT = performance.now();
   setInterval(() => { const j = performance.now(), d = j - lagT - 100; lagT = j; if (d > lagMax) lagMax = d; if (d > 250 && !document.hidden) hgMerken("ui", d); }, 100);
@@ -2202,7 +2258,7 @@ html.zyn-welten body { padding-bottom: 90px; }
       { zu: menueZu, neu: () => haengerMenue(), leeren: () => fetch("/zyn/haenger", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ leeren: true }) }).then(() => haengerMenue()).catch(() => {}) });
     menueArt = "haenger";
     fetch("/zyn/haenger").then(r => r.json()).then(d => {
-      const el = $(".zyn-menue .zyn-hg"); if (!el) return; const L = (d.liste || []).slice().reverse(), jetzt = d.jetzt || Date.now() / 1000, sy = d.sys || {};
+      const el = $(".zyn-menue .zyn-hg"); if (!el) return; const L = (d.alle || d.liste || []).slice().reverse(), jetzt = d.jetzt || Date.now() / 1000, sy = d.sys || {};
       const vor = t => { const s = Math.max(0, Math.round(jetzt - t)); return s < 60 ? s + " s" : s < 3600 ? Math.round(s / 60) + " min" : Math.round(s / 3600) + " h"; };
       const zaehl = a => L.filter(x => x.art === a && jetzt - x.t < 3600).length;
       let h = '<p class="hinweis">' + W("Jetzt: ", "Now: ") + (sy.kern != null ? "⚙ " + sy.kern + " % · " : "") + (sy.temp != null ? "🌡 " + sy.temp + " °C" : "") + (sy.drossel ? " · ⚠ " + esc2(sy.drossel) : "") +
@@ -2943,9 +2999,11 @@ html.zyn-welten body { padding-bottom: 90px; }
   const warteMenue = (titel, text) => { menue("<h3>" + titel + '</h3><p class="hinweis" style="font-size:16px">⏳ ' + text + '</p><div class="reihe drei"><button type="button" data-zm="zu">✕ ' + W("Abbrechen", "Cancel") + "</button></div>", { zu: menueZu }); menueArt = "warte"; };
   function wlanMenue(suchen) {
     warteMenue("📶 WLAN", suchen ? W("Suche Netze … (bis 20 s)", "Scanning … (up to 20 s)") : W("Lese Status …", "Reading status …"));
-    Promise.all([netzPost({ aktion: "wlan_status" }), netzPost({ aktion: "wlan_liste" })]).then(([st, li]) => {
+    /* gesucht wird nur mit „Neu suchen“ – Öffnen zeigt, was der Zynthian schon kennt (Suchen kann auf dem Pi den Ton stören) */
+    Promise.all([netzPost({ aktion: "wlan_status" }), netzPost({ aktion: "wlan_liste", suchen: !!suchen })]).then(([st, li]) => {
       if (!$(".zyn-menue")) return;
-      const a = { zu: menueZu, neu: () => wlanMenue(true) };
+      const a = { zu: menueZu, neu: () => wlanMenue(true),
+        wneu: () => { warteMenue("📶 WLAN", W("Verbinde mit einem gespeicherten Netz … (bis 45 s)", "Joining a saved network … (up to 45 s)")); netzPost({ aktion: "wlan_neu" }).then(r => { zeige((r.ok ? "📶 " : "⚠ ") + (r.meldung || r.fehler || "")); wlanMenue(); }); } };
       const wl = (st.wlan || [])[0], kopf = wl ? (wl.status === "connected" ? "✅ " + W("verbunden mit ", "connected to ") + "<b>" + esc2(wl.netz) + "</b>" : "⬜ " + W("nicht verbunden", "not connected")) : W("kein WLAN-Gerät gefunden", "no Wi-Fi device found");
       let h = '<p class="hinweis" style="font-size:14px">' + kopf + (st.ip ? " · IP " + esc2(st.ip) : "") + '</p><div class="reihe zyn-opt">';
       (li.netze || []).forEach((n, i) => {
@@ -2954,6 +3012,7 @@ html.zyn-welten body { padding-bottom: 90px; }
         a["n:" + i] = () => { if (n.an) return; if (n.schutz) tastatur("🔒 " + n.ssid, "", pw => wlanVerbinden(n.ssid, pw), true); else wlanVerbinden(n.ssid, ""); };
       });
       if (!(li.netze || []).length) h += '<p class="hinweis">' + esc2(li.fehler || W("keine Netze gefunden", "no networks found")) + "</p>";
+      h += '<button type="button" data-zm="wneu"><span>🔁 ' + W("Jetzt neu verbinden", "Reconnect now") + "</span><small>" + W("mit einem gespeicherten Netz – sonst nur, wenn die Verbindung abreißt", "with a saved network – otherwise only when the connection drops") + "</small></button>";
       h += '<button type="button" data-zm="gesp"><span>💾 ' + W("Gespeicherte Netze", "Saved networks") + "</span><small>" + W("ansehen, einzelne vergessen", "view, forget single ones") + '</small></button><button type="button" data-zm="neu">🔄 ' + W("Neu suchen", "Scan again") + '</button><button type="button" data-zm="zu">✕ ' + W("Fertig", "Done") + "</button></div>";
       a.gesp = () => wlanGespeichert();
       menue("<h3>📶 WLAN</h3>" + h, a); menueArt = "wlan";
@@ -2964,10 +3023,11 @@ html.zyn-welten body { padding-bottom: 90px; }
     warteMenue("💾 WLAN", W("Lese gespeicherte Netze …", "Reading saved networks …"));
     netzPost({ aktion: "wlan_gespeichert" }).then(r => {
       if (!$(".zyn-menue")) return;
-      const a = { zu: menueZu, zurueck: () => wlanMenue() }; let h = '<p class="hinweis">' + W("🔐 = Passwort zusätzlich im eigenen Speicher gesichert – geht es dem Zynthian verloren, trägt die Bühne es von selbst wieder ein und verbindet sich. Antippen → noch einmal antippen zum Vergessen.", "🔐 = password also kept in our own store – if the Zynthian loses it, it is restored and reconnected automatically. Tap → tap again to forget.") + '</p><div class="reihe zyn-opt">';
+      const a = { zu: menueZu, zurueck: () => wlanMenue() }; let h = '<p class="hinweis">' + (r.zynsimple ? W("Die Netze sichert der WLAN-Speicher von ZynSimple – fehlt eines nach einem Update, kommt es beim Hochfahren von selbst zurück. Antippen → noch einmal antippen zum Vergessen.", "ZynSimple's Wi-Fi store keeps these networks safe. Tap → tap again to forget.")
+        : W("🔐 = Passwort zusätzlich im eigenen Speicher gesichert – geht es dem Zynthian verloren, trägt die Bühne es wieder ein, sobald die Verbindung abreißt. Antippen → noch einmal antippen zum Vergessen.", "🔐 = password also kept in our own store – restored when the connection drops. Tap → tap again to forget.")) + '</p><div class="reihe zyn-opt">';
       let wahl = null;
       (r.netze || []).forEach((n, i) => {
-        h += '<button type="button" data-zm="g:' + i + '"><span>' + (n.gesichert ? "🔐 " : "📶 ") + esc2(n.name) + "</span><small>" + (n.nurSpeicher ? W("wird gleich wiederhergestellt", "being restored") : n.zuletzt && !/never|nie/i.test(n.zuletzt) ? W("zuletzt: ", "last: ") + esc2(n.zuletzt) : W("gespeichert", "saved")) + "</small></button>";
+        h += '<button type="button" data-zm="g:' + i + '"><span>' + (n.gesichert ? "🔐 " : "📶 ") + esc2(n.name) + "</span><small>" + (n.ungueltig ? "⚠ " + W("Passwort ungültig – im WLAN-Menü neu eingeben", "password invalid – enter it again") : n.nurSpeicher ? W("wird wiederhergestellt, wenn die Verbindung abreißt", "restored when the connection drops") : n.zuletzt && !/never|nie/i.test(n.zuletzt) ? W("zuletzt: ", "last: ") + esc2(n.zuletzt) : W("gespeichert", "saved")) + "</small></button>";
         a["g:" + i] = () => { const b = $('.zyn-menue [data-zm="g:' + i + '"] small');
           if (wahl !== i) { wahl = i; $$(".zyn-menue [data-zm^='g:'] small").forEach((x, j) => { x.textContent = j === i ? W("⚠ nochmal antippen = vergessen", "⚠ tap again = forget") : W("gespeichert", "saved"); }); return; }
           netzPost({ aktion: "wlan_vergessen", name: n.name }).then(x => { zeige(x.ok ? "🗑 " + W("Vergessen: ", "Forgotten: ") + n.name : "⚠ " + (x.meldung || x.fehler || "")); wlanGespeichert(); }); };
@@ -3019,12 +3079,13 @@ html.zyn-welten body { padding-bottom: 90px; }
     if (gesperrt()) return;
     const zz = (id, t, w, u) => '<button type="button" data-zm="' + id + '">' + t + (w != null ? "<b>" + w + "</b>" : "") + (u ? "<small>" + u + "</small>" : "") + "</button>";
     const neu = id => () => { zpEinstellungen(id); };
-    const a = { zu: menueZu, hilfe: zpHilfe, sicher: () => sicherMenue(), livemen: () => liveMenue(), mischer: () => mxMenue(), tour: () => { menueZu(); tourStart(); }, ueb: () => { const P = window.ImresPult, l = [1, 2, 4, 6, 8], v = P.uebergang(); P.uebergang(l[(l.findIndex(x => x >= v) + 1) % l.length] || 1); neu("ueb")(); }, beleg: () => belegMenue(), wlan: () => wlanMenue(true), bt: () => btMenue(false),
+    const a = { zu: menueZu, hilfe: zpHilfe, sicher: () => sicherMenue(), livemen: () => liveMenue(), mischer: () => mxMenue(), tour: () => { menueZu(); tourStart(); }, ueb: () => { const P = window.ImresPult, l = [1, 2, 4, 6, 8], v = P.uebergang(); P.uebergang(l[(l.findIndex(x => x >= v) + 1) % l.length] || 1); neu("ueb")(); }, beleg: () => belegMenue(), wlan: () => wlanMenue(false), bt: () => btMenue(false),
       leistung: () => { const l = ["voll", "mittel", "leicht", "spar"], n = l[(l.indexOf(leistung()) + 1) % l.length]; schreib("imres-lw-mittel", n === "mittel" ? "1" : "0"); schreib("imres-lw-leicht", n === "leicht" || n === "spar" ? "1" : "0"); schreib("imres-lw-spar", n === "spar" ? "1" : "0"); schreib("imres-zp-leistung-gewaehlt", "1"); zeige("⚡ " + LEISTUNG_NAME[n], null, W("lädt neu …", "reloading …")); setTimeout(() => location.reload(), 500); },
       hell: () => { const v = LED_STUFEN[(LED_STUFEN.indexOf(ledHell()) + 1) % LED_STUFEN.length]; schreib("imres-zp-hell", String(v)); ledMerk = ""; ledsMelden(); neu("hell")(); },
       looplen: () => { const l = [1, 2, 4, 8], v = l[(l.indexOf(loopTakte()) + 1) % l.length]; schreib("imres-zp-looplen", String(v)); neu("looplen")(); },
       ruhe: () => { const v = RUHE_STUFEN[(RUHE_STUFEN.indexOf(ruheSek()) + 1) % RUHE_STUFEN.length]; schreib("imres-zp-ruhe", String(v)); neu("ruhe")(); },
-      bild: () => { schreib("imres-zp-bild", bildHinten() ? "0" : "1"); document.documentElement.classList.toggle("zyn-bb", bildHinten() && SEITE === "buehne"); neu("bild")(); } };
+      bild: () => { schreib("imres-zp-bild", bildHinten() ? "0" : "1"); document.documentElement.classList.toggle("zyn-bb", bildHinten() && SEITE === "buehne"); neu("bild")(); },
+      bildtakt: () => { const v = BT_STUFEN[(BT_STUFEN.indexOf(bildtakt()) + 1) % BT_STUFEN.length]; schreib("imres-zp-bildtakt", String(v)); if (!v) btFreigeben(); else btStart(); neu("bildtakt")(); } };
     const m = menue("<h3>🛠 " + W("Einstellungen", "Settings") + '</h3><div class="reihe zyn-opt">' +
       zz("bt", "🔊 " + W("Bluetooth-Lautsprecher", "Bluetooth speaker"), null, W("Ton an eine Anlage per Bluetooth schicken", "send the sound to a speaker")) +
       zz("wlan", "📶 WLAN", null, W("Netz wählen und verbinden (für Updates und die Handy-Fernbedienung)", "pick and join a network (updates, phone remote)")) +
@@ -3033,6 +3094,7 @@ html.zyn-welten body { padding-bottom: 90px; }
       zz("hell", "💡 " + W("Tastenlicht: ", "Button light: "), Math.round(ledHell() * 100) + " %") +
       zz("ruhe", "💤 " + W("Bühnenbild nach: ", "Stage view after: "), ruheSek() ? ruheSek() + " s" : W("nie", "never"), W("ohne Eingabe spielt die Band im Bild", "with no input the band plays on screen")) +
       zz("bild", "🖼 " + W("Bühnenbild hinter dem Pult: ", "Stage behind the console: "), bildHinten() ? W("an", "on") : W("aus", "off"), W("kostet Rechenzeit", "costs processing time")) +
+      zz("bildtakt", "🎞 " + W("Bewegung im Bild: ", "Motion on screen: "), bildtakt() ? bildtakt() + W(" Bilder/s", " fps") : W("voll (60 Bilder/s)", "full (60 fps)"), W("weniger Bilder = mehr Luft für den Ton (15 empfohlen)", "fewer frames = more room for the sound (15 recommended)")) +
       (SEITE === "buehne" ? zz("livemen", "🔁 " + W("Looper & Drop", "Looper & drop"), null, W("Loop-Länge, Quelle, Versatz, Drop-Anlauf", "loop length, source, offset, drop build-up")) : "") +
       zz("looplen", "⟳ " + W("Regler-Loop: ", "Knob loop: "), loopTakte() + W(" Takte", " bars"), W("ALT + Regler drücken: aufnehmen / Loop aus", "ALT + push knob: record / loop off")) +
       zz("mischer", "🎚 " + W("Mischer", "Mixer"), null, W("dB/%, Blendzeit, Mischungen A/B, Obergrenzen", "dB/%, fade time, mixes A/B, upper limits")) +
@@ -3092,7 +3154,8 @@ html.zyn-welten body { padding-bottom: 90px; }
   /* Pad-Ansicht: 8 Pads zum Einspielen, darunter das Raster klein – was wann spielt, antippen nimmt es raus */
   BC.pads = lies("imres-zb-pads", "1") === "1";
   const PAD_FARBE = { trommel: "#ffc830", ketten: "#f0dca0", klopf: "#ff7a20", schelle: "#fff8ec", bass: "#ff2a5a", melodie: "#30ff70", floete: "#ff9a80", rex: "#c040ff" };
-  function padBlitz(r) { const el = zpEl && zpEl.querySelector('[data-zb-pad="' + r + '"]'); if (!el) return; el.classList.remove("blitz"); void el.offsetWidth; el.classList.add("blitz"); }
+  /* Blitz: zwei Klassen im Wechsel starten die Animation neu – ohne erzwungenes Layout (void offsetWidth kostete bei jedem Schritt) */
+  function padBlitz(r) { const el = zpEl && zpEl.querySelector('[data-zb-pad="' + r + '"]'); if (!el) return; const b = el.classList.contains("blitz") ? "blitz2" : "blitz"; el.classList.remove("blitz", "blitz2"); el.classList.add(b); }
   function padsUmschalten() { BC.pads = !BC.pads; schreib("imres-zb-pads", BC.pads ? "1" : "0"); zpZeichnen(true); ledsMelden(); }
   function beatsPadsHTML() {
     const info = beatsInfo(); if (!info) return "";
@@ -3798,8 +3861,10 @@ html.zyn-ruhe .zp-ruhe { display: block; }
 .zb-pad span { font-size: 26px; grid-row: 1 / 3; } .zb-pad b { font-size: 15px; color: #f4e6cc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .zb-pad small { font-size: 10px; color: var(--p); font-weight: 700; }
 .zb-pad.cur { border-color: var(--p); box-shadow: 0 0 0 2px color-mix(in srgb, var(--p) 40%, transparent); }
 .zb-pad.stumm { opacity: .4; }
-.zb-pad.blitz { animation: zbblitz .22s ease-out; }
-@keyframes zbblitz { 0% { background: var(--p); box-shadow: 0 0 22px var(--p); } 100% { } }
+/* Blitz nur über die Deckkraft einer Auflage: das rechnet der Grafikteil, die Kachel wird nicht neu gemalt */
+.zb-pad { position: relative; } .zb-pad::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; background: var(--p); box-shadow: 0 0 22px var(--p); opacity: 0; pointer-events: none; }
+.zb-pad.blitz::after { animation: zbblitz .22s ease-out; } .zb-pad.blitz2::after { animation: zbblitz2 .22s ease-out; }
+@keyframes zbblitz { 0% { opacity: .85; } 100% { opacity: 0; } } @keyframes zbblitz2 { 0% { opacity: .85; } 100% { opacity: 0; } }
 .zb.klein { grid-template-columns: 26px repeat(var(--n), minmax(0, 1fr)); gap: 2px; }
 .zb.klein .zb-name { font-size: 12px !important; padding: 0 !important; text-align: center !important; }
 .zb.klein .zb-z { font-size: 0 !important; border-radius: 3px; }
@@ -3909,7 +3974,7 @@ html.zyn-ruhe .zp-ruhe { display: block; }
 .zp-mf .mfb i.fd u, .zp-mf .mfb i.fd s { position: absolute; left: 0; right: 0; height: 2px; margin-bottom: -1px; text-decoration: none; pointer-events: none; }
 .zp-mf .mfb i.fd u { background: rgba(255, 244, 220, .55); } .zp-mf .mfb i.fd s { background: #ff4a2a; height: 3px; box-shadow: 0 0 4px #ff4a2a; }
 .zp-mf .mfb i.pm { position: relative; flex: none; width: 7px; min-height: 40px; border-radius: 3px; background: linear-gradient(0deg, #3fa86a 0%, #a8c040 55%, #ffc830 78%, #ff3a2a 96%); display: block; }
-.zp-mf .mfb i.pm b { position: absolute; top: 0; left: 0; right: 0; height: 100%; background: #241d2e; border-radius: 0; transition: height .06s linear; }
+.zp-mf .mfb i.pm b { position: absolute; top: 0; left: 0; right: 0; height: 100%; background: #241d2e; border-radius: 0; transform-origin: 50% 0; transform: scaleY(1); } /* scaleY statt height: kein Neu-Layout, kein Neu-Malen – nur der Grafikteil schiebt */
 .zp-mfs.mx .zp-mf { touch-action: none; user-select: none; }
 .zp-mfs.mx .zp-mf em { font-size: 13.5px; font-weight: 700; color: #fff4dc; }
 .zp-mf.stumm { filter: grayscale(.85) brightness(.75); border-style: dashed; } .zp-mf.stumm em { color: #c8b8a0; }
