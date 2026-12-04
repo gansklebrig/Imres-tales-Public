@@ -44214,6 +44214,9 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
  hook('tick',()=>{try{if(TI.aus||G.state!=='play'||G.paused||!P||P.id!=='echo'||P.form||G.bot)return;if(TI.stillT<7||G.time<(TI.gewT||0))return;if(!OUTDOOR.has(G.themeKey)||tagZ()==='nacht')return;
   if(TI.L.some(o=>o.anker===P))return;const A=arten().map(a=>a[0]);const k=A.indexOf('spatz')>=0?'spatz':A.indexOf('taube')>=0?'taube':null;if(!k)return;TI.gewT=G.time+40;
   const vh=H/ZOOM,C=G.cam||P,o=neu(k,P.x,P.y,++TI.n);o.anker=P;o.aox=rnd(-5,5);o.aoy=-1;o.zZ=23;o.st='land';o.sx=P.x+rnd(-140,140);o.sy=C.y-vh/2-40;o.x=o.sx;o.y=o.sy;o.z=60;o.z0=60;o.t=0;o.dur=1.6;o.dir=P.x>o.sx?1:-1;TI.L.push(o);try{sfxAt('tierFlatter',P.x,P.y)}catch(e){}}catch(e){TI.err=String(e&&e.stack||e)}});
+ /* Ezekiel bleibt still stehen – Krähen sammeln sich in respektvollem Abstand (draußen, ruhig, einmal je Gebiet) */
+ hook('tick',()=>{try{if(TI.aus||G.state!=='play'||G.paused||!P||P.id!=='ezekiel'||G.bot)return;if(TI.stillT<8||TI.krK===G.stage+'|'+G.runId)return;if(!OUTDOOR.has(G.themeKey))return;
+  TI.krK=G.stage+'|'+G.runId;if(TI.landen('kraehe',ri(3,4),P.x,P.y)){try{if(SAY[P.id]){SAY[P.id].kraehen=['Sie warten. Wie ich.','Krähen. Sie wissen, wo es Arbeit gibt.','Ihr seid früh dran.'];say('kraehen')}}catch(e){}}}catch(e){TI.err=String(e&&e.stack||e)}});
  /* Nachtfalter: umschwirren nachts (und an dunklen Orten) Lagerfeuer und Fackeln */
  hook('tick',(dt)=>{try{if(TI.aus||G.state!=='play'||G.paused||!P||!G.deco||!soll())return;TI.mT=(TI.mT||0)-dt;if(TI.mT>0)return;TI.mT=1.5;
   const nacht=tagZ()==='nacht'||((G.theme&&G.theme.dark)||0)>=0.4;if(!nacht)return;const w_=wetter();if(OUTDOOR.has(G.themeKey)&&(w_==='regen'||w_==='gewitter'||w_==='schnee'))return;
