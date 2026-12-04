@@ -43967,7 +43967,7 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
    if(Math.hypot(x-P.x,y-P.y)<(imBild?260:200))continue;if(k!=='fleder'&&!boden(x,y))continue;if(k==='ratte'&&!wandNah(x,y))continue;
    if(G.enemies.some(e=>!e.dead&&Math.abs(e.x-x)<120&&Math.abs(e.y-y)<120))continue;
    const n=ri(S.g[0],S.g[1]),grp=++TI.n;for(let q=0;q<n;q++){const px=x+rnd(-22,22)*(q?1:0),py=y+rnd(-14,14)*(q?1:0);if(k!=='fleder'&&k!=='falter'&&!boden(px,py))continue;TI.L.push(neu(k,px,py,grp))}return}}
- function laut(o){try{if(!TI.gl)TI.gl={};if(TI.gl[o.grp])return;TI.gl[o.grp]=1;const n={eule:'tierEule',spatz:'tierFlatter',taube:'tierFlatter',kraehe:'tierKrah',ratte:'tierFiep',frosch:'tierQuak',fleder:'tierFleder'}[o.k];if(n&&Math.hypot(o.x-P.x,o.y-P.y)<520)sfxAt(n,o.x,o.y)}catch(e){}}
+ function laut(o){try{if(!TI.gl)TI.gl={};if(TI.gl[o.grp])return;TI.gl[o.grp]=1;const n={katze:'tierKatze',eule:'tierEule',spatz:'tierFlatter',taube:'tierFlatter',kraehe:'tierKrah',ratte:'tierFiep',frosch:'tierQuak',fleder:'tierFleder'}[o.k];if(n&&Math.hypot(o.x-P.x,o.y-P.y)<520)sfxAt(n,o.x,o.y)}catch(e){}}
  function schreck(o,fx,fy,sofort){if(o.st==='flieh'||o.st==='weg')return;laut(o);try{if(TI.melde&&o.k!=='fisch')TI.melde(o)}catch(e){}o.st='flieh';o.t=sofort?0:-rnd(0,0.25);let dx=o.x-fx,dy=o.y-fy;const d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;
   let a=Math.atan2(dy,dx)+rnd(-0.6,0.6);if(o.k==='krabbe')a=dx>=0?rnd(-0.3,0.3):Math.PI+rnd(-0.3,0.3);const S=SP[o.k];o.vx=Math.cos(a)*S.v*rnd(0.85,1.15);o.vy=Math.sin(a)*S.v*rnd(0.85,1.15);o.dir=o.vx<0?-1:1;TI.flieh++;
   if(S.fl)o.vz=rnd(70,120);if((o.k==='spatz'||o.k==='taube'||o.k==='kraehe')&&Math.random()<0.35&&TI.L.length<40)TI.L.push({k:'feder',x:o.x+rnd(-4,4),y:o.y,z:rnd(10,22),t:0,st:'feder',ph:rnd(TAU),dir:1,grp:-2,ck:0,c:o.k==='kraehe'?'#2a2628':o.k==='taube'?'#b8b4ae':'#9a7a58'});if(o.k==='frosch'){const W_=wasser();let best=null,bd=1e9;for(const w of W_){const cx_=w.t==='c'?w.x:clamp(o.x,w.x,w.x+w.w),cy_=w.t==='c'?w.y:clamp(o.y,w.y,w.y+w.h),dd=Math.hypot(cx_-o.x,cy_-o.y);if(dd<bd){bd=dd;best=[cx_,cy_]}}
@@ -44070,18 +44070,20 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
  /* Platscher, wenn ein Frosch ins Wasser springt */
  HFX.tierPlatsch=(f,k,c)=>{c.globalAlpha=(1-k)*0.7;c.strokeStyle='#d8d4c0';c.lineWidth=1;c.beginPath();c.ellipse(f.x,f.y,3+k*12,1.5+k*5,0,0,TAU);c.stroke();c.beginPath();c.ellipse(f.x,f.y,1+k*6,0.6+k*2.5,0,0,TAU);c.stroke()};
 }catch(e){console.error('tierleben',e);window.__hsTIER={v:1,err:[String(e&&e.stack||e)]}}})();
-/* Tierlaute, synthetisch und leise: Flügelschlagen, Krähenruf, Fiepen, Quaken, Fledermaus-Zirpen */
-(function(){try{if(typeof SND!=='object'||!SND)return;
+/* Tierlaute: echte Aufnahmen aus den Klangwelten (Flügelschlag, Krähe, Eule, Katze, Frosch, Platscher), sonst synthetisch und leise */
+(function(){try{if(typeof SND!=='object'||!SND)return;try{SND_FILES2.push('amb/e_fluegelschlag_1','amb/e_fluegelschlag_2','amb/e_kraehe_1','amb/e_eule_1','amb/e_eule_2','amb/e_katze_2')}catch(e){}
+ const vr=()=>0.9+Math.random()*0.2;
  const flap=(n,f0,v)=>{const t0=AC.currentTime;for(let i=0;i<n;i++){const t=t0+i*0.052+Math.random()*0.012;const s=AC.createBufferSource();s.buffer=noiseBuf();const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=f0+Math.random()*450;f.Q.value=0.9;
   const g=AC.createGain(),vv=v*(1-i/(n+2));g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vv,t+0.008);g.gain.exponentialRampToValueAtTime(0.0001,t+0.048);s.connect(f);f.connect(g);g.connect(OUT());s.start(t,Math.random()*0.5,0.07)}return true};
- SND.tierFlatter=()=>flap(10,850,0.06);
+ SND.tierFlatter=()=>smp('amb/e_fluegelschlag_'+ri(1,2),0.16,{r:1.15*vr(),len:1.1})||flap(10,850,0.06);
  SND.tierFleder=()=>{flap(6,1800,0.025);for(let i=0;i<3;i++)tone(5200+i*300,0.025,'sine',0.008,6600,0.04+i*0.07);return true};
- SND.tierKrah=()=>{flap(8,700,0.05);const caw=(dl)=>{const t=AC.currentTime+dl,f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=1100;f.Q.value=3;const g=AC.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.045,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.24);f.connect(g);g.connect(OUT());
+ SND.tierKrah=()=>{if(smp('amb/e_kraehe_'+pick([1,3,5]),0.15,{r:vr(),len:1.4})){smp('amb/e_fluegelschlag_1',0.1,{r:1.05,len:0.9});return true}flap(8,700,0.05);const caw=(dl)=>{const t=AC.currentTime+dl,f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=1100;f.Q.value=3;const g=AC.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.045,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.24);f.connect(g);g.connect(OUT());
    const o=AC.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(520,t);o.frequency.exponentialRampToValueAtTime(380,t+0.24);o.connect(f);o.start(t);o.stop(t+0.27)};caw(0.05);caw(0.36);return true};
- SND.tierEule=()=>{flap(5,500,0.04);tone(420,0.32,'sine',0.02,380,0.05);tone(400,0.5,'sine',0.018,350,0.45);return true};
+ SND.tierEule=()=>{if(smp('amb/e_eule_'+ri(1,2),0.14,{r:vr(),len:1.8}))return true;flap(5,500,0.04);tone(420,0.32,'sine',0.02,380,0.05);tone(400,0.5,'sine',0.018,350,0.45);return true};
+ SND.tierKatze=()=>smp('amb/e_katze_2',0.1,{r:vr(),len:1.2})||(tone(700,0.25,'triangle',0.012,520),true);
  SND.tierFiep=()=>{tone(2600,0.07,'triangle',0.016,3400);tone(2900,0.05,'triangle',0.012,3600,0.1);return true};
- SND.tierPlatsch=()=>{try{whoosh(0.12,1400,500,0.025,1.4)}catch(e){}tone(620,0.06,'sine',0.01,280,0.02);return true};
- SND.tierQuak=()=>{tone(190,0.08,'square',0.014,150);tone(210,0.07,'square',0.012,160,0.12);return true};
+ SND.tierPlatsch=()=>{if(smp('amb/e_platsch_'+ri(1,2),0.12,{r:1.3*vr(),len:0.6}))return true;try{whoosh(0.12,1400,500,0.025,1.4)}catch(e){}tone(620,0.06,'sine',0.01,280,0.02);return true};
+ SND.tierQuak=()=>{if(smp('amb/e_frosch_'+ri(1,2),0.12,{r:vr(),len:0.9}))return true;tone(190,0.08,'square',0.014,150);tone(210,0.07,'square',0.012,160,0.12);return true};
 }catch(e){}})();
 /* Menüs: Enter/Leertaste wirkt sofort auf die hervorgehobene Standard-Schaltfläche, auch wenn noch nichts den Fokus hat
    (vorher musste man erst eine Pfeiltaste drücken – „Neues Spiel“ leuchtete, reagierte aber nicht) */
