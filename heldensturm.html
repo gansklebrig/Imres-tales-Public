@@ -44178,10 +44178,13 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
   const o=pick(K);if((o.k==='ente'||o.k==='huhn'||o.k==='eule')&&Math.random()<0.5)return;sfxAt(LAUT[o.k],o.x,o.y)}catch(e){}});
  /* Angeln: wer still am Ufer eines Teichs steht (keine wachen Gegner), wirft nach ein paar Sekunden die Angel aus. Beißt einer an,
     heißt es weiter stillhalten – wer sich bewegt, verliert den Fisch. Ein Fang heilt 8 % Leben (höchstens 4 je Gebiet). */
- const AN=TI.angel={z:0,st:0};
+ const AN=TI.angel={z:0,st:0};TI.ufer=()=>uferPunkt();
  function uferPunkt(){const T=teiche();let best=null;for(const o of T){let tx,ty;if(o.t==='c'){const dx=P.x-o.x,dy=P.y-o.y,d=Math.hypot(dx,dy)||1;if(d<o.r||d>o.r+46)continue;tx=o.x+dx/d*(o.r-22);ty=o.y+dy/d*(o.r-22)}
    else{const cxp=Math.max(o.x,Math.min(o.x+o.w,P.x)),cyp=Math.max(o.y,Math.min(o.y+o.h,P.y)),d=Math.hypot(P.x-cxp,P.y-cyp);if(d<1||d>46)continue;tx=Math.max(o.x+20,Math.min(o.x+o.w-20,P.x));ty=Math.max(o.y+18,Math.min(o.y+o.h-18,P.y))}
-   if(imTeich(o,tx,ty,10)){best={x:tx,y:ty,o};break}}return best}
+   if(imTeich(o,tx,ty,10)){best={x:tx,y:ty,o};break}}
+  /* Bäche (Paket „fluss“): einen Punkt im Wasser in Armlänge suchen – der Held selbst steht trocken */
+  if(!best){try{const F=window.__hsFLUSS;if(F&&F.imWasser&&!F.imWasser(P.x,P.y,0)){for(let a=0;a<12;a++){const an=a/12*TAU;for(const d of [30,45,60,75]){const tx=P.x+Math.cos(an)*d,ty=P.y+Math.sin(an)*d*0.8;if(F.imWasser(tx,ty,6)){best={x:tx,y:ty,o:null};break}}if(best)break}}}catch(e){}}
+  return best}
  hook('tick',(dt)=>{try{if(TI.aus||G.state!=='play'||G.paused||!P||P.dead||G.bot||G.mp&&PL.length>1){AN.st=0;return}const ruhig=TI.stillT>0;
   if(AN.gk!==G.stage+'|'+G.runId){AN.gk=G.stage+'|'+G.runId;AN.n=0}
   if(!AN.st){if(!ruhig||TI.stillT<3.5||AN.n>=4||G.time<(AN.cd||0))return;const u=uferPunkt();if(!u)return;AN.st=1;AN.x=u.x;AN.y=u.y;AN.t=0;AN.biss=rnd(3,7);AN.nb=0;try{sfxAt('tierPlatsch',u.x,u.y)}catch(e){}G.fxs.push({k:'tierRing',x:u.x,y:u.y,t:0,life:1.4});return}
