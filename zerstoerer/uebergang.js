@@ -433,7 +433,7 @@
   function bookStep(dt) {
     const b = book; if (!b) return;
     b.age += dt;
-    if (b.age > 14) { endBook(); return; } /* Sicherung */
+    if (b.age > 14) { const fn = b.closing && b.onClosed; b.onClosed = null; endBook(); if (fn) try { fn(); } catch (e) { console.error(e); } return; } /* Sicherung – die Rückkehr ins Lager darf dabei nie verloren gehen */
     b.t += dt * (b.fast ? 2.8 : 1);
     if (b.mode === "in") { if (b.t >= HOLD_IN) { b.mode = "hold"; b.t = 0; } return; }
     if (b.mode === "hold") {
@@ -982,7 +982,8 @@
   /* Lagerrückkehr: Seite legt sich über das Bild, dann wird zur Lagerseite umgeblättert */
   const back0 = Z.backToCamp;
   Z.backToCamp = function () {
-    if (book && book.closing) return;
+    if (book && book.closing && book.onClosed) return; /* Rückkehr läuft schon */
+    if (book && book.closing) endBook(); /* altes Blatt (Lagerrückkehr → neuer Lauf) noch offen: darf die Rückkehr nicht schlucken */
     if (!rich() || !Z.level || quick()) return back0.apply(this, arguments);
     try {
       const P = Z.player, run = Z.run, lv = Z.level, AR = lv.arena && Z.ARENAS[lv.arena];
@@ -1002,7 +1003,11 @@
       };
       const pg = newPage(info);
       A.play("scroll", { vol: 0.5 });
-      startBook(pg, { closing: true, onClosed: () => { const f = ui.fade; ui.fade = fn => fn(); try { back0.call(Z); } finally { ui.fade = f; } A.play("scroll", { vol: 0.45, delay: 0.1 }); } });
+      let zurueck = false;
+      const weiter = () => { if (zurueck) return; zurueck = true; const f = ui.fade; ui.fade = fn => fn(); try { back0.call(Z); } finally { ui.fade = f; } A.play("scroll", { vol: 0.45, delay: 0.1 }); };
+      startBook(pg, { closing: true, onClosed: weiter });
+      /* Sicherung: wird das Schlussblatt verdrängt oder hängt es (langsames Gerät, anderes Buch dazwischen), geht es trotzdem ins Lager */
+      setTimeout(() => { if (zurueck) return; if (book && book.onClosed === weiter) endBook(); weiter(); }, 9000);
     } catch (e) { console.error(e); endBook(); return back0.apply(this, arguments); }
   };
   /* Bossauftritt */

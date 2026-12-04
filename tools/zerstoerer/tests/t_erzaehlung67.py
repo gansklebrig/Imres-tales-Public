@@ -141,7 +141,7 @@ with sync_playwright() as p:
       const la = Z.loadArea; Z.loadArea = function (id) { sp('loadArea:' + id); return la.apply(this, arguments); };
       const uo = Z.ui.open; Z.ui.open = function (h, o) { sp('open:' + ((o && o.cls) || '')); return uo.apply(this, arguments); };
       const uc = Z.ui.close; Z.ui.close = function () { sp('close'); return uc.apply(this, arguments); };
-      let lv = null, mo = null; const iv = setInterval(() => { const l = Z.level ? Z.level.id + (Z.level.hub ? '(hub)' : '') : '-'; const m = Z.ui.modalOpen ? ((document.querySelector('#modal .mbox') || {}).className || '?') : '-'; if (l !== lv || m !== mo) { lv = l; mo = m; window.__w67spur.push('Z ' + Math.round(performance.now()) + ' ' + l + ' ' + m + ' ' + JSON.stringify(Z.uebergang && Z.uebergang.state().book)); } }, 50); setTimeout(() => clearInterval(iv), 30000); }""")
+      let lv = null, mo = null; const iv = setInterval(() => { const l = Z.level ? Z.level.id + (Z.level.hub ? '(hub)' : '') : '-'; const m = Z.ui.modalOpen ? ((document.querySelector('#modal .mbox') || {}).className || '?') : '-'; const bk = JSON.stringify(Z.uebergang && Z.uebergang.state().book, (k, v) => k === 't' ? undefined : v); if (l !== lv || m !== mo || bk !== window.__bk) { lv = l; mo = m; window.__bk = bk; window.__w67spur.push('Z ' + Math.round(performance.now()) + ' ' + l + ' ' + m + ' ' + bk + ' ' + Z.paused); } }, 50); setTimeout(() => clearInterval(iv), 30000); }""")
     pg.wait_for_timeout(1000); pg.mouse.click(640, 360); pg.wait_for_timeout(400)  # Abspann nimmt Eingaben erst nach 700 ms an
     zu = not pg.evaluate("Z.w67._abspann()")
     if not zu:  # Tippen landete nicht auf dem Abspann (z. B. Überlagerung im CI) – direkt auf die Box tippen
