@@ -4301,7 +4301,7 @@ function updAlly(a,dt){
  if(a.kind==='pet'){updPet(a,dt);return}
  if(a.kind==='rex'){const lo=rank('f_loyal'),pk=rank('f_pack'),br=rank('f_bigrex'),fe=rank('f_fetch');a.r=11*(1+0.18*br);const mh=P.st.maxHp*0.55*(1+0.35*lo+0.5*br);if(Math.abs(mh-a.maxHp)>0.5){a.hp=a.hp/a.maxHp*mh;a.maxHp=mh}
   if(a.dead){a.resp-=dt;if(a.resp<=0){a.dead=false;a.hp=a.maxHp*0.6;a.x=P.x;a.y=P.y;burst(a.x,a.y,'#c8a070',10,100)}return}
-  if(a.hp<=0){a.dead=true;a.resp=9;burst(a.x,a.y,'#8a5a32',14,120);toast('Rex ist k.o. – er erholt sich gleich.','#c8a070');return}
+  if(a.hp<=0){a.dead=true;a.resp=9;burst(a.x,a.y,'#b8a888',10,90);toast('Rex verschnauft kurz hinter Friedrich – gleich ist er wieder da.','#c8a070');return}
   a.hp=Math.min(a.maxHp,a.hp+a.maxHp*0.01*dt);
   if(!a.tgt||a.tgt.dead||d2(a.tgt,P)>420*420){a.tgt=nearest(a.x,a.y,330);if(a.tgt&&d2(a.tgt,P)>380*380)a.tgt=null}if(P.rexCmd&&!P.rexCmd.dead&&d2(P.rexCmd,P)<650*650)a.tgt=P.rexCmd;
   if(fe&&!a.tgt){if(!a.fetch||a.fetch.taken||!G.loot.includes(a.fetch)){a.fetch=null;let bd=600*600;for(const L of G.loot){const dd=d2(L,P);if(dd>80*80&&dd<bd){bd=dd;a.fetch=L}}}}else a.fetch=null;
