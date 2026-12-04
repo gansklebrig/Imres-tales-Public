@@ -44152,6 +44152,15 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
   const H=(G.mp&&typeof PL!=='undefined'&&PL.length?PL:[P]);let i=0;for(const q of H){if(!q||q.dead||q.down)continue;i++;const ph=((t+i*0.7)%1.8)/1.8;if(ph>0.6)continue;const k=ph/0.6,fx=q.flip?-1:1;
    c.save();c.globalAlpha=0.5*(1-k)*Math.min(1,k*5);const gr=c.createRadialGradient(0,0,0,0,0,1);c.translate(q.x+fx*(7+k*10),q.y-24-k*8);c.scale(3+k*7,2.4+k*5);gr.addColorStop(0,'rgba(245,245,240,1)');gr.addColorStop(1,'rgba(245,245,240,0)');c.fillStyle=gr;c.beginPath();c.arc(0,0,1,0,TAU);c.fill();c.restore()}}catch(e){}return r};
 }catch(e){console.error('schnee2',e)}})();
+/* Optionen → Grafik: Schalter „Lebendige Welt“ (Tiere, Schornsteinrauch, Fußspuren, Regenspritzer, Schneedecke) – SAVE.weltLeben */
+(function(){try{const setz=()=>{const aus=SAVE.weltLeben===false?1:0;for(const k of ['__hsTIER','__hsSPUR','__hsSCHLOT','__hsREGEN2','__hsSCHNEE2'])try{if(window[k]&&typeof window[k]==='object')window[k].aus=aus}catch(e){}};
+ setTimeout(setz,0);
+ const zeile=()=>{const an=SAVE.weltLeben!==false;return`<div class="row" data-wl2-row style="margin-top:6px;align-items:center"><span class="muted" style="margin-right:4px">Lebendige Welt:</span><button class="btn small ${an?'gold':''}" data-act="wl2" data-v="1" title="Tiere, Schornsteinrauch, Fußspuren, Regen- und Schneeeffekte">An</button><button class="btn small ${an?'':'gold'}" data-act="wl2" data-v="0">Aus</button></div>`};
+ let plan=false;function einsetzen(){plan=false;try{for(const box of document.querySelectorAll('#gfxBox')){const alt=box.querySelector('[data-wl2-row]');if(alt){alt.outerHTML=zeile();continue}const r=box.querySelector('[data-kgr-row]')||(box.querySelector('[data-act="perf"]')&&box.querySelector('[data-act="perf"]').closest('.row'));if(r)r.insertAdjacentHTML('afterend',zeile())}}catch(e){}}
+ if(typeof ulKnopf==='function'){const _uk=ulKnopf;ulKnopf=function(){const r=_uk.apply(this,arguments);try{if(!plan){plan=true;Promise.resolve().then(()=>Promise.resolve()).then(einsetzen)}}catch(e){}return r}}
+ document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest?ev.target.closest('[data-act="wl2"]'):null;if(!b)return;ev.stopPropagation();ev.preventDefault();try{sfx('ui')}catch(e){}SAVE.weltLeben=b.dataset.v==='1';try{persist()}catch(e){}setz();
+  const fo=document.activeElement===b;einsetzen();if(fo){const n=document.querySelector(`[data-act="wl2"][data-v="${b.dataset.v}"]`);if(n)try{n.focus({preventScroll:true});n.classList.add('padf')}catch(e){}}},true);
+}catch(e){console.error('wl2',e)}})();
 
 /* «/echo2» */
 /* «padziel» */
