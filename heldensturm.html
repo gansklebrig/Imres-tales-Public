@@ -25154,7 +25154,7 @@ function swNaechstes(win,reached){const out=[];try{
  return out.slice(0,2)}
 function swSumHtml(win){const L=mpL().filter(q=>q&&q.hero);if(!L.length)return'';const T=swTeam(),reached=G.stage+(win?1:0);swCss();
  const R=q=>{const r=q.swR&&(q.swR.run===G.runId||G.netGuestRun)?q.swR:{hit:0,min:1,multi:0,serie:0,el:0,ko:0};return r};
- const knapp=r=>!win&&r.min<0.03?'bis zum letzten Atemzug':r.min<0.995?`${Math.max(1,Math.round(r.min*100))} %${r.minS?' · '+esc(r.minS):''}`:'nie in Not';
+ const gef_=!win&&!G.timeUp&&L.every(q=>!(q.hp>0)||q.down),knapp=r=>gef_?'bis zum letzten Atemzug':r.min<0.995?`${Math.max(1,Math.round(r.min*100))} %${r.minS?' · '+esc(r.minS):''}`:'nie in Not';
  const team=[];if(T.bosse.length)team.push(`<b>${T.bosse.length}</b> Bosse/Wächter: ${esc(T.bosse.slice(-4).join(', '))}${T.bosse.length>4?' …':''}`);
  team.push(`<b>${T.el}</b> Eliten`);if(T.chron)team.push(`<b>${T.chron}</b> Chronik-Funde`);if(T.auf)team.push(`<b>${T.auf}</b> Aufträge erfüllt`);if(T.ko)team.push(`<b>${T.ko}</b> Kombos`);
  let body='';
@@ -31215,7 +31215,7 @@ function chHeldBlock(g,R,h,x,y,w,hgt,art){const nm=CH_HN[h.i]||h.i,col=CH_HCOL[h
   let used=0;if(lab){used=chText(g,lab+' ',ox,ly,lw-(ox-lx),fs-1,CF.body,CC.ash,{wt:700,k:'rl'})+4}chText(g,val,ox+used,ly,lw-(ox-lx)-used,fs,CF.body,vc||CC.vellum,{wt:700,k:'rv'});ly+=lh};
  if(h.bw){const img=chWaffIco(h.bw.a);row('⚔',art==='breit'?'Beste Waffe':'',h.bw.n,CH_RARC[h.bw.r]||CC.vellum,img)}
  row('✶',art==='breit'?'Größte Tat':'',h.hit>0?chZahl(h.hit)+(h.hk?' · '+h.hk:''):'–');
- if(R.w===0&&h.mn<=3)row('♥',art==='breit'?(solo&&tw<480?'Gekämpft':'Gekämpft'):'','bis zum letzten Atemzug','#ff9a7a');else row('♥',art==='breit'?(solo&&tw<480?'Rettung':'Knappste Rettung'):'',h.mn<100?h.mn+' %'+(h.ms&&art==='breit'?' · '+h.ms:''):'nie in Not',h.mn<15?'#ff9a7a':null);
+ if(R.w===0)row('♥',art==='breit'?(solo&&tw<480?'Gekämpft':'Gekämpft'):'','bis zum letzten Atemzug','#ff9a7a');else row('♥',art==='breit'?(solo&&tw<480?'Rettung':'Knappste Rettung'):'',h.mn<100?h.mn+' %'+(h.ms&&art==='breit'?' · '+h.ms:''):'nie in Not',h.mn<15?'#ff9a7a':null);
  CHR.soloY=ty+50-lh*2+4;if(solo){const ly0=ly;lx=tx+tw*0.56;lw=tw*0.44;ly=CHR.soloY;CHR.soloL=[ly0]}
  const K=art==='breit'?h.kt.map(chKarteIco).filter(Boolean):[];if(K.length&&ly<=y+hgt-4){let ox=lx;chFont(g,fs,CF.sym);g.fillStyle=CC.ember;g.textAlign='left';g.fillText('✧',lx,ly);ox+=fs+6;
   if(art==='breit'){ox+=chText(g,'Schicksal ',ox,ly,lw-(ox-lx),fs-1,CF.body,CC.ash,{wt:700,k:'rl'})+4}
