@@ -44197,7 +44197,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
   if(o.k==='spatz'||o.k==='taube'||o.k==='kraehe')erfolgZaehl('tierVogel',1);erfolgListe('tierArt',o.k);if(o.k==='katze')erfolgMelde('tier_katze');if(quelle==='rex')erfolgZaehl('tierWuff',1)}catch(e){}};
 }catch(e){console.error('tierErf',e)}})();
 /* „Neu in Heldensturm“: kleine Karte im Titel (rechts unten), einmal je Neuerungsstand; nur wer schon gespielt hat, nur auf größeren Bildschirmen */
-(function(){try{const NEU={id:'2026-12-04',t:['Lebendige Welt: Vögel, Tauben, Krähen, Eulen, Katzen, Ratten, Fledermäuse, Frösche, Krabben und Fische – sie fliehen, wenn ihr kommt','Rauchende Schornsteine, Fußspuren und Rex’ Pfoten, Regenspritzer, liegender Schnee','Lesbarere Minikarte · Enter wirkt in allen Menüs sofort','Manche Katzen sind zutraulich: stehen bleiben – und streicheln (Rex übrigens auch)','Neue Erfolge rund um die Tiere']};
+(function(){try{const NEU={id:'2026-12-04',t:['Lebendige Welt: Vögel, Tauben, Krähen, Eulen, Katzen, Ratten, Fledermäuse, Frösche, Krabben und Fische – sie fliehen, wenn ihr kommt','Rauchende Schornsteine, Fußspuren und Rex’ Pfoten, Regenspritzer, liegender Schnee','Lesbarere Minikarte · Enter wirkt in allen Menüs sofort','Manche Katzen sind zutraulich: stehen bleiben – und streicheln (Rex übrigens auch)','Rast am Lagerfeuer: am Feuer eines geräumten Lagers kommt ihr wieder zu Kräften (bis 70 %)','Neue Erfolge rund um die Tiere']};
  function karte(){try{if(SAVE.neuGesehen===NEU.id||G.state!=='title'||typeof SPL==='undefined'||SPL.view!=='main')return;if(innerWidth<900||innerHeight<560)return;if(!(SAVE.tutDone||(SAVE.slots&&Object.keys(SAVE.slots).length)))return;
   const r=scr.querySelector('.slm-r');if(!r||r.querySelector('.hsNeu'))return;const d=document.createElement('div');d.className='hsNeu';
   d.innerHTML=`<div class="eyebrow" style="color:#e5b454;margin-bottom:4px">Neu in Heldensturm</div><ul>${NEU.t.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><button class="slbtn" data-act="hsneu-ok">Verstanden</button>`;
@@ -44207,6 +44207,16 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
  document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest?ev.target.closest('[data-act="hsneu-ok"]'):null;if(!b)return;ev.stopPropagation();ev.preventDefault();try{sfx('ui')}catch(e){}SAVE.neuGesehen=NEU.id;try{persist()}catch(e){}const k=b.closest('.hsNeu');if(k)k.remove()},true);
  setTimeout(karte,800);
 }catch(e){console.error('hsNeu',e)}})();
+/* Rast am Lagerfeuer: wer außerhalb des Kampfs am Feuer eines geräumten Lagers steht, wärmt sich und kommt langsam wieder zu Kräften
+   (bis 70 % Leben, 2 % je Sekunde). Abschalten: __hsRAST.aus=1 */
+(function(){try{if(window.__hsRAST)return;const RA=window.__hsRAST={v:1,aus:0,n:0};
+ hook('tick',(dt)=>{try{if(RA.aus||G.state!=='play'||G.paused||G.overlay||G.room||!G.deco)return;dt=Math.min(0.1,dt||1/60);RA.t=(RA.t||0)+dt;if(RA.t<0.25)return;const st=RA.t;RA.t=0;
+  const H=G.mp&&typeof PL!=='undefined'&&PL.length?PL:[P];const F=RA.F&&RA.Fk===G.stage+'|'+G.deco.length?RA.F:(RA.Fk=G.stage+'|'+G.deco.length,RA.F=G.deco.filter(d=>d.k==='wl_feuer'));if(!F.length)return;
+  for(const q of H){if(!q||q.dead||q.down)continue;const f=F.find(d=>Math.abs(d.x-q.x)<70&&Math.abs(d.y-q.y)<60);if(!f){q._rast=0;continue}
+   if(G.enemies.some(e=>!e.dead&&!e.wlZz&&Math.abs(e.x-q.x)<420&&Math.abs(e.y-q.y)<420)){q._rast=0;continue}
+   q._rast=(q._rast||0)+st;if(q._rast<1)continue;const cap=q.st.maxHp*0.7;if(q.hp<cap){const v=Math.min(cap-q.hp,q.st.maxHp*0.02*st);q.hp+=v;RA.n+=v;
+    if(!q._rastW||G.time-q._rastW>4){q._rastW=G.time;try{word(q.x,q.y-34,'Wärmt sich am Feuer','#ffcf80')}catch(e){}}}}}catch(e){RA.err=String(e&&e.stack||e)}});
+}catch(e){console.error('rast',e)}})();
 
 /* «/echo2» */
 /* «padziel» */
