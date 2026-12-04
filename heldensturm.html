@@ -44197,7 +44197,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
   if(o.k==='spatz'||o.k==='taube'||o.k==='kraehe')erfolgZaehl('tierVogel',1);erfolgListe('tierArt',o.k);if(o.k==='katze')erfolgMelde('tier_katze');if(quelle==='rex')erfolgZaehl('tierWuff',1)}catch(e){}};
 }catch(e){console.error('tierErf',e)}})();
 /* „Neu in Heldensturm“: kleine Karte im Titel (rechts unten), einmal je Neuerungsstand; nur wer schon gespielt hat, nur auf größeren Bildschirmen */
-(function(){try{const NEU={id:'2026-12-04',t:['Lebendige Welt: Vögel, Tauben, Krähen, Eulen, Katzen, Ratten, Fledermäuse, Frösche, Krabben und Fische – sie fliehen, wenn ihr kommt','Rauchende Schornsteine, Fußspuren und Rex’ Pfoten, Regenspritzer, liegender Schnee','Lesbarere Minikarte · Enter wirkt in allen Menüs sofort','Manche Katzen sind zutraulich: stehen bleiben – und streicheln (Rex übrigens auch)','Rast am Lagerfeuer: am Feuer eines geräumten Lagers kommt ihr wieder zu Kräften (bis 70 %)','Neue Erfolge rund um die Tiere']};
+(function(){try{const NEU={id:'2026-12-04',t:['Lebendige Welt: Vögel, Tauben, Krähen, Eulen, Katzen, Ratten, Fledermäuse, Frösche, Krabben und Fische – sie fliehen, wenn ihr kommt','Rauchende Schornsteine, Fußspuren und Rex’ Pfoten, Regenspritzer, liegender Schnee','Lesbarere Minikarte · Enter wirkt in allen Menüs sofort','Manche Katzen sind zutraulich: stehen bleiben – und streicheln (Rex übrigens auch)','Fotomodus im Pausemenü: Kamera frei bewegen, Filter wählen, Bild speichern','Rast am Lagerfeuer: am Feuer eines geräumten Lagers kommt ihr wieder zu Kräften (bis 70 %)','Neue Erfolge rund um die Tiere']};
  function karte(){try{if(SAVE.neuGesehen===NEU.id||G.state!=='title'||typeof SPL==='undefined'||SPL.view!=='main')return;if(innerWidth<900||innerHeight<560)return;if(!(SAVE.tutDone||(SAVE.slots&&Object.keys(SAVE.slots).length)))return;
   const r=scr.querySelector('.slm-r');if(!r||r.querySelector('.hsNeu'))return;const d=document.createElement('div');d.className='hsNeu';
   d.innerHTML=`<div class="eyebrow" style="color:#e5b454;margin-bottom:4px">Neu in Heldensturm</div><ul>${NEU.t.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><button class="slbtn" data-act="hsneu-ok">Verstanden</button>`;
@@ -44217,6 +44217,92 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
    q._rast=(q._rast||0)+st;if(q._rast<1)continue;const cap=q.st.maxHp*0.7;if(q.hp<cap){const v=Math.min(cap-q.hp,q.st.maxHp*0.02*st);q.hp+=v;RA.n+=v;
     if(!q._rastW||G.time-q._rastW>4){q._rastW=G.time;try{word(q.x,q.y-34,'Wärmt sich am Feuer','#ffcf80')}catch(e){}}}}}catch(e){RA.err=String(e&&e.stack||e)}});
 }catch(e){console.error('rast',e)}})();
+/* ================= Paket „foto“: Fotomodus – window.__hsFOTO =================
+   Aus dem Pausemenü: Oberfläche weg, Kamera frei verschieben und zoomen, Bildfilter, Foto speichern (PNG mit kleiner Signatur).
+   Tastatur: WASD/Pfeile bewegen · Q/E oder Mausrad zoomen · F Filter · Leertaste/Enter Foto · H Leiste · Esc zurück.
+   Controller: Sticks bewegen · LT/RT bzw. LB/RB zoomen · Y Filter · A Foto · X Leiste · B/Start zurück. Online und geteilt aus. */
+(function(){try{if(window.__hsFOTO)return;
+ const FM=window.__hsFOTO={on:0,x:0,y:0,z:1,f:0,ui:1,want:0,k:{},n:0,
+  F:[['Natürlich',''],['Warm','sepia(.22) saturate(1.25) contrast(1.06) brightness(1.03)'],['Schwarzweiß','grayscale(1) contrast(1.18) brightness(1.02)'],['Alte Chronik','sepia(.85) contrast(1.08) brightness(.96) saturate(.9)'],['Düster','saturate(.65) contrast(1.28) brightness(.86)']]};
+ const VIG=[0,.18,.28,.42,.5];
+ const st=document.createElement('style');st.textContent=
+  'body.hsFoto *{visibility:hidden!important}body.hsFoto [data-foto-v],body.hsFoto [data-foto-v] *{visibility:visible!important}'+
+  '#hsFotoUi{position:fixed;left:50%;bottom:max(10px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9000;max-width:calc(100vw - 20px);box-sizing:border-box;background:rgba(14,10,8,.78);border:1px solid rgba(229,180,84,.45);border-radius:12px;padding:8px 10px;color:#efe4cf;font:600 13px "Alegreya Sans",sans-serif;display:flex;flex-direction:column;gap:6px;align-items:center;transition:opacity .25s}'+
+  '#hsFotoUi .r{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center}#hsFotoUi .h{font-size:11.5px;opacity:.8;text-align:center;line-height:1.3}#hsFotoUi b{color:#e5b454}'+
+  '#hsFotoUi.weg{opacity:0;pointer-events:none}#hsFotoVig{position:fixed;inset:0;pointer-events:none;z-index:8999}#hsFotoBlitz{position:fixed;inset:0;pointer-events:none;z-index:9001;background:#fff6e4;opacity:0;transition:opacity .35s ease-out}'+
+  '@media (max-height:430px){#hsFotoUi{padding:5px 8px;gap:4px}#hsFotoUi .h{display:none}}';
+ document.head.appendChild(st);
+ const darf=()=>G.state==='play'&&!NET.role&&!G.net&&!(typeof splitOn==='function'&&splitOn());
+ const lagen=()=>{const L=[];const vw=innerWidth,vh=innerHeight;for(const c of document.querySelectorAll('canvas')){if(c.id==='cv'||c.classList.contains('l2cv')){L.push(c);continue}try{const r=c.getBoundingClientRect();if(r.width>=vw*0.9&&r.height>=vh*0.9&&getComputedStyle(c).display!=='none')L.push(c)}catch(e){}}return L};
+ const markier=()=>{for(const c of lagen()){if(!c.hasAttribute('data-foto-v')){c.setAttribute('data-foto-v','1');c.__fmF=c.style.filter||''}c.style.filter=FM.F[FM.f][1]||c.__fmF}};
+ let ui=null,vig=null,bl=null;
+ const uiBau=()=>{if(ui)return;ui=document.createElement('div');ui.id='hsFotoUi';ui.setAttribute('data-foto-v','1');
+  vig=document.createElement('div');vig.id='hsFotoVig';vig.setAttribute('data-foto-v','1');bl=document.createElement('div');bl.id='hsFotoBlitz';bl.setAttribute('data-foto-v','1');document.body.appendChild(vig);document.body.appendChild(bl);document.body.appendChild(ui)};
+ const uiMal=()=>{if(!ui)return;ui.innerHTML='<div class="r"><b>Fotomodus</b><button class="btn small" data-fm="filter">Filter: '+FM.F[FM.f][0]+'</button><button class="btn small" data-fm="zin">+</button><button class="btn small" data-fm="zout">−</button><button class="btn small gold" data-fm="shot">Foto speichern</button><button class="btn small" data-fm="aus">Zurück</button></div>'+
+  '<div class="h">Bewegen: WASD · Sticks · Ziehen &nbsp;·&nbsp; Zoom: Q/E · Mausrad · LT/RT &nbsp;·&nbsp; Filter: F · Y &nbsp;·&nbsp; Foto: Leertaste · A &nbsp;·&nbsp; Leiste: H · X &nbsp;·&nbsp; Zurück: Esc · B</div>';
+  ui.classList.toggle('weg',!FM.ui);const v=VIG[FM.f];vig.style.background=v?'radial-gradient(ellipse at center,rgba(0,0,0,0) 52%,rgba(10,6,4,'+v+') 100%)':'none'};
+ function an(){if(FM.on||!darf())return false;FM.on=1;FM.n=0;const c=G.cam||P;FM.x=c.x;FM.y=c.y;FM.z=1;FM.ui=1;FM.k={};FM.hx=P.x;FM.hy=P.y;G.shake=0;G.banner=null;try{KANAME.t=0}catch(e){}
+  try{hideScreen()}catch(e){}hud.hidden=true;G.overlay='foto';G.paused=true;G.resumeT=0;uiBau();markier();document.body.classList.add('hsFoto');uiMal();try{sfx('ui')}catch(e){}
+  for(const s of Object.values(PADS.st))s.pr=s.pr.map(()=>false);return true}
+ function aus(){if(!FM.on)return;FM.on=0;document.body.classList.remove('hsFoto');for(const c of document.querySelectorAll('canvas[data-foto-v]')){c.style.filter=c.__fmF||'';c.removeAttribute('data-foto-v')}
+  if(vig)vig.style.background='none';if(G.state==='play'){G.overlay='pause';try{renderPause()}catch(e){}}for(const s of Object.values(PADS.st))s.pr=s.pr.map(()=>false)}
+ FM.an=an;FM.aus=aus;
+ const zoom=f=>{FM.z=clamp(FM.z*f,0.6,2.4)};
+ const filt=()=>{FM.f=(FM.f+1)%FM.F.length;markier();uiMal();try{sfx('ui')}catch(e){}};
+ const leiste=()=>{FM.ui=FM.ui?0:1;uiMal()};
+ /* Kamera: im Fotomodus feste, frei verschobene Position */
+ {const _c=camUpd;camUpd=function(dt,vw,vh){if(FM.on&&!G.vp){G.cam={x:FM.x,y:FM.y};G.camStage=G.stage;return}return _c.apply(this,arguments)}}
+ {const _rw=renderWorld;renderWorld=function(){if(FM.on&&FM.z!==1&&!G.vp){const Z0=ZOOM;ZOOM=Z0*FM.z;try{return _rw.apply(this,arguments)}finally{ZOOM=Z0}}return _rw.apply(this,arguments)}}
+ function upd(dt){if(G.state!=='play'||G.overlay!=='foto'){aus();return}FM.n+=dt;if(FM.n%1<dt)markier();
+  let mx=(FM.k.r?1:0)-(FM.k.l?1:0),my=(FM.k.d?1:0)-(FM.k.u?1:0);
+  for(const s of Object.values(PADS.st)){const dz=v=>Math.abs(v)>0.18?v:0;mx+=dz(s.lx)+dz(s.rx);my+=dz(s.ly)+dz(s.ry);const b=s.b||[],p=s.pr||[];
+   if(b[6])zoom(Math.exp(-dt*1.2));if(b[7])zoom(Math.exp(dt*1.2));if(p[4])zoom(1/1.15);if(p[5])zoom(1.15);
+   if(p[0])FM.want=1;if(p[3])filt();if(p[2])leiste();if(p[1]||p[9]){s.pr=s.pr.map(()=>false);aus();return}
+   if(p.some(Boolean))s.pr=s.pr.map(()=>false)}
+  if(FM.k.zi)zoom(Math.exp(dt*1.2));if(FM.k.zo)zoom(Math.exp(-dt*1.2));
+  const sp=520/Math.max(0.6,FM.z)*dt;FM.x+=clamp(mx,-1.4,1.4)*sp;FM.y+=clamp(my,-1.4,1.4)*sp;
+  const R=1100;FM.x=clamp(FM.x,FM.hx-R,FM.hx+R);FM.y=clamp(FM.y,FM.hy-R*0.75,FM.hy+R*0.75)}
+ function name(){const d=new Date(),z=n=>String(n).padStart(2,'0');return'heldensturm-foto-'+d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'-'+z(d.getHours())+z(d.getMinutes())+z(d.getSeconds())+'.png'}
+ function hinweis(t,img){if(!ui)return;let h=document.getElementById('hsFotoHw');if(!h){h=document.createElement('div');h.id='hsFotoHw';h.setAttribute('data-foto-v','1');h.style.cssText='position:fixed;left:50%;top:max(12px,env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9002;max-width:min(520px,calc(100vw - 24px));background:rgba(14,10,8,.88);border:1px solid rgba(229,180,84,.5);border-radius:10px;padding:8px 12px;color:#efe4cf;font:600 13px "Alegreya Sans",sans-serif;text-align:center';document.body.appendChild(h)}
+  h.innerHTML=t;if(img){const i=document.createElement('img');i.src=img;i.alt='Foto';i.style.cssText='display:block;max-width:100%;max-height:40vh;margin:6px auto 0;border-radius:6px';h.appendChild(i)}clearTimeout(FM.hT);FM.hT=setTimeout(()=>{try{h.remove()}catch(e){}},img?15000:4000)}
+ function shot(){try{const L=lagen();if(!L.length)return;const w=cv.width,h=cv.height;const o=document.createElement('canvas');o.width=w;o.height=h;const g=o.getContext('2d');
+   g.fillStyle='#000';g.fillRect(0,0,w,h);const fs=FM.F[FM.f][1];try{g.filter=fs||'none'}catch(e){}
+   for(const c of L){try{g.drawImage(c,0,0,w,h)}catch(e){}}try{g.filter='none'}catch(e){}
+   const v=VIG[FM.f];if(v){const r=Math.hypot(w,h)/2,gr=g.createRadialGradient(w/2,h/2,r*0.52*Math.min(1,h/w*1.6),w/2,h/2,r);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(10,6,4,'+v+')');g.fillStyle=gr;g.fillRect(0,0,w,h)}
+   const fz=Math.max(12,Math.round(h/48));g.font='700 '+fz+'px "Alegreya SC","Alegreya Sans",serif';g.textAlign='right';g.textBaseline='bottom';g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=fz*0.4;g.fillStyle='rgba(240,226,200,.82)';
+   const ort=(()=>{try{const S=STAGES[G.stage];return S&&(S.name||S.n)||''}catch(e){return''}})();g.fillText('Heldensturm'+(ort?' · '+ort:'')+' · imrestales.de',w-fz*0.9,h-fz*0.7);
+   if(bl){bl.style.transition='none';bl.style.opacity='.75';void bl.offsetWidth;bl.style.transition='opacity .35s ease-out';bl.style.opacity='0'}
+   try{if(AC)whoosh(0.06,3200,1800,0.25)}catch(e){}try{sfx('ui')}catch(e){}
+   try{erfolgMelde('foto_1')}catch(e){}
+   const fin=b=>{if(!b){hinweis('Das Foto konnte nicht erzeugt werden.');return}const url=URL.createObjectURL(b);
+    let viewer=false;try{viewer=typeof chImViewer==='function'&&chImViewer()}catch(e){}
+    if(viewer){hinweis('<b>Speichern ist in dieser Ansicht gesperrt.</b> Bild gedrückt halten oder rechts anklicken → „Bild speichern unter …“. Auf imrestales.de wird es direkt gespeichert.',url);return}
+    try{const a=document.createElement('a');a.href=url;a.download=name();a.rel='noopener';document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(url)},6000);hinweis('Foto gespeichert: <b>'+name()+'</b>')}catch(e){hinweis('Speichern nicht möglich – Bild gedrückt halten oder rechts anklicken.',url)}};
+   if(o.toBlob)o.toBlob(fin,'image/png');else fin(null)}catch(e){console.error('foto',e);hinweis('Das Foto konnte nicht erzeugt werden.')}}
+ FM.shot=shot;
+ /* Bild erst am Ende des Durchgangs abgreifen (alle Ebenen fertig gezeichnet) */
+ {const _r=render;render=function(dt){if(FM.on)try{upd(dt)}catch(e){console.error('foto',e)}return _r.apply(this,arguments)}}
+ {const _h=hudUpdate;hudUpdate=function(){const r=_h.apply(this,arguments);if(FM.on&&FM.want){FM.want=0;shot()}return r}}
+ const KM={KeyW:'u',ArrowUp:'u',KeyS:'d',ArrowDown:'d',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r',KeyE:'zi',KeyQ:'zo',Equal:'zi',Minus:'zo',NumpadAdd:'zi',NumpadSubtract:'zo'};
+ addEventListener('keydown',ev=>{if(!FM.on)return;const c=ev.code;ev.stopImmediatePropagation();ev.preventDefault();if(ev.repeat&&!KM[c])return;
+  if(KM[c]){FM.k[KM[c]]=1;return}if(c==='Escape'||c==='KeyP'||c==='Backspace'){aus();return}if(c==='Space'||c==='Enter'||c==='NumpadEnter'){FM.want=1;return}if(c==='KeyF'){filt();return}if(c==='KeyH'){leiste();return}},true);
+ addEventListener('keyup',ev=>{if(!FM.on)return;const m=KM[ev.code];if(m)FM.k[m]=0;ev.stopImmediatePropagation()},true);
+ addEventListener('wheel',ev=>{if(!FM.on)return;zoom(ev.deltaY>0?1/1.08:1.08);ev.preventDefault()},{passive:false,capture:true});
+ let dr=null;addEventListener('pointerdown',ev=>{if(!FM.on||(ev.target&&ev.target.closest&&ev.target.closest('#hsFotoUi,#hsFotoHw')))return;dr={x:ev.clientX,y:ev.clientY,fx:FM.x,fy:FM.y,id:ev.pointerId};ev.stopImmediatePropagation()},true);
+ addEventListener('pointermove',ev=>{if(!FM.on||!dr||ev.pointerId!==dr.id)return;const k=1/(ZOOM*FM.z||1);FM.x=dr.fx-(ev.clientX-dr.x)*k;FM.y=dr.fy-(ev.clientY-dr.y)*k;ev.stopImmediatePropagation()},true);
+ addEventListener('pointerup',ev=>{if(dr&&ev.pointerId===dr.id)dr=null},true);
+ addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest('[data-fm]');if(!b)return;ev.stopImmediatePropagation();ev.preventDefault();const a=b.dataset.fm;
+  if(a==='go'){an();return}if(!FM.on)return;if(a==='filter')filt();else if(a==='shot')FM.want=1;else if(a==='aus')aus();else if(a==='zin')zoom(1.15);else if(a==='zout')zoom(1/1.15)},true);
+ /* Bildschirm-Anzeigen auf der Leinwand (Ortsbanner, Wetter-Pillen, Kombo, Mehrspieler-Leiste, Schadenszahlen) im Fotomodus aus */
+ {const _a=drawBanner;drawBanner=function(){if(FM.on)return;return _a.apply(this,arguments)}}
+ {const _a=drawPills;drawPills=function(){if(FM.on)return;return _a.apply(this,arguments)}}
+ {const _a=drawCombo;drawCombo=function(){if(FM.on)return;return _a.apply(this,arguments)}}
+ {const _a=drawMpHud;drawMpHud=function(){if(FM.on)return;return _a.apply(this,arguments)}}
+ {const _a=drawNums;drawNums=function(){if(FM.on)return;return _a.apply(this,arguments)}}
+ /* Knopf im Pausemenü */
+ {const _rp=renderPause;renderPause=function(){const r=_rp.apply(this,arguments);try{if(darf()){const sp=scr.querySelector('.spread');const w=sp&&sp.querySelector('[data-act="close"]');if(w&&!sp.querySelector('[data-fm]')){const b=document.createElement('button');b.className='btn';b.setAttribute('data-fm','go');b.textContent='Fotomodus';b.title='Oberfläche ausblenden, Kamera frei bewegen und ein Bild speichern';const box=document.createElement('div');box.className='row';box.style.cssText='gap:8px;flex-wrap:nowrap';w.parentNode.insertBefore(box,w);box.appendChild(b);box.appendChild(w)}}}catch(e){}return r}}
+ try{erfolgNeu({k:'kurios',r:'b',id:'foto_1',n:'Für die Chronik',d:'Im Fotomodus (Pausemenü) ein Bild aufgenommen.',ic:'auge'})}catch(e){}
+}catch(e){console.error('foto',e)}})();
 
 /* «/echo2» */
 /* «padziel» */
