@@ -32,6 +32,7 @@ weiterarbeiten. Einen Lauf von Hand starten: Reiter **Actions** → **Zerstörer
 | Browser | `t_ablauf.py` | ein ganzer Lauf mit Test-Bot (`bot.js`) bis zum Ende, Tod, zurück ins Lager |
 | Browser | `t_rollen.py` | Rollenwahl in drei Fenstergrößen |
 | Browser | `t_online.py`, `t_online_schrein.py` | Online-Koop mit zwei Browserseiten über einen lokalen Vermittler (`peer-server.js`) |
+| Browser | `t_fluss.py` | „Sofort neu aufbrechen“ im Todesfenster (R, Controller Y, Klick): Lauf verbucht, neuer Lauf am Torhof, gesperrt in Online/Bossrausch/Tagesprüfung/Tiefe; Boss-Lebensbalken mit Nachlauf |
 
 Alle Browser-Tests melden zusätzlich jeden Seitenfehler (JavaScript-Fehler) als `FEHLER`.
 

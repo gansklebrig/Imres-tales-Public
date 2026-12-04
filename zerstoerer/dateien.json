@@ -9753,8 +9753,8 @@
 "sha256":"3ab7b7816ddadc9aa1ef272db3236698570d927a2f28af60f6ead1f3ac0a9320"
 },
 "zerstoerer.html":{
-"groesse":87970,
-"sha256":"4e7cd32fe2226ec49b040478ab24d0d545ada6abea095b1eb095c681bfcd3cbf"
+"groesse":88133,
+"sha256":"de5c475599644c7f9311348a97174b97b46d5163ba637d0cf922ee083bdb11af"
 },
 "zerstoerer/abenteuer.js":{
 "groesse":145504,
@@ -9863,6 +9863,10 @@
 "zerstoerer/fluchkraft.js":{
 "groesse":23038,
 "sha256":"23a7ebbeae5a889ebd91bb6730bb1ddff903f02e1d5f80d2bd2eb419870274d4"
+},
+"zerstoerer/fluss62.js":{
+"groesse":12567,
+"sha256":"6af47fd634e3fa3500989ecee938ee39f0db98ef99716d82adeead1765997c67"
 },
 "zerstoerer/frei.js":{
 "groesse":27427,
@@ -10117,5 +10121,5 @@
 "sha256":"1437181731d4ecd8f93e72f72ee85ac181a09073b5a665fe44870f9a652104c0"
 }
 },
-"stand":212
+"stand":213
 }
