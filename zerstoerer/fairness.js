@@ -124,6 +124,13 @@
   function quelle(o, P) {
     o = o || {};
     if (explo && !o.attacker && !o.proj && !o.hazard && !o.trap) return { n: explo.n, a: L(["Explosion", "Explosion"]), zeigen: true };
+    /* W60 Prüfung: geschosse.js reicht den Verursacher mit (quelleP/quelleH). Vorher wurde eine Fläche nur beim ersten Treffer erkannt
+       (_w52g) – jeder weitere Tick in Giftlache, Feuer, Lava oder Atem endete als „Unbekannt“. */
+    if (!o.attacker && (o.quelleP || o.quelleH)) {
+      const q = o.quelleP || o.quelleH, s = q._w52s || {}; q._w52g = 1;
+      return { n: s.n || "", a: L(o.quelleP ? PNAME[q.kind] || ["Geschoss", "Projectile"] : HNAME[q.kind] || ["Fläche", "Area"]), zeigen: true };
+    }
+    if (o.fass) return { n: "", a: L(["Rollendes Fass", "Rolling barrel"]), zeigen: true };
     if (!o.attacker && !o.proj && o.unblockable === false && o.kb === 220 && !o.hazard && !o.trap) { /* Bombe, die geschosse.js intern zündet */
       let n = "";
       for (const q of Z.projs || []) if (q.owner === "e" && q.kind === "e_bombe" && Math.abs(q.x - (o.x || 0)) < 60) { n = (q._w52s && q._w52s.n) || ""; break; }
@@ -151,6 +158,8 @@
     if (o.hazard) return { n: "", a: L(["Gefahr der Umgebung", "Environmental hazard"]), zeigen: true };
     const b = Z.boss && !Z.boss.dead && !Z.bossDefeated ? Z.boss : null;
     if (b) return { n: nameGegner(b), a: nameAngriff(b), zeigen: true };
+    F.unbekannt = (F.unbekannt || 0) + 1; /* W60 Prüfung: Prüfhilfe – Aufrufer ohne Quelle (Stapel des letzten Falls) */
+    try { F.unbekanntStapel = String(new Error().stack || "").split("\n").slice(2, 12).join("\n"); } catch (err) { /* nur Prüfhilfe */ }
     return { n: "", a: L(["Unbekannt", "Unknown"]), zeigen: false };
   }
   F.text = q => (q ? (q.n && q.a ? q.n + " · " + q.a : q.n || q.a || "") : "");

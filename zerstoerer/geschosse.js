@@ -195,7 +195,7 @@
         if (p.x + r > B.x && p.x - r < B.x + B.w && p.y + r > B.y && p.y - r < B.y + B.h && !p.hits.has(P)) { /* etwas kleinere Trefferfläche: faires Ausweichen */
           p.hits.add(P);
           if (k.web) { if (P.iframe <= 0 && !(P.act && P.act.type === "shield")) { Z.addStatus(P, "web", 2, true); FX.text(P.x + P.w / 2, P.y - 8, L(["Eingesponnen!", "Webbed!"]), "#eee8f0"); A.play("web"); } p.dead = true; continue; }
-          const hurt = Z.hurtPlayer(p.dmg, { x: p.x - p.vx * 0.05, kb: k.rock ? 220 : 120, proj: k.parry !== false ? p : null, parryable: k.parry !== false, eff: p.eff });
+          const hurt = Z.hurtPlayer(p.dmg, { x: p.x - p.vx * 0.05, kb: k.rock ? 220 : 120, proj: k.parry !== false ? p : null, parryable: k.parry !== false, eff: p.eff, quelleP: p }); /* W60 Prüfung: quelleP/quelleH = Verursacher für „Getötet von …“ (fairness.js) */
           if (p.reflected) continue;
           if (k.lob || k.fuse) { projEnd(p, p.x, p.y); Z.projs.splice(i, 1); continue; }
           if (!k.wave && !k.ground) p.dead = true;
@@ -333,7 +333,7 @@
         if (once && h.hits.has(P)) continue;
         if (!once && !tickNow) continue;
         h.hits.add(P);
-        Z.hurtPlayer(h.dmg, { x: h.x, kb: h.kb || 140, kbUp: h.kbUp, unblockable: h.unblockable != null ? h.unblockable : h.kind !== "strike", parryable: false, eff: h.eff });
+        Z.hurtPlayer(h.dmg, { x: h.x, kb: h.kb || 140, kbUp: h.kbUp, unblockable: h.unblockable != null ? h.unblockable : h.kind !== "strike", parryable: false, eff: h.eff, quelleH: h });
         if (h.kind === "fire" || h.kind === "lava") Z.addStatus(P, "burn", 1, true);
       }
     }

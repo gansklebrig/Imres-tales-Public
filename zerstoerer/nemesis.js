@@ -999,7 +999,7 @@
         if (q.snap) { q.snapT += dt; if (q.snapT > 0.8) TRAPS.splice(i, 1); continue; }
         if (q.armed && P && !P.dead && Math.abs(P.x + P.w / 2 - q.x) < 8 && Math.abs(P.y + P.h - q.y) < 5 && P.onGround && !(P.rollT > 0)) {
           q.snap = true; q.snapT = 0; A.play("chain", { x: q.x, vol: 0.8 }); A.play("hitMetal", { x: q.x, vol: 0.6 });
-          Z.hurtPlayer(q.dmg, { attacker: q.owner && !q.owner.dead ? q.owner : null, x: q.x, kb: 0, unblockable: true, parryable: false });
+          Z.hurtPlayer(q.dmg, { attacker: q.owner && !q.owner.dead ? q.owner : null, x: q.x, kb: 0, unblockable: true, parryable: false, trap: !(q.owner && !q.owner.dead) }); /* W60 Prüfung: Fangeisen eines toten Gegners = Falle (sonst „Unbekannt“) */
           Z.addStatus(P, "root", 1.1, true);
           FX.burst(q.x, q.y - 3, 10, { col: ["#c8c0b8", "#ffe0a0"], sp: 90, life: 0.3, size: 1.6, kind: "spark", add: true });
         }

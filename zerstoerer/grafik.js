@@ -95,8 +95,14 @@
   let dtSq = 0, upRun = 0, downAt = -1e9, upAt = -1e9, upCeil = 9, hz30 = false;
   const nowS = () => performance.now() / 1000;
   const natNeeded = () => { try { const d = Math.min(window.devicePixelRatio || 1, 3); return innerWidth * innerHeight * d * d > PRESETS[3].maxPix * 1.02; } catch (_) { return false; } };
-  Z.gfxAutoTick = function (dt, playing) {
+  Z.gfxAutoInfo = () => ({ autoLvl, autoNat, autoGrace: +autoGrace.toFixed(2), autoT: +autoT.toFixed(2), autoN, upCeil, hz30, cap: Z.gq.autoCap || 0 }); /* W60 Prüfung: Prüfhilfe */
+  Z.gfxAutoTick = function (dt, playing, raw) {
     if (!playing || document.hidden || Z.diag.busy) { autoAcc = 0; autoN = 0; autoT = 0; dtSq = 0; return; }
+    /* W60 Prüfung: Schonfrist, Prüffenster und Bildrate nach echter Zeit. Vorher zählte die auf 50 ms gekappte Bilddauer:
+       unter 20 fps lief die Uhr langsamer (bei 5 fps dauerte die erste Absenkung ~20 s statt ~4,5 s), und die gemessene Rate
+       fiel nie unter 20 fps – „Handheld minimal“ (Schwelle 18 fps bei 30-fps-Takt) war so nie erreichbar.
+       Einzelne Hänger (Tab zurück, Laden) zählen höchstens 0,25 s. */
+    if (raw > dt) dt = Math.min(raw, 0.25);
     if (Z.level !== autoLv) { autoLv = Z.level; autoGrace = Math.max(autoGrace, 2); autoAcc = 0; autoN = 0; autoT = 0; dtSq = 0; upRun = 0; Z._work = 0; Z._workN = 0; }
     if (autoGrace > 0) { autoGrace -= dt; Z._work = 0; Z._workN = 0; return; } /* W25: Rechenzeit der Schonfrist (Ladespitzen) nicht mitzählen */
     autoAcc += dt; autoN++; autoT += dt; dtSq += dt * dt;

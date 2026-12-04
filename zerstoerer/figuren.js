@@ -4136,8 +4136,12 @@
 (function () {
   const Z = window.Z; if (!Z || !Z.drawEnemy) return;
   const raw = new Map(), cache = new Map();
+  /* W60 Prüfung: die großen Rohbilder (je Gegner ~1 MB, je Boss ~2,6 MB) nur für die letzten RAW_MAX Figuren behalten. Vorher blieben
+     nach einmal geöffnetem Fundbuch alle ~90 Rohbilder dauerhaft im Speicher (Dauerlauf: ~120 MB Leinwände) – auf Handhelds mit
+     1 GB zu viel. Die fertigen kleinen Bilder (cache) bleiben wie bisher; fehlt ein Rohbild, wird es neu gemalt. */
+  const RAW_MAX = 8;
   function render(d) {
-    let r = raw.get(d); if (r) return r;
+    let r = raw.get(d); if (r) { raw.delete(d); raw.set(d, r); return r; }
     const s = d.size || 1, w = d.w || 16, h = d.h || 20, SC = 4, pad = 80;
     const cv = document.createElement("canvas"); cv.width = Math.ceil((w * 4 + pad) * SC); cv.height = Math.ceil((h * 2.2 + pad) * SC);
     const c = cv.getContext("2d");
@@ -4154,7 +4158,8 @@
     /* W23 Browser: Rücklesen verfälscht (Rauschen/Weiß/Nullen) → Umriss aus der Figurgröße schätzen statt aus den Pixeln */
     if (Z.canvasLesbar && !Z.canvasLesbar()) { const fy = cv.height - pad / 2 * SC; x0 = Math.max(0, Math.floor(cxp - w * SC * 1.3)); x1 = Math.min(cv.width - 2, Math.ceil(cxp + w * SC * 1.3)); y0 = Math.max(0, Math.floor(fy - h * SC * 1.25)); y1 = Math.min(cv.height - 2, Math.ceil(fy)); bt = Math.max(0, Math.floor(fy - h * SC)); }
     r = x1 < 0 ? null : { cv, x0, y0, x1: x1 + 2, y1: y1 + 2, cx: cxp, bt, bw: w * SC, bh: h * SC };
-    raw.set(d, r); return r;
+    raw.set(d, r); if (raw.size > RAW_MAX) raw.delete(raw.keys().next().value);
+    return r;
   }
   Z.gegnerBild = function (d, o) {
     o = o || {}; const W = o.w || 64, H = o.h || 64, key = (o.key || d.id || d.n && d.n[0]) + W + "x" + H + (o.dunkel ? "d" : "");

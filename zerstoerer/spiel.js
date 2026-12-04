@@ -517,7 +517,7 @@
     if (raw > 0.1 && raw > typDt * 4) dt = Math.min(0.05, typDt);
     else { dt = Math.min(0.05, Math.max(0, raw)); if (raw > 0) typDt += (Math.min(raw, 0.25) - typDt) * 0.1; }
     const mdt = Math.min(0.05, Math.max(0, raw)); /* Messung (Automatik, fps-Anzeige) sieht weiter die echte Bilddauer */
-    Z.gfxAutoTick && Z.gfxAutoTick(mdt, !!(Z.level && !Z.paused));
+    Z.gfxAutoTick && Z.gfxAutoTick(mdt, !!(Z.level && !Z.paused), raw); /* W60 Prüfung: echte Bilddauer mitgeben (mdt ist auf 50 ms gekappt) */
     fpsT += mdt; fpsN++; if (fpsT > 1) { Z.fps = fpsN; fpsN = 0; fpsT = 0; }
     inp.pollPad();
     if (Z.ui) Z.ui.frame(dt);
