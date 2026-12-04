@@ -44805,6 +44805,13 @@ hook('tick',()=>{try{const T=window.__hsTIER;if(!T||!T.L||G.state!=='play'||!P||
 /* Fuchs gesichtet: Rex will hinterher, Friedrich hält ihn zurück (einmal je Lauf) */
 hook('tick',()=>{try{const T=window.__hsTIER;if(!T||!T.gs||G.state!=='play'||!P||T.fuchsR===G.runId||!T.gs.has('fuchs'))return;if(!T.L.some(o=>o.k==='fuchs'&&Math.abs(o.x-P.x)<420&&Math.abs(o.y-P.y)<300))return;T.fuchsR=G.runId;
  const rex=G.allies.find(a=>a.kind==='rex'&&!a.dead);if(rex)G.rexBub={t:0,txt:'WUFF! FUCHS!'};const FL={friedrich:['Rex. Bleib. Der Fuchs war zuerst hier.','Lass ihn, Rex. Der hat heute schon genug Mäuse verpasst.'],barradin:['Ein Fuchs! Schlau, schön, rothaarig – erinnert mich an jemanden.'],echo:['Bruder Fuchs. Gute Jagd.'],ezekiel:['Ein kleiner Dieb mit rotem Mantel. Ich mag ihn.']}[P.id];if(FL&&msgL()<2){SAY[P.id]=SAY[P.id]||{};SAY[P.id].fuchs=FL;setTimeout(()=>{try{say('fuchs',1)}catch(e){}},700)}}catch(e){}});
+/* Schneetreiben: Raureif an den Bildecken, wächst langsam (rein optisch, ohne Blau) */
+(function(){try{let k0='',t0=0,cache=null,cw=0,ch=0;const dw=drawWeather;drawWeather=function(t){const r=dw.apply(this,arguments);try{if(SAVE.weltLeben===false||(typeof REDUCED!=='undefined'&&REDUCED)||G.state!=='play'||G.room)return r;const x=WX();if(!x||x.w!=='schnee')return r;
+  const k=G.stage+'|'+G.runId;if(k!==k0){k0=k;t0=G.time}const a=Math.min(1,(G.time-t0)/45)*0.32;if(a<0.02)return r;
+  if(!cache||cw!==W||ch!==H){cw=W;ch=H;cache=document.createElement('canvas');const sc=0.5;cache.width=Math.max(1,Math.round(W*sc));cache.height=Math.max(1,Math.round(H*sc));const g=cache.getContext('2d'),w=cache.width,h=cache.height,R=Math.max(w,h)*0.2;
+   for(const [px,py] of [[0,0],[w,0],[0,h],[w,h]]){const gr=g.createRadialGradient(px,py,0,px,py,R);gr.addColorStop(0,'rgba(246,244,238,.8)');gr.addColorStop(0.35,'rgba(246,244,238,.22)');gr.addColorStop(1,'rgba(246,244,238,0)');g.fillStyle=gr;g.fillRect(0,0,w,h)}
+  }
+  const c=cx;c.save();c.globalAlpha=a;c.drawImage(cache,0,0,W,H);c.restore()}catch(e){}return r}}catch(e){console.error('raureif',e)}})();
 /* Stufenbild vor dem Start zeigt schon das Wetter der Stufe: Schnee, Regen, Gewitterblitz, Nebelband */
 (function(){try{const _b=drawBook;drawBook=function(){const r=_b.apply(this,arguments);try{const c=bookCv;if(!c||!c.isConnected||(typeof REDUCED!=='undefined'&&REDUCED))return r;const x=wxFor(G.stage);if(!x)return r;
   const g=c.getContext('2d'),w=c.clientWidth,h=c.clientHeight,t=(performance.now()-bookT0)/1000;g.save();g.setTransform(DPR,0,0,DPR,0,0);
