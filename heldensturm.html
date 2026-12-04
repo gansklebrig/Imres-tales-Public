@@ -44173,6 +44173,23 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
  hook('tick',(dt)=>{try{if(TI.aus||G.state!=='play'||G.paused||!P)return;TI.zT=(TI.zT==null?3:TI.zT)-dt;if(TI.zT>0)return;TI.zT=rnd(2.5,6);if(tagZ()==='nacht')return;
   const K=TI.L.filter(o=>(o.k==='spatz'||o.k==='taube')&&o.st==='ruhe'&&Math.abs(o.x-P.x)<380&&Math.abs(o.y-P.y)<300);if(!K.length)return;if(G.enemies.some(e=>!e.dead&&!e.wlZz&&Math.abs(e.x-P.x)<400&&Math.abs(e.y-P.y)<350))return;
   const o=pick(K);sfxAt('tierZwitscher',o.x,o.y)}catch(e){}});
+ /* Angeln: wer still am Ufer eines Teichs steht (keine wachen Gegner), wirft nach ein paar Sekunden die Angel aus. Beißt einer an,
+    heißt es weiter stillhalten – wer sich bewegt, verliert den Fisch. Ein Fang heilt 8 % Leben (höchstens 4 je Gebiet). */
+ const AN=TI.angel={z:0,st:0};
+ function uferPunkt(){const T=teiche();let best=null;for(const o of T){let tx,ty;if(o.t==='c'){const dx=P.x-o.x,dy=P.y-o.y,d=Math.hypot(dx,dy)||1;if(d<o.r||d>o.r+46)continue;tx=o.x+dx/d*(o.r-22);ty=o.y+dy/d*(o.r-22)}
+   else{const cxp=Math.max(o.x,Math.min(o.x+o.w,P.x)),cyp=Math.max(o.y,Math.min(o.y+o.h,P.y)),d=Math.hypot(P.x-cxp,P.y-cyp);if(d<1||d>46)continue;tx=Math.max(o.x+20,Math.min(o.x+o.w-20,P.x));ty=Math.max(o.y+18,Math.min(o.y+o.h-18,P.y))}
+   if(imTeich(o,tx,ty,10)){best={x:tx,y:ty,o};break}}return best}
+ hook('tick',(dt)=>{try{if(TI.aus||G.state!=='play'||G.paused||!P||P.dead||G.bot||G.mp&&PL.length>1){AN.st=0;return}const ruhig=TI.stillT>0;
+  if(AN.gk!==G.stage+'|'+G.runId){AN.gk=G.stage+'|'+G.runId;AN.n=0}
+  if(!AN.st){if(!ruhig||TI.stillT<3.5||AN.n>=4||G.time<(AN.cd||0))return;const u=uferPunkt();if(!u)return;AN.st=1;AN.x=u.x;AN.y=u.y;AN.t=0;AN.biss=rnd(3,7);AN.nb=0;try{sfxAt('tierPlatsch',u.x,u.y)}catch(e){}G.fxs.push({k:'tierRing',x:u.x,y:u.y,t:0,life:1.4});return}
+  if(!ruhig){if(AN.st===2){try{word(AN.x,AN.y-18,'Weg ist er …','#d8c8a8')}catch(e){}}AN.st=0;AN.cd=G.time+4;return}
+  AN.t+=dt;if(AN.st===1&&AN.t>=AN.biss){AN.st=2;AN.t=0;try{sfxAt('tierPlatsch',AN.x,AN.y);word(AN.x,AN.y-20,'Biss! Stillhalten …','#f0d890')}catch(e){}return}
+  if(AN.st===2&&AN.t>=1.2){AN.st=0;AN.n++;AN.cd=G.time+8;const F=pick(['Eine Forelle!','Ein Barsch!','Ein Hecht – ein kleiner!','Ein Karpfen!','Ein alter Stiefel. Nein – doch ein Fisch!']);
+   try{word(P.x,P.y-40,F,'#f0d890');const v=Math.min(P.st.maxHp-P.hp,P.st.maxHp*0.08);if(v>0){P.hp+=v;word(P.x,P.y-24,'+'+Math.round(v),'#9adf7a')}sfxAt('tierPlatsch',AN.x,AN.y);G.fxs.push({k:'tierPlatsch',x:AN.x,y:AN.y,t:0,life:0.6});erfolgZaehl('angeln',1);if(TI.gs&&!TI.gs.has('fisch')){TI.gs.add('fisch');try{erfolgListe('tierSicht','fisch')}catch(e){}}}catch(e){}}}catch(e){TI.err=String(e&&e.stack||e)}});
+ {const dp=drawPartsNormal;drawPartsNormal=function(){const r=dp.apply(this,arguments);try{if(AN.st&&P){const c=cx,bob=AN.st===2?Math.abs(Math.sin(G.time*18))*2.5:Math.sin(G.time*2.2)*0.8,hx=P.x+(AN.x>P.x?10:-10),hy=P.y-30;
+   c.save();c.strokeStyle='rgba(230,222,200,.75)';c.lineWidth=0.7;c.beginPath();c.moveTo(hx,hy);c.quadraticCurveTo((hx+AN.x)/2,Math.min(hy,AN.y)-26,AN.x,AN.y-2+bob);c.stroke();
+   c.fillStyle='#d83a2a';c.beginPath();c.arc(AN.x,AN.y-2+bob,2.2,Math.PI,0);c.fill();c.fillStyle='#f0ece0';c.beginPath();c.arc(AN.x,AN.y-2+bob,2.2,0,Math.PI);c.fill();
+   if(AN.st===2&&Math.random()<0.15)G.fxs.push({k:'tierRing',x:AN.x,y:AN.y,t:0,life:0.9});c.restore()}}catch(e){}return r}}
  /* Nachtfalter: umschwirren nachts (und an dunklen Orten) Lagerfeuer und Fackeln */
  hook('tick',(dt)=>{try{if(TI.aus||G.state!=='play'||G.paused||!P||!G.deco||!soll())return;TI.mT=(TI.mT||0)-dt;if(TI.mT>0)return;TI.mT=1.5;
   const nacht=tagZ()==='nacht'||((G.theme&&G.theme.dark)||0)>=0.4;if(!nacht)return;const w_=wetter();if(OUTDOOR.has(G.themeKey)&&(w_==='regen'||w_==='gewitter'||w_==='schnee'))return;
@@ -44314,6 +44331,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
  erfolgNeu({k:'welt',r:'s',id:'tier_alle',n:'Naturkundler',d:'Zehn verschiedene Tierarten aufgescheucht – von Spatz und Eule bis Krabbe und Eidechse.',ic:'auge',m:'tierArt',ziel:10});
  erfolgNeu({k:'kurios',r:'b',id:'tier_wuff',n:'Jagdfieber',d:'Rex hat 10 Tiere angebellt.',ic:'pfote',z:'tierWuff',ziel:10,geheim:1});
  erfolgNeu({k:'kurios',r:'g',id:'tier_buch',n:'Das volle Tierbuch',d:'Alle 19 Tierarten der lebendigen Welt zu Gesicht bekommen (Tierbuch neben dem Bestiarium).',ic:'feder',m:'tierSicht',ziel:19});
+ erfolgNeu({k:'kurios',r:'b',id:'angler',n:'Petri Heil',d:'Fünf Fische gefangen – einfach still am Ufer stehen, bis einer anbeißt.',ic:'feder',z:'angeln',ziel:5});
  erfolgNeu({k:'kurios',r:'b',id:'tier_echo',n:'Freund der Tiere',d:'Als Echo ganz nah an ein Wildtier herangekommen – vor dem Druiden fliehen sie erst spät.',ic:'feder',geheim:1});
  erfolgNeu({k:'kurios',r:'b',id:'tier_rex',n:'Guter Junge',d:'Rex gekrault – einfach mal neben ihm stehen bleiben, wenn gerade Ruhe ist.',ic:'pfote',geheim:1});
  erfolgNeu({k:'kurios',r:'b',id:'tier_streichel',n:'Katzenflüsterer',d:'Eine zutrauliche Katze gestreichelt – einfach stehen bleiben, wenn sie nicht wegläuft.',ic:'herz',geheim:1});
