@@ -44677,6 +44677,9 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
 /* Dezember (bis 6. Januar): draußen fällt statt Regen oft Schnee – passend zu Tannen, Schneemännern und Lichterketten */
 (function(){try{const _w=wxRoll;wxRoll=function(i){const o=_w.apply(this,arguments);try{const d=new Date(),m=d.getMonth();if(!(m===11||(m===0&&d.getDate()<=6))||SAVE.weltLeben===false)return o;const S=STAGES[i];if(!S||!OUTDOOR.has(S.theme)||i<1)return o;
   if(o.w==='regen'&&wxRand(i,7)<0.6)o.w='schnee';else if(o.w==='klar'&&wxRand(i,8)<0.12)o.w='schnee'}catch(e){}return o}}catch(e){console.error('dezschnee',e)}})();
+/* Rex im Schneetreiben: schnappt ab und zu nach Flocken (nur Sprechblase, wenn Ruhe herrscht) */
+hook('tick',dt=>{try{if(G.state!=='play'||G.paused||!P||P.id!=='friedrich'||G.rexBub||msgL()>=2)return;const x=WX();if(!x||x.w!=='schnee')return;if(Math.random()>dt*0.05)return;const rex=G.allies.find(a=>a.kind==='rex'&&!a.dead);if(!rex||rex.moving)return;
+ if(G.enemies.some(e=>!e.dead&&!e.wlZz&&Math.abs(e.x-P.x)<380&&Math.abs(e.y-P.y)<280))return;G.rexBub={t:0,txt:['*schnapp*','*schnapp* … kalt!','Wuff! Noch eine!','*hapst nach Flocken*'][Math.random()*4|0]}}catch(e){}});
 /* ================= Paket „stern“: Sternschnuppen in klaren Nächten – window.__hsSTERN =================
    Draußen, nachts, bei klarem Himmel zieht alle 25–60 s eine Sternschnuppe übers Bild (weiß-gold, kein Blau).
    Die erste je Gebiet: „Wünsch dir was“ – +10 % Glück für dieses Gebiet; der Held sagt einmal je Lauf etwas dazu.
