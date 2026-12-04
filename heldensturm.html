@@ -44169,6 +44169,10 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
   let n=0;const hat=new Set();for(const o of TI.L)if(o.k==='spinne'){n++;hat.add(o.lt)}if(n>=4)return;const vw=W/ZOOM,vh=H/ZOOM,C=G.cam||P;
   for(const d of G.deco){if(d.k!=='web'||hat.has(d))continue;if(Math.abs(d.x-C.x)>vw/2+40||Math.abs(d.y-C.y)>vh/2+40)continue;if(Math.hypot(d.x-P.x,d.y-P.y)<140||Math.random()<0.6)continue;
    const o=neu('spinne',d.x,d.y,++TI.n);o.lt=d;o.ox=rnd(-6,6);o.oy=rnd(-4,4);o.drop=0;o.max=rnd(14,30);o.dz=1;o.wT=rnd(1,2);TI.L.push(o);break}}catch(e){TI.err=String(e&&e.stack||e)}});
+ /* Spatzen und Tauben in Ruhe zwitschern ab und zu (tagsüber, keine wachen Gegner in der Nähe) */
+ hook('tick',(dt)=>{try{if(TI.aus||G.state!=='play'||G.paused||!P)return;TI.zT=(TI.zT==null?3:TI.zT)-dt;if(TI.zT>0)return;TI.zT=rnd(2.5,6);if(tagZ()==='nacht')return;
+  const K=TI.L.filter(o=>(o.k==='spatz'||o.k==='taube')&&o.st==='ruhe'&&Math.abs(o.x-P.x)<380&&Math.abs(o.y-P.y)<300);if(!K.length)return;if(G.enemies.some(e=>!e.dead&&!e.wlZz&&Math.abs(e.x-P.x)<400&&Math.abs(e.y-P.y)<350))return;
+  const o=pick(K);sfxAt('tierZwitscher',o.x,o.y)}catch(e){}});
  /* Nachtfalter: umschwirren nachts (und an dunklen Orten) Lagerfeuer und Fackeln */
  hook('tick',(dt)=>{try{if(TI.aus||G.state!=='play'||G.paused||!P||!G.deco||!soll())return;TI.mT=(TI.mT||0)-dt;if(TI.mT>0)return;TI.mT=1.5;
   const nacht=tagZ()==='nacht'||((G.theme&&G.theme.dark)||0)>=0.4;if(!nacht)return;const w_=wetter();if(OUTDOOR.has(G.themeKey)&&(w_==='regen'||w_==='gewitter'||w_==='schnee'))return;
@@ -44195,7 +44199,7 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
  HFX.tierPlatsch=(f,k,c)=>{c.globalAlpha=(1-k)*0.7;c.strokeStyle='#d8d4c0';c.lineWidth=1;c.beginPath();c.ellipse(f.x,f.y,3+k*12,1.5+k*5,0,0,TAU);c.stroke();c.beginPath();c.ellipse(f.x,f.y,1+k*6,0.6+k*2.5,0,0,TAU);c.stroke()};
 }catch(e){console.error('tierleben',e);window.__hsTIER={v:1,err:[String(e&&e.stack||e)]}}})();
 /* Tierlaute: echte Aufnahmen aus den Klangwelten (Flügelschlag, Krähe, Eule, Katze, Frosch, Platscher), sonst synthetisch und leise */
-(function(){try{if(typeof SND!=='object'||!SND)return;try{SND_FILES2.push('amb/e_fluegelschlag_1','amb/e_fluegelschlag_2','amb/e_kraehe_1','amb/e_eule_1','amb/e_eule_2','amb/e_katze_2','amb/e_ente_1','amb/e_ente_2','amb/e_ente_3','amb/n_huhn_2','amb/n_huhn_7','amb/n_huhn_8')}catch(e){}
+(function(){try{if(typeof SND!=='object'||!SND)return;try{SND_FILES2.push('amb/e_fluegelschlag_1','amb/e_fluegelschlag_2','amb/e_kraehe_1','amb/e_eule_1','amb/e_eule_2','amb/e_katze_2','amb/e_ente_1','amb/e_ente_2','amb/e_ente_3','amb/n_huhn_2','amb/n_huhn_7','amb/n_huhn_8','amb/n_vogel_1','amb/n_vogel_3','amb/n_vogel_5')}catch(e){}
  const vr=()=>0.9+Math.random()*0.2;
  const flap=(n,f0,v)=>{const t0=AC.currentTime;for(let i=0;i<n;i++){const t=t0+i*0.052+Math.random()*0.012;const s=AC.createBufferSource();s.buffer=noiseBuf();const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=f0+Math.random()*450;f.Q.value=0.9;
   const g=AC.createGain(),vv=v*(1-i/(n+2));g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vv,t+0.008);g.gain.exponentialRampToValueAtTime(0.0001,t+0.048);s.connect(f);f.connect(g);g.connect(OUT());s.start(t,Math.random()*0.5,0.07)}return true};
@@ -44208,6 +44212,7 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
  SND.tierSchnurr=()=>smp('amb/a_schnurren',0.16,{len:2.4,ein:0.2})||(tone(28,0.8,'sawtooth',0.01),true);
  SND.tierFiep=()=>{tone(2600,0.07,'triangle',0.016,3400);tone(2900,0.05,'triangle',0.012,3600,0.1);return true};
  SND.tierPlatsch=()=>{if(smp('amb/e_platsch_'+ri(1,2),0.12,{r:1.3*vr(),len:0.6}))return true;try{whoosh(0.12,1400,500,0.025,1.4)}catch(e){}tone(620,0.06,'sine',0.01,280,0.02);return true};
+ SND.tierZwitscher=()=>{return!!smp('amb/n_vogel_'+pick([1,3,5]),0.06,{r:0.9+Math.random()*0.25,len:1.6})};
  SND.tierGack=()=>{if(smp('amb/n_huhn_'+pick([2,7,8]),0.11,{r:vr(),len:1.1}))return true;tone(700,0.05,'square',0.01,520);tone(760,0.05,'square',0.01,560,0.08);return true};
  SND.tierEnte=()=>{if(smp('amb/e_ente_'+ri(1,3),0.1,{r:vr(),len:1.2}))return true;tone(520,0.06,'sawtooth',0.012,380);tone(500,0.06,'sawtooth',0.01,360,0.1);return true};
  SND.tierQuak=()=>{if(smp('amb/e_frosch_'+ri(1,2),0.12,{r:vr(),len:0.9}))return true;tone(190,0.08,'square',0.014,150);tone(210,0.07,'square',0.012,160,0.12);return true};
@@ -44570,7 +44575,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
    if(tt!=null){o.t=tt;if(k==='hase'||k==='eichhorn'||k==='huhn')o.pick=o.mampf=Math.sin(tt*0.7)>0.3?1:0;if(k==='reh')o.kopf=Math.sin(tt*0.4)>0?1:0;if(k==='spinne'){o.drop=6+Math.sin(tt*1.2)*5;o.y=o.drop-8}}try{f(g,o,tt==null?0.4:tt)}finally{}g.restore();if(cv.dataset.ok!=='1'){g.globalCompositeOperation='source-atop';g.fillStyle='rgba(20,16,22,.92)';g.fillRect(0,0,64,64);g.globalCompositeOperation='source-over'}cv.dataset.gemalt='1'}catch(e){TB.err=String(e&&e.stack||e)}}
  const mo=new MutationObserver(()=>{try{for(const cv of document.querySelectorAll('canvas[data-tier]:not([data-gemalt])'))malen(cv)}catch(e){}});mo.observe(document.body,{childList:true,subtree:true});
  /* entdeckte Tiere bewegen sich leicht (nur sichtbare Bildchen, ~20 Bilder/s, nicht bei „Bewegung reduzieren“) */
- let lz=0;(function schleife(now){requestAnimationFrame(schleife);if(now-lz<50)return;lz=now;try{if(typeof REDUCED!=='undefined'&&REDUCED)return;const L=document.querySelectorAll('canvas[data-tier][data-ok="1"]');if(!L.length)return;for(const cv of L){if(!cv.offsetParent)continue;const r=cv.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight)continue;malen(cv,now/1000)}}catch(e){}})(0);
+ let lz=0;(function schleife(now){requestAnimationFrame(schleife);if(now-lz<50||G.state!=='title')return;lz=now;try{if(typeof REDUCED!=='undefined'&&REDUCED)return;const L=document.querySelectorAll('canvas[data-tier][data-ok="1"]');if(!L.length)return;for(const cv of L){if(!cv.offsetParent)continue;const r=cv.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight)continue;malen(cv,now/1000)}}catch(e){}})(0);
  /* Reiter einfügen und Inhalt liefern */
  {const _w=slWissenHtml;slWissenHtml=function(){let h=_w.apply(this,arguments);try{const t=SPL.wt;const btn=`<button role="tab" aria-selected="${t==='tier'}" data-act="sl-wtab" data-t="tier">Tiere</button>`;
    h=h.replace(/(<button role="tab"[^>]*data-t="best">[^<]*<\/button>)/,'$1'+btn);if(t==='tier')h=h.replace('<h2 style="margin:0">Bestiarium</h2>','<h2 style="margin:0">Tierbuch</h2>')}catch(e){}return h}}
