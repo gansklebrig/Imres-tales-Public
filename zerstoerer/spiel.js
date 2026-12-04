@@ -48,7 +48,11 @@
     if (ok) { ls.set(MIG, "1"); if (!ls.get(AKT)) ls.set(AKT, "1"); }
   }
   let slot = Math.max(1, Math.min(NSLOT, parseInt(ls.get(AKT), 10) || 1));
-  { const raw = ls.get(SKEY(slot)); if (raw && !/^\s*\{/.test(raw)) ls.set(SKEY(slot) + "-kaputt", raw); }
+  /* W70: unlesbare Stände sichern, bevor sie überschrieben werden – auch abgeschnittenes JSON, das mit „{“ beginnt
+     (vorher nur Stände ohne „{“; ein halb geschriebener Stand ging beim ersten Speichern verloren) */
+  const sichereKaputt = n => { const raw = ls.get(SKEY(n)); if (!raw) return; let s0 = null; try { s0 = JSON.parse(raw); } catch (_) { s0 = null; }
+    if (!s0 || typeof s0 !== "object" || Array.isArray(s0) || s0.v !== 1) ls.set(SKEY(n) + "-kaputt", raw); };
+  sichereKaputt(slot);
   Z.meta = parseMeta(ls.get(SKEY(slot)) || (ls.get(MIG) ? null : ls.get(KEY)));
   Z.saveMeta = () => {
     if (!Z.meta) return;
@@ -104,6 +108,7 @@
       n = Math.max(1, Math.min(NSLOT, n | 0));
       if (n !== slot && Z.level && hasProgress(Z.meta)) Z.saveMeta();
       slot = n; ls.set(AKT, String(n));
+      if (!frisch) sichereKaputt(n); /* W70 */
       Z.meta = frisch ? META0() : parseMeta(ls.get(SKEY(n)));
       const raw = ls.get(SKEY(n)); if (raw && !frisch) ls.set(KEY, raw); else ls.del(KEY);
       for (const fn of swapHooks) { try { fn(n); } catch (e) { console.error(e); } }

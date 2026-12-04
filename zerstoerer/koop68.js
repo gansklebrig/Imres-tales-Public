@@ -143,13 +143,15 @@
   }
   function aus() { if (el && el.classList.contains("an")) el.classList.remove("an"); cur = null; curT = 0; }
 
-  let taktAt = 0;
+  let taktAt = 0, lastLv = null; /* W70 */
   /* läuft das Spiel nicht weiter (Titel, Pause ohne Spieltakt), verschwindet der Hinweis von selbst */
   setInterval(() => { if (cur && performance.now() - taktAt > 400) aus(); }, 250);
   function takt(dt) {
     taktAt = performance.now();
     const P = K.p2;
     if (P !== lastP2) { lastP2 = P; seitJoin = 0; aus(); }
+    /* W70: neues Gebiet → alter Hinweis (z. B. „Gedenkstein“ aus dem Lager) nicht in die nächste Karte mitnehmen */
+    if (Z.level !== lastLv) { lastLv = Z.level; aus(); }
     if (!P || !lokal() || !eingeschaltet()) { aus(); return; }
     seitJoin += dt;
     pruefen(P);

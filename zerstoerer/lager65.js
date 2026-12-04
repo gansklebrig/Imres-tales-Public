@@ -494,9 +494,10 @@
   }
 
   /* ---------- Gestaltung ---------- */
+  /* W70: Chronik-Karte unter Fenstern (#modal 50) und Titelbild (45) – lag vorher darüber und verdeckte Menüs */
   const css = document.createElement("style");
   css.textContent = [
-    "#w65karte{position:fixed;left:50%;top:16%;transform:translate(-50%,-8px);max-width:min(520px,88vw);z-index:60;pointer-events:none;opacity:0;transition:opacity .6s,transform .6s;",
+    "#w65karte{position:fixed;left:50%;top:16%;transform:translate(-50%,-8px);max-width:min(520px,88vw);z-index:44;pointer-events:none;opacity:0;transition:opacity .6s,transform .6s;",
     "font-family:var(--fb,'Alegreya Sans',sans-serif);font-style:italic;font-size:var(--fs-m,15px);line-height:1.35;color:var(--tinte,#2a1810);",
     "background:linear-gradient(170deg,var(--perg,#ecdcb4),var(--perg2,#d3b986));border:1px solid #8a6a3a;border-radius:5px;padding:9px 14px 7px;box-shadow:0 6px 18px rgba(0,0,0,.55),0 0 0 2px rgba(26,14,8,.8)}",
     "#w65karte.an{opacity:1;transform:translate(-50%,0)}#w65karte b{display:block;text-align:right;font-style:normal;font-size:12px;letter-spacing:.06em;color:#7a2a14;margin-top:3px}",

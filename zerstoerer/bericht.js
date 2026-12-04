@@ -24,8 +24,16 @@
   function lesen(n) {
     try { const v = JSON.parse(localStorage.getItem(KEY(n)) || "[]"); return Array.isArray(v) ? v.filter(x => x && typeof x === "object") : []; } catch (_) { return []; }
   }
+  /* W70: alte Berichte enthalten nach einem Bosssieg hunderte Schein-Einträge (gleicher Boss, Dauer 0, „sieg“) – beim Schreiben
+     zusammenfassen; echte Kämpfe (Dauer > 0 oder anderer Ausgang) bleiben unverändert */
+  function entschlacken(x) {
+    if (!x || !Array.isArray(x.bosse) || x.bosse.length < 12) return x;
+    const sieg = {};
+    x.bosse = x.bosse.filter(b => { if (!b || typeof b !== "object") return false; const k = b.id + "|" + b.gebiet; if (sieg[k] && b.ergebnis === "sieg" && !(b.dauer > 0)) return false; if (b.ergebnis === "sieg") sieg[k] = 1; return true; });
+    return x;
+  }
   function schreiben(list, n) {
-    let l = list.slice(-MAX), s = JSON.stringify(l);
+    let l = list.slice(-MAX).map(entschlacken), s = JSON.stringify(l);
     while (s.length > MAXBYTES && l.length > 10) { l = l.slice(Math.ceil(l.length * 0.1)); s = JSON.stringify(l); }
     try { localStorage.setItem(KEY(n), s); return true; } catch (_) {
       try { l = l.slice(-Math.max(10, Math.floor(l.length / 2))); localStorage.setItem(KEY(n), JSON.stringify(l)); return true; } catch (__) { return false; }
@@ -95,7 +103,9 @@
       if (!P.dead && !Z.paused) w.zeit += dt || 0;
       const pt = P.potions | 0; if (w.trL != null && pt < w.trL) w.tr += w.trL - pt; w.trL = pt;
       const B = Z.boss, t = runT();
-      if (B && !B.dummy && (!w.boss || w.boss.e !== B)) {
+      /* W70: besiegter Boss bleibt bis zum Gebietswechsel in Z.boss – ohne diese Sperre begann jeden Takt ein neuer „Bosskampf“,
+         der sofort als Sieg endete (über 100 KB je Lauf, der Bericht schrumpfte dadurch auf wenige Läufe) */
+      if (B && !B.dummy && !B.dead && !Z.bossDefeated && B !== w.bossZu && (!w.boss || w.boss.e !== B)) {
         if (w.boss && w.boss.e) bossEnde(w, false);
         w.boss = { e: B, id: B.id || "?", g: Z.level ? Z.level.id : "?", t0: t, hp0: rnd(B.hpMax || B.hp || 0) };
       }
@@ -104,7 +114,7 @@
     } catch (_) {}
   };
   function bossEnde(w, sieg, tod) {
-    const b = w.boss; if (!b) return; w.boss = null;
+    const b = w.boss; if (!b) return; w.boss = null; w.bossZu = b.e; /* W70 */
     const rest = b.e && !sieg ? Math.max(0, +b.e.hp || 0) : 0;
     w.bosse.push({ id: b.id, gebiet: b.g, dauer: rnd(runT() - b.t0, 1), ergebnis: sieg ? "sieg" : tod ? "tod" : "abbruch", restLeben: b.hp0 ? rnd(rest / b.hp0, 2) : 0 });
   }
