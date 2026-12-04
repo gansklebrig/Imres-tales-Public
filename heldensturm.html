@@ -44395,6 +44395,8 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
  const KM={KeyW:'u',ArrowUp:'u',KeyS:'d',ArrowDown:'d',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r',KeyE:'zi',KeyQ:'zo',Equal:'zi',Minus:'zo',NumpadAdd:'zi',NumpadSubtract:'zo'};
  addEventListener('keydown',ev=>{if(!FM.on)return;const c=ev.code;ev.stopImmediatePropagation();ev.preventDefault();if(ev.repeat&&!KM[c])return;
   if(KM[c]){FM.k[KM[c]]=1;return}if(c==='Escape'||c==='KeyP'||c==='Backspace'){aus();return}if(c==='Space'||c==='Enter'||c==='NumpadEnter'){FM.want=1;return}if(c==='KeyF'){filt();return}if(c==='KeyH'){leiste();return}},true);
+ /* F8 im Spiel: direkt in den Fotomodus */
+ addEventListener('keydown',ev=>{if(FM.on||ev.code!=='F8'||ev.repeat)return;if(G.state!=='play'||G.overlay&&G.overlay!=='pause')return;ev.preventDefault();ev.stopImmediatePropagation();if(!G.overlay)try{openOverlay('pause')}catch(e){}an()},true);
  addEventListener('keyup',ev=>{if(!FM.on)return;const m=KM[ev.code];if(m)FM.k[m]=0;ev.stopImmediatePropagation()},true);
  addEventListener('wheel',ev=>{if(!FM.on)return;zoom(ev.deltaY>0?1/1.08:1.08);ev.preventDefault()},{passive:false,capture:true});
  let dr=null;addEventListener('pointerdown',ev=>{if(!FM.on||(ev.target&&ev.target.closest&&ev.target.closest('#hsFotoUi,#hsFotoHw')))return;dr={x:ev.clientX,y:ev.clientY,fx:FM.x,fy:FM.y,id:ev.pointerId};ev.stopImmediatePropagation()},true);
