@@ -5383,7 +5383,6 @@ function renderPause(keep){showScreen(`<div class="wrap narrow">
    ${gfxRow()}
    ${volRows()}</div>${P&&P.level>=LEG_CAP?legHtml(P.id,true):''}${mpPauseHtml()}<div class="card ups ctlBox">${ctlRows()}
   </div>
-  ${window.__hsTIERBUCH&&__hsTIERBUCH.anz?`<div class="card"><div class="spread"><div><div class="t" style="font-weight:800">Tierbuch</div><div class="muted" style="font-size:13px">${__hsTIERBUCH.anz()} Tierarten entdeckt</div></div><button class="btn" data-act="hs-tb">Ansehen</button></div></div>`:''}
   <div class="card" id="giveup"><div class="spread"><div><div class="t" style="font-weight:800">Lauf aufgeben</div><div class="muted" style="font-size:13px">Das bisher gesammelte Gold bleibt erhalten. Der Lauf wird außerdem zu Beginn jeder Stufe gespeichert.</div></div><button class="btn" data-act="giveup">Aufgeben</button></div></div>
  </div>`,'',keep)}
 const STLBL={wdmg:['Waffenschaden',v=>fmt(v)],wrate:['Waffentempo',v=>f1(v)+'×'],armor:['Rüstung',v=>'+'+fmt(v)],hp:['Leben',v=>'+'+fmt(v)],dmg:['Schaden',v=>'+'+v+'%'],rate:['Angriffstempo',v=>'+'+v+'%'],crit:['Krit. Chance',v=>'+'+v+'%'],critd:['Krit. Schaden',v=>'+'+v+'%'],speed:['Bewegungstempo',v=>'+'+v+'%'],cdr:['Abklingzeiten',v=>'−'+v+'%'],ls:['Lebensraub',v=>'+'+f1(v)+'%'],regen:['Regeneration',v=>'+'+f1(v)+'/s'],area:['Wirkungsbereich',v=>'+'+v+'%'],skill:['Fertigkeitsschaden',v=>'+'+v+'%'],gold:['Goldfund',v=>'+'+v+'%']};
@@ -44551,6 +44550,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
  {const _a=drawNums;drawNums=function(){if(FM.on)return;return _a.apply(this,arguments)}}
  /* Knopf im Pausemenü */
  {const _rp=renderPause;renderPause=function(){const r=_rp.apply(this,arguments);try{if(darf()){const sp=scr.querySelector('.spread');const w=sp&&sp.querySelector('[data-act="close"]');if(w&&!sp.querySelector('[data-fm]')){const b=document.createElement('button');b.className='btn';b.setAttribute('data-fm','go');b.textContent='Fotomodus';b.title='Oberfläche ausblenden, Kamera frei bewegen und ein Bild speichern';const box=document.createElement('div');box.className='row';box.style.cssText='gap:8px;flex-wrap:nowrap';w.parentNode.insertBefore(box,w);box.appendChild(b);box.appendChild(w)}}}catch(e){}return r}}
+ {const _rp2=renderPause;renderPause=function(){const r=_rp2.apply(this,arguments);try{const f=scr.querySelector('[data-fm="go"]');if(f&&!scr.querySelector('[data-act="hs-tb"]')&&window.__hsTIERBUCH&&__hsTIERBUCH.anz){const b=document.createElement('button');b.className='btn';b.setAttribute('data-act','hs-tb');b.textContent='Tierbuch';b.title='Tierbuch: '+__hsTIERBUCH.anz()+' Tierarten entdeckt';f.parentNode.insertBefore(b,f)}}catch(e){}return r}}
  try{erfolgNeu({k:'kurios',r:'b',id:'foto_1',n:'Für die Chronik',d:'Im Fotomodus (Pausemenü) ein Bild aufgenommen.',ic:'auge'})}catch(e){}
 }catch(e){console.error('foto',e)}})();
 /* ================= Paket „schrittklang“: echte Schrittgeräusche je Untergrund – window.__hsSCHRITTKLANG =================
