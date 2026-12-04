@@ -8,4 +8,5 @@ echo "== Shell-Skripte"; for f in install.sh kiosk.sh ton.sh imres-modus; do bas
 echo "== zyn.js"; if command -v node >/dev/null; then node --check zyn.js; else echo "(node fehlt – übersprungen)"; fi
 echo "== WLAN-Wache"; python3 tests/wlan_test.py
 echo "== Ruckler-Zählung"; python3 tests/haenger_test.py
+echo "== Bluetooth (Attrappe für ZynSimples bluetooth.py)"; python3 tests/bluetooth_test.py
 echo "Alles grün."

@@ -530,7 +530,7 @@ zustand = {"seite": None, "modus": None, "text": "", "zeit": 0, "fern": None}
 
 # Dauertest von ZynSimple (dj/dauertest.py): solange seine Marke frisch ist (alle 10 s erneuert, zählt 90 s),
 # drückt er wahllos Tasten. Dann darf nichts passieren, was über die Bühne hinausgeht.
-DAUERTEST_GESPERRT = ("/zyn/system", "/zyn/audio", "/zyn/netz", "/zyn/grafik", "/zyn/aufnahme", "/zyn/tasten",
+DAUERTEST_GESPERRT = ("/zyn/system", "/zyn/audio", "/zyn/netz", "/zyn/bluetooth", "/zyn/grafik", "/zyn/aufnahme", "/zyn/tasten",
                       "/zyn/optionen", "/zyn/sicherung", "/zyn/sperre")
 
 
@@ -637,6 +637,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.json_antwort(aufnahme_stand())
         if p == "/zyn/check":
             return self.json_antwort(check_stand())
+        if p == "/zyn/bluetooth":
+            return self.json_antwort(bluetooth_stand())
         if p == "/zyn/sperre":
             return self.json_antwort({"ok": True, "an": SPERRE["an"]})
         if p == "/zyn/tasten":
@@ -880,6 +882,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.json_antwort(audio(d if isinstance(d, dict) else {}))
         if p == "/zyn/netz":
             return self.json_antwort(netz(d if isinstance(d, dict) else {}))
+        if p == "/zyn/bluetooth":
+            return self.json_antwort(bluetooth_aktion(d if isinstance(d, dict) else {}))
         if p == "/zyn/takt":
             # die Bühne meldet als MIDI-Master Tempo und Schlag
             if takt:
@@ -1582,6 +1586,118 @@ def netz(d):
         _ton_neu()
         return {"ok": True, "meldung": "Ton wieder über die Zynthian-Ausgänge"}
     return {"ok": False, "fehler": "unbekannt"}
+
+
+# ---------- 🎧 Bluetooth über ZynSimple: Musik ZUSÄTZLICH an eine Box/Anlage ----------
+# Die Arbeit macht ZynSimple (dj/bluetooth.py, ab 10.0): sein Dienst spiegelt alles, was an system:playback_1/2 hängt,
+# auf bluetooth:playback_1/2. Barden Beats spielt über das ALSA-Gerät „imres“ in genau diese JACK-Anschlüsse (ton.sh),
+# also kommt die Bühne von selbst mit. Jeder Aufruf antwortet mit EINER Zeile JSON; Aktionen laufen im Hintergrund-Faden.
+BT_SKRIPT = os.environ.get("IMRES_BLUETOOTH", "/zynthian/zynthian-my-data/zynsimple/dj/bluetooth.py")
+BT_FEHLT = "Bluetooth: braucht ZynSimple 10.0"
+BT_AKTIONEN = ("suchen", "verbinden", "trennen", "vergessen", "an", "aus", "einrichten")
+BT_ZEIT = {"suchen": 45, "verbinden": 90, "einrichten": 1300}
+bt_lage = {"laeuft": "", "seit": 0.0, "ergebnis": None, "stand": None, "zeit": 0.0}
+bt_sperre = threading.Lock()
+
+
+def _bt_aufruf(args, zeit=30):
+    """bluetooth.py von ZynSimple aufrufen → dict (Fehler stehen in „fehler“)"""
+    if not os.path.isfile(BT_SKRIPT):
+        return {"fehler": BT_FEHLT, "fehlt": True}
+    c, t = _lauf([sys.executable or "python3", BT_SKRIPT] + [str(a) for a in args], zeit)
+    for z in reversed((t or "").strip().splitlines()):
+        z = z.strip()
+        if z.startswith("{"):
+            try:
+                d = json.loads(z)
+                if isinstance(d, dict):
+                    return d
+            except ValueError:
+                pass
+            break
+    if c == 124:
+        return {"fehler": "Bluetooth antwortet nicht (Zeitüberschreitung)"}
+    return {"fehler": "Bluetooth: unerwartete Antwort " + (t or "").strip()[-160:]}
+
+
+def _alter_bt_weg():
+    """Läuft noch der alte Weg (Chromium direkt an die Box, an JACK vorbei)? Dann käme an system:playback nichts an."""
+    try:
+        with open(AUSGANG_DATEI) as f:
+            return f.read().strip().startswith("bt:")
+    except OSError:
+        return False
+
+
+def _bt_stand_holen():
+    d = _bt_aufruf(["stand"], 25)
+    with bt_sperre:
+        bt_lage["stand"], bt_lage["zeit"] = d, time.time()
+    return d
+
+
+def bluetooth_stand():
+    """GET /zyn/bluetooth: letzter Stand (höchstens 3 s alt) und die laufende Aufgabe"""
+    with bt_sperre:
+        laeuft, alt = bt_lage["laeuft"], time.time() - bt_lage["zeit"]
+        st = bt_lage["stand"]
+    if not laeuft and (st is None or alt > 3):
+        st = _bt_stand_holen()
+    erg = dict(st or {})
+    with bt_sperre:
+        erg["aufgabe"] = {"laeuft": bt_lage["laeuft"], "seit": round(time.time() - bt_lage["seit"]) if bt_lage["laeuft"] else 0,
+                          "ergebnis": bt_lage["ergebnis"]}
+    erg["fehlt"] = not os.path.isfile(BT_SKRIPT)
+    erg["alterWeg"] = _alter_bt_weg()
+    erg["auftritt"] = auftritt_an()
+    return erg
+
+
+def _bt_arbeit(was, args):
+    d = _bt_aufruf(args, BT_ZEIT.get(was, 30))
+    if was in ("verbinden", "an") and not d.get("fehler") and _alter_bt_weg():
+        # alter Weg (Chromium direkt an die Box) aus: sonst fehlt die Bühne auf system:playback und beide wollen die Box
+        try:
+            os.remove(AUSGANG_DATEI)
+        except OSError:
+            pass
+        if not ARGS.test:
+            _ton_neu()
+    if was == "suchen" and not d.get("fehler"):
+        st, d = d, {"ok": True, "text": "✓ Suche fertig – %d Geräte" % len(d.get("geraete") or [])}
+        with bt_sperre:
+            bt_lage["stand"], bt_lage["zeit"] = st, time.time()
+    else:
+        _bt_stand_holen()
+    with bt_sperre:
+        bt_lage["ergebnis"] = {"was": was, "ok": not d.get("fehler"), "text": d.get("text") or "", "fehler": d.get("fehler") or "",
+                               "zeit": round(time.time())}
+        bt_lage["laeuft"] = ""
+
+
+def bluetooth_aktion(d):
+    """POST /zyn/bluetooth {was, mac}: startet die Aktion im Hintergrund, antwortet sofort"""
+    was = str(d.get("was", ""))
+    if was not in BT_AKTIONEN:
+        return {"ok": False, "fehler": "unbekannte Aktion"}
+    if not os.path.isfile(BT_SKRIPT):
+        return {"ok": False, "fehler": BT_FEHLT}
+    if was == "einrichten" and auftritt_an():
+        return {"ok": False, "fehler": "Im Auftritts-Modus wird nichts installiert"}
+    args = [was]
+    if was in ("verbinden", "vergessen"):
+        mac = str(d.get("mac", "")).strip().upper()
+        if not re.match(r"^[0-9A-F]{2}(:[0-9A-F]{2}){5}$", mac):
+            return {"ok": False, "fehler": "ungültige Geräte-Adresse"}
+        args.append(mac)
+    if was == "suchen":
+        args.append("8")
+    with bt_sperre:
+        if bt_lage["laeuft"]:
+            return {"ok": False, "fehler": "Bluetooth ist noch beschäftigt (" + bt_lage["laeuft"] + ")", "laeuft": bt_lage["laeuft"]}
+        bt_lage.update(laeuft=was, seit=time.time(), ergebnis=None)
+    threading.Thread(target=_bt_arbeit, args=(was, args), daemon=True, name="bluetooth-" + was).start()
+    return {"ok": True, "laeuft": was}
 
 
 # ---------- Audio: Ausgänge (welche Buchsen) und Pegel der Soundkarte ----------

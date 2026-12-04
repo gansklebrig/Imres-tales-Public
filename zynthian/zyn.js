@@ -409,6 +409,7 @@ html.zyn-welten body { padding-bottom: 90px; }
       '<button type="button" data-zm="auf">' + (aufnahmeAn ? "⏹ " + W("Aufnahme beenden", "Stop recording") : "⏺ " + W("Aufnahme starten", "Start recording")) + "<small>" + (aufnahmeAn && aufSeit ? "⏺ " + zeitText((Date.now() - aufSeit) / 1000) + " · " : "") + W("alles, was rauskommt – als WAV ", "everything you hear – as WAV ") + (aufStick ? W("auf den USB-Stick (Ordner BardenBeats)", "to the USB stick (folder BardenBeats)") : W("in den Zynthian-Ordner „capture“ · USB-Stick stecken = dorthin", "to the Zynthian capture folder · plug a USB stick to record there")) + "</small></button>" +
       '<button type="button" data-zm="aufart">🎚 ' + W("Aufnahme als: ", "Record as: ") + "<b>" + (spurenWahl ? W("Einzelspuren", "separate tracks") : W("kompletter Mix", "full mix")) + "</b><small>" + (spurenWahl ? W("eigener Ordner: Gesamt + Band, Kulisse, Live, Effekte je als WAV", "own folder: full mix + band, ambience, live, effects as WAVs") : W("eine WAV-Datei mit allem · SEL = Einzelspuren", "one WAV with everything · SEL = separate tracks")) + "</small></button>" +
       '<button type="button" data-zm="start">🔌 ' + W("Beim Einschalten: ", "At power-on: ") + "<b>" + startWahlName() + "</b><small>" + W("SEL = umschalten · Notausgang: BACK 10 s halten = Mischpult", "SEL = change · emergency exit: hold BACK 10 s = mixer") + "</small></button>" +
+      '<button type="button" data-zm="btzs">🎧 Bluetooth<small>' + W("Musik zusätzlich an eine Box oder Anlage – der Kabelausgang spielt weiter", "music also to a speaker – the cable output keeps playing") + "</small></button>" +
       '<button type="button" data-zm="neu">🔄 ' + W("Seite neu laden", "Reload page") + "</button>" +
       '<button type="button" data-zm="gpu">🖥 ' + W("Grafikchip zum Zeichnen: ", "Draw with the GPU: ") + "<b>" + (GPU.an ? W("an (Test)", "on (test)") : W("aus", "off")) + "</b><small>" + esc2(GPU.text) + "</small></button>" +
       '<button type="button" data-zm="hg">⏱ ' + W("Hänger-Protokoll", "Hang log") + "<small>" + W("wann es gehakt hat – Ton, Bedienung, Prozessor, Hitze", "when it stuttered – audio, controls, CPU, heat") + "</small></button>" +
@@ -421,6 +422,7 @@ html.zyn-welten body { padding-bottom: 90px; }
       dj: () => { zeige("🎧 " + W("DJ-Pult startet …", "DJ deck is starting …"), null, W("beim ersten Mal wird Mixxx erst installiert – Internet nötig, einige Minuten", "first time Mixxx gets installed – needs internet, a few minutes")); post("dj"); },
       upd: () => { menueZu(); zeige("⬇ " + W("Barden Beats wird aktualisiert …", "Updating Barden Beats …"), null, W("dauert bis zu einer Minute, danach startet die Bühne neu", "takes up to a minute, then the stage restarts")); post("aktualisieren"); updateVerfolgen(); },
       hg: () => haengerMenue(),
+      btzs: () => btzsMenue(),
       bh: () => { zeige("🎸 " + W("Bard Hero startet …", "Bard Hero is starting …"), null, W("beim ersten Mal über das Mischpult geladen – Internet nötig", "first time loaded via the mixing desk – needs internet")); post("bardhero"); },
       tekk: () => { zeige("♬ " + W("Tekk-Maschine startet …", "Tekk machine is starting …"), null, W("beim ersten Mal über das Mischpult geladen – Internet nötig", "first time loaded via the mixing desk – needs internet")); post("tekk"); },
       zsupd: () => { zeige("⬇ " + W("Zum Mischpult – ZynSimple sucht das Update …", "To the mixing desk – ZynSimple looks for the update …")); post("zynsimple-update"); },
@@ -3059,6 +3061,72 @@ html.zyn-welten body { padding-bottom: 90px; }
       menue("<h3>🔊 " + W("Bluetooth-Lautsprecher", "Bluetooth speaker") + "</h3>" + h, a); menueArt = "bt";
     });
   }
+  /* 🎧 Bluetooth über ZynSimple: Musik ZUSÄTZLICH an eine Box/Anlage (der Kabelausgang spielt weiter).
+     Die Brücke ruft dafür ZynSimples bluetooth.py auf; Aktionen laufen dort im Hintergrund, die Seite fragt alle 1,5 s nach. */
+  let btzsWahl = "", btzsWahlZeit = 0, btzsZeichen = "", btzsUhr = 0;
+  const btzsPost = d => fetch("/zyn/bluetooth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }).then(r => r.json()).catch(() => ({ ok: false, fehler: W("Brücke nicht erreichbar", "bridge unreachable") }));
+  const BTZS_TUN = { suchen: W("sucht Geräte (8 s) – Box in den Kopplungs-Modus schalten", "scanning (8 s) – put the speaker in pairing mode"), verbinden: W("koppelt und verbindet (bis 60 s)", "pairing and connecting (up to 60 s)"), trennen: W("trennt", "disconnecting"), vergessen: W("vergisst das Gerät", "forgetting the device"), an: W("schaltet Bluetooth dazu", "adding Bluetooth"), aus: W("schaltet Bluetooth ab", "removing Bluetooth"), einrichten: W("richtet Bluetooth-Ton ein (einmalig, braucht Internet, einige Minuten)", "setting up Bluetooth audio (once, needs internet, a few minutes)") };
+  function btzsAktion(was, mac) {
+    btzsPost({ was, mac }).then(x => { if (!x.ok) zeige("⚠ " + (x.fehler || W("geht gerade nicht", "not possible now"))); btzsMenue(fokus && fokus.dataset ? fokus.dataset.zm : null, true); });
+  }
+  function btzsMenue(fokusId, sofort) {
+    if (!$(".zyn-menue") || menueArt !== "btzs") { btzsZeichen = ""; warteMenue("🎧 Bluetooth", W("Lese Bluetooth …", "Reading Bluetooth …")); }
+    clearTimeout(btzsUhr);
+    fetch("/zyn/bluetooth", { cache: "no-store" }).then(r => r.json()).catch(() => ({ fehler: W("Brücke nicht erreichbar", "bridge unreachable") })).then(st => {
+      if (!$(".zyn-menue") || (menueArt !== "btzs" && menueArt !== "warte")) return;
+      const auf = st.aufgabe || {}, laeuft = auf.laeuft || "", erg = auf.ergebnis;
+      const zeichen = JSON.stringify([st, btzsWahl]).replace(/"seit":\d+,?/, "");
+      if (laeuft || sofort !== false) btzsUhr = setTimeout(() => { if ($(".zyn-menue") && menueArt === "btzs") btzsMenue(fokus && fokus.dataset ? fokus.dataset.zm : null, false); }, laeuft ? 1500 : 6000);
+      if (zeichen === btzsZeichen && menueArt === "btzs") return;   /* nichts Neues: nicht neu zeichnen (Auswahl bleibt) */
+      if (btzsZeichen && erg && !laeuft && btzsZeichen.indexOf('"laeuft":"' + erg.was + '"') >= 0) zeige((erg.ok ? "🎧 " : "⚠ ") + (erg.text || erg.fehler || ""));
+      btzsZeichen = zeichen;
+      const a = { zu: menueZu, alt: () => btMenue(false) };
+      let kopf, h = "";
+      if (st.fehlt) {
+        kopf = "⚠ " + W("Bluetooth: braucht ZynSimple 10.0", "Bluetooth: needs ZynSimple 10.0") + "<br><small>" + W("Im System-Menü „ZynSimple aktualisieren“ – dann geht die Musik aller Programme auch an die Box.", "Use “Update ZynSimple” in the system menu.") + "</small>";
+      } else if (st.fehler && !st.geraete) {
+        kopf = "⚠ " + esc2(st.fehler);
+      } else {
+        const ziel = st.ziel ? "<b>" + esc2(st.name || st.ziel) + "</b> " + (st.verbunden ? "✅ " + W("verbunden", "connected") : "⬜ " + W("nicht verbunden", "not connected")) : W("noch kein Gerät gewählt", "no device chosen yet");
+        kopf = W("Box: ", "Speaker: ") + ziel + " · " + W("Musik auch über Bluetooth: ", "Music also via Bluetooth: ") + "<b>" + (st.an ? W("an", "on") : W("aus", "off")) + "</b>" + (st.an && st.verbunden ? (st.bruecke ? " · 🔗 " + W("Brücke läuft", "bridge running") : " · ⏳ " + W("Brücke startet …", "bridge starting …")) : "") +
+          (st.grund ? "<br><small>⚠ " + esc2(st.grund) + "</small>" : "") + (st.meldung ? "<br><small>" + esc2(st.meldung) + "</small>" : "");
+      }
+      if (laeuft) kopf += "<br>⏳ <b>" + (BTZS_TUN[laeuft] || laeuft) + "</b>" + (auf.seit ? " · " + auf.seit + " s" : "");
+      else if (erg && erg.fehler) kopf += "<br><small>⚠ " + esc2(erg.fehler) + "</small>";
+      if (st.alterWeg) kopf += "<br><small>" + W("Gerade läuft noch der alte Weg (nur die Bühne direkt an die Box). „Musik auch über Bluetooth“ schaltet ihn ab.", "The old path (stage only, straight to the speaker) is active; turning this on replaces it.") + "</small>";
+      h += '<p class="hinweis" style="font-size:14px">' + kopf + '</p><div class="reihe zyn-opt">';
+      if (!st.fehlt) {
+        h += '<button type="button" data-zm="suchen"><span>🔍 ' + W("Geräte suchen", "Scan for devices") + "</span><small>" + W("8 s – Box vorher in den Kopplungs-Modus", "8 s – put the speaker in pairing mode first") + "</small></button>";
+        a.suchen = () => btzsAktion("suchen");
+        if (st.an && st.verbunden) { h += '<button type="button" data-zm="trennen"><span>■ ' + W("Trennen", "Disconnect") + "</span><small>" + W("Musik nur noch über den Kabelausgang", "music only via the cable output") + "</small></button>"; a.trennen = () => btzsAktion("trennen"); }
+        else if (st.ziel) { h += '<button type="button" data-zm="an"><span>▶ ' + W("Musik auch über Bluetooth", "Music also via Bluetooth") + "</span><small>" + esc2(st.name || st.ziel) + W(" – der Kabelausgang spielt weiter", " – the cable output keeps playing") + "</small></button>"; a.an = () => btzsAktion("verbinden", st.ziel); }
+        if (st.eingerichtet === false) {
+          if (st.auftritt) h += '<p class="hinweis">⚙ ' + W("Bluetooth-Ton ist noch nicht eingerichtet – im Auftritts-Modus wird nichts installiert.", "Bluetooth audio not set up yet – nothing is installed in performance mode.") + "</p>";
+          else { h += '<button type="button" data-zm="einrichten"><span>⚙ ' + W("Bluetooth-Ton einrichten", "Set up Bluetooth audio") + "</span><small>" + W("einmalig, braucht Internet, einige Minuten – die Musik spielt weiter", "once, needs internet, a few minutes") + "</small></button>"; a.einrichten = () => btzsAktion("einrichten"); }
+        }
+        (st.geraete || []).forEach((g, i) => {
+          const istZiel = g.mac === st.ziel;
+          h += '<button type="button" data-zm="g:' + i + '"><span>' + (g.verbunden ? "✅ " : g.audio ? "🔊 " : "📱 ") + esc2(g.name || g.mac) + (istZiel ? " ⭐" : "") + "</span><small>" + (g.verbunden ? W("verbunden", "connected") + (istZiel ? "" : W(" – antippen = Musik hierhin", " – tap = music here")) : g.gekoppelt ? W("gekoppelt – antippen = verbinden", "paired – tap to connect") : W("antippen = koppeln und verbinden", "tap to pair and connect")) + "</small></button>";
+          a["g:" + i] = () => btzsAktion("verbinden", g.mac);
+          if (g.gekoppelt || istZiel) {
+            const frage = btzsWahl === g.mac && Date.now() - btzsWahlZeit < 4000;
+            h += '<button type="button" data-zm="v:' + i + '"><span>🗑 ' + esc2(g.name || g.mac) + " " + W("vergessen", "forget") + "</span><small>" + (frage ? "⚠ " + W("Nochmal tippen = wirklich vergessen", "tap again = really forget") : W("Kopplung löschen", "remove pairing")) + "</small></button>";
+            a["v:" + i] = () => {
+              if (btzsWahl === g.mac && Date.now() - btzsWahlZeit < 4000) { btzsWahl = ""; btzsAktion("vergessen", g.mac); return; }
+              btzsWahl = g.mac; btzsWahlZeit = Date.now(); btzsMenue("v:" + i, true);
+              setTimeout(() => { if (btzsWahl === g.mac && Date.now() - btzsWahlZeit >= 3900) { btzsWahl = ""; if ($(".zyn-menue") && menueArt === "btzs") btzsMenue(fokus && fokus.dataset ? fokus.dataset.zm : null, true); } }, 4000);
+            };
+          }
+        });
+        if (!(st.geraete || []).length && !laeuft) h += '<p class="hinweis">' + W("Noch keine Geräte – „Geräte suchen“ drücken.", "No devices yet – press “Scan”.") + "</p>";
+      }
+      h += '<button type="button" data-zm="alt"><span>🔊 ' + W("Nur die Bühne direkt an die Box (alter Weg)", "Stage only, straight to the speaker (old way)") + "</span><small>" + W("ohne ZynSimple – dann kommt aus dem Kabelausgang nichts", "without ZynSimple – the cable output goes silent") + "</small></button>";
+      h += '<button type="button" data-zm="zu">✕ ' + W("Fertig", "Done") + "</button></div>" +
+        '<p class="hinweis">' + W("Bluetooth hinkt ~0,2 s hinterher – zum Live-Spielen den Kabelausgang nehmen.", "Bluetooth lags ~0.2 s – use the cable output for live playing.") + "</p>";
+      const m = menue("<h3>🎧 Bluetooth</h3>" + h, a); menueArt = "btzs";
+      const b = fokusId && m.querySelector('[data-zm="' + fokusId + '"]'); if (b) fokusSetzen(b);
+    });
+  }
   /* Bildschirm-Tastatur (Pfeile/Drehregler + SEL oder Finger) */
   function tastatur(titel, start, fertig, geheim) {
     let txt = start || "", gross = false, sicht = !geheim;
@@ -3079,7 +3147,7 @@ html.zyn-welten body { padding-bottom: 90px; }
     if (gesperrt()) return;
     const zz = (id, t, w, u) => '<button type="button" data-zm="' + id + '">' + t + (w != null ? "<b>" + w + "</b>" : "") + (u ? "<small>" + u + "</small>" : "") + "</button>";
     const neu = id => () => { zpEinstellungen(id); };
-    const a = { zu: menueZu, hilfe: zpHilfe, sicher: () => sicherMenue(), livemen: () => liveMenue(), mischer: () => mxMenue(), tour: () => { menueZu(); tourStart(); }, ueb: () => { const P = window.ImresPult, l = [1, 2, 4, 6, 8], v = P.uebergang(); P.uebergang(l[(l.findIndex(x => x >= v) + 1) % l.length] || 1); neu("ueb")(); }, beleg: () => belegMenue(), wlan: () => wlanMenue(false), bt: () => btMenue(false),
+    const a = { zu: menueZu, hilfe: zpHilfe, sicher: () => sicherMenue(), livemen: () => liveMenue(), mischer: () => mxMenue(), tour: () => { menueZu(); tourStart(); }, ueb: () => { const P = window.ImresPult, l = [1, 2, 4, 6, 8], v = P.uebergang(); P.uebergang(l[(l.findIndex(x => x >= v) + 1) % l.length] || 1); neu("ueb")(); }, beleg: () => belegMenue(), wlan: () => wlanMenue(false), bt: () => btMenue(false), btzs: () => btzsMenue(),
       leistung: () => { const l = ["voll", "mittel", "leicht", "spar"], n = l[(l.indexOf(leistung()) + 1) % l.length]; schreib("imres-lw-mittel", n === "mittel" ? "1" : "0"); schreib("imres-lw-leicht", n === "leicht" || n === "spar" ? "1" : "0"); schreib("imres-lw-spar", n === "spar" ? "1" : "0"); schreib("imres-zp-leistung-gewaehlt", "1"); zeige("⚡ " + LEISTUNG_NAME[n], null, W("lädt neu …", "reloading …")); setTimeout(() => location.reload(), 500); },
       hell: () => { const v = LED_STUFEN[(LED_STUFEN.indexOf(ledHell()) + 1) % LED_STUFEN.length]; schreib("imres-zp-hell", String(v)); ledMerk = ""; ledsMelden(); neu("hell")(); },
       looplen: () => { const l = [1, 2, 4, 8], v = l[(l.indexOf(loopTakte()) + 1) % l.length]; schreib("imres-zp-looplen", String(v)); neu("looplen")(); },
@@ -3087,7 +3155,7 @@ html.zyn-welten body { padding-bottom: 90px; }
       bild: () => { schreib("imres-zp-bild", bildHinten() ? "0" : "1"); document.documentElement.classList.toggle("zyn-bb", bildHinten() && SEITE === "buehne"); neu("bild")(); },
       bildtakt: () => { const v = BT_STUFEN[(BT_STUFEN.indexOf(bildtakt()) + 1) % BT_STUFEN.length]; schreib("imres-zp-bildtakt", String(v)); if (!v) btFreigeben(); else btStart(); neu("bildtakt")(); } };
     const m = menue("<h3>🛠 " + W("Einstellungen", "Settings") + '</h3><div class="reihe zyn-opt">' +
-      zz("bt", "🔊 " + W("Bluetooth-Lautsprecher", "Bluetooth speaker"), null, W("Ton an eine Anlage per Bluetooth schicken", "send the sound to a speaker")) +
+      zz("btzs", "🎧 Bluetooth", null, W("Musik zusätzlich an eine Box oder Anlage – der Kabelausgang spielt weiter", "music also to a speaker – the cable output keeps playing")) +
       zz("wlan", "📶 WLAN", null, W("Netz wählen und verbinden (für Updates und die Handy-Fernbedienung)", "pick and join a network (updates, phone remote)")) +
       zz("leistung", "⚡ " + W("Leistung: ", "Performance: "), LEISTUNG_NAME[leistung()], W("bei Rucklern sparsamer stellen – lädt neu", "go lighter if it stutters – reloads")) +
       (SEITE === "buehne" && window.ImresPult && window.ImresPult.uebergang ? zz("ueb", "🌊 " + W("Stimmungswechsel: ", "Mood change: "), uebName(window.ImresPult.uebergang()), W("wie lange eine neue Stimmung hinüberblendet", "how long a new mood takes to blend in")) : "") +
