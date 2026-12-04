@@ -44319,11 +44319,17 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
 /* Rast am Lagerfeuer: wer außerhalb des Kampfs am Feuer eines geräumten Lagers steht, wärmt sich und kommt langsam wieder zu Kräften
    (bis 70 % Leben, 2 % je Sekunde). Abschalten: __hsRAST.aus=1 */
 (function(){try{if(window.__hsRAST)return;const RA=window.__hsRAST={v:1,aus:0,n:0};
+ /* Sprüche am Lagerfeuer – je Held, einmal je Feuer */
+ try{const F_={barradin:['Ein Feuer, eine Laute, ein Pfeifchen Kraut – mehr braucht ein Barde nicht.','Ich spiel euch was. Wünsche? Nein? Dann eben mein Bestes.','Darüber schreib ich ein Lied. Mit Refrain. Und Tanzschritten.','Das Feuer knistert im Viervierteltakt. Ich hab’s gezählt.','Pfeife an, Sorgen aus.'],
+  friedrich:['Rex, Platz. Gut so. Ruh dich aus.','Das Holz ist trocken genug. Wir bleiben kurz.','Wärmt euch. Der Wald wartet nicht ewig.','Rex träumt schon wieder vom Hasen.','Ein Feuer im Wald – jeder Jäger kennt das Gefühl.'],
+  echo:['Das Feuer erzählt vom Baum, der es einmal war.','Die Pilze hier mögen die Wärme. Ich auch.','Kurz rasten. Die Wildnis atmet mit uns.','Asche zu Erde, Erde zu Moos. Alles kehrt zurück.','Wäre ich jetzt ein Bär, ich würde schlafen.'],
+  ezekiel:['Wärme. Überbewertet. Aber gut.','Ich setz mich hier hin. Rücken zur Wand.','Das Feuer erinnert mich an etwas. Nicht wichtig.','Ruht euch aus. Ich halte Wache.','Die Klinge schläft nie. Ich manchmal.']};
+  for(const k in F_)if(SAY[k])SAY[k].feuer=F_[k]}catch(e){}
  hook('tick',(dt)=>{try{if(RA.aus||G.state!=='play'||G.paused||G.overlay||G.room||!G.deco)return;dt=Math.min(0.1,dt||1/60);RA.t=(RA.t||0)+dt;if(RA.t<0.25)return;const st=RA.t;RA.t=0;
   const H=G.mp&&typeof PL!=='undefined'&&PL.length?PL:[P];const F=RA.F&&RA.Fk===G.stage+'|'+G.deco.length?RA.F:(RA.Fk=G.stage+'|'+G.deco.length,RA.F=G.deco.filter(d=>d.k==='wl_feuer'));if(!F.length)return;
   for(const q of H){if(!q||q.dead||q.down)continue;const f=F.find(d=>Math.abs(d.x-q.x)<70&&Math.abs(d.y-q.y)<60);if(!f){q._rast=0;continue}
    if(G.enemies.some(e=>!e.dead&&!e.wlZz&&Math.abs(e.x-q.x)<420&&Math.abs(e.y-q.y)<420)){q._rast=0;continue}
-   q._rast=(q._rast||0)+st;if(q._rast<1)continue;const cap=q.st.maxHp*0.7;if(q.hp<cap){const v=Math.min(cap-q.hp,q.st.maxHp*0.02*st);q.hp+=v;RA.n+=v;
+   q._rast=(q._rast||0)+st;if(q._rast<1)continue;if(q===P&&q._rast>=1.5&&RA.sagF!==f){RA.sagF=f;try{say('feuer',1)}catch(e){}}const cap=q.st.maxHp*0.7;if(q.hp<cap){const v=Math.min(cap-q.hp,q.st.maxHp*0.02*st);q.hp+=v;RA.n+=v;
     if(!q._rastW||G.time-q._rastW>4){q._rastW=G.time;try{word(q.x,q.y-34,'Wärmt sich am Feuer','#ffcf80')}catch(e){}}}}}catch(e){RA.err=String(e&&e.stack||e)}});
 }catch(e){console.error('rast',e)}})();
 /* ================= Paket „foto“: Fotomodus – window.__hsFOTO =================
