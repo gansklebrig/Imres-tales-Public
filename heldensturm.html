@@ -43968,14 +43968,14 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
    if(G.enemies.some(e=>!e.dead&&Math.abs(e.x-x)<120&&Math.abs(e.y-y)<120))continue;
    const n=ri(S.g[0],S.g[1]),grp=++TI.n;for(let q=0;q<n;q++){const px=x+rnd(-22,22)*(q?1:0),py=y+rnd(-14,14)*(q?1:0);if(k!=='fleder'&&k!=='falter'&&!boden(px,py))continue;TI.L.push(neu(k,px,py,grp))}return}}
  function laut(o){try{if(!TI.gl)TI.gl={};if(TI.gl[o.grp])return;TI.gl[o.grp]=1;const n={eule:'tierEule',spatz:'tierFlatter',taube:'tierFlatter',kraehe:'tierKrah',ratte:'tierFiep',frosch:'tierQuak',fleder:'tierFleder'}[o.k];if(n&&Math.hypot(o.x-P.x,o.y-P.y)<520)sfxAt(n,o.x,o.y)}catch(e){}}
- function schreck(o,fx,fy,sofort){if(o.st==='flieh'||o.st==='weg')return;laut(o);o.st='flieh';o.t=sofort?0:-rnd(0,0.25);let dx=o.x-fx,dy=o.y-fy;const d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;
+ function schreck(o,fx,fy,sofort){if(o.st==='flieh'||o.st==='weg')return;laut(o);try{if(TI.melde&&o.k!=='fisch')TI.melde(o)}catch(e){}o.st='flieh';o.t=sofort?0:-rnd(0,0.25);let dx=o.x-fx,dy=o.y-fy;const d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;
   const a=Math.atan2(dy,dx)+rnd(-0.6,0.6),S=SP[o.k];o.vx=Math.cos(a)*S.v*rnd(0.85,1.15);o.vy=Math.sin(a)*S.v*rnd(0.85,1.15);o.dir=o.vx<0?-1:1;TI.flieh++;
   if(S.fl)o.vz=rnd(70,120);if(o.k==='frosch'){const W_=wasser();let best=null,bd=1e9;for(const w of W_){const cx_=w.t==='c'?w.x:clamp(o.x,w.x,w.x+w.w),cy_=w.t==='c'?w.y:clamp(o.y,w.y,w.y+w.h),dd=Math.hypot(cx_-o.x,cy_-o.y);if(dd<bd){bd=dd;best=[cx_,cy_]}}
    if(best&&bd<160){const b=Math.atan2(best[1]-o.y,best[0]-o.x);o.vx=Math.cos(b)*S.v;o.vy=Math.sin(b)*S.v;o.ziel=best}}
   /* die ganze Gruppe mit */for(const q of TI.L)if(q!==o&&q.grp===o.grp&&q.st!=='flieh'&&q.st!=='weg')schreck(q,fx+rnd(-20,20),fy+rnd(-20,20))}
  TI.test=function(k,x,y,n){const g=++TI.n;for(let q=0;q<(n||4);q++)TI.L.push(neu(k,x+rnd(-20,20)*(q?1:0),y+rnd(-12,12)*(q?1:0),g))};
  TI.laerm=function(x,y,R){if(!TI.L.length)return;for(const o of TI.L){const dx=o.x-x,dy=o.y-y;if(dx*dx+dy*dy<R*R)schreck(o,x,y)}};
- function upd(dt,camX,camY,vw,vh){const key=G.stage+'|'+G.themeKey+'|'+(G.room?1:0)+'|'+(G.ka&&G.ka.an?G.ka.n:0);if(key!==TI.key){TI.key=key;TI.L.length=0;TI.spT=0;TI.erst=1;TI.gl={};TI.zug=null;TI.zT=null;TI.fT=null}
+ function upd(dt,camX,camY,vw,vh){const key=G.stage+'|'+G.themeKey+'|'+(G.room?1:0)+'|'+(G.ka&&G.ka.an?G.ka.n:0);if(key!==TI.key){TI.key=key;TI.L.length=0;TI.spT=0;TI.erst=1;TI.gl={};TI.mg={};TI.zug=null;TI.zT=null;TI.fT=null}
   const N=soll();if(!N){TI.L.length=0;return}if(G.paused||G.overlay)return;dt=Math.min(dt,0.05);
   if(TI.erst){TI.erst=0;for(let q=0;q<3;q++)gruppe(camX,camY,vw,vh,true)}
   TI.spT-=dt;if(TI.spT<=0&&TI.L.length<N){TI.spT=rnd(1.2,2.6);gruppe(camX,camY,vw,vh,false)}
@@ -43993,7 +43993,7 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
   for(let i=TI.L.length-1;i>=0;i--){const o=TI.L[i];o.t+=dt;const S=SP[o.k];
    if(o.x<camX-500||o.x>camX+vw+500||o.y<camY-500||o.y>camY+vh+500){TI.L.splice(i,1);continue}
    if(o.k==='fisch'){const T=0.62,k=o.t/T;if(k>=1){TI.L.splice(i,1);try{G.fxs.push({k:'tierPlatsch',x:o.x,y:o.y,t:0,life:0.5})}catch(e){}continue}o.x=o.x0+o.dir*k*22;o.z=Math.sin(k*Math.PI)*20;o.rot=o.dir*(k-0.5)*2.4;continue}
-   if(o.st==='ruhe'){/* Gefahr? */for(const h of helden){if(!h||h.dead)continue;const dx=o.x-h.x,dy=o.y-h.y,R=S.r*(h.dash>0||h.dashT>0?1.4:1);if(dx*dx+dy*dy<R*R){schreck(o,h.x,h.y);if(h.kind==='rex'&&!G.rexBub&&G.time-(TI.wuff||-99)>25&&Math.random()<0.5&&!G.enemies.some(e=>!e.dead&&Math.abs(e.x-h.x)<300&&Math.abs(e.y-h.y)<300)){TI.wuff=G.time;try{G.rexBub={t:0,txt:pick(o.k==='ratte'?['WUFF! Ratte!','Wuff wuff!']:o.k==='frosch'?['Wuff?','WUFF! Frosch!']:o.k==='falter'?['Wuff?','*schnapp*']:['WUFF!','Wuff wuff!','WUFF! Vögel!'])};sfxAt('bark',h.x,h.y)}catch(e){}}break}}
+   if(o.st==='ruhe'){/* Gefahr? */for(const h of helden){if(!h||h.dead)continue;const dx=o.x-h.x,dy=o.y-h.y,R=S.r*(h.dash>0||h.dashT>0?1.4:1);if(dx*dx+dy*dy<R*R){schreck(o,h.x,h.y);if(h.kind==='rex'&&!G.rexBub&&G.time-(TI.wuff||-99)>25&&Math.random()<0.5&&!G.enemies.some(e=>!e.dead&&Math.abs(e.x-h.x)<300&&Math.abs(e.y-h.y)<300)){TI.wuff=G.time;try{erfolgZaehl('tierWuff',1)}catch(e){}try{G.rexBub={t:0,txt:pick(o.k==='ratte'?['WUFF! Ratte!','Wuff wuff!']:o.k==='frosch'?['Wuff?','WUFF! Frosch!']:o.k==='falter'?['Wuff?','*schnapp*']:['WUFF!','Wuff wuff!','WUFF! Vögel!'])};sfxAt('bark',h.x,h.y)}catch(e){}}break}}
     if(o.st==='ruhe'&&(o.ck&3)===3&&o.k!=='katze'&&(o.k==='spatz'||o.k==='taube'||o.k==='ratte'))for(const q of TI.L){if(q.k!=='katze'||q.st!=='ruhe')continue;const dx=o.x-q.x,dy=o.y-q.y;if(dx*dx+dy*dy<70*70){schreck(o,q.x,q.y);break}}
     if(o.st==='ruhe'&&((++o.ck)&3)===0)for(const e of G.enemies){if(e.dead)continue;const dx=o.x-e.x,dy=o.y-e.y,R=S.r*0.65+(e.r||10);if(dx*dx+dy*dy<R*R){schreck(o,e.x,e.y);break}}}
    if(o.st==='ruhe'){o.wT-=dt;
@@ -44166,6 +44166,15 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
  document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest?ev.target.closest('[data-act="wl2"]'):null;if(!b)return;ev.stopPropagation();ev.preventDefault();try{sfx('ui')}catch(e){}SAVE.weltLeben=b.dataset.v==='1';try{persist()}catch(e){}setz();
   const fo=document.activeElement===b;einsetzen();if(fo){const n=document.querySelector(`[data-act="wl2"][data-v="${b.dataset.v}"]`);if(n)try{n.focus({preventScroll:true});n.classList.add('padf')}catch(e){}}},true);
 }catch(e){console.error('wl2',e)}})();
+/* Erfolge rund ums Tierleben (Kategorie „Erkundung“/„Kurioses“) */
+(function(){try{if(typeof erfolgNeu!=='function'||!window.__hsTIER||window.__hsTIER.err)return;const TI=window.__hsTIER;
+ erfolgNeu({k:'welt',r:'b',id:'tier_vogel50',n:'Vogelscheuche',d:'50 Vogelschwärme aufgescheucht.',ic:'feder',z:'tierVogel',ziel:50});
+ erfolgNeu({k:'welt',r:'s',id:'tier_alle',n:'Naturkundler',d:'Jede Tierart einmal aufgescheucht: Spatz, Taube, Krähe, Eule, Ratte, Katze, Fledermaus, Frosch, Schmetterling, Eidechse.',ic:'auge',m:'tierArt',ziel:10});
+ erfolgNeu({k:'kurios',r:'b',id:'tier_wuff',n:'Jagdfieber',d:'Rex hat 10 Tiere angebellt.',ic:'pfote',z:'tierWuff',ziel:10,geheim:1});
+ erfolgNeu({k:'kurios',r:'b',id:'tier_katze',n:'Kein Freund der Katzen',d:'Eine Katze aufgescheucht.',ic:'ratte',geheim:1});
+ const lt=TI.laerm;TI.melde=function(o,quelle){try{if(G.bot)return;if(!TI.mg)TI.mg={};if(TI.mg[o.grp])return;TI.mg[o.grp]=1;
+  if(o.k==='spatz'||o.k==='taube'||o.k==='kraehe')erfolgZaehl('tierVogel',1);erfolgListe('tierArt',o.k);if(o.k==='katze')erfolgMelde('tier_katze');if(quelle==='rex')erfolgZaehl('tierWuff',1)}catch(e){}};
+}catch(e){console.error('tierErf',e)}})();
 
 /* «/echo2» */
 /* «padziel» */
