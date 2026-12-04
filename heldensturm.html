@@ -44624,6 +44624,10 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
   c.globalAlpha=Math.min(0.55,a*1.3);c.beginPath();for(const [o,top,bot] of D){const n=Math.max(2,Math.round(o.w/40));for(let i=0;i<n;i++){const px=o.x+8+(o.w-16)*(i+0.5)/n+(h(o.x,o.y,i)-0.5)*10,py=top+(bot-top)*(0.25+h(o.y,o.x,i)*0.5),rx=6+h(i,o.x,3)*10,ry=2.5+h(i,o.y,4)*2.5;c.moveTo(px+rx,py);c.ellipse(px,py,rx,ry,0,0,6.2832)}}c.fill();
   c.restore()}catch(e){DS.err=String(e&&e.stack||e);DS.aus=1}return r};
 }catch(e){console.error('dachschnee',e)}})();
+/* … und auf den Baumkronen: weiße Kappen auf den drei Kronenteilen (wächst mit der Zeit, wie auf den Dächern) */
+(function(){try{const DS=window.__hsDACHSCHNEE;const KR=[[-8,-14,14],[9,-12,13],[0,-24,15]];
+ const _dd=drawDeco;drawDeco=function(d,t){const r=_dd.apply(this,arguments);try{if(!d||d.k!=='tree'||DS.aus||SAVE.weltLeben===false||G.state!=='play'||G.room)return r;const x=WX();if(!x||x.w!=='schnee'||!OUTDOOR.has(G.themeKey))return r;
+  const a=Math.min(0.75,0.25+(G.time-(DS.t0||0))/60*0.5),c=cx,s=d.s||1;c.save();c.translate(d.x,d.y);c.scale(s,s);c.globalAlpha=a;c.fillStyle='#eeece6';c.beginPath();for(const [kx,ky,kr] of KR){c.moveTo(kx+kr*0.72,ky-kr*0.5);c.ellipse(kx,ky-kr*0.5,kr*0.72,kr*0.36,0,Math.PI,2*Math.PI);c.closePath()}c.fill();c.restore()}catch(e){}return r}}catch(e){console.error('baumschnee',e)}})();
 /* ================= Paket „advent“: Lichterketten an den Häusern im Dezember – window.__hsADVENT =================
    Vom 1. Dezember bis 6. Januar hängen in Dorf und Markt (und vereinzelt in den Gassen) warme Lichterketten unter den Dachkanten:
    Gold, Rot, Grün, Warmweiß (kein Blau), leicht durchhängend, sanft funkelnd. In Dämmerung/Nacht leuchten sie durch die
