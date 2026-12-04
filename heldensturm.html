@@ -44803,7 +44803,7 @@ hook('tick',()=>{try{const T=window.__hsTIER;if(!T||!T.gs||G.state!=='play'||!P|
   const ruhig=[];for(const q of PL){if(!q||q.down||q.dead)continue;const p=S_.pos.get(q)||{x:q.x,y:q.y,t:0};p.t=Math.hypot(q.x-p.x,q.y-p.y)<1?p.t+dt:0;p.x=q.x;p.y=q.y;S_.pos.set(q,p);if(p.t>2.5)ruhig.push(q)}
   if(ruhig.length<2||G.time<S_.t)return;if(G.enemies.some(e=>!e.dead&&!e.wlZz&&Math.abs(e.x-ruhig[0].x)<420&&Math.abs(e.y-ruhig[0].y)<320))return;
   const a=ruhig[Math.random()*ruhig.length|0],L=ruhig.filter(q=>q!==a&&Math.hypot(q.x-a.x,q.y-a.y)<280);if(!L.length)return;const b=L[Math.random()*L.length|0];S_.t=G.time+rnd(5,9);
-  G.fxs.push({k:'schneeball',x:a.x,y:a.y,x2:b.x,y2:b.y,t:0,life:1});try{sfxAt('throw',a.x,a.y)}catch(e){}
+  G.fxs.push({k:'schneeball',x:a.x,y:a.y,x2:b.x,y2:b.y,t:0,life:1});
   setTimeout(()=>{try{word(b.x,b.y-36,['Plopp!','Hey!','Na warte!','Treffer!'][Math.random()*4|0],'#f4f2ec')}catch(e){}},600)}catch(e){}})}catch(e){console.error('schneeball',e)}})();
 /* ================= Paket „stern“: Sternschnuppen in klaren Nächten – window.__hsSTERN =================
    Draußen, nachts, bei klarem Himmel zieht alle 25–60 s eine Sternschnuppe übers Bild (weiß-gold, kein Blau).
