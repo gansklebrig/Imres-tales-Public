@@ -341,6 +341,18 @@
     else if (o.k === "buppido") buppidoTick(o);
   }
   if (Z.haken) Z.haken.nach("updateEnemies", "v61takt", (r, a) => safe("takt", () => takt(a[0])));
+  /* W68 Koop: Spieler 2 am selben Gerät darf Rex, Barradins Lied und Buppidos Gabe auslösen (koop68.js hängt das an
+     Z.begegnung.p2Use an, wie bei den W38-Begegnungen). Online bleibt es beim Alten: Netz-Spieler 2 löst nichts aus. */
+  function p2Use(P) {
+    const o = ev(), k = K();
+    if (!o || o.st !== "warte" || gast() || !P || !k || P !== k.p2 || !k.src || k.src.kind === "net") return false;
+    if (Z.online && Z.online.S && (Z.online.S.role || Z.online.S.playing)) return false;
+    if ((Z.ui && (Z.ui.modalOpen || Z.ui.choiceActive)) || !near(o, 26, P)) return false;
+    if (o.k === "rex") { rexStart(o); return true; }
+    if (o.k === "lied") { liedFenster(); return true; }
+    if (o.k === "buppido") { gabeFenster(); return true; }
+    return false;
+  }
 
   /* ---------- Zeichnen ---------- */
   /* W61 Leistung: Schilder einmal in ein kleines Bild (3-fach aufgelöst) zeichnen und danach nur noch kopieren */
@@ -484,6 +496,7 @@
     force: k => { const lv = Z.level; if (!lv) return null; lv._v61 = null; lv.v61Done = false; if (Z.run && Z.run.v61ids) delete Z.run.v61ids[lv.id]; setup(lv, k); const o = ev(); return o && { k: o.k, x: o.x, y: o.y, st: o.st }; },
     omen: k => { Z.v61omenErzwingen = k; },
     state: () => { const o = ev(); return { ev: o && { k: o.k, st: o.st, x: o.x, y: o.y, lied: o.lied || "" }, lv: Z.level && Z.level.v61, omen: Z.run && Z.run.v61omen, meta: M() }; },
-    lied: liedWahl, gabe
+    lied: liedWahl, gabe,
+    p2Use /* W68 Koop */
   };
 })();

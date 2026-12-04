@@ -17,8 +17,17 @@ with sync_playwright() as p:
     warte(H, "Z.level.id!=='lager'", 15000)
     T.check("Gebiet 1 beim Gast", warte(G, "Z.level.id!=='lager'", 15000) and warte(G, "Z.online.S.levelOk", 5000), ev(G, "Z.level.id"))
     G.wait_for_timeout(1500)
-    he = ev(H, "Z.enemies.filter(e=>Math.abs(e.x-Z.player.x)<700&&Math.abs(e.y-Z.player.y)<450).length"); ge = ev(G, "Z.enemies.length")
-    T.check("Gegner in der Nähe gespiegelt", ge > 0 and abs(he - ge) <= 3, "Gastgeber %s, Gast %s" % (he, ge))
+    # W68 Koop: dieselbe Nähe-Regel wie hostFrame in online.js (bei Spieler 1 ODER Spieler 2, 760 × 480 px, Boss immer) –
+    # die alte Regel (nur Spieler 1, 700 × 450) zählte Gegner am Rand nicht mit und lag zufällig um bis zu 5 daneben.
+    # Beide Seiten möglichst gleichzeitig lesen; mehrere Proben in 4 s, damit eine Bewegung zwischen zwei Lesungen nicht stört.
+    NAH = ("(()=>{const P=Z.player,q=Z.koop.p2;return Z.enemies.filter(o=>{if(o===Z.boss)return true;for(const s of [P,q])"
+           "if(s&&Math.abs((o.x||0)-s.x)<760&&Math.abs((o.y||0)-s.y)<480)return true;return false}).length})()")
+    he = ge = -1
+    for _ in range(10):
+        he = ev(H, NAH); ge = ev(G, "Z.enemies.length")
+        if ge > 0 and abs(he - ge) <= 1: break
+        G.wait_for_timeout(400)
+    T.check("Gegner in der Nähe gespiegelt", ge > 0 and abs(he - ge) <= 1, "Gastgeber %s, Gast %s" % (he, ge))
     sc = ev(H, "(()=>{const e=Z.enemies.find(e=>!e.dummy&&!e.def.boss);return e?[e._koopK,e.hpMax]:null})()")
     T.check("Koop-Skalierung normale Gegner (×1,5)", sc and abs((sc[0] or 1) - 1.5) < 0.01, sc)
     for hop in range(2):
@@ -33,13 +42,21 @@ with sync_playwright() as p:
     bh = ev(H, "Z.boss&&[Z.boss.id,Math.round(Z.boss.hpMax),Z.boss._koopK]")
     T.check("Boss beim Gastgeber, HP ×1,8–2,0", ok and bh and 1.75 <= (bh[2] or 0) <= 2.05, bh)
     T.check("Boss beim Gast sichtbar", warte(G, "!!Z.boss && Z.boss.hpMax>0", 6000))
-    hp0 = ev(H, "Z.boss.hp"); ev(H, "Z.koop.p2.x=Z.boss.x-30;Z.koop.p2.y=Z.boss.y+Z.boss.h-Z.koop.p2.h")
-    d0 = ev(H, "Z.koop.stats?Z.koop.stats.dmg:0")
-    for i in range(4):
-        G.keyboard.down("KeyJ"); G.wait_for_timeout(350); G.keyboard.up("KeyJ"); G.wait_for_timeout(250)
-    G.wait_for_timeout(1200)
+    # W68 Koop: Der Gast (Bogenschützin) schießt über das Netz (Taste J beim Gast → Eingabe-Bits → Pfeil beim Gastgeber).
+    # Früher wurde Spieler 2 einmal 30 px vor den Boss gesetzt; Glasstab läuft dann oft auf/hinter Spieler 2 (Pfeil startet
+    # hinter ihm) oder blinzelt auf eine Empore außer Schussweite → etwa jeder 6. Lauf rot, obwohl die Eingaben ankamen.
+    # Jetzt: vor jedem Schuss Spieler 2 neu 70 px vor den Boss auf seine Standhöhe setzen, zum Boss drehen; bis zu 8 Schüsse.
+    STELLEN = ("(()=>{const b=Z.boss,q=Z.koop.p2,W=Z.level.W*16;const s=b.x+b.w/2<W/2?1:-1;"
+               "q.x=s>0?b.x+b.w+58:b.x-58-q.w;q.y=b.y+b.h-q.h;q.vx=0;q.vy=0;q.face=-s;return [Math.round(b.x),Math.round(b.y)]})()")
+    hp0 = ev(H, "Z.boss.hp"); d0 = ev(H, "Z.koop.stats?Z.koop.stats.dmg:0"); hp1 = hp0; d1 = d0; versuche = 0
+    while versuche < 8 and not hp1 < hp0:
+        versuche += 1
+        ev(H, STELLEN); G.wait_for_timeout(60)
+        G.keyboard.down("KeyJ"); G.wait_for_timeout(350); G.keyboard.up("KeyJ"); G.wait_for_timeout(700)
+        d1 = ev(H, "Z.koop.stats?Z.koop.stats.dmg:0"); hp1 = ev(H, "Z.boss?Z.boss.hp:0")
+    G.wait_for_timeout(600)
     d1 = ev(H, "Z.koop.stats?Z.koop.stats.dmg:0"); hp1 = ev(H, "Z.boss?Z.boss.hp:0")
-    T.check("Gast-Angriff trifft Boss beim Gastgeber", hp1 < hp0 or d1 > d0, "%s → %s" % (round(hp0), round(hp1)))
+    T.check("Gast-Angriff trifft Boss beim Gastgeber", hp1 < hp0, "%s → %s (Schüsse %d)" % (round(hp0), round(hp1), versuche))
     gb = ev(G, "Z.boss?Math.round(Z.boss.hp):-1")
     T.check("Boss-HP beim Gast nachgezogen", abs(gb - hp1) < hp0 * 0.15 + 5, "Gast %s, Gastgeber %s" % (gb, round(hp1)))
     ev(H, "__z.god(false); Z.koop.p2.iframe=0; Z.koop.hurt(99999,{force:true,unblockable:true}); __z.god(true)")

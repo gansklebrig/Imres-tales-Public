@@ -31,12 +31,13 @@ weiterarbeiten. Einen Lauf von Hand starten: Reiter **Actions** → **Zerstörer
 | Browser | `t_spielstaende.py` | drei Spielstände: wechseln, kopieren, zweistufig löschen, überschreiben |
 | Browser | `t_ablauf.py` | ein ganzer Lauf mit Test-Bot (`bot.js`) bis zum Ende, Tod, zurück ins Lager |
 | Browser | `t_rollen.py` | Rollenwahl in drei Fenstergrößen |
-| Browser | `t_online.py`, `t_online_schrein.py` | Online-Koop mit zwei Browserseiten über einen lokalen Vermittler (`peer-server.js`) |
+| Browser | `t_online.py`, `t_online_schrein.py` | Online-Koop mit zwei Browserseiten über einen lokalen Vermittler (`peer-server.js`); Gegner-Spiegel mit derselben Nähe-Regel wie der Gastgeber, Gast-Schuss auf den Boss mit Neuaufstellung je Schuss (W68) |
 | Browser | `t_fluss.py` | „Sofort neu aufbrechen“ im Todesfenster (R, Controller Y, Klick): Lauf verbucht, neuer Lauf am Torhof, gesperrt in Online/Bossrausch/Tagesprüfung/Tiefe; Boss-Lebensbalken mit Nachlauf |
 | Browser | `t_lager65.py` | Lager wächst Schritt für Schritt: neuer Spielstand klein und verwaist, Story-Moment im Durchgang (Barradin), Ankunft mit Aufbau, Nundro nach dem ersten Lauf, Rückfallebene nach N Läufen, Bauplatz erst mit allen vier, alter Spielstand vollständig und verlustfrei, Online-Gast |
 | Browser | `t_einstieg64.py` | Einstiegshilfen im Lauf: „Aufheben“-Hinweis an der ersten Waffe am Boden (Taste je Gerät: Tastatur, Controller, Touch-Knopf glimmt), verschwindet nach dem Aufheben, danach „Angreifen“; Trank-Hinweis, nicht im Bosskampf; Einstellung im Komfort-Menü; erster Tod erklärt, was bleibt; alter Spielstand ohne Hinweise |
 | Browser | `t_erzaehlung67.py` | Erzählung: erste Begegnung je Boss als Szene (Boss-Satz, Ezekiels Wort, Barradins Randbemerkung, Welt steht, jede Taste bricht ab), zweite Begegnung nur Namensband, Nachszene und Chronikseite nach dem ersten Sieg, Barradins Chronik im Fundbuch und am Gedenkstein, Abspann nach dem ersten Ende (lang, dann kurz, abbrechbar), Filmmomente aus, alter Spielstand, Online-Gast |
 | Browser | `t_taktik66.py` | Gegner-Taktik: Angriffs-Reigen (höchstens 2 Goblin-/Duergar-Nahkampfangriffe zugleich, Wartende halten Abstand, Züge wechseln), abschaltbar, Vorwarnung unverändert, Goblin-Flucht mit Hilferuf (Schläfer wacht mit Reaktionszeit), Fernkämpfer-Sprung aus der Ecke nach sichtbarem Ducken, Online-Gast rechnet nichts |
+| Browser | `t_koop68.py` | Spieler 2 am selben Gerät: Hinweis am Rand mit seinen Tasten (Einstieg, Angreifen, abgehakt nach dem ersten Schuss), an Rex/Lied/Buppidos Gabe und am Gefährten im Durchgang seine Benutzen-Taste – und er löst sie selbst aus; Netz-Spieler 2 löst nichts aus; Einstellung „Einstiegshilfen“ schaltet ab |
 
 Alle Browser-Tests melden zusätzlich jeden Seitenfehler (JavaScript-Fehler) als `FEHLER`.
 
