@@ -43997,6 +43997,10 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
   {TI.fT=(TI.fT==null?rnd(3,7):TI.fT)-dt;if(TI.fT<=0){TI.fT=rnd(4,9);const W_=wasser().filter(o=>{const x=o.t==='c'?o.x:o.x+o.w/2,y=o.t==='c'?o.y:o.y+o.h/2;return x>camX-100&&x<camX+vw+100&&y>camY-100&&y<camY+vh+100&&(o.t==='c'?o.r>40:Math.min(o.w,o.h)>40)});
    if(W_.length&&!/lava/.test(G.themeKey)){const o=pick(W_);let x,y;for(let q=0;q<6;q++){if(o.t==='c'){const a=rnd(TAU),r=rnd(0,o.r*0.6);x=o.x+Math.cos(a)*r;y=o.y+Math.sin(a)*r*0.8}else{x=o.x+rnd(o.w*0.2,o.w*0.8);y=o.y+rnd(o.h*0.2,o.h*0.8)}if(x>camX&&x<camX+vw&&y>camY&&y<camY+vh)break}
     const d=Math.random()<0.5?-1:1;TI.L.push({k:'fisch',x,y,z:0,st:'spring',t:0,dir:d,x0:x,ph:0,grp:-1,ck:0});try{G.fxs.push({k:'tierPlatsch',x,y,t:0,life:0.6});sfxAt('tierPlatsch',x,y)}catch(e){}}}}
+  /* leise Ringe auf stillem Wasser: hier steigt ein Fisch, dort fällt ein Tropfen */
+  {TI.rT=(TI.rT==null?rnd(0.5,1.5):TI.rT)-dt;if(TI.rT<=0){TI.rT=rnd(0.6,1.6);if(!/lava|glut/.test(G.themeKey)){const W_=wasser().filter(o=>{const x=o.t==='c'?o.x:o.x+o.w/2,y=o.t==='c'?o.y:o.y+o.h/2,R=o.t==='c'?o.r:Math.max(o.w,o.h)/2;return x>camX-R&&x<camX+vw+R&&y>camY-R&&y<camY+vh+R&&(o.t==='c'?o.r>30:Math.min(o.w,o.h)>30)});
+   if(W_.length){const o=pick(W_);for(let q=0;q<5;q++){let x,y;if(o.t==='c'){const a=rnd(TAU),r=Math.sqrt(Math.random())*(o.r-14);x=o.x+Math.cos(a)*r;y=o.y+Math.sin(a)*r*0.85}else{x=o.x+rnd(12,o.w-12);y=o.y+rnd(10,o.h-10)}
+    if(x>camX&&x<camX+vw&&y>camY&&y<camY+vh){G.fxs.push({k:'tierRing',x,y,t:0,life:rnd(1.2,1.8)});break}}}}}}
   /* Zugvögel: ab und zu zieht hoch oben ein Schwarm über die Szene, ihre Schatten huschen über den Boden */
   {let drauss=false;try{drauss=OUTDOOR.has(G.themeKey)}catch(e){}const z=tagZ(),w_=wetter();if(drauss&&z!=='nacht'&&w_!=='gewitter'&&w_!=='nebel'){TI.zT=(TI.zT==null?rnd(8,20):TI.zT)-dt;
    if(TI.zT<=0&&!TI.zug){TI.zT=rnd(25,60);const a=rnd(TAU),cx0=camX+vw/2,cy0=camY+vh/2,R=Math.max(vw,vh)*0.75+200,sx=cx0-Math.cos(a)*R,sy=cy0-Math.sin(a)*R,n=ri(5,9),v=rnd(130,170),B=[];
@@ -44156,6 +44160,7 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
  const ex=explodeFx;explodeFx=function(x,y,R){try{TI.laerm(x,y,(R||40)*3+160)}catch(e){}return ex.apply(this,arguments)};
  /* Platscher, wenn ein Frosch ins Wasser springt */
  HFX.tierHerz=(f,k,c)=>{c.globalAlpha=(1-k);const y=f.y-k*18,s=1+k*0.4;c.fillStyle='#e85a78';c.beginPath();c.moveTo(f.x,y+3*s);c.bezierCurveTo(f.x-5*s,y-1*s,f.x-3*s,y-5*s,f.x,y-2.4*s);c.bezierCurveTo(f.x+3*s,y-5*s,f.x+5*s,y-1*s,f.x,y+3*s);c.fill()};
+ HFX.tierRing=(f,k,c)=>{c.globalAlpha=(1-k)*0.45;c.strokeStyle='#e4e0d0';c.lineWidth=0.8;c.beginPath();c.ellipse(f.x,f.y,2+k*13,1+k*5.5,0,0,6.2832);c.stroke();if(k>0.25){c.globalAlpha=(1-k)*0.25;c.beginPath();c.ellipse(f.x,f.y,1+(k-0.25)*10,0.5+(k-0.25)*4,0,0,6.2832);c.stroke()}c.globalAlpha=1};
  HFX.tierPlatsch=(f,k,c)=>{c.globalAlpha=(1-k)*0.7;c.strokeStyle='#d8d4c0';c.lineWidth=1;c.beginPath();c.ellipse(f.x,f.y,3+k*12,1.5+k*5,0,0,TAU);c.stroke();c.beginPath();c.ellipse(f.x,f.y,1+k*6,0.6+k*2.5,0,0,TAU);c.stroke()};
 }catch(e){console.error('tierleben',e);window.__hsTIER={v:1,err:[String(e&&e.stack||e)]}}})();
 /* Tierlaute: echte Aufnahmen aus den Klangwelten (Flügelschlag, Krähe, Eule, Katze, Frosch, Platscher), sonst synthetisch und leise */
