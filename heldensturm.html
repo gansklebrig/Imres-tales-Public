@@ -43954,10 +43954,10 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
  const wandNah=(x,y)=>{const K=G.ka;if(!K||!K.an)return true;const i=Math.floor(x/K.Z),j=Math.floor(y/K.Z);for(const [a,b] of [[0,-1],[-1,0],[1,0],[0,1]]){const q=(j+b)*K.n+(i+a);if(q<0||q>=K.M.length||K.M[q])return true}return false};
  const wasser=()=>((G.wl&&G.wl.lo)||[]).filter(o=>/wasser/.test(o.k||''));
  function soll(){if(TI.aus||G.bot&&!TI.bot)return 0;try{if((window.__hsULTRA&&window.__hsULTRA.on)||(typeof UL!=='undefined'&&UL&&UL.on))return 0}catch(e){}if(G.room||G.state!=='play')return 0;
-  const L=ART[G.themeKey];if(!L)return 0;let n=fxQ()>1?16:8;try{if(spLeicht())n=6}catch(e){}const w=wetter();if(w==='regen'||w==='gewitter'||w==='schnee')n=Math.round(n*0.4);return n}
+  const L=ART[G.themeKey];if(!L)return 0;let n=fxQ()>1?16:8;try{if(spLeicht())n=6;if(gfxL()<=0)n=4}catch(e){}const w=wetter();if(w==='regen'||w==='gewitter'||w==='schnee')n=Math.round(n*0.4);return n}
  function arten(){const L=ART[G.themeKey]||[],z=tagZ(),w=wetter();return L.filter(a=>{if(a[2]==='tag'&&z==='nacht')return false;if(a[2]==='nacht'&&z!=='nacht'&&!(G.theme&&G.theme.dark>=0.4))return false;
   if((a[0]==='falter'||a[0]==='eidechse')&&(w==='regen'||w==='gewitter'||w==='schnee'))return false;if(a[0]==='frosch'&&!wasser().length&&G.themeKey!=='pilze')return false;return true})}
- function neu(k,x,y,grp){const o={k,x,y,z:0,vz:0,vx:0,vy:0,st:'ruhe',t:0,ph:rnd(TAU),dir:Math.random()<0.5?-1:1,grp,a:0,wT:rnd(0.5,2.5),ax:x,ay:y,c:0};
+ function neu(k,x,y,grp){const o={k,x,y,z:0,vz:0,vx:0,vy:0,st:'ruhe',ck:(Math.random()*4)|0,t:0,ph:rnd(TAU),dir:Math.random()<0.5?-1:1,grp,a:0,wT:rnd(0.5,2.5),ax:x,ay:y,c:0};
   if(k==='falter'){o.z=rnd(8,22);o.c=pick(FARB.falter)}if(k==='fleder'){o.z=rnd(40,70);o.ax=x;o.ay=y;o.rr=rnd(26,60)}return o}
  function gruppe(camX,camY,vw,vh,imBild){const A=arten();if(!A.length)return;let sum=0;for(const a of A)sum+=a[1];let r=Math.random()*sum,k=A[0][0];for(const a of A){r-=a[1];if(r<=0){k=a[0];break}}
   const S=SP[k];for(let t=0;t<30;t++){let x,y;if(imBild){x=camX+rnd(40,vw-40);y=camY+rnd(60,vh-40)}else{const s=(Math.random()*4)|0,m=rnd(50,220);
@@ -43989,7 +43989,7 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
   for(let i=TI.L.length-1;i>=0;i--){const o=TI.L[i];o.t+=dt;const S=SP[o.k];
    if(o.x<camX-500||o.x>camX+vw+500||o.y<camY-500||o.y>camY+vh+500){TI.L.splice(i,1);continue}
    if(o.st==='ruhe'){/* Gefahr? */for(const h of helden){if(!h||h.dead)continue;const dx=o.x-h.x,dy=o.y-h.y,R=S.r*(h.dash>0||h.dashT>0?1.4:1);if(dx*dx+dy*dy<R*R){schreck(o,h.x,h.y);break}}
-    if(o.st==='ruhe')for(const e of G.enemies){if(e.dead)continue;const dx=o.x-e.x,dy=o.y-e.y,R=S.r*0.65+(e.r||10);if(dx*dx+dy*dy<R*R){schreck(o,e.x,e.y);break}}}
+    if(o.st==='ruhe'&&((++o.ck)&3)===0)for(const e of G.enemies){if(e.dead)continue;const dx=o.x-e.x,dy=o.y-e.y,R=S.r*0.65+(e.r||10);if(dx*dx+dy*dy<R*R){schreck(o,e.x,e.y);break}}}
    if(o.st==='ruhe'){o.wT-=dt;
     if(o.k==='spatz'||o.k==='taube'||o.k==='kraehe'){if(o.wT<=0){o.wT=rnd(0.6,2.4);if(Math.random()<0.55){const a=rnd(TAU),d=rnd(6,16),nx=o.x+Math.cos(a)*d,ny=o.y+Math.sin(a)*d*0.6;if(boden(nx,ny)){o.hx=nx;o.hy=ny;o.hT=0.18;o.dir=nx<o.x?-1:1}}else o.dir=-o.dir}
      if(o.hT>0){o.hT-=dt;const k=Math.min(1,dt/0.18);o.x+=(o.hx-o.x)*k*2;o.y+=(o.hy-o.y)*k*2;o.z=Math.sin(Math.max(0,o.hT)/0.18*Math.PI)*3}else o.z=0}
@@ -44100,17 +44100,17 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
 /* ================= Fußspuren auf weichem Boden – window.__hsSPUR =================
    Helden hinterlassen auf Waldboden, Erde, Uferschlamm und Friedhofserde eine kurze Spur (verblasst nach einigen Sekunden),
    bei Schnee überall draußen und länger sichtbar; Rex hinterlässt Pfotenabdrücke. Abschalten: __hsSPUR.aus=1 */
-(function(){try{if(window.__hsSPUR)return;const SP=window.__hsSPUR={v:1,aus:0,L:[],key:''};
+(function(){try{if(window.__hsSPUR)return;const SP=window.__hsSPUR={v:2,aus:0,L:[],key:'',MAX:70};
  const WEICH=new Set(['wald','strasse','nacht','see','teich','hof','wurzeldorf','geisterdorf','grab','pilze','ruine']);
  const draussen=()=>{try{return OUTDOOR.has(G.themeKey)}catch(e){return false}};
  function boden(){let w='klar';try{const q=WX();if(q)w=q.w}catch(e){}if(w==='schnee'&&draussen())return'schnee';return WEICH.has(G.themeKey)?'erde':null}
  function schritt(o,pfote,art){const x=o.x,y=o.y,m=o._sp||(o._sp={x,y,s:0});const dx=x-m.x,dy=y-m.y,d=Math.hypot(dx,dy);if(d>120){m.x=x;m.y=y;return}const st=pfote?11:15;if(d<st)return;
-  const a=Math.atan2(dy,dx),sd=(m.s^=1)?1:-1,o2=pfote?2.2:3.2;SP.L.push({x:x-Math.sin(a)*o2*sd,y:y+6+Math.cos(a)*o2*sd*0.6,a,t:0,p:pfote?1:0,sn:art==='schnee'?1:0});m.x=x;m.y=y;if(SP.L.length>140)SP.L.splice(0,SP.L.length-140)}
+  const a=Math.atan2(dy,dx),sd=(m.s^=1)?1:-1,o2=pfote?2.2:3.2;SP.L.push({x:x-Math.sin(a)*o2*sd,y:y+6+Math.cos(a)*o2*sd*0.6,a,t:0,p:pfote?1:0,sn:art==='schnee'?1:0});m.x=x;m.y=y;if(SP.L.length>SP.MAX)SP.L.splice(0,SP.L.length-SP.MAX)}
  function upd(dt){const key=G.stage+'|'+G.themeKey+'|'+(G.room?1:0);if(key!==SP.key){SP.key=key;SP.L.length=0}
-  if(SP.aus||G.state!=='play'||G.room)return;const art=boden();for(const s of SP.L)s.t+=dt;while(SP.L.length&&SP.L[0].t>(SP.L[0].sn?16:7))SP.L.shift();if(!art||G.paused||G.overlay)return;
+  if(SP.aus||G.state!=='play'||G.room)return;let lt=false;try{lt=spLeicht()||gfxL()<=0}catch(e){}if(lt){SP.L.length=0;return}const art=boden();for(const s of SP.L)s.t+=dt;while(SP.L.length&&SP.L[0].t>(SP.L[0].sn?16:7))SP.L.shift();if(!art||G.paused||G.overlay)return;
   const H=G.mp&&typeof PL!=='undefined'&&PL.length?PL:[P];for(const q of H){if(!q||q.dead||q.down||q.flying)continue;try{if(blkPunkt(q.x,q.y+6,2)||wlLoPunkt(q.x,q.y+6,2))continue}catch(e){}schritt(q,false,art)}
   for(const a of G.allies)if(a&&!a.dead&&a.kind==='rex')schritt(a,true,art)}
- function zeichne(){if(!SP.L.length)return;const c=cx;for(const s of SP.L){const life=s.sn?16:7,k=s.t/life,al=(s.sn?0.5:0.36)*Math.min(1,(1-k)*2.2);if(al<=0.01)continue;
+ function zeichne(){if(!SP.L.length||!G.cam)return;const c=cx,vw=W/ZOOM,vh=H/ZOOM,x0=G.cam.x-vw/2-10,y0=G.cam.y-vh/2-10,x1=x0+vw+20,y1=y0+vh+20;for(const s of SP.L){if(s.x<x0||s.x>x1||s.y<y0||s.y>y1)continue;const life=s.sn?16:7,k=s.t/life,al=(s.sn?0.5:0.36)*Math.min(1,(1-k)*2.2);if(al<=0.01)continue;
    c.save();c.translate(s.x,s.y);c.rotate(s.a+Math.PI/2);c.scale(1.7,1.7);c.globalAlpha=al;c.fillStyle=s.sn?'#6e6a64':'#2a2018';
    if(s.p){c.beginPath();c.ellipse(0,0.8,1.6,1.3,0,0,TAU);c.fill();for(const [px,py] of [[-1.6,-1.4],[-0.55,-2.2],[0.55,-2.2],[1.6,-1.4]]){c.beginPath();c.arc(px,py,0.6,0,TAU);c.fill()}}
    else{c.beginPath();c.ellipse(0,-1,1.7,2.4,0,0,TAU);c.fill();c.beginPath();c.ellipse(0,2.4,1.3,1.2,0,0,TAU);c.fill()}c.restore()}c.globalAlpha=1}
