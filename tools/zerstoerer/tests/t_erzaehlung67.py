@@ -127,7 +127,7 @@ with sync_playwright() as p:
     T.check("Abspann: Spielleiter Imre, Helden, Musik, Gemacht mit Claude, Neues Spiel+",
             all(k in txt for k in ["Spielleiter", "Imre", "Ezekiel", "Barradin", "Friedrich", "Echo", "Musik und Klänge", "VSCO", "Gemacht mit Claude", "Neues Spiel+"]), txt[:300])
     T.check("noch im Ende-Fenster (Lager erst nach dem Abspann)", pg.evaluate("!!document.querySelector('#modal .endfenster')"))
-    pg.wait_for_timeout(600); pg.keyboard.press("Space"); pg.wait_for_timeout(400)
+    pg.wait_for_timeout(1000); pg.keyboard.press("Space"); pg.wait_for_timeout(400)
     T.check("Taste bricht den Abspann ab", not pg.evaluate("Z.w67._abspann()") and not pg.evaluate("!!document.querySelector('#w67abspann.an')"))
     T.check("danach Lauf-Rückblick, dann Lager", warte(pg, "!!document.querySelector('#modal .rb21box')", 6000) and ins_lager(pg))
     T.check("Abspann gezählt und gespeichert", (pg.evaluate(LS) or {}).get("w67", {}).get("abspann") == 1)
@@ -135,7 +135,7 @@ with sync_playwright() as p:
     pg.evaluate("Z.ui.actions.toCamp()"); pg.wait_for_timeout(500)
     a = pg.evaluate("Z.w67._abspann()")
     T.check("zweites neues Ende: Abspann kürzer", a and a["lang"] is False and a["dauer"] < 20, a)
-    pg.wait_for_timeout(500); pg.mouse.click(640, 360); pg.wait_for_timeout(400)
+    pg.wait_for_timeout(1000); pg.mouse.click(640, 360); pg.wait_for_timeout(400)  # Abspann nimmt Eingaben erst nach 700 ms an
     T.check("Tippen bricht ab, Lager", not pg.evaluate("Z.w67._abspann()") and ins_lager(pg))
     ende_und_lager(pg, "glut")
     T.check("bekanntes Ende: kein automatischer Abspann", pg.evaluate("Z.w67._wartet()") is None)
