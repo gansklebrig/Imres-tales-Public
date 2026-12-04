@@ -5383,6 +5383,7 @@ function renderPause(keep){showScreen(`<div class="wrap narrow">
    ${gfxRow()}
    ${volRows()}</div>${P&&P.level>=LEG_CAP?legHtml(P.id,true):''}${mpPauseHtml()}<div class="card ups ctlBox">${ctlRows()}
   </div>
+  ${window.__hsTIERBUCH&&__hsTIERBUCH.anz?`<div class="card"><div class="spread"><div><div class="t" style="font-weight:800">Tierbuch</div><div class="muted" style="font-size:13px">${__hsTIERBUCH.anz()} Tierarten entdeckt</div></div><button class="btn" data-act="hs-tb">Ansehen</button></div></div>`:''}
   <div class="card" id="giveup"><div class="spread"><div><div class="t" style="font-weight:800">Lauf aufgeben</div><div class="muted" style="font-size:13px">Das bisher gesammelte Gold bleibt erhalten. Der Lauf wird außerdem zu Beginn jeder Stufe gespeichert.</div></div><button class="btn" data-act="giveup">Aufgeben</button></div></div>
  </div>`,'',keep)}
 const STLBL={wdmg:['Waffenschaden',v=>fmt(v)],wrate:['Waffentempo',v=>f1(v)+'×'],armor:['Rüstung',v=>'+'+fmt(v)],hp:['Leben',v=>'+'+fmt(v)],dmg:['Schaden',v=>'+'+v+'%'],rate:['Angriffstempo',v=>'+'+v+'%'],crit:['Krit. Chance',v=>'+'+v+'%'],critd:['Krit. Schaden',v=>'+'+v+'%'],speed:['Bewegungstempo',v=>'+'+v+'%'],cdr:['Abklingzeiten',v=>'−'+v+'%'],ls:['Lebensraub',v=>'+'+f1(v)+'%'],regen:['Regeneration',v=>'+'+f1(v)+'/s'],area:['Wirkungsbereich',v=>'+'+v+'%'],skill:['Fertigkeitsschaden',v=>'+'+v+'%'],gold:['Goldfund',v=>'+'+v+'%']};
@@ -44731,6 +44732,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
  TB.html=()=>{const S=gesehen(),n=A.filter(a=>S.has(a[0])).length;let h=`<div class="muted" style="font-size:13px">Die Tiere der lebendigen Welt. Wer sie zu Gesicht bekommt, trägt sie hier ein – <b style="color:var(--text)">${n} / ${A.length} entdeckt</b>. Rex bellt übrigens fast alle an.${(()=>{let u={};try{u=erfS().u||{}}catch(e){}const R=[['gold_hase','goldener Hase'],['weisser_hirsch','weißes Reh'],['goldfisch','Goldfisch']];return` <span style="white-space:nowrap">Seltenheiten: ${R.map(r=>u[r[0]]?`<b style="color:#e5b454">${r[1]} ✓</b>`:'<span style="opacity:.7">\u003F\u003F\u003F</span>').join(' · ')}</span>`})()}</div><div class="eyebrow" style="margin-top:6px">Tiere</div><div class="bestg">`;
   for(const [k,nm,d] of A){const ok=S.has(k);h+=`<details class="beste ${ok?'':'unk'}"><summary><canvas data-tier="${k}" data-ok="${ok?1:0}" width="64" height="64" aria-hidden="true"></canvas><span class="bn">${ok?nm:'\u003F\u003F\u003F'}</span><span class="bt">${ok?'✓':''}</span></summary><div class="bl">${ok?d+(SAVE.tierOrt&&SAVE.tierOrt[k]?`<br><span class="muted" style="font-size:.92em">Zuerst gesehen: ${esc(SAVE.tierOrt[k])}</span>`:'')+(SAVE.tierN&&SAVE.tierN[k]?`<br><span class="muted" style="font-size:.92em">Aufgescheucht: ${SAVE.tierN[k]}×</span>`:''):'<span class="muted">Noch nicht entdeckt.</span>'}</div></details>`}
   return h+'</div>'};
+ TB.anz=()=>{const S=gesehen();return A.filter(a=>S.has(a[0])).length+' / '+A.length};
  const BILD={spatz:{},taube:{},kraehe:{},eule:{},falter:{z:4,c:'#e8c850'},motte:{z:3},spinne:{lt:{x:0,y:-8},ox:0,oy:0},fleder:{z:4},ratte:{},katze:{},hase:{},fuchs:{y:4,bx:3},reh:{y:9,bx:-3},eichhorn:{},ente:{erpel:1},frosch:{},krabbe:{},fisch:{z:4},eidechse:{}};
  function malen(cv,tt){try{const T=window.__hsTIER;if(!T||!T.ZE)return;const k=cv.dataset.tier,f=T.ZE[k];if(!f)return;const g=cv.getContext('2d');g.clearRect(0,0,64,64);const sc=({fuchs:2.9,reh:2.4,fisch:3.4,motte:5.5,falter:5,fleder:4.4,frosch:4.6,ratte:3.8,krabbe:4.4,eidechse:3.8,eule:3.6,spatz:3.8,spinne:5,huhn:4})[k]||3.2;
    const o=Object.assign({k,x:0,y:0,z:0,st:'ruhe',dir:1,ph:0.6,t:0,grp:1,ck:0,a:1,wT:1,rr:10,lt:null},BILD[k]||{});g.save();g.translate(32+(o.bx||0),40+(o.y||0));g.scale(sc,sc);o.y=0;
@@ -45023,12 +45025,23 @@ hook('tick',()=>{try{const T=window.__hsTIER;if(!T||!T.gs||G.state!=='play'||!P|
  setTimeout(pruef,1800);
  erfolgNeu({k:'kurios',r:'b',id:'advent',n:'Türchen für Türchen',d:'Zehn Türchen des Heldensturm-Adventskalenders geöffnet (1.–24. Dezember, im Hauptmenü).',ic:'stern',z:'advent',ziel:10});
 }catch(e){console.error('advkal',e)}})();
+/* Tierbuch aus dem Pausemenü: als Fenster über der Pause (Esc/B/Schließen) */
+(function(){try{let box=null;function zu(){if(box){box.remove();box=null}}
+ function auf(){const T=window.__hsTIERBUCH;if(!T||!T.html||box)return;box=document.createElement('div');box.id='hsTbM';box.setAttribute('role','dialog');box.setAttribute('aria-label','Tierbuch');
+  box.innerHTML='<div class="pg"><div class="kopf"><h3>Tierbuch</h3><button class="btn small" data-tbm="zu">Schließen</button></div><div class="inh">'+T.html()+'</div></div>';
+  if(!document.getElementById('hsTbMCss')){const s=document.createElement('style');s.id='hsTbMCss';s.textContent='#hsTbM{position:fixed;inset:0;z-index:9400;display:flex;align-items:center;justify-content:center;background:rgba(8,5,3,.7)}#hsTbM .pg{width:min(94vw,980px);max-height:92vh;display:flex;flex-direction:column;background:#1c1410;border:1px solid rgba(229,180,84,.45);border-radius:12px;padding:10px 14px;box-sizing:border-box;color:#eadcc0}#hsTbM .kopf{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}#hsTbM h3{margin:0;font-family:"IM Fell English SC",serif;font-weight:normal;color:#e5b454;font-size:clamp(18px,3vh,30px)}#hsTbM .inh{overflow:auto;min-height:0}';document.head.appendChild(s)}
+  document.body.appendChild(box);const b=box.querySelector('[data-tbm="zu"]');try{b.focus({preventScroll:true});b.classList.add('padf')}catch(e){}
+  box.addEventListener('click',ev=>{const z=ev.target.closest&&ev.target.closest('[data-tbm="zu"]');if(z||ev.target===box){ev.stopPropagation();zu()}})}
+ document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest('[data-act="hs-tb"]');if(!b)return;ev.preventDefault();ev.stopPropagation();try{sfx('ui')}catch(e){}auf()},true);
+ addEventListener('keydown',ev=>{if(!box)return;ev.preventDefault();ev.stopImmediatePropagation();if(ev.code==='Escape'||ev.code==='Backspace'||ev.code==='Enter'||ev.code==='Space')zu()},true);
+ const _hs=hideScreen;hideScreen=function(){zu();return _hs.apply(this,arguments)};
+}catch(e){console.error('tbpause',e)}})();
 /* Eigene Fenster (Adventskalender, Tagebuch, „Neu“-Fenster) bedienen den Controller selbst – solange eines offen ist, bleibt das Menü dahinter stumm */
-{const _pm=padMenu;padMenu=function(){let box=null;try{box=document.querySelector('#hsAdv,#hsTgb,.hsNeuM')}catch(e){}if(!box)return _pm.apply(this,arguments);
+{const _pm=padMenu;padMenu=function(){let box=null;try{box=document.querySelector('#hsAdv,#hsTgb,.hsNeuM,#hsTbM')}catch(e){}if(!box)return _pm.apply(this,arguments);
  try{const now=performance.now();for(const s of Object.values(PADS.st)){const p=s.pr||[];const B=[...box.querySelectorAll('button')].filter(b=>b.offsetParent!==null);const f=document.activeElement,i=B.indexOf(f);
   const fok=n=>{if(!n)return;try{n.focus({preventScroll:true})}catch(e){}B.forEach(x=>x.classList.toggle('padf',x===n))};
   if(p[0]){s.pr=p.map(()=>false);(i>=0?B[i]:B[0]).click();break}
-  if(p[1]||p[9]){s.pr=p.map(()=>false);const z=box.querySelector('[data-ak="spaet"],[data-ak="zu"],[data-tg="zu"],[data-act="hsneu-ok"]');if(z)z.click();break}
+  if(p[1]||p[9]){s.pr=p.map(()=>false);const z=box.querySelector('[data-ak="spaet"],[data-ak="zu"],[data-tg="zu"],[data-act="hsneu-ok"],[data-tbm="zu"]');if(z)z.click();break}
   const lx=s.lx||0,dir=p[15]||p[13]?1:p[14]||p[12]?-1:Math.abs(lx)>0.6&&(!s._mdT||now-s._mdT>300)?(lx>0?1:-1):0;if(dir&&B.length){s._mdT=now;fok(B[((i<0?0:i)+dir+B.length)%B.length]);s.pr=p.map(()=>false)}}}catch(e){}}}
 /* Rex trägt im Dezember (bis 6. Januar) einen roten Wollschal – Ende flattert beim Laufen. Aus mit „Lebendige Welt: Aus“. */
 (function(){try{const zeit=()=>{const A=window.__hsADVENT;if(A&&A.aus)return false;if(A&&A.test)return true;const d=new Date(),m=d.getMonth();return m===11||(m===0&&d.getDate()<=6)};
