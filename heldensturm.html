@@ -21103,6 +21103,7 @@ function kaFels(g,K,C,i0,j0,i1,j1,at){const Z=K.Z,n=K.n,D=K.md,T=K.T,FH=18,md=(i
  g.fillStyle=C.rim;kaMS(g,(i,j)=>md(i,j)>=1,i0,j0,i1,j1,Z,-FH);g.fill();
  g.strokeStyle=C.hi;g.globalAlpha=0.35;g.lineWidth=2;g.stroke();g.globalAlpha=1;
  g.fillStyle=C.mid;kaMS(g,(i,j)=>md(i,j)>=2,i0,j0,i1,j1,Z,-FH);g.fill();g.fillStyle=C.deep;kaMS(g,(i,j)=>md(i,j)>=3,i0,j0,i1,j1,Z,-FH);g.fill();
+ try{if(SAVE.weltLeben!==false&&OUTDOOR.has(G.themeKey)){const x_=wxFor(G.stage);if(x_&&x_.w==='schnee'){g.fillStyle='rgba(240,238,232,.5)';kaMS(g,(i,j)=>md(i,j)>=1,i0,j0,i1,j1,Z,-FH);g.fill()}}}catch(e){}
  /* Felsbrocken am Rand, Klüfte */
  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const c=j*n+i,d=D[c];if(!d)continue;const x=i*Z,y=j*Z-FH;
   if(d===1){for(let k=0;k<2;k++){const h=kaH(i,j,k),r=7+h*10,px=x+10+kaH(i,j,k+5)*(Z-20),py=y+10+kaH(i,j,k+9)*(Z-20);g.fillStyle=bT(C.rim,(h-0.5)*0.3);g.beginPath();g.ellipse(px,py,r,r*0.75,h*3,0,TAU);g.fill();g.fillStyle='rgba(255,255,255,.08)';g.beginPath();g.ellipse(px-r*0.3,py-r*0.3,r*0.45,r*0.3,0,0,TAU);g.fill();g.fillStyle='rgba(0,0,0,.18)';g.beginPath();g.ellipse(px+r*0.25,py+r*0.35,r*0.6,r*0.3,0,0,TAU);g.fill()}}
