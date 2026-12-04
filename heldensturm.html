@@ -43979,6 +43979,10 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
   const N=soll();if(!N){TI.L.length=0;return}if(G.paused||G.overlay)return;dt=Math.min(dt,0.05);
   if(TI.erst){TI.erst=0;for(let q=0;q<3;q++)gruppe(camX,camY,vw,vh,true)}
   TI.spT-=dt;if(TI.spT<=0&&TI.L.length<N){TI.spT=rnd(1.2,2.6);gruppe(camX,camY,vw,vh,false)}
+  /* Rex streicheln: neben Rex stehen bleiben, wenn gerade Ruhe ist */
+  {const rex=G.allies.find(a=>a&&!a.dead&&a.kind==='rex');if(rex&&P&&!P.dead&&!G.mp){const d=Math.hypot(P.x-rex.x,P.y-rex.y),mv=Math.hypot(P.x-(TI.rpx==null?P.x:TI.rpx),P.y-(TI.rpy==null?P.y:TI.rpy));TI.rpx=P.x;TI.rpy=P.y;
+   if(d<44&&mv<0.6&&G.time-(TI.rexT||-99)>75&&!G.enemies.some(e=>!e.dead&&Math.abs(e.x-P.x)<320&&Math.abs(e.y-P.y)<320)){TI.rexS=(TI.rexS||0)+dt;if(TI.rexS>1.4){TI.rexS=0;TI.rexT=G.time;
+     try{G.rexBub={t:0,txt:pick(['*wedel wedel*','Wuff! ♥','*schleck*','*lehnt sich an*'])};for(let q=0;q<3;q++)G.fxs.push({k:'tierHerz',x:rex.x+rnd(-8,8),y:rex.y-18-q*4,t:-q*0.25,life:1.1});sfxAt('bark',rex.x,rex.y);erfolgMelde('tier_rex')}catch(e){}}}else TI.rexS=0}}
   /* Fische springen in Teichen und Flüssen */
   {TI.fT=(TI.fT==null?rnd(3,7):TI.fT)-dt;if(TI.fT<=0){TI.fT=rnd(4,9);const W_=wasser().filter(o=>{const x=o.t==='c'?o.x:o.x+o.w/2,y=o.t==='c'?o.y:o.y+o.h/2;return x>camX-100&&x<camX+vw+100&&y>camY-100&&y<camY+vh+100&&(o.t==='c'?o.r>40:Math.min(o.w,o.h)>40)});
    if(W_.length&&!/lava/.test(G.themeKey)){const o=pick(W_);let x,y;for(let q=0;q<6;q++){if(o.t==='c'){const a=rnd(TAU),r=rnd(0,o.r*0.6);x=o.x+Math.cos(a)*r;y=o.y+Math.sin(a)*r*0.8}else{x=o.x+rnd(o.w*0.2,o.w*0.8);y=o.y+rnd(o.h*0.2,o.h*0.8)}if(x>camX&&x<camX+vw&&y>camY&&y<camY+vh)break}
@@ -44186,13 +44190,14 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
  erfolgNeu({k:'welt',r:'b',id:'tier_vogel50',n:'Vogelscheuche',d:'50 Vogelschwärme aufgescheucht.',ic:'feder',z:'tierVogel',ziel:50});
  erfolgNeu({k:'welt',r:'s',id:'tier_alle',n:'Naturkundler',d:'Zehn verschiedene Tierarten aufgescheucht – von Spatz und Eule bis Krabbe und Eidechse.',ic:'auge',m:'tierArt',ziel:10});
  erfolgNeu({k:'kurios',r:'b',id:'tier_wuff',n:'Jagdfieber',d:'Rex hat 10 Tiere angebellt.',ic:'pfote',z:'tierWuff',ziel:10,geheim:1});
+ erfolgNeu({k:'kurios',r:'b',id:'tier_rex',n:'Guter Junge',d:'Rex gekrault – einfach mal neben ihm stehen bleiben, wenn gerade Ruhe ist.',ic:'pfote',geheim:1});
  erfolgNeu({k:'kurios',r:'b',id:'tier_streichel',n:'Katzenflüsterer',d:'Eine zutrauliche Katze gestreichelt – einfach stehen bleiben, wenn sie nicht wegläuft.',ic:'herz',geheim:1});
  erfolgNeu({k:'kurios',r:'b',id:'tier_katze',n:'Kein Freund der Katzen',d:'Eine Katze aufgescheucht.',ic:'ratte',geheim:1});
  const lt=TI.laerm;TI.melde=function(o,quelle){try{if(G.bot)return;if(!TI.mg)TI.mg={};if(TI.mg[o.grp])return;TI.mg[o.grp]=1;
   if(o.k==='spatz'||o.k==='taube'||o.k==='kraehe')erfolgZaehl('tierVogel',1);erfolgListe('tierArt',o.k);if(o.k==='katze')erfolgMelde('tier_katze');if(quelle==='rex')erfolgZaehl('tierWuff',1)}catch(e){}};
 }catch(e){console.error('tierErf',e)}})();
 /* „Neu in Heldensturm“: kleine Karte im Titel (rechts unten), einmal je Neuerungsstand; nur wer schon gespielt hat, nur auf größeren Bildschirmen */
-(function(){try{const NEU={id:'2026-12-04',t:['Lebendige Welt: Vögel, Tauben, Krähen, Eulen, Katzen, Ratten, Fledermäuse, Frösche, Krabben und Fische – sie fliehen, wenn ihr kommt','Rauchende Schornsteine, Fußspuren und Rex’ Pfoten, Regenspritzer, liegender Schnee','Lesbarere Minikarte · Enter wirkt in allen Menüs sofort','Manche Katzen sind zutraulich: stehen bleiben – und streicheln','Neue Erfolge rund um die Tiere']};
+(function(){try{const NEU={id:'2026-12-04',t:['Lebendige Welt: Vögel, Tauben, Krähen, Eulen, Katzen, Ratten, Fledermäuse, Frösche, Krabben und Fische – sie fliehen, wenn ihr kommt','Rauchende Schornsteine, Fußspuren und Rex’ Pfoten, Regenspritzer, liegender Schnee','Lesbarere Minikarte · Enter wirkt in allen Menüs sofort','Manche Katzen sind zutraulich: stehen bleiben – und streicheln (Rex übrigens auch)','Neue Erfolge rund um die Tiere']};
  function karte(){try{if(SAVE.neuGesehen===NEU.id||G.state!=='title'||typeof SPL==='undefined'||SPL.view!=='main')return;if(innerWidth<900||innerHeight<560)return;if(!(SAVE.tutDone||(SAVE.slots&&Object.keys(SAVE.slots).length)))return;
   const r=scr.querySelector('.slm-r');if(!r||r.querySelector('.hsNeu'))return;const d=document.createElement('div');d.className='hsNeu';
   d.innerHTML=`<div class="eyebrow" style="color:#e5b454;margin-bottom:4px">Neu in Heldensturm</div><ul>${NEU.t.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><button class="slbtn" data-act="hsneu-ok">Verstanden</button>`;
