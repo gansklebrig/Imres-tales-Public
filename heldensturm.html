@@ -43974,6 +43974,12 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
    if(best&&bd<160){const b=Math.atan2(best[1]-o.y,best[0]-o.x);o.vx=Math.cos(b)*S.v;o.vy=Math.sin(b)*S.v;o.ziel=best}}
   /* die ganze Gruppe mit */for(const q of TI.L)if(q!==o&&q.grp===o.grp&&q.st!=='flieh'&&q.st!=='weg')schreck(q,fx+rnd(-20,20),fy+rnd(-20,20))}
  TI.test=function(k,x,y,n){const g=++TI.n;for(let q=0;q<(n||4);q++)TI.L.push(neu(k,x+rnd(-20,20)*(q?1:0),y+rnd(-12,12)*(q?1:0),g))};
+ /* Nach dem Kampf kehren Vögel zurück: fliegen von oben ins Bild und landen in Heldennähe */
+ TI.landen=function(k,n,cx0,cy0){const A=arten().map(a=>a[0]).filter(x=>x==='spatz'||x==='taube'||x==='kraehe');k=k||(A.length?pick(A):null);if(!k)return 0;const vw=W/ZOOM,vh=H/ZOOM,C=G.cam||P;
+  for(let t=0;t<20;t++){const a=rnd(TAU),d=rnd(175,290),x=(cx0==null?P.x:cx0)+Math.cos(a)*d,y=(cy0==null?P.y:cy0)+Math.sin(a)*d*0.7;if(!boden(x,y))continue;
+   const g=++TI.n,m=n||ri(SP[k].g[0],SP[k].g[1]);let z=0;for(let q=0;q<m;q++){const px=x+rnd(-22,22)*(q?1:0),py=y+rnd(-14,14)*(q?1:0);if(!boden(px,py))continue;const o=neu(k,px,py,g);
+    o.st='land';o.sx=px+rnd(-120,120);o.sy=C.y-vh/2-rnd(30,90);o.x=o.sx;o.y=o.sy;o.z=rnd(50,80);o.z0=o.z;o.t=-q*rnd(0.08,0.2);o.dur=rnd(1.3,1.8);o.dir=px>o.sx?1:-1;TI.L.push(o);z++}
+   if(z){try{sfxAt('tierFlatter',x,y)}catch(e){}return z}}return 0};
  TI.laerm=function(x,y,R){if(!TI.L.length)return;for(const o of TI.L){const dx=o.x-x,dy=o.y-y;if(dx*dx+dy*dy<R*R)schreck(o,x,y)}};
  function upd(dt,camX,camY,vw,vh){const key=G.stage+'|'+G.themeKey+'|'+(G.room?1:0)+'|'+(G.ka&&G.ka.an?G.ka.n:0);if(key!==TI.key){TI.key=key;TI.L.length=0;TI.spT=0;TI.erst=1;TI.gl={};TI.mg={};TI.zug=null;TI.zT=null;TI.fT=null}
   const N=soll();if(!N){TI.L.length=0;return}if(G.paused||G.overlay)return;dt=Math.min(dt,0.05);
@@ -44014,6 +44020,7 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
     else if(o.k==='frosch'){if(o.wT<=0){o.wT=rnd(2,5);o.quak=0.5}if(o.quak>0)o.quak-=dt}
     else if(o.k==='falter'){const a=o.t*0.9+o.ph;o.x=o.ax+Math.sin(a)*26+Math.sin(a*2.3)*8;o.y=o.ay+Math.cos(a*0.7)*14;o.z=14+Math.sin(o.t*2.1+o.ph)*6;o.dir=Math.cos(a)>0?1:-1;if(o.t>18){o.st='flieh';o.vx=rnd(-40,40);o.vy=rnd(-30,0);o.vz=20}}
     else if(o.k==='fleder'){const a=o.t*1.6*(o.grp%2?1:-1)+o.ph;o.x=o.ax+Math.cos(a)*o.rr;o.y=o.ay+Math.sin(a)*o.rr*0.5;o.z=55+Math.sin(o.t*3+o.ph)*8;o.dir=-Math.sin(a)*(o.grp%2?1:-1)>0?1:-1}}
+   else if(o.st==='land'){if(o.t<0)continue;const u=Math.min(1,o.t/o.dur),e=1-(1-u)*(1-u);o.x=o.sx+(o.ax-o.sx)*e;o.y=o.sy+(o.ay-o.sy)*e;o.z=o.z0*(1-e)+Math.sin(u*Math.PI)*10;if(u>=1){o.st='ruhe';o.t=0;o.z=0;o.x=o.ax;o.y=o.ay;o.wT=rnd(0.6,1.6)}}
    else if(o.st==='flieh'){if(o.t<0)continue;
     if(S.fl){o.x+=o.vx*dt;o.y+=o.vy*dt;o.z+=o.vz*dt;o.vz=Math.max(o.k==='falter'?10:25,o.vz-50*dt);if(o.k==='fleder'){o.vx+=rnd(-260,260)*dt;o.vy+=rnd(-260,260)*dt}if(o.k==='falter'){o.vx+=Math.sin(o.t*7)*60*dt}
      o.a=Math.min(1,o.t/0.4);if(o.t>(o.k==='falter'?4:2.6)){TI.L.splice(i,1);continue}}
@@ -44024,7 +44031,7 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
      o.dir=o.vx<0?-1:1;o.lauf=1;if(o.weg||o.t>1.8){o.weg=(o.weg||0)+dt*3;if(o.weg>1.3){TI.L.splice(i,1);continue}}}}}}
  /* ---------- Zeichnen ---------- */
  function vogel(c,o,t){const s=o.k==='taube'?1.35:o.k==='kraehe'?1.6:o.k==='eule'?1.9:1,col=o.k==='taube'?'#8c8a88':o.k==='kraehe'?'#1e1b20':o.k==='eule'?'#6a5038':'#7a5a3a',bauch=o.k==='taube'?'#a8a29a':o.k==='kraehe'?'#2e2a30':o.k==='eule'?'#a8906a':'#b89a72';
-  const fl=o.st==='flieh'&&o.t>=0,z=o.z;c.save();
+  const fl=(o.st==='flieh'||o.st==='land')&&o.t>=0,z=o.z;c.save();
   /* Schatten am Boden */c.globalAlpha=(fl?Math.max(0.05,0.3-z/300):0.3);ell(c,o.x,o.y+1.5*s,3.6*s,1.2*s,'#000');c.globalAlpha=1;
   c.translate(o.x,o.y-z-2*s);c.scale(o.dir*s*(fl?1+Math.min(0.5,z/160):1),s*(fl?1+Math.min(0.5,z/160):1));
   if(fl){const f=Math.sin(t*(o.k==='kraehe'?22:30)+o.ph);ell(c,0,0,3.4,2,col);poly(c,col,-1,-0.5,-4.2,-2-4.5*f,1.2,-1);poly(c,bauch,-0.4,0,-3.4,-1.4-3.6*f,0.8,-0.6);circ(c,3,-0.8,1.6,col);poly(c,o.k==='kraehe'?'#3a3a3e':'#d8a040',4.4,-0.9,6,-0.6,4.4,-0.2);poly(c,col,-3,0,-6,-1,-6,1.2)}
@@ -44066,6 +44073,12 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
   else{c.save();c.globalAlpha=0.85;c.translate(x,y);c.rotate(ang);c.scale(1.9,1.9);c.fillStyle=Z_.kr?'#1e1b20':'#3a3430';c.beginPath();c.ellipse(0,0,4,1.4,0,0,TAU);c.fill();c.beginPath();c.moveTo(1,0);c.quadraticCurveTo(-2,-4,-3,-7-3*f);c.lineTo(-0.5,0);c.quadraticCurveTo(-2,4,-3,7+3*f);c.closePath();c.fill();c.beginPath();c.arc(4,0,1.2,0,TAU);c.fill();c.restore()}}}
  function zeichne(oben,t){try{zug(oben,t)}catch(e){TI.zerr=String(e&&e.stack||e)}if(!TI.L.length||!G.cam)return;const c=cx,vw=W/ZOOM,vh=H/ZOOM,x0=G.cam.x-vw/2-30,y0=G.cam.y-vh/2-30,x1=x0+vw+60,y1=y0+vh+60;for(const o of TI.L){const yy=o.y-o.z;if(o.x<x0||o.x>x1||yy<y0||yy>y1)continue;const hoch=o.z>8||o.k==='fleder'||o.k==='falter'||o.k==='fisch';if(hoch!==oben)continue;c.save();try{c.translate(o.x,o.y);c.scale(TI.GR,TI.GR);c.translate(-o.x,-o.y);ZE[o.k](c,o,t)}catch(e){}c.restore()}c.globalAlpha=1}
  /* Einhängen: Aktualisieren neben dem Staub, Bodentiere unter den Figuren, Flieger darüber */
+ /* Ruhe nach dem Kampf: wer viele Gegner besiegt hat und dann eine Weile Ruhe hat, sieht Vögel zurückkehren */
+ hook('kill',()=>{if(!TI.aus)TI.kk.push(G.time)});TI.kk=[];
+ hook('tick',(dt)=>{try{if(TI.aus||G.state!=='play'||G.room||!P||NET.role==='guest'||!soll())return;const now=G.time;while(TI.kk.length&&now-TI.kk[0]>30)TI.kk.shift();
+  if(TI.rkS!==G.stage+'|'+G.runId){TI.rkS=G.stage+'|'+G.runId;TI.rkT=-99}if(TI.kk.length<6||now-TI.kk[TI.kk.length-1]<4||now-TI.rkT<70){TI.ruhig=0;return}
+  if(!OUTDOOR.has(G.themeKey))return;TI.ruhig=(TI.ruhig||0)+dt;if(TI.ruhig<0.5)return;if(G.enemies.some(e=>!e.dead&&!e.wlZz&&Math.abs(e.x-P.x)<650&&Math.abs(e.y-P.y)<500))return;
+  if(TI.L.length>=soll()+8)return;if(TI.landen()){TI.rkT=now;TI.kk.length=0;TI.rueck=(TI.rueck||0)+1}}catch(e){TI.err=String(e&&e.stack||e)}});
  const ua=updAmb;updAmb=function(dt,camX,camY,vw,vh){const r=ua.apply(this,arguments);try{upd(dt,camX,camY,vw,vh)}catch(e){TI.err=String(e&&e.stack||e);TI.aus=1}return r};
  /* Glühwürmchen, Sporen und Irrlichter weichen dem Helden aus */
  const ua2=updAmb;updAmb=function(dt){const r=ua2.apply(this,arguments);try{if(!TI.aus&&G.amb&&G.amb.length&&P&&!G.paused){const H=G.mp&&typeof PL!=='undefined'&&PL.length?PL:[P];for(const a of G.amb){if(a.k!=='fly'&&a.k!=='spore'&&a.k!=='soul'&&a.k!=='pollen')continue;for(const q of H){if(!q)continue;const dx=a.x-q.x,dy=a.y-(q.y-10),d2=dx*dx+dy*dy;if(d2<70*70&&d2>1){const d=Math.sqrt(d2),f=(70-d)/70*160*Math.min(0.05,dt||0);a.x+=dx/d*f;a.y+=dy/d*f;a.vx=a.vx*0.9+dx/d*12;a.vy=a.vy*0.9+dy/d*12}}}}}catch(e){}return r};
@@ -44321,7 +44334,10 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
   try{const F=window.__hsFLUSS;if(F&&F.imWasser&&F.imWasser(x,y-14,0))return'w'}catch(e){}
   try{if(k!=='w'&&!G.room&&obNass()&&Math.random()<0.3)return'w'}catch(e){}return k}
  const _o=obSchritt;obSchritt=function(x,y,stark,klein){const r=_o.apply(this,arguments);
-  try{if(SK.aus||SAVE.weltLeben===false||klein||!AC||SAVE.sound===false||G.state!=='play'||G.paused)return r;const now=AC.currentTime;if(now-SK.t<0.085)return r;
+  try{if(SK.aus||SAVE.weltLeben===false||!AC||SAVE.sound===false||G.state!=='play'||G.paused)return r;const now=AC.currentTime;
+   /* Rex: leise, schnelle Pfotentritte, nur nahe der Kamera */
+   if(klein){if(now-(SK.tr||0)<0.16||!G.cam||Math.abs(x-G.cam.x)>260||Math.abs(y-G.cam.y)>180)return r;const k=grund(x,y);laden(k);const L=SK.POOL[k].filter(n=>BUF[n]);if(!L.length)return r;smp(L[(Math.random()*L.length)|0],SK.V[k]*0.42,{r:1.3+Math.random()*0.25});SK.tr=now;return r}
+   if(now-SK.t<0.085)return r;
    /* nur eigene Helden (lokal), nicht Gäste-Figuren fern der Kamera */
    let nah=false;for(const q of (G.mp?PL:[P]))if(q&&!q.down&&Math.abs(q.x-x)<8&&Math.abs(q.y+14-y)<4){nah=true;break}if(!nah)return r;
    const k=grund(x,y);laden(k);const L=SK.POOL[k].filter(n=>BUF[n]);if(!L.length)return r;
