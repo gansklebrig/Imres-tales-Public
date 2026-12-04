@@ -44803,7 +44803,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
   document.body.appendChild(box);fok(box.querySelector('[data-ak="auf"]'));
   box.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-ak]');if(!b){if(ev.target===box&&box.classList.contains('auf'))zu();return}ev.stopPropagation();const a=b.dataset.ak;
    if(a==='auf'||a==='tuer'){oeffnen();setTimeout(()=>{if(box)sp.style.visibility=''},600)}else if(a==='spaet'){AK.spaet=1;try{sfx('ui')}catch(e){}zu()}else if(a==='zu'){try{sfx('ui')}catch(e){}zu()}});
-  const loop=()=>{if(!box)return;try{for(const s of Object.values(PADS.st)){const p=s.pr||[];if(p[1]||p[9]){s.pr=s.pr.map(()=>false);if(!box.classList.contains('auf'))AK.spaet=1;zu();return}if(p[0]){s.pr=s.pr.map(()=>false);const f=document.activeElement;if(f&&box.contains(f))f.click()}
+  const loop=()=>{if(!box)return;if(G.state!=='title'){zu();return}try{for(const s of Object.values(PADS.st)){const p=s.pr||[];if(p[1]||p[9]){s.pr=s.pr.map(()=>false);if(!box.classList.contains('auf'))AK.spaet=1;zu();return}if(p[0]){s.pr=s.pr.map(()=>false);const f=document.activeElement;if(f&&box.contains(f))f.click()}
     if(p[14]||p[15]||Math.abs(s.lx||0)>0.6){const B=[...box.querySelectorAll('button')],i=B.indexOf(document.activeElement);const n=B[(i+1)%B.length];if(n&&(p[14]||p[15]||!s._akT||performance.now()-s._akT>300)){s._akT=performance.now();fok(n)}if(p[14]||p[15])s.pr=s.pr.map(()=>false)}}}catch(e){}raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop)}
  AK.auf=auf;AK.zu=zu;
  addEventListener('keydown',ev=>{if(!box)return;if(ev.code==='Escape'||ev.code==='Backspace'){ev.preventDefault();ev.stopImmediatePropagation();if(!box.classList.contains('auf'))AK.spaet=1;zu()}else if(ev.code==='Tab'||ev.code==='ArrowLeft'||ev.code==='ArrowRight'||ev.code==='ArrowUp'||ev.code==='ArrowDown'){ev.preventDefault();ev.stopImmediatePropagation();const B=[...box.querySelectorAll('button')],i=B.indexOf(document.activeElement);fok(B[(i+(ev.code==='ArrowLeft'||ev.code==='ArrowUp'?B.length-1:1))%B.length])}else if(ev.code==='Enter'||ev.code==='Space'||ev.code==='NumpadEnter'){ev.preventDefault();ev.stopImmediatePropagation();const f=document.activeElement;if(f&&box.contains(f))f.click()}else ev.stopImmediatePropagation()},true);
@@ -44815,6 +44815,14 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
  setTimeout(pruef,1800);
  erfolgNeu({k:'kurios',r:'b',id:'advent',n:'Türchen für Türchen',d:'Zehn Türchen des Heldensturm-Adventskalenders geöffnet (1.–24. Dezember, im Hauptmenü).',ic:'stern',z:'advent',ziel:10});
 }catch(e){console.error('advkal',e)}})();
+/* Rex trägt im Dezember (bis 6. Januar) einen roten Wollschal – Ende flattert beim Laufen. Aus mit „Lebendige Welt: Aus“. */
+(function(){try{const zeit=()=>{const A=window.__hsADVENT;if(A&&A.aus)return false;if(A&&A.test)return true;const d=new Date(),m=d.getMonth();return m===11||(m===0&&d.getDate()<=6)};
+ const _r=drawRex;drawRex=function(c,x,y,fl,t,moving){const r=_r.apply(this,arguments);try{if(!zeit())return r;c.save();c.translate(x,y);c.scale(fl,1);
+  const w=moving?Math.sin(t*14):Math.sin(t*2)*0.3;c.lineCap='round';
+  c.strokeStyle='#8e2420';c.lineWidth=2.2;c.beginPath();c.moveTo(8.6,-0.6);c.quadraticCurveTo(8.2+w,3.4,6.6+w*2.4,6.4);c.stroke();
+  c.strokeStyle='#b8322a';c.lineWidth=3.2;c.beginPath();c.moveTo(8.4,-10.4);c.quadraticCurveTo(7,-5.6,9.4,-1.4);c.stroke();
+  c.strokeStyle='#efe4cc';c.lineWidth=0.9;c.beginPath();c.moveTo(7.3,-7.8);c.lineTo(8.9,-7.4);c.moveTo(7.4,-4.6);c.lineTo(8.9,-4.1);c.stroke();
+  c.fillStyle='#a52c25';c.beginPath();c.arc(8.9,-0.9,1.6,0,6.2832);c.fill();c.restore()}catch(e){}return r}}catch(e){console.error('rexschal',e)}})();
 
 /* «/echo2» */
 /* «padziel» */
