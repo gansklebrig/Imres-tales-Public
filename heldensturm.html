@@ -3555,6 +3555,7 @@ function ulEPost(e,t,c){c.globalAlpha=1;rexMarkDraw(e,t);
  if(e.vulnT>0&&e.vuln>0){c.strokeStyle='rgba(255,90,70,.75)';c.lineWidth=1.5;c.beginPath();c.arc(e.x,e.y,e.r+4,0,TAU);c.stroke()}
  if(!e.boss&&e.hp<e.maxHp){const w=e.guard?e.r*2.2:e.r*1.8;c.fillStyle='rgba(0,0,0,.6)';c.fillRect(e.x-w/2,e.y-e.r-9,w,e.guard?5:3.5);c.fillStyle=e.guard?'#ff7a4a':e.rare?'#f2d24c':e.champ?'#ff8cc6':'#d84a4a';c.fillRect(e.x-w/2,e.y-e.r-9,w*Math.max(0,e.hp/e.maxHp),e.guard?5:3.5)}if(!e.boss&&(e.ccV>0||e.ccI>0))ccDraw(c,e);}
 /* Körper eines Gegners (aus drawEnemy ausgelagert für Ultra-Sprites) */
+let XHUT_=null;function XHUT(){if(XHUT_===null){try{const d=new Date(),m=d.getMonth();XHUT_=m===11||(m===0&&d.getDate()<=6);if(typeof SAVE!=='undefined'&&SAVE.weltLeben===false)XHUT_=false}catch(e){XHUT_=false}}return XHUT_}
 function ulEBody(e,t,c,d,k,rise,sq){c.save();{const rk=e.recT?Math.max(0,1-(G.time-e.recT)/0.12)*(e.recK||1)*5:0;c.translate(e.x+(rk?Math.cos(e.recA)*rk:0),e.y-(e.flying?e.flyHigh*60:0)+(1-rise)*e.r*0.9+(rk?Math.sin(e.recA)*rk*0.6:0))}const fl=(e.faceX!==undefined?e.faceX:P.x)<e.x?-1:1;{const A=enemyAnim(e,t);if(A.on){c.translate(A.dx*fl,e.r*0.8+A.dy);c.rotate(A.rot*fl);c.translate(0,-e.r*0.8)}}c.scale(k*fl*(1+sq),k*(1-sq)*(0.5+0.5*rise));
  if((e.elite||e.guard&&!d.gx)&&!kgAura(c,e,t)){c.globalAlpha=0.3+0.08*Math.sin(t*4+e.seed);circ(c,0,-2,17,e.guard?'#ff7a4a':e.rare?'#f2d24c':e.champ?'#ff8cc6':'#e5b454');c.globalAlpha=1}
  if(e.affix&&e.affix.gepanzert){c.strokeStyle='#c8c8d0';c.lineWidth=1.5;c.beginPath();c.arc(0,-2,15,0,TAU);c.stroke()}
@@ -3565,7 +3566,7 @@ function ulEBody(e,t,c,d,k,rise,sq){c.save();{const rk=e.recT?Math.max(0,1-(G.ti
  if(!(e.boss&&bossArtDraw(c,e,t,lg,wob))&&!kgDraw(c,e,t,d,lg,wob,W_,sq,fl))switch(d.shape){
   case'goblin':if(d.sack){circ(c,-9,-1,8.5,W_||'#c8a86a');ln(c,'#8a6a3a',1.5,-12,-7,-5,-6);circ(c,-12,3,2,'#ffd04a');circ(c,-6,4,1.6,'#ffd04a')}if(d.staff){ln(c,'#5a4a3a',2,10,10,12,-16);circ(c,12,-18,3.5,'#e8e2d0');circ(c,11,-18.5,1,'#1a1414')}ln(c,trim,3,-3,6,-3+lg,12);ln(c,trim,3,3,6,3-lg,12);poly(c,body,-6,-8,-17,-14,-5,-3);poly(c,body,6,-8,17,-14,5,-3);circ(c,0,2,9.5,trim);circ(c,0,-5,8,body);circ(c,3.5,-6,1.8,'#ffe14a');circ(c,-1.5,-6,1.6,'#ffe14a');poly(c,'#f4f0e0',1,-2,2.5,-0.5,4,-2);
    if(d.bow){c.strokeStyle='#7a5230';c.lineWidth=2;c.beginPath();c.arc(7,1,10,-1.2,1.2);c.stroke()}else ln(c,'#8a6a4a',2.4,8,6,15,-5);
-   if(d.crown)poly(c,'#e5b454',-6,-11,-6,-18,-3,-14,0,-19,3,-14,6,-18,6,-11);break;
+   if(d.crown)poly(c,'#e5b454',-6,-11,-6,-18,-3,-14,0,-19,3,-14,6,-18,6,-11);else if(XHUT()){poly(c,'#b8322a',-6.5,-10.5,6,-11.5,4,-17,-1,-21.5,-6,-21);circ(c,-6.6,-21.4,2.2,'#f4f0e8');c.fillStyle='#f4f0e8';c.beginPath();c.ellipse(-0.2,-11,7,1.9,-0.08,0,6.2832);c.fill()}break;
   case'bugbear':ln(c,trim,4,-4,6,-4+lg,13);ln(c,trim,4,4,6,4-lg,13);ell(c,0,1,11,11,body);for(let i=0;i<6;i++)ln(c,trim,1.2,-8+i*3,-6,-9+i*3,-1);circ(c,1,-9,8,body);poly(c,body,-5,-14,-9,-21,-1,-15);poly(c,body,5,-14,9,-21,2,-15);ell(c,5,-7,4,3,'#c8a070');circ(c,4,-10,1.5,'#ffd040');circ(c,0,-10,1.3,'#ffd040');
    ln(c,'#e8dcc0',1.4,11,2,17,-2);ln(c,'#e8dcc0',1.4,11,4,17,2);ln(c,'#e8dcc0',1.4,11,6,16,6);break;
   case'human':{ln(c,'#2a2228',3,-3,6,-3+lg,13);ln(c,'#2a2228',3,3,6,3-lg,13);
@@ -10111,6 +10112,7 @@ KGS.goblin={box:[-21,-31,23,15],body(g,P,d,v,R){const sk=d.c,cl=d.t,dk=kgSh(sk,-
   kE(g,-1.4,-6,1.7,1.5,'#f0d040');kC(g,-0.9,-5.9,0.8,'#1a0c00');
   kL(g,kgSh(sk,-0.5),0.9,[1.5,-8.6,5.6,-8]);
   if(d.crown){kP(g,'#e5b454',[-6,-11,-6,-18,-3,-14,0,-19,3,-14,6,-18,6,-11]);kR(g,-6,-12.5,12,1.5,'#b8862a');kC(g,0,-15,1.1,'#d83a3a')}
+  else if(XHUT()){kP(g,'#b8322a',[-6.8,-10.8,6.2,-11.8,4.2,-17.5,-1,-22,-6.4,-21.2]);kP(g,'#8e2420',[2,-12,4.2,-17.5,-1,-22,1,-15]);g.fillStyle='#f4f0e8';g.beginPath();g.ellipse(-0.2,-11.2,7.2,2,-0.08,0,6.2832);g.fill();kC(g,-6.8,-21.6,2.3,'#f4f0e8')}
  },
  front(g,P,d,v,R){const tank=d.k==='tank';if(d.bow||d.staff||d.sack)return;
   if(tank){kL(g,'#4a3020',3.4,[7,6,16,-8]);kBall(g,P,16.5,-9,3.6,'#6a4a2c');for(let i=0;i<4;i++){const a=i*1.6;kP(g,'#b8bcc4',[16.5+Math.cos(a)*3,-9+Math.sin(a)*3,16.5+Math.cos(a)*5.4,-9+Math.sin(a)*5.4,16.5+Math.cos(a+0.4)*3,-9+Math.sin(a+0.4)*3])}}
