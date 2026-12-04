@@ -38405,7 +38405,8 @@ function frischeLeinwand(grund){try{if(EB.inR)return false;const alt=FL.T;const 
 L2.frisch=frischeLeinwand;
 function frischZurueck(){try{if(!FL.T||EB.inR)return;const T=FL.T;if(cx===FL.g)cx=CV0;FL.T=null;FL.g=null;if(T.parentNode)T.parentNode.removeChild(T)}catch(e){lErr('zurück',e)}}
 L2.frischZurueck=frischZurueck;
-try{if(CV0)schutzAn(CV0)}catch(e){lErr('schutz',e)}
+/* Pfad-Mitschrift kostet in Chrome/Edge nur Zeit (dort greift der Schutz nie) – nur in Firefox (oder modus 'an') einrichten */
+try{if(CV0&&(L2.firefox||L2.modus==='an'))schutzAn(CV0)}catch(e){lErr('schutz',e)}
 /* vor jedem Bild: Größe abgleichen; in Firefox einmal zu Beginn frisch (nicht deckend) anlegen; Selbstheilung nach Abwertung */
 function flVorBild(){try{if(!aktiv())return;if(L2.k.frisch&&!FL.T&&!FL.aus&&G&&G.state){frischeLeinwand('Start')}
   flSync();if(cx===CV0&&FL.g&&!FL.aus)cx=FL.g;
