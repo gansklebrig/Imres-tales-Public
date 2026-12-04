@@ -33,6 +33,8 @@ weiterarbeiten. Einen Lauf von Hand starten: Reiter **Actions** → **Zerstörer
 | Browser | `t_rollen.py` | Rollenwahl in drei Fenstergrößen |
 | Browser | `t_online.py`, `t_online_schrein.py` | Online-Koop mit zwei Browserseiten über einen lokalen Vermittler (`peer-server.js`) |
 | Browser | `t_fluss.py` | „Sofort neu aufbrechen“ im Todesfenster (R, Controller Y, Klick): Lauf verbucht, neuer Lauf am Torhof, gesperrt in Online/Bossrausch/Tagesprüfung/Tiefe; Boss-Lebensbalken mit Nachlauf |
+| Browser | `t_lager65.py` | Lager wächst Schritt für Schritt: neuer Spielstand klein und verwaist, Story-Moment im Durchgang (Barradin), Ankunft mit Aufbau, Nundro nach dem ersten Lauf, Rückfallebene nach N Läufen, Bauplatz erst mit allen vier, alter Spielstand vollständig und verlustfrei, Online-Gast |
+| Browser | `t_einstieg64.py` | Einstiegshilfen im Lauf: „Aufheben“-Hinweis an der ersten Waffe am Boden (Taste je Gerät: Tastatur, Controller, Touch-Knopf glimmt), verschwindet nach dem Aufheben, danach „Angreifen“; Trank-Hinweis, nicht im Bosskampf; Einstellung im Komfort-Menü; erster Tod erklärt, was bleibt; alter Spielstand ohne Hinweise |
 
 Alle Browser-Tests melden zusätzlich jeden Seitenfehler (JavaScript-Fehler) als `FEHLER`.
 

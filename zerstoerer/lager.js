@@ -1249,6 +1249,7 @@
     for (const s of stations) {
       s.placed = false;
       if (s.ok && !s.ok()) continue;
+      if (Z.w65 && Z.w65.station && !Z.w65.station(s.id)) continue; /* W65 Lager: Station kommt mit ihrem Gefährten */
       const near = s.near && camp.res.find(o => o.id === s.near);
       if (near) { s.x = near.x + (s.dx != null ? s.dx : -2.6) * T; s.y = near.y; }
       else { s.x = ((lv.ox || 0) + 2 + free * 2.2) * T + 8; s.y = 12 * T; free++; }
@@ -1365,6 +1366,7 @@
   };
   function placeCaptive(lv) {
     const run = Z.run, m = LM(); if (!lv.cells) return;
+    if (Z.w65 && Z.w65.gefangeneGesperrt && Z.w65.gefangeneGesperrt()) return; /* W65 Lager: erst wenn Barradin, Friedrich, Echo und Nundro zurück sind */
     run.lgCap = run.lgCap | 0; if (run.lgCap >= 2) return;
     const tier = (Z.BIOMES[lv.biome] || {}).tier || 0;
     const cand = Object.keys(RES).filter(id => !has(id) && (RES[id].where === "side" || RES[id].where === "vault") && tier >= RES[id].min);

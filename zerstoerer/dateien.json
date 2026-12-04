@@ -9753,8 +9753,8 @@
 "sha256":"3ab7b7816ddadc9aa1ef272db3236698570d927a2f28af60f6ead1f3ac0a9320"
 },
 "zerstoerer.html":{
-"groesse":88133,
-"sha256":"08af878a8030e788abdad745d32c15b5bbc1fb47c5682e31ed818cd2df4554c6"
+"groesse":88571,
+"sha256":"dc04b83362503a6f0527ca416519da3feeb124d707f62e41613c5d746e9fb728"
 },
 "zerstoerer/abenteuer.js":{
 "groesse":145504,
@@ -9839,6 +9839,10 @@
 "zerstoerer/einstieg.js":{
 "groesse":13765,
 "sha256":"3643198d0813294928757bc1293f2bd09f2f9f0aad9df3b0a172b4be7a8e73fa"
+},
+"zerstoerer/einstieg64.js":{
+"groesse":33657,
+"sha256":"fb8d2df7711270de3969a08baa927aa9d1d6e425a950fbfd72fa14f9ebf6dc73"
 },
 "zerstoerer/erkundung.js":{
 "groesse":66543,
@@ -9941,8 +9945,12 @@
 "sha256":"d39d2faa3e639fbf2ec4bad5888d666e310be4e476139359e882107e3dd9b105"
 },
 "zerstoerer/lager.js":{
-"groesse":167889,
-"sha256":"3d1c55b9e009ea01fa8402c05f2453f2be9228ad665c3a81a7ebbab36ac49579"
+"groesse":168165,
+"sha256":"08111673d14a28b657d286710347c69fba2b8dab5e40cd18ef094bf1df96c827"
+},
+"zerstoerer/lager65.js":{
+"groesse":42244,
+"sha256":"f658065ca1a9e753be3dd037b1f55b86677878d991eb94d6739eb1b8f3fccb67"
 },
 "zerstoerer/lagerwelt.js":{
 "groesse":45334,
@@ -10121,5 +10129,5 @@
 "sha256":"1437181731d4ecd8f93e72f72ee85ac181a09073b5a665fe44870f9a652104c0"
 }
 },
-"stand":214
+"stand":215
 }
