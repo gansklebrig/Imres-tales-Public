@@ -44179,6 +44179,17 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
  const lt=TI.laerm;TI.melde=function(o,quelle){try{if(G.bot)return;if(!TI.mg)TI.mg={};if(TI.mg[o.grp])return;TI.mg[o.grp]=1;
   if(o.k==='spatz'||o.k==='taube'||o.k==='kraehe')erfolgZaehl('tierVogel',1);erfolgListe('tierArt',o.k);if(o.k==='katze')erfolgMelde('tier_katze');if(quelle==='rex')erfolgZaehl('tierWuff',1)}catch(e){}};
 }catch(e){console.error('tierErf',e)}})();
+/* „Neu in Heldensturm“: kleine Karte im Titel (rechts unten), einmal je Neuerungsstand; nur wer schon gespielt hat, nur auf größeren Bildschirmen */
+(function(){try{const NEU={id:'2026-12-04',t:['Lebendige Welt: Vögel, Tauben, Krähen, Eulen, Katzen, Ratten, Fledermäuse, Frösche, Krabben und Fische – sie fliehen, wenn ihr kommt','Rauchende Schornsteine, Fußspuren und Rex’ Pfoten, Regenspritzer, liegender Schnee','Lesbarere Minikarte · Enter wirkt in allen Menüs sofort','Vier neue Erfolge rund um die Tiere']};
+ function karte(){try{if(SAVE.neuGesehen===NEU.id||G.state!=='title'||typeof SPL==='undefined'||SPL.view!=='main')return;if(innerWidth<900||innerHeight<560)return;if(!(SAVE.tutDone||(SAVE.slots&&Object.keys(SAVE.slots).length)))return;
+  const r=scr.querySelector('.slm-r');if(!r||r.querySelector('.hsNeu'))return;const d=document.createElement('div');d.className='hsNeu';
+  d.innerHTML=`<div class="eyebrow" style="color:#e5b454;margin-bottom:4px">Neu in Heldensturm</div><ul>${NEU.t.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><button class="slbtn" data-act="hsneu-ok">Verstanden</button>`;
+  if(!document.getElementById('hsNeuCss')){const s=document.createElement('style');s.id='hsNeuCss';s.textContent='.hsNeu{position:absolute;right:max(10px,1.5vw);bottom:max(10px,2vh);max-width:min(360px,40vw);background:rgba(22,16,12,.92);border:1px solid rgba(229,180,84,.45);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.35;color:#eadcc0;box-shadow:0 6px 22px rgba(0,0,0,.5);z-index:3}.hsNeu ul{margin:0 0 8px 16px;padding:0}.hsNeu li{margin:2px 0}.hsNeu .slbtn{font-size:12px;padding:4px 10px}';document.head.appendChild(s)}
+  r.appendChild(d)}catch(e){}}
+ if(typeof showTitle==='function'){const st=showTitle;showTitle=function(){const x=st.apply(this,arguments);setTimeout(karte,30);return x}}
+ document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest?ev.target.closest('[data-act="hsneu-ok"]'):null;if(!b)return;ev.stopPropagation();ev.preventDefault();try{sfx('ui')}catch(e){}SAVE.neuGesehen=NEU.id;try{persist()}catch(e){}const k=b.closest('.hsNeu');if(k)k.remove()},true);
+ setTimeout(karte,800);
+}catch(e){console.error('hsNeu',e)}})();
 
 /* «/echo2» */
 /* «padziel» */
