@@ -43966,7 +43966,7 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
  function soll(){if(TI.aus||G.bot&&!TI.bot)return 0;try{if((window.__hsULTRA&&window.__hsULTRA.on)||(typeof UL!=='undefined'&&UL&&UL.on))return 0}catch(e){}if(G.room||G.state!=='play')return 0;
   const L=ART[G.themeKey];if(!L)return 0;let n=fxQ()>1?16:8;try{if(spLeicht())n=6;if(gfxL()<=0)n=4}catch(e){}const w=wetter();if(w==='regen'||w==='gewitter'||w==='schnee')n=Math.round(n*0.4);return n}
  function arten(){const L=ART[G.themeKey]||[],z=tagZ(),w=wetter();return L.filter(a=>{if(a[2]==='tag'&&z==='nacht')return false;if(a[2]==='nacht'&&z!=='nacht'&&!(G.theme&&G.theme.dark>=0.4))return false;
-  if((a[0]==='falter'||a[0]==='eidechse')&&(w==='regen'||w==='gewitter'||w==='schnee'))return false;if(a[0]==='frosch'&&!wasser().length&&G.themeKey!=='pilze')return false;if(a[0]==='ente'&&!teiche().length)return false;if(w==='gewitter'&&OUTDOOR.has(G.themeKey)&&/^(spatz|taube|kraehe|hase|reh|eichhorn|huhn|katze)$/.test(a[0]))return false;return true})}
+  if((a[0]==='falter'||a[0]==='eidechse')&&(w==='regen'||w==='gewitter'||w==='schnee'))return false;if(a[0]==='frosch'&&!wasser().length&&G.themeKey!=='pilze')return false;if(a[0]==='ente'&&!teiche().length)return false;if((a[0]==='ente'||a[0]==='frosch')&&TI.eis&&TI.eis())return false;if(w==='gewitter'&&OUTDOOR.has(G.themeKey)&&/^(spatz|taube|kraehe|hase|reh|eichhorn|huhn|katze)$/.test(a[0]))return false;return true})}
  const teiche=()=>wasser().filter(o=>o.t==='c'?o.r>=46:Math.min(o.w,o.h)>=70);
  const imTeich=(o,x,y,m)=>o.t==='c'?(x-o.x)*(x-o.x)+((y-o.y)*(y-o.y))<(o.r-m)*(o.r-m):x>o.x+m&&x<o.x+o.w-m&&y>o.y+m&&y<o.y+o.h-m;
  function neu(k,x,y,grp){const o={k,x,y,z:0,vz:0,vx:0,vy:0,st:'ruhe',ck:(Math.random()*4)|0,t:0,ph:rnd(TAU),dir:Math.random()<0.5?-1:1,grp,a:0,wT:rnd(0.5,2.5),ax:x,ay:y,c:0};if(k==='hase'&&!G.bot&&Math.random()<(TI.goldP||0.007))o.gold=1;if(k==='reh'&&!G.bot&&Math.random()<(TI.weissP||0.012))o.weiss=1;
@@ -44006,7 +44006,7 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
      try{G.rexBub={t:0,txt:pick(['*wedel wedel*','Wuff! ♥','*schleck*','*lehnt sich an*'])};for(let q=0;q<3;q++)G.fxs.push({k:'tierHerz',x:rex.x+rnd(-8,8),y:rex.y-18-q*4,t:-q*0.25,life:1.1});sfxAt('bark',rex.x,rex.y);erfolgMelde('tier_rex')}catch(e){}}}else TI.rexS=0}}
   /* Fische springen in Teichen und Flüssen */
   {TI.fT=(TI.fT==null?rnd(3,7):TI.fT)-dt;if(TI.fT<=0){TI.fT=rnd(4,9);const W_=wasser().filter(o=>{const x=o.t==='c'?o.x:o.x+o.w/2,y=o.t==='c'?o.y:o.y+o.h/2;return x>camX-100&&x<camX+vw+100&&y>camY-100&&y<camY+vh+100&&(o.t==='c'?o.r>40:Math.min(o.w,o.h)>40)});
-   if(W_.length&&!/lava/.test(G.themeKey)){const o=pick(W_);let x,y;for(let q=0;q<6;q++){if(o.t==='c'){const a=rnd(TAU),r=rnd(0,o.r*0.6);x=o.x+Math.cos(a)*r;y=o.y+Math.sin(a)*r*0.8}else{x=o.x+rnd(o.w*0.2,o.w*0.8);y=o.y+rnd(o.h*0.2,o.h*0.8)}if(x>camX&&x<camX+vw&&y>camY&&y<camY+vh)break}
+   if(W_.length&&!/lava/.test(G.themeKey)&&!(TI.eis&&TI.eis())){const o=pick(W_);let x,y;for(let q=0;q<6;q++){if(o.t==='c'){const a=rnd(TAU),r=rnd(0,o.r*0.6);x=o.x+Math.cos(a)*r;y=o.y+Math.sin(a)*r*0.8}else{x=o.x+rnd(o.w*0.2,o.w*0.8);y=o.y+rnd(o.h*0.2,o.h*0.8)}if(x>camX&&x<camX+vw&&y>camY&&y<camY+vh)break}
     const d=Math.random()<0.5?-1:1;TI.L.push({k:'fisch',x,y,z:0,st:'spring',t:0,dir:d,x0:x,ph:0,grp:-1,ck:0});try{G.fxs.push({k:'tierPlatsch',x,y,t:0,life:0.6});sfxAt('tierPlatsch',x,y)}catch(e){}}}}
   /* leise Ringe auf stillem Wasser: hier steigt ein Fisch, dort fällt ein Tropfen */
   {TI.rT=(TI.rT==null?rnd(0.5,1.5):TI.rT)-dt;if(TI.rT<=0){TI.rT=rnd(0.6,1.6);if(!/lava|glut/.test(G.themeKey)){const W_=wasser().filter(o=>{const x=o.t==='c'?o.x:o.x+o.w/2,y=o.t==='c'?o.y:o.y+o.h/2,R=o.t==='c'?o.r:Math.max(o.w,o.h)/2;return x>camX-R&&x<camX+vw+R&&y>camY-R&&y<camY+vh+R&&(o.t==='c'?o.r>30:Math.min(o.w,o.h)>30)});
@@ -44215,6 +44215,15 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
  /* Angeln: wer still am Ufer eines Teichs steht (keine wachen Gegner), wirft nach ein paar Sekunden die Angel aus. Beißt einer an,
     heißt es weiter stillhalten – wer sich bewegt, verliert den Fisch. Ein Fang heilt 8 % Leben (höchstens 4 je Gebiet). */
  const AN=TI.angel={z:0,st:0};TI.ufer=()=>uferPunkt();
+ /* Dezember-Schneetreiben: Teiche frieren zu – blasse Eisdecke mit Rissen; Enten und Frösche bleiben fort; geangelt wird durchs Eisloch */
+ const eisZ=()=>{try{const d=new Date(),m=d.getMonth();return(m===11||m===0||m===1)&&wetter()==='schnee'&&OUTDOOR.has(G.themeKey)&&SAVE.weltLeben!==false}catch(e){return false}};TI.eis=eisZ;
+ {const dc=drawCorpses;drawCorpses=function(){const r=dc.apply(this,arguments);try{if(!TI.aus&&G.state==='play'&&G.cam&&eisZ()){const c=cx,vw=W/ZOOM,vh=H/ZOOM,X0=G.cam.x-vw/2-80,Y0=G.cam.y-vh/2-80,X1=X0+vw+160,Y1=Y0+vh+160;c.save();
+   for(const o of wasser()){const bx=o.t==='c'?o.x-o.r:o.x,by=o.t==='c'?o.y-o.r:o.y,bw=o.t==='c'?o.r*2:o.w,bh=o.t==='c'?o.r*2:o.h;if(bx>X1||bx+bw<X0||by>Y1||by+bh<Y0)continue;
+    c.beginPath();if(o.t==='c')c.arc(o.x,o.y,Math.max(4,o.r-5),0,6.2832);else c.rect(o.x+5,o.y+5,Math.max(2,o.w-10),Math.max(2,o.h-10));c.globalAlpha=0.5;c.fillStyle='#d8d8d0';c.fill();c.save();c.clip();
+    c.globalAlpha=0.18;c.fillStyle='#f6f6f0';for(let i=0;i<4;i++){const hx=bx+bw*(0.2+0.6*((i*0.37+o.x*0.001)%1)),hy=by+bh*(0.2+0.6*((i*0.61+o.y*0.001)%1));c.beginPath();c.ellipse(hx,hy,bw*0.18,bh*0.06+2,-0.3,0,6.2832);c.fill()}
+    c.globalAlpha=0.4;c.strokeStyle='#8e8e86';c.lineWidth=0.7;c.beginPath();for(let i=0;i<5;i++){let x=bx+bw*((i*0.29+0.13+(o.y*0.0007))%1),y=by+bh*((i*0.43+0.21)%1);c.moveTo(x,y);for(let j=0;j<3;j++){x+=Math.sin(i*3.1+j*1.7)*bw*0.08;y+=Math.cos(i*2.3+j*2.9)*bh*0.06;c.lineTo(x,y)}}c.stroke();c.restore()}
+   if(AN.st){c.globalAlpha=0.9;c.fillStyle='#1e2a26';c.beginPath();c.ellipse(AN.x,AN.y+1,6,3,0,0,6.2832);c.fill();c.globalAlpha=0.6;c.strokeStyle='#f4f2ec';c.lineWidth=1;c.stroke()}
+   c.restore()}}catch(e){TI.err=String(e&&e.stack||e)}return r}}
  function uferPunkt(){const T=teiche();let best=null;for(const o of T){let tx,ty;if(o.t==='c'){const dx=P.x-o.x,dy=P.y-o.y,d=Math.hypot(dx,dy)||1;if(d<o.r||d>o.r+46)continue;tx=o.x+dx/d*(o.r-22);ty=o.y+dy/d*(o.r-22)}
    else{const cxp=Math.max(o.x,Math.min(o.x+o.w,P.x)),cyp=Math.max(o.y,Math.min(o.y+o.h,P.y)),d=Math.hypot(P.x-cxp,P.y-cyp);if(d<1||d>46)continue;tx=Math.max(o.x+20,Math.min(o.x+o.w-20,P.x));ty=Math.max(o.y+18,Math.min(o.y+o.h-18,P.y))}
    if(imTeich(o,tx,ty,10)){best={x:tx,y:ty,o};break}}
