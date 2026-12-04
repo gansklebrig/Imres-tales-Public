@@ -1414,7 +1414,7 @@
 
   /* ======================= MENÜS: PAUSE & STEUERUNG ======================= */
   const acts = Z.ui && Z.ui.actions;
-  Z.koopPauseHTML = () => '<button data-act="koopMenu">' + (K.p2 ? L(["Koop: ", "Co-op: "]) + CH[K.p2.ch].n : L(["Koop: Spieler 2 …", "Co-op: Player 2…"])) + "</button>";
+  Z.koopPauseHTML = () => '<button data-act="koopMenu">' + (K.p2 ? L(["Koop: ", "Co-op: "]) + CH[K.p2.ch].n : L(["Koop: Spieler\u00a02\u00a0…", "Co-op: Player\u00a02…"]) /* W63 Rundgang: kein Umbruch vor „2 …“ */) + "</button>";
   function koopMenu() {
     const P = K.p2;
     const padN = PADS().filter(g => g && g.connected).length;
