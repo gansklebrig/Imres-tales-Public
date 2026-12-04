@@ -22067,7 +22067,7 @@ function dtLaubUpd(dt){const A=DT.lf;let sn=false;try{const q=WX();sn=!!q&&q.w==
  DT.lf=A.filter(l=>!(l.land&&l.t-l.land>4)&&l.x>C.x-200&&l.x<C.x+C.w+200&&l.y<C.y+C.h+200&&l.y>C.y-C.h)}
 function dtLaubDraw(c){for(const l of DT.lf){const a=l.land?Math.max(0,1-(l.t-l.land)/4):Math.min(1,l.t*2);if(a<=0)continue;c.globalAlpha=a*0.9;c.save();c.translate(l.x,l.y);c.rotate(l.rot);c.scale(l.s*(l.land?1:Math.abs(Math.cos(l.t*3+l.ph))*0.6+0.4),l.s);
  c.fillStyle=l.c;c.beginPath();c.moveTo(-4,0);c.quadraticCurveTo(0,-3,4,0);c.quadraticCurveTo(0,3,-4,0);c.fill();c.strokeStyle='rgba(40,30,10,.5)';c.lineWidth=0.5;c.beginPath();c.moveTo(-4,0);c.lineTo(4,0);c.stroke();c.restore()}c.globalAlpha=1}
-function dtFfUpd(dt){const A=DT.ff,x=WX();const an=dtWelt()&&!G.room&&x&&x.z==='nacht'&&DT_DRAUSSEN.has(G.themeKey)&&AMB[G.themeKey]!=='fly';if(!an){A.length=0;return}const C=DT.cam,N=dtVoll()?12:6;
+function dtFfUpd(dt){const A=DT.ff,x=WX();const an=dtWelt()&&!G.room&&x&&x.z==='nacht'&&DT_DRAUSSEN.has(G.themeKey)&&AMB[G.themeKey]!=='fly';if(!an){A.length=0;return}const C=DT.cam,N=(dtVoll()?12:6)*((()=>{const m=new Date().getMonth();return m>=5&&m<=7?2:(m===11||m<=1)?0.4:1})());
  while(A.length<N)A.push({x:C.x+dtR()*C.w,y:C.y+dtR()*C.h,ph:dtR()*TAU,t:0,life:dtRn(6,12),vx:dtRn(-10,10),vy:dtRn(-6,6)});
  for(const f of A){f.t+=dt;f.x+=(f.vx+Math.sin(f.t*0.9+f.ph)*12)*dt;f.y+=(f.vy+Math.cos(f.t*0.7+f.ph)*8)*dt}DT.ff=A.filter(f=>f.t<f.life&&f.x>C.x-80&&f.x<C.x+C.w+80&&f.y>C.y-80&&f.y<C.y+C.h+80)}
 function dtFfDraw(t){for(const f of DT.ff){const fa=Math.min(1,f.t,(f.life-f.t))*(0.2+0.8*Math.max(0,Math.sin(t*2.2+f.ph)));if(fa>0.03)glow(f.x,f.y,7,'#e0f070',fa*0.9)}
