@@ -33718,7 +33718,7 @@ const LS_TXT={
   erzfeind:['{fe} … ein Feind mit Gedächtnis ist gefährlich. Ein Feind ohne Gedächtnis auch. Seid wachsam.'],
   ereignis:['Ihr habt einen seltsamen Ort gefunden? In Gracklstugh würde man sagen: Seltsam ist nur, was man noch nicht verkauft hat.'],
   ruhig:['Ich habe euch damals verschwiegen, dass ich ein Prinz bin. Ich hoffe, die Taverne hat es wiedergutgemacht.','Die Stimmen in den Köpfen … wir müssen herausfinden, wer dahintersteckt. Aber heute nicht. Heute ist Feuer.','Euer Lager ist kleiner als die Feste meines Vaters. Aber wärmer. Viel wärmer.'],
-  f2:['Ihr seid die einzigen, die mich „Kardal“ nennen und nicht „Hoheit“. Bleibt dabei.','Ich habe meinem Vater erzählt, wie Barradin für ihn gesungen hat. Er hat gelächelt. Er lächelt nie.'],
+  f2:['Ihr seid die Einzigen, die mich „Kardal“ nennen und nicht „Hoheit“. Bleibt dabei.','Ich habe meinem Vater erzählt, wie Barradin für ihn gesungen hat. Er hat gelächelt. Er lächelt nie.'],
   f4:['Wenn ich eines Tages König bin, hängt euer Wappen in meiner Halle. Gleich neben dem meines Vaters.'],
   nacht:['In Gracklstugh gibt es keine Nacht. Hier schon. Ich gewöhne mich an die Sterne.'],
   morgen:['Morgen – ein seltsames Wort für einen Zwerg aus der Tiefe. Aber ein schönes.'],
@@ -44867,8 +44867,8 @@ hook('tick',dt=>{try{if(G.state!=='play'||G.paused||!P||P.id!=='friedrich'||G.re
   '#hsAdv.auf .tu{transform:rotateY(-108deg)}'+
   '#hsAdv .sp{margin:clamp(5px,1.6vh,10px) auto 0;min-height:2.6em;max-width:26em;line-height:1.35;color:#eadcc0;font-weight:normal;font-style:italic}'+
   '#hsAdv .sp em{display:block;font-style:normal;color:#e5b454;font-size:.85em;margin-bottom:1px;font-weight:600}'+
-  '#hsAdv .lei{display:flex;justify-content:center;gap:3px;margin:clamp(5px,1.4vh,10px) 0 0;flex-wrap:wrap}'+
-  '#hsAdv .lei span{width:clamp(7px,1.6vh,11px);height:clamp(7px,1.6vh,11px);border-radius:2px;background:rgba(234,220,192,.12)}'+
+  '#hsAdv .lei{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;margin:clamp(5px,1.4vh,10px) auto 0;max-width:min(100%,calc(24 * clamp(10px,2.2vh,14px)))}'+
+  '#hsAdv .lei span{height:0;padding-top:100%;border-radius:2px;background:rgba(234,220,192,.12)}'+
   '#hsAdv .lei span.o{background:#c9953e}#hsAdv .lei span.h{outline:1px solid #f0d890}'+
   '#hsAdv .kn{display:flex;justify-content:center;gap:8px;margin-top:clamp(6px,1.8vh,12px)}'+
   '#hsAdv .kn button{font:inherit;font-size:.92em;padding:.35em 1em;border-radius:7px;border:1px solid rgba(229,180,84,.5);background:rgba(60,40,22,.9);color:#eadcc0;cursor:pointer}'+
