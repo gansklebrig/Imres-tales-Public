@@ -44429,7 +44429,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
   FK.ck-=dt;if(FK.ck<=0){FK.ck=0.25;let best=null,bv=0;for(const d of G.deco){const g=GROSS[d.k]?1:KLEIN[d.k]?0.35:0;if(!g)continue;const dx=d.x-P.x,dy=d.y-P.y;if(Math.abs(dx)>340||Math.abs(dy)>300)continue;const R=g>=1?320:150,dd=Math.hypot(dx,dy);if(dd>R)continue;const v=g*Math.pow(1-dd/R,1.4);if(v>bv){bv=v;best=d}}FK.f=best;FK.pv=bv;if(best)laden()}
   if(!FK.f||FK.pv<0.03)return;FK.t-=dt;if(FK.t>0)return;FK.t=0.28+Math.random()*0.5;
   /* im Kampfgetümmel leiser */let kampf=0;for(const e of G.enemies){if(!e.dead&&!e.wlZz&&Math.abs(e.x-P.x)<300&&Math.abs(e.y-P.y)<300){kampf=1;break}}
-  FK.v=0.16*FK.pv*(kampf?0.5:1);sfxAt('feuerNah',FK.f.x,FK.f.y);FK.n++}catch(e){FK.err=String(e&&e.stack||e)}});
+  if(kampf)return;/* im Kampf keine Tonplätze belegen */FK.v=0.16*FK.pv;sfxAt('feuerNah',FK.f.x,FK.f.y);FK.n++}catch(e){FK.err=String(e&&e.stack||e)}});
 }catch(e){console.error('feuerklang',e)}})();
 /* ================= Paket „hell“: Helligkeit dunkler Orte – window.__hsHELL =================
    Rückmeldung von Handys bei Tageslicht: Höhlen, Kerker und Nacht sind schwer zu erkennen. Option in den Grafik-Einstellungen:
