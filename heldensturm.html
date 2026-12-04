@@ -44177,7 +44177,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
    c.save();c.globalAlpha=0.5*(1-k)*Math.min(1,k*5);const gr=c.createRadialGradient(0,0,0,0,0,1);c.translate(q.x+fx*(7+k*10),q.y-24-k*8);c.scale(3+k*7,2.4+k*5);gr.addColorStop(0,'rgba(245,245,240,1)');gr.addColorStop(1,'rgba(245,245,240,0)');c.fillStyle=gr;c.beginPath();c.arc(0,0,1,0,TAU);c.fill();c.restore()}}catch(e){}return r};
 }catch(e){console.error('schnee2',e)}})();
 /* Optionen → Grafik: Schalter „Lebendige Welt“ (Tiere, Schornsteinrauch, Fußspuren, Regenspritzer, Schneedecke) – SAVE.weltLeben */
-(function(){try{const setz=()=>{const aus=SAVE.weltLeben===false?1:0;for(const k of ['__hsTIER','__hsSPUR','__hsSCHLOT','__hsREGEN2','__hsSCHNEE2'])try{if(window[k]&&typeof window[k]==='object')window[k].aus=aus}catch(e){}};
+(function(){try{const setz=()=>{const aus=SAVE.weltLeben===false?1:0;for(const k of ['__hsTIER','__hsSPUR','__hsSCHLOT','__hsREGEN2','__hsSCHNEE2','__hsSCHRITTKLANG'])try{if(window[k]&&typeof window[k]==='object')window[k].aus=aus}catch(e){}};
  setTimeout(setz,0);
  const zeile=()=>{const an=SAVE.weltLeben!==false;return`<div class="row" data-wl2-row style="margin-top:6px;align-items:center"><span class="muted" style="margin-right:4px">Lebendige Welt:</span><button class="btn small ${an?'gold':''}" data-act="wl2" data-v="1" title="Tiere, Schornsteinrauch, Fußspuren, Regen- und Schneeeffekte">An</button><button class="btn small ${an?'':'gold'}" data-act="wl2" data-v="0">Aus</button></div>`};
  let plan=false;function einsetzen(){plan=false;try{for(const box of document.querySelectorAll('#gfxBox')){const alt=box.querySelector('[data-wl2-row]');if(alt){alt.outerHTML=zeile();continue}const r=box.querySelector('[data-kgr-row]')||(box.querySelector('[data-act="perf"]')&&box.querySelector('[data-act="perf"]').closest('.row'));if(r)r.insertAdjacentHTML('afterend',zeile())}}catch(e){}}
@@ -44197,7 +44197,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
   if(o.k==='spatz'||o.k==='taube'||o.k==='kraehe')erfolgZaehl('tierVogel',1);erfolgListe('tierArt',o.k);if(o.k==='katze')erfolgMelde('tier_katze');if(quelle==='rex')erfolgZaehl('tierWuff',1)}catch(e){}};
 }catch(e){console.error('tierErf',e)}})();
 /* „Neu in Heldensturm“: kleine Karte im Titel (rechts unten), einmal je Neuerungsstand; nur wer schon gespielt hat, nur auf größeren Bildschirmen */
-(function(){try{const NEU={id:'2026-12-04',t:['Lebendige Welt: Vögel, Tauben, Krähen, Eulen, Katzen, Ratten, Fledermäuse, Frösche, Krabben und Fische – sie fliehen, wenn ihr kommt','Rauchende Schornsteine, Fußspuren und Rex’ Pfoten, Regenspritzer, liegender Schnee','Lesbarere Minikarte · Enter wirkt in allen Menüs sofort','Manche Katzen sind zutraulich: stehen bleiben – und streicheln (Rex übrigens auch)','Fotomodus im Pausemenü: Kamera frei bewegen, Filter wählen, Bild speichern','Rast am Lagerfeuer: am Feuer eines geräumten Lagers kommt ihr wieder zu Kräften (bis 70 %)','Neue Erfolge rund um die Tiere']};
+(function(){try{const NEU={id:'2026-12-04',t:['Lebendige Welt: Vögel, Tauben, Krähen, Eulen, Katzen, Ratten, Fledermäuse, Frösche, Krabben und Fische – sie fliehen, wenn ihr kommt','Echte Schrittgeräusche je Untergrund, Fußspuren und Rex’ Pfoten, rauchende Schornsteine, Regenspritzer, liegender Schnee','Lesbarere Minikarte · Enter wirkt in allen Menüs sofort','Manche Katzen sind zutraulich: stehen bleiben – und streicheln (Rex übrigens auch)','Fotomodus im Pausemenü: Kamera frei bewegen, Filter wählen, Bild speichern','Rast am Lagerfeuer: am Feuer eines geräumten Lagers kommt ihr wieder zu Kräften (bis 70 %)','Neue Erfolge rund um die Tiere']};
  function karte(){try{if(SAVE.neuGesehen===NEU.id||G.state!=='title'||typeof SPL==='undefined'||SPL.view!=='main')return;if(innerWidth<900||innerHeight<560)return;if(!(SAVE.tutDone||(SAVE.slots&&Object.keys(SAVE.slots).length)))return;
   const r=scr.querySelector('.slm-r');if(!r||r.querySelector('.hsNeu'))return;const d=document.createElement('div');d.className='hsNeu';
   d.innerHTML=`<div class="eyebrow" style="color:#e5b454;margin-bottom:4px">Neu in Heldensturm</div><ul>${NEU.t.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><button class="slbtn" data-act="hsneu-ok">Verstanden</button>`;
@@ -44303,6 +44303,33 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
  {const _rp=renderPause;renderPause=function(){const r=_rp.apply(this,arguments);try{if(darf()){const sp=scr.querySelector('.spread');const w=sp&&sp.querySelector('[data-act="close"]');if(w&&!sp.querySelector('[data-fm]')){const b=document.createElement('button');b.className='btn';b.setAttribute('data-fm','go');b.textContent='Fotomodus';b.title='Oberfläche ausblenden, Kamera frei bewegen und ein Bild speichern';const box=document.createElement('div');box.className='row';box.style.cssText='gap:8px;flex-wrap:nowrap';w.parentNode.insertBefore(box,w);box.appendChild(b);box.appendChild(w)}}}catch(e){}return r}}
  try{erfolgNeu({k:'kurios',r:'b',id:'foto_1',n:'Für die Chronik',d:'Im Fotomodus (Pausemenü) ein Bild aufgenommen.',ic:'auge'})}catch(e){}
 }catch(e){console.error('foto',e)}})();
+/* ================= Paket „schrittklang“: echte Schrittgeräusche je Untergrund – window.__hsSCHRITTKLANG =================
+   Nur CC0-Aufnahmen (Kenney/OpenGameArt g_*, Freesound-CC0 n_*; siehe klang/LIZENZ.txt). Leise, je Untergrund (Erde, Laub/Gras,
+   Stein, Kies/Asche, Schnee), im Fluss und bei Regen gelegentlich nass. Dateien werden erst geladen, wenn der Untergrund vorkommt.
+   Abschalten: __hsSCHRITTKLANG.aus=1 (Optionsschalter „Lebendige Welt“). */
+(function(){try{if(window.__hsSCHRITTKLANG)return;
+ const R=(p,a)=>a.map(i=>'amb/'+p+i);
+ const SK=window.__hsSCHRITTKLANG={aus:0,n:0,t:0,lad:{},
+  POOL:{s:R('n_erdschritte_',[12,13,14,15,16,17]),b:R('g_gras_',[1,2,3,4,5]).concat(R('n_laubschritt_',[2,3,4,5,7])),f:R('g_stein_',[1,2,3,4,5]).concat(R('n_steinschritte_',[8])),
+   k:R('n_kies_',[1,2,3,4,5,6,7,8]),schnee:R('g_schnee_',[1,2,3,4]),w:R('g_nass_',[1,2,3]).concat(R('n_platsch_',[1,7,8,10]))},
+  V:{s:0.09,b:0.075,f:0.07,k:0.075,schnee:0.075,w:0.08}};
+ const MAP={s:'s',b:'b',w:'s',f:'f',a:'k',p:'b',schnee:'schnee'};
+ function laden(k){if(SK.lad[k]||!AC)return;SK.lad[k]=1;for(const n of SK.POOL[k]){if(BUF[n])continue;
+  fetch(n+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject(r.status)).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(d=>{BUF[n]=d}).catch(()=>{})}}
+ SK.laden=laden;
+ function grund(x,y){let g='s';try{g=obGrund()}catch(e){}let k=MAP[g]||'s';
+  try{const F=window.__hsFLUSS;if(F&&F.imWasser&&F.imWasser(x,y-14,0))return'w'}catch(e){}
+  try{if(k!=='w'&&!G.room&&obNass()&&Math.random()<0.3)return'w'}catch(e){}return k}
+ const _o=obSchritt;obSchritt=function(x,y,stark,klein){const r=_o.apply(this,arguments);
+  try{if(SK.aus||SAVE.weltLeben===false||klein||!AC||SAVE.sound===false||G.state!=='play'||G.paused)return r;const now=AC.currentTime;if(now-SK.t<0.085)return r;
+   /* nur eigene Helden (lokal), nicht Gäste-Figuren fern der Kamera */
+   let nah=false;for(const q of (G.mp?PL:[P]))if(q&&!q.down&&Math.abs(q.x-x)<8&&Math.abs(q.y+14-y)<4){nah=true;break}if(!nah)return r;
+   const k=grund(x,y);laden(k);const L=SK.POOL[k].filter(n=>BUF[n]);if(!L.length)return r;
+   let n=L[(Math.random()*L.length)|0];if(n===SK.last&&L.length>1)n=L[(L.indexOf(n)+1)%L.length];SK.last=n;
+   const v=SK.V[k]*(stark?1.3:1)*(G.mp?0.8:1);smp(n,v,{r:0.9+Math.random()*0.2});SK.t=now;SK.n++}catch(e){}return r};
+ /* beim Betreten eines Gebiets schon vorladen */
+ hook('tick',()=>{if(SK.aus||!AC||SK.pk===G.themeKey+'|'+(G.wx&&G.wx.w))return;SK.pk=G.themeKey+'|'+(G.wx&&G.wx.w);try{laden(MAP[obGrund()]||'s')}catch(e){}});
+}catch(e){console.error('schrittklang',e)}})();
 
 /* «/echo2» */
 /* «padziel» */
