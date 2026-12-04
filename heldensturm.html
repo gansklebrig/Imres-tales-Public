@@ -44725,6 +44725,8 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
 /* Rex im Schneetreiben: schnappt ab und zu nach Flocken (nur Sprechblase, wenn Ruhe herrscht) */
 hook('tick',dt=>{try{if(G.state!=='play'||G.paused||!P||P.id!=='friedrich'||G.rexBub||msgL()>=2)return;const x=WX();if(!x||x.w!=='schnee')return;if(Math.random()>dt*0.05)return;const rex=G.allies.find(a=>a.kind==='rex'&&!a.dead);if(!rex||rex.moving)return;
  if(G.enemies.some(e=>!e.dead&&!e.wlZz&&Math.abs(e.x-P.x)<380&&Math.abs(e.y-P.y)<280))return;G.rexBub={t:0,txt:['*schnapp*','*schnapp* … kalt!','Wuff! Noch eine!','*hapst nach Flocken*'][Math.random()*4|0]}}catch(e){}});
+/* Dezember bis 6. Januar: Raureif auf dem Titelschriftzug (weißer Frost an der Oberkante der Buchstaben) */
+(function(){try{const d=new Date(),m=d.getMonth();if(!(m===11||(m===0&&d.getDate()<=6)))return;const st=document.createElement('style');st.textContent='html:not(.hsKeinFrost) .slm-head h1{position:relative}html:not(.hsKeinFrost) .slm-head h1::before{content:"Heldensturm";position:absolute;left:0;top:0;right:0;color:#fbf8f0;text-shadow:0 0 .12em rgba(255,255,255,.5);-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 34%,transparent 52%);mask-image:linear-gradient(to bottom,#000 0,#000 34%,transparent 52%);pointer-events:none;animation:none}';document.head.appendChild(st)}catch(e){}})();
 /* ================= Paket „feuerwerk“: Silvester und Neujahr – window.__hsFEUERWERK =================
    31. Dezember und 1. Januar: Im Titel steigt ab und zu eine Rakete auf und zerplatzt (Gold, Rot, Grün, Warmweiß, Orange – kein Blau);
    im Spiel draußen bei Nacht gelegentlich ein fernes Feuerwerk am oberen Bildrand. Einmal je Tag „Frohes neues Jahr!“ (1. Januar).
