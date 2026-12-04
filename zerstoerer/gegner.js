@@ -661,6 +661,7 @@
       case "support": { const r = supportMove(e, dx, adx); dir = r[0]; spd = r[1]; break; }
       case "guard": dir = guardMove(e, dx, adx, P); spd = 1; break;
     }
+    if (Z.t66) { const r66 = Z.t66.weg(e, dt, P, dx, adx, dir, spd); if (r66) { dir = r66[0]; spd = r66[1]; } } /* W66 Taktik: Laufziel (taktik66.js) */
     moveToward(e, dt, dir, spd);
   }
   function faceTo(e, dx) { if (Math.abs(dx) > 4) e.face = U.sign(dx); }
@@ -755,6 +756,7 @@
       if (rooted && ["lunge", "leap", "charge", "dive", "teleport"].includes(a.k)) continue;
       if (e.rushBlk > (e.anim || 0) && (a.k === "leap" || a.k === "lunge" || a.k === "charge")) continue; /* W39 KI: nach Kanten-Abbruch (ebenen.js) gesperrt */
       if (adx < a.r[0] || adx > a.r[1]) continue;
+      if (Z.t66 && !Z.t66.darf(e, a, adx)) continue; /* W66 Taktik: Angriffs-Reigen/Flucht (taktik66.js) */
       const maxDy = a.dy != null ? a.dy : a.k === "leap" ? 90 : a.k === "dive" ? 200 : ["shoot", "lob", "mark", "summon", "heal", "shield", "teleport", "grow", "invis", "beam", "volley", "web", "pull", "drum", "flare", "brace", "shell", "smoke", "spores", "thread", "toll", "gust"].includes(a.k) ? 160 : 28;
       if (Math.abs(dy) > maxDy && !(d.fly && a.k !== "hit")) continue;
       if (a.k === "summon" && countMinions(e) >= (a.max || 4)) continue;

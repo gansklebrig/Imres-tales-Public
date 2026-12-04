@@ -9753,8 +9753,8 @@
 "sha256":"3ab7b7816ddadc9aa1ef272db3236698570d927a2f28af60f6ead1f3ac0a9320"
 },
 "zerstoerer.html":{
-"groesse":88786,
-"sha256":"7090e1b11d081cc74482abf9819c518f24883b1812f09a6317944b5dd6f872be"
+"groesse":89076,
+"sha256":"2ae8ee538844fadef93611e577754ab32855f86c89515d218e9a7711e995c901"
 },
 "zerstoerer/abenteuer.js":{
 "groesse":145504,
@@ -9885,8 +9885,8 @@
 "sha256":"19bab06f9c7a9145c29e7a889c8de9a6c8b80f7c90a3bc1e4737c0a95973af49"
 },
 "zerstoerer/gegner.js":{
-"groesse":114838,
-"sha256":"b8fea8a0c415d3be2e9ab27662af0f81c2bcaa4446528ccc7d8e61d47ac1a61e"
+"groesse":115099,
+"sha256":"81907e1b935f28cf7ac8b8545cc27cd3cd4f3110ae9574b2414b1db0811028b1"
 },
 "zerstoerer/gegner2.js":{
 "groesse":23092,
@@ -10072,6 +10072,10 @@
 "groesse":67313,
 "sha256":"e20b56500cd0f53df1b36bf6417c0178f5953df485fce3859ed7e7170a7cfa7a"
 },
+"zerstoerer/taktik66.js":{
+"groesse":18355,
+"sha256":"9751cf2e6319b4a165e041eab00a7ae958e84ae172b9ddafae53a55e4880ec49"
+},
 "zerstoerer/teilen.js":{
 "groesse":21464,
 "sha256":"8ed26313ff21f351042403ec677b250322b0103d0394a07f9112381ff8402a10"
@@ -10133,5 +10137,5 @@
 "sha256":"1437181731d4ecd8f93e72f72ee85ac181a09073b5a665fe44870f9a652104c0"
 }
 },
-"stand":216
+"stand":217
 }

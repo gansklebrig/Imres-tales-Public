@@ -36,6 +36,7 @@ weiterarbeiten. Einen Lauf von Hand starten: Reiter **Actions** → **Zerstörer
 | Browser | `t_lager65.py` | Lager wächst Schritt für Schritt: neuer Spielstand klein und verwaist, Story-Moment im Durchgang (Barradin), Ankunft mit Aufbau, Nundro nach dem ersten Lauf, Rückfallebene nach N Läufen, Bauplatz erst mit allen vier, alter Spielstand vollständig und verlustfrei, Online-Gast |
 | Browser | `t_einstieg64.py` | Einstiegshilfen im Lauf: „Aufheben“-Hinweis an der ersten Waffe am Boden (Taste je Gerät: Tastatur, Controller, Touch-Knopf glimmt), verschwindet nach dem Aufheben, danach „Angreifen“; Trank-Hinweis, nicht im Bosskampf; Einstellung im Komfort-Menü; erster Tod erklärt, was bleibt; alter Spielstand ohne Hinweise |
 | Browser | `t_erzaehlung67.py` | Erzählung: erste Begegnung je Boss als Szene (Boss-Satz, Ezekiels Wort, Barradins Randbemerkung, Welt steht, jede Taste bricht ab), zweite Begegnung nur Namensband, Nachszene und Chronikseite nach dem ersten Sieg, Barradins Chronik im Fundbuch und am Gedenkstein, Abspann nach dem ersten Ende (lang, dann kurz, abbrechbar), Filmmomente aus, alter Spielstand, Online-Gast |
+| Browser | `t_taktik66.py` | Gegner-Taktik: Angriffs-Reigen (höchstens 2 Goblin-/Duergar-Nahkampfangriffe zugleich, Wartende halten Abstand, Züge wechseln), abschaltbar, Vorwarnung unverändert, Goblin-Flucht mit Hilferuf (Schläfer wacht mit Reaktionszeit), Fernkämpfer-Sprung aus der Ecke nach sichtbarem Ducken, Online-Gast rechnet nichts |
 
 Alle Browser-Tests melden zusätzlich jeden Seitenfehler (JavaScript-Fehler) als `FEHLER`.
 
