@@ -138,7 +138,10 @@ with sync_playwright() as p:
     pg.evaluate("""() => { window.__w67spur = []; const sp = w => window.__w67spur.push(w + ' ' + Math.round(performance.now()) + ' ' + (new Error().stack || '').split('\\n').slice(2, 6).map(z => z.trim().split(' ')[1]).join('<'));
       const bc = Z.backToCamp; Z.backToCamp = function () { sp('backToCamp'); return bc.apply(this, arguments); };
       const sr = Z.startRun; Z.startRun = function () { sp('startRun'); return sr.apply(this, arguments); };
-      const la = Z.loadArea; Z.loadArea = function (id) { sp('loadArea:' + id); return la.apply(this, arguments); }; }""")
+      const la = Z.loadArea; Z.loadArea = function (id) { sp('loadArea:' + id); return la.apply(this, arguments); };
+      const uo = Z.ui.open; Z.ui.open = function (h, o) { sp('open:' + ((o && o.cls) || '')); return uo.apply(this, arguments); };
+      const uc = Z.ui.close; Z.ui.close = function () { sp('close'); return uc.apply(this, arguments); };
+      let lv = null, mo = null; const iv = setInterval(() => { const l = Z.level ? Z.level.id + (Z.level.hub ? '(hub)' : '') : '-'; const m = Z.ui.modalOpen ? ((document.querySelector('#modal .mbox') || {}).className || '?') : '-'; if (l !== lv || m !== mo) { lv = l; mo = m; window.__w67spur.push('Z ' + Math.round(performance.now()) + ' ' + l + ' ' + m + ' ' + JSON.stringify(Z.uebergang && Z.uebergang.state().book)); } }, 50); setTimeout(() => clearInterval(iv), 30000); }""")
     pg.wait_for_timeout(1000); pg.mouse.click(640, 360); pg.wait_for_timeout(400)  # Abspann nimmt Eingaben erst nach 700 ms an
     zu = not pg.evaluate("Z.w67._abspann()")
     if not zu:  # Tippen landete nicht auf dem Abspann (z. B. Überlagerung im CI) – direkt auf die Box tippen
@@ -150,6 +153,7 @@ with sync_playwright() as p:
     if zu and not lager:  # Diagnose für den CI: Zustand melden, Buch überspringen, nochmal warten
         print("  Hinweis: noch nicht im Lager", pg.evaluate("({hub: !!(Z.level && Z.level.hub), modal: Z.ui.modalOpen, ueb: Z.uebergang && Z.uebergang.state(), spur: window.__w67spur})"))
         pg.evaluate("Z.uebergang && Z.uebergang.skip && Z.uebergang.skip()"); lager = ins_lager(pg, 8000)
+    print("  Spur:", pg.evaluate("window.__w67spur"))
     T.check("Tippen bricht ab, Lager", zu and lager, pg.evaluate("({ab: !!Z.w67._abspann(), modal: Z.ui.modalOpen, hub: !!(Z.level && Z.level.hub), lvl: Z.level && (Z.level.name || Z.level.id || Z.level.biome), run: !!Z.run, tot: !!(Z.player && Z.player.dead), oben: [...document.body.children].filter(e => e.offsetWidth > 300 && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && +getComputedStyle(e).opacity > 0.1).map(e => e.id || e.className).join(','), ueb: Z.uebergang && Z.uebergang.state()})"))
     ende_und_lager(pg, "glut")
     T.check("bekanntes Ende: kein automatischer Abspann", pg.evaluate("Z.w67._wartet()") is None)
