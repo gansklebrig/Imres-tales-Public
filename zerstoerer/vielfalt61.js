@@ -55,9 +55,12 @@
   function parse(lv) {
     if (lv && lv._v61 && lv._v61.lv === lv) return lv._v61;
     const s = lv && lv.v61; if (!s || typeof s !== "string") return null;
+    if (parseMemo.s === s && parseMemo.lv === lv) return parseMemo.o; /* W61 Leistung: nicht in jedem Bild neu zerlegen */
+    parseMemo.s = s; parseMemo.lv = lv; parseMemo.o = null;
     const f = s.split("|"); if (f.length < 4 || ARTEN.indexOf(f[0]) < 0) return null;
-    return { k: f[0], x: +f[1] || 0, y: +f[2] || 0, st: f[3], lied: f[4] || "", t: 0 };
+    return (parseMemo.o = { k: f[0], x: +f[1] || 0, y: +f[2] || 0, st: f[3], lied: f[4] || "", t: 0 });
   }
+  const parseMemo = { s: null, lv: null, o: null };
 
   /* ---------- Platz ---------- */
   function spot(lv, minD, side) {
@@ -219,7 +222,7 @@
         o.pl.forEach((q, i) => {
           const id = pool.length > 1 && i === o.pl.length - 1 ? pool[1] : pool[0] || "goblin";
           const e = Z.spawnEnemy(id, q.x, q.y, { tier: tier() }); if (!e) return;
-          e.aware = true; e.v61 = "duergar"; e.spawnT = 0.3; o.mine.push(e);
+          e.aware = true; e.v61 = "duergar"; e.spawnT = 0.3; o.mine.push(e); markT = -1;
           FX.burst(q.x, q.y - 10, 10, { col: ["#5a4a40", "#c8643a"], sp: 70, life: 0.5, size: 2.4, kind: "smoke" });
         });
         o.st = o.mine.length ? "kampf" : "weg"; o.t = 0; sync(o);
@@ -244,7 +247,7 @@
         const id = Z.ENEMIES && Z.ENEMIES.drowSchuetze ? "drowSchuetze" : Z.ENEMIES && Z.ENEMIES.drowWache ? "drowWache" : "goblin";
         const e = Z.spawnEnemy(id, o.x, o.y, { tier: tier() }); if (!e) { o.st = "weg"; sync(o); return; }
         e.v61 = "spaeher"; e.noLoot = true; e.hpMax = e.hp = Math.round(e.hpMax * 0.9); e.def = Object.assign({}, e.def, { spd: Math.max(120, (e.def.spd || 60) * 1.6), atks: [] });
-        e.aware = true; e.spawnT = 0; o.e = e; o.st = "flucht"; o.t = 0; o.left = 20; sync(o);
+        e.aware = true; e.spawnT = 0; o.e = e; markT = -1; o.st = "flucht"; o.t = 0; o.left = 20; sync(o);
         play("shadow", { vol: 0.5 }); FX.text(o.x, o.y - 30, L(["Ein Späher!", "A scout!"]), "#e05a3a", true);
         say("◉ <b>" + esc(L(NAME.spaeher)) + "</b><br><small>" + esc(L(["Er rennt zu seiner Matrone. Hol ihn ein – 20 Sekunden.", "He's running to report. Catch him – 20 seconds."])) + "</small>", 2800, "gefahr");
       }
@@ -311,7 +314,7 @@
       const id = ids.length ? ids[(Math.random() * ids.length) | 0] : "soeldner";
       const tx = Math.floor(o.jx / T), ty = Math.floor(o.y / T) - 1, x = Z.standable(o.lv, tx, ty, 2) ? o.jx : o.x;
       const e = Z.spawnEnemy(id, x, o.y, { tier: tier(), elite: true });
-      if (e) { e.v61 = "buppido"; e.hpMax = e.hp = Math.round(e.hpMax * 1.6); e.aware = true; e.spawnT = 0.2; o.e = e; }
+      if (e) { markT = -1; e.v61 = "buppido"; e.hpMax = e.hp = Math.round(e.hpMax * 1.6); e.aware = true; e.spawnT = 0.2; o.e = e; }
       FX.burst(x, o.y - 12, 20, { col: ["#3a1a1a", "#c03a3a", "#e8c890"], sp: 110, life: 0.6, size: 3, kind: "smoke" });
       play("roar", { vol: 0.4, rate: 0.9 }); o.st = e ? "kampf" : "frei"; o.t = 0; sync(o);
     } else if (o.st === "kampf") {
@@ -340,12 +343,28 @@
   if (Z.haken) Z.haken.nach("updateEnemies", "v61takt", (r, a) => safe("takt", () => takt(a[0])));
 
   /* ---------- Zeichnen ---------- */
+  /* W61 Leistung: Schilder einmal in ein kleines Bild (3-fach aufgelöst) zeichnen und danach nur noch kopieren */
+  const SCHILDBILD = new Map(), SB_K = 3;
+  function schildBild(txt, px, col, bg, hoch) {
+    const key = txt + "|" + px + "|" + col;
+    let b = SCHILDBILD.get(key); if (b) return b;
+    if (SCHILDBILD.size > 48) SCHILDBILD.clear();
+    const cv = document.createElement("canvas"), g = cv.getContext("2d"), font = "700 " + px * SB_K + "px 'Alegreya Sans',sans-serif";
+    g.font = font; const w = Math.ceil(g.measureText(txt).width / SB_K) + (px > 6 ? 8 : 6);
+    cv.width = w * SB_K; cv.height = hoch * SB_K;
+    g.fillStyle = bg; g.fillRect(0, 0, cv.width, cv.height);
+    g.font = font; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = col;
+    g.fillText(txt, cv.width / 2, (hoch - (px > 6 ? 3 : 2)) * SB_K);
+    b = { cv, w, h: hoch };
+    /* erst nach geladener Schrift endgültig merken (sonst bliebe ein Bild in Ersatzschrift) */
+    if (!document.fonts || document.fonts.status === "loaded") SCHILDBILD.set(key, b);
+    return b;
+  }
   function schild(c, o, txt) {
     if (o.st !== "warte" || !spieler().some(Pq => near(o, 64, Pq))) return;
     const k = inp.label ? inp.label("use") : ""; const s = (k ? "[" + k + "] " : "") + txt;
-    c.save(); c.font = "700 7px 'Alegreya Sans',sans-serif"; c.textAlign = "center";
-    const w = c.measureText(s).width + 8, y0 = o.y - 40;
-    c.fillStyle = "rgba(20,8,10,.78)"; c.fillRect(o.x - w / 2, y0 - 7, w, 10); c.fillStyle = "#ffd27a"; c.fillText(s, o.x, y0); c.restore();
+    const b = schildBild(s, 7, "#ffd27a", "rgba(20,8,10,.78)", 10), y0 = o.y - 40;
+    c.drawImage(b.cv, o.x - b.w / 2, y0 - 7, b.w, b.h);
   }
   function drawRexHier(c, o, t) {
     const grab = o.st === "grab";
@@ -389,29 +408,43 @@
     }
   }
   const NSCHILD = { duergar: ["Duergar-Patrouille", "Duergar Patrol"], spaeher: ["Drow-Späher", "Drow Scout"], buppido: ["Buppidos Jäger", "Buppido's Hunter"] };
+  /* W61 Leistung (W60-Profil: 2,6–3,8 % Eigenzeit in draw, auch ohne Begegnung): markierte Gegner nur alle 0,4 s suchen,
+     ohne Begegnung im Bild und ohne markierte Gegner sofort zurück; Kamera-Prüfung vor jedem Zeichnen; Schilder als Bildchen. */
+  let markiert = [], markLv = null, markT = -1;
+  function markSuchen(lv) {
+    const jetzt = performance.now();
+    if (lv === markLv && jetzt - markT < 400) return markiert;
+    markLv = lv; markT = jetzt; markiert = [];
+    const es = Z.enemies; for (let i = 0; i < es.length; i++) { const e = es[i]; if (e && !e.dead && e.v61 && NSCHILD[e.v61]) markiert.push(e); }
+    return markiert;
+  }
+  function imBild(cam, x, y, rx, ry) { return !cam || (x > cam.x - rx && x < cam.x + cam.w + rx && y > cam.y - ry && y < cam.y + (cam.h || 9999) + ry); }
   function draw(c) {
     const lv = Z.level; if (!lv) return;
-    const o = parse(lv), t = (Z.gfx && Z.gfx.time) || 0, cam = Z.cam;
-    if (o && !(cam && (o.x < cam.x - 220 || o.x > cam.x + cam.w + 220))) {
-      if (o.k === "rex" && o.st !== "weg") { drawRexHier(c, o, t); schild(c, o, L(["Rex rufen", "Call Rex"])); }
+    const o = parse(lv), cam = Z.cam;
+    const mk = markSuchen(lv);
+    const zeigO = !!(o && o.st !== "weg" && o.st !== "frei" && o.st !== "fertig" ? imBild(cam, o.x, o.y, 120, 120) : o && (o.k === "rex" || o.k === "lied" || o.k === "buppido") && o.st !== "weg" && imBild(cam, o.x, o.y, 60, 80));
+    if (!zeigO && !mk.length) return;
+    const t = (Z.gfx && Z.gfx.time) || 0;
+    if (zeigO) {
+      if (o.k === "rex") { drawRexHier(c, o, t); schild(c, o, L(["Rex rufen", "Call Rex"])); }
       else if (o.k === "lied") { drawLied(c, o, t); schild(c, o, L(["Lied wünschen", "Request a song"])); }
       else if (o.k === "buppido") { drawGoetze(c, o, t); schild(c, o, L(["Gabe ansehen", "Inspect gift"])); }
       else if (o.k === "duergar") drawWarn(c, o, t);
       if (Z.addLight && !lo() && (o.k === "lied" || o.k === "buppido")) Z.addLight(o.x, o.y - 16, 54, o.k === "lied" ? "#ffcf8a" : "#e0703a", 0.3);
     }
     /* Namensschilder markierter Gegner (auch beim Gast über die Gegnerfelder) */
-    c.save(); c.font = "700 6px 'Alegreya Sans',sans-serif"; c.textAlign = "center";
     let gruppe = false; /* Patrouille: ein Schild für die ganze Gruppe */
-    for (const e of Z.enemies) {
-      if (!e || e.dead || !e.v61 || !NSCHILD[e.v61]) continue;
+    for (let i = 0; i < mk.length; i++) {
+      const e = mk[i]; if (e.dead) continue;
       if (e.v61 === "duergar") { if (gruppe) continue; gruppe = true; }
-      if (cam && (e.x < cam.x - 40 || e.x > cam.x + cam.w + 40)) continue;
-      const s = L(NSCHILD[e.v61]), w = c.measureText(s).width + 6, x = e.x + e.w / 2, y = e.y - (e.elite ? 32 : 14);
-      c.fillStyle = "rgba(20,8,10,.7)"; c.fillRect(x - w / 2, y - 6, w, 8); c.fillStyle = e.v61 === "buppido" ? "#e05a3a" : e.v61 === "spaeher" ? "#c890ff" : "#e8a060"; c.fillText(s, x, y);
+      if (!imBild(cam, e.x, e.y, 40, 60)) continue;
+      const b = schildBild(L(NSCHILD[e.v61]), 6, e.v61 === "buppido" ? "#e05a3a" : e.v61 === "spaeher" ? "#c890ff" : "#e8a060", "rgba(20,8,10,.7)", 8);
+      const x = e.x + e.w / 2, y = e.y - (e.elite ? 32 : 14);
+      c.drawImage(b.cv, x - b.w / 2, y - 6, b.w, b.h);
     }
-    c.restore();
   }
-  if (Z.haken) Z.haken.nach("drawProjs", "v61bild", (r, a) => safe("bild", () => draw(a[0])));
+  if (Z.haken) Z.haken.nach("drawProjs", "v61bild", function (r, a) { try { draw(a[0]); } catch (e) { if (!errN.bild) { errN.bild = 1; console.error("W61 Vielfalt", "bild", e); } } });
 
   /* ---------- Pausenmenü: Omen des Laufs, Lied im Gebiet, Sammelstand ---------- */
   function pauseWire() {

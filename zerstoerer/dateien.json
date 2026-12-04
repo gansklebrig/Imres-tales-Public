@@ -9754,7 +9754,7 @@
 },
 "zerstoerer.html":{
 "groesse":87970,
-"sha256":"6ecdbc9160949f318c3a03844ab3429eed455ca9091899ff42947b378d089178"
+"sha256":"4e7cd32fe2226ec49b040478ab24d0d545ada6abea095b1eb095c681bfcd3cbf"
 },
 "zerstoerer/abenteuer.js":{
 "groesse":145504,
@@ -10073,8 +10073,8 @@
 "sha256":"2ebfd81d7fdbd08c9ed4197aaf94a9c6be1aa2c9175ef72e3b01b3f1ad11f413"
 },
 "zerstoerer/vielfalt61.js":{
-"groesse":33059,
-"sha256":"ef4f50e54e04fd887186892164394ced9240935252f7aff38f93aa56423e24f3"
+"groesse":35237,
+"sha256":"6f91925fba1dbfd17bb2202442248268e3c3a8b4b54f78a88d54ec8e628c5107"
 },
 "zerstoerer/waffen38.js":{
 "groesse":23924,
@@ -10117,5 +10117,5 @@
 "sha256":"1437181731d4ecd8f93e72f72ee85ac181a09073b5a665fe44870f9a652104c0"
 }
 },
-"stand":211
+"stand":212
 }
