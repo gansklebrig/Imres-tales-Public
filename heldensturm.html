@@ -44739,6 +44739,9 @@ hook('tick',dt=>{try{if(G.state!=='play'||G.paused||!P||P.id!=='friedrich'||G.re
  hook('tick',()=>{try{if(!ok()||G.state!=='play'||!P)return;const d=new Date();if(!FW.test&&!(d.getMonth()===0&&d.getDate()===1))return;const tag=d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate();if(SAVE.nyGruss===tag)return;if(G.time<4)return;SAVE.nyGruss=tag;
   toast('<b>Frohes neues Jahr!</b> – von Barradin, Friedrich, Echo, Ezekiel und Rex','#ffd27a');try{if(P.id==='friedrich'||G.allies.some(a=>a.kind==='rex'))G.rexBub={t:0,txt:'WUFF! *zittert beim Knallen*'}}catch(e){}}catch(e){}});
 }catch(e){console.error('feuerwerk',e)}})();
+/* Fuchs gesichtet: Rex will hinterher, Friedrich hält ihn zurück (einmal je Lauf) */
+hook('tick',()=>{try{const T=window.__hsTIER;if(!T||!T.gs||G.state!=='play'||!P||T.fuchsR===G.runId||!T.gs.has('fuchs'))return;if(!T.L.some(o=>o.k==='fuchs'&&Math.abs(o.x-P.x)<420&&Math.abs(o.y-P.y)<300))return;T.fuchsR=G.runId;
+ const rex=G.allies.find(a=>a.kind==='rex'&&!a.dead);if(rex)G.rexBub={t:0,txt:'WUFF! FUCHS!'};if(P.id==='friedrich'&&msgL()<2){SAY.friedrich=SAY.friedrich||{};SAY.friedrich.fuchs=['Rex. Bleib. Der Fuchs war zuerst hier.','Lass ihn, Rex. Der hat heute schon genug Mäuse verpasst.'];setTimeout(()=>{try{say('fuchs',1)}catch(e){}},700)}}catch(e){}});
 /* ================= Paket „stern“: Sternschnuppen in klaren Nächten – window.__hsSTERN =================
    Draußen, nachts, bei klarem Himmel zieht alle 25–60 s eine Sternschnuppe übers Bild (weiß-gold, kein Blau).
    Die erste je Gebiet: „Wünsch dir was“ – +10 % Glück für dieses Gebiet; der Held sagt einmal je Lauf etwas dazu.
