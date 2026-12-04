@@ -1050,6 +1050,7 @@
     h += '</div><div class="ag-r">';
     if (!skill) h += "<h4>" + L(["Skalierung", "Scaling"]) + "</h4>" + scaleHTML(it);
     const bf = buffsHTML(it, d); if (bf) h += "<h4>" + L(["Wirkt gerade mit", "Currently boosted by"]) + '</h4><ul class="ag-liste ag-buffs">' + bf + "</ul>";
+    if (Z.syn69 && Z.syn69.karteHTML) h += Z.syn69.karteHTML(it, s); /* W69 Synergie: aktive Verbindungen dieses Teils */
     if (d.tags && d.tags.length) h += '<p class="tags">' + d.tags.map(x => "<span>" + esc(tagTxt(x)) + "</span>").join("") + "</p>";
     return h + "</div></div></button>";
   }
@@ -1072,6 +1073,7 @@
     const pr = propsHTML(it, d, true), rn = runesHTML(it, true);
     if (pr) h += '<div class="as-z as-eig">' + pr + "</div>";
     if (rn) h += '<div class="as-z as-rn">' + rn + "</div>";
+    if (Z.syn69 && Z.syn69.kurzHTML) h += Z.syn69.kurzHTML(it, s); /* W69 Synergie */
     return h + "</div>";
   }
   /* Runengürtel, Familien, Bewegungs-Runen */
@@ -1105,6 +1107,7 @@
     if (P.curse > 0) h += '<p class="ag-fluch">☠ <b>' + L(["Fluch", "Curse"]) + "</b>: " + L(["noch ", ""]) + P.curse + L([" Kills ohne Treffer – jeder Treffer ist bis dahin tödlich.", " kills without a hit left – until then any hit is fatal."]) + "</p>";
     const syn = (Z.SYNERGIES || []).filter(x => Z.synActive && Z.synActive(x.id));
     if (syn.length) h += "<h4>" + L(["Paarungen", "Pairings"]) + '</h4><ul class="ag-liste">' + syn.map(x => "<li><b>" + esc(L(x.n)) + "</b>: " + esc(L(x.d)) + "</li>").join("") + "</ul>";
+    if (Z.syn69 && Z.syn69.selbstHTML) h += Z.syn69.selbstHTML(); /* W69 Synergie: bereite Reaktionen */
     return h;
   }
   /* Reiter oben in Pausenmenü und Ausrüstung */

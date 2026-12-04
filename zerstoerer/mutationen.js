@@ -93,6 +93,7 @@
       if ((it.runes || []).length) w.skill += 0.3 * it.runes.length; }
     if (sl.s1 || sl.s2) w.skill += 1.6 + (sl.s1 && sl.s2 ? 0.8 : 0);
     const s2 = P.stats || {}; w.tank += 0.25 * (s2.ueber || 0); w.beweg += 0.2 * (s2.takt || 0); w.glas += 0.2 * (s2.brut || 0);
+    /* W69 Synergie: weitere Familien (synergie69.js) gewichten */ if (Z.mutGewichte) try { Z.mutGewichte(P, w); } catch (_) {} for (const f in FAM) if (!(w[f] > 0)) w[f] = 0.6;
     return w;
   }
   function angebot(P) {
@@ -240,7 +241,7 @@
   function karte(id, i, opts) {
     const g = BY[id], f = FAM[g.f], cls = opts && opts.cls ? " " + opts.cls : "";
     return '<button class="mut-karte' + cls + '" style="--fc:' + f.col + '" data-act="' + (opts && opts.act || "mutNimm") + '" data-arg="' + id + '" data-key="' + (i + 1) + '"' + (i === 0 ? " autofocus" : "") + ">" +
-      '<span class="mut-ico">' + f.ico + "</span><b>" + esc(L(g.n)) + '</b><span class="mut-fam">' + esc(L(f.n)) + "</span><small>" + esc(L(g.d)) + "</small>" + (opts && opts.foot ? '<em>' + esc(opts.foot) + "</em>" : "") + "</button>";
+      '<span class="mut-ico">' + f.ico + "</span><b>" + esc(L(g.n)) + '</b><span class="mut-fam">' + esc(L(f.n)) + "</span><small>" + esc(L(g.d)) + "</small>" + (opts && opts.foot ? '<em>' + esc(opts.foot) + "</em>" : "") + (!opts && Z.mutKarteExtra ? Z.mutKarteExtra(id) : "") /* W69 Synergie */ + "</button>";
   }
   function oeffne(Pw) {
     const P = Pw || Z.player, lv = Z.level; /* Koop (W27): oeffne(spieler) – jede Figur wählt einmal je Durchgang */ if (!P || !lv || !lv._mut || lv._mut.wahl[pIdx(P)]) return;
@@ -356,4 +357,6 @@
   document.head.appendChild(css);
 
   Z.mut = { mess: () => Object.assign({}, MS), messReset: () => { for (const k in MS) MS[k] = 0; }, liste: G, FAM, gib, weg, of, angebot, oeffne, hat, reset, offen: id => !!BY[id] && offen(BY[id]), MAX: MAXM };
+  /* W69 Synergie: weitere Gaben anmelden (synergie69.js) – neu(gabe, [familienId, familie]) */
+  Z.mut.neu = (g, fid, fam) => { if (!g || !g.id || BY[g.id]) return false; if (fid && fam && !FAM[fid]) FAM[fid] = fam; if (!FAM[g.f]) return false; G.push(g); BY[g.id] = g; return true; };
 })();

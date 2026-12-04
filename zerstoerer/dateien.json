@@ -9753,8 +9753,8 @@
 "sha256":"3ab7b7816ddadc9aa1ef272db3236698570d927a2f28af60f6ead1f3ac0a9320"
 },
 "zerstoerer.html":{
-"groesse":89271,
-"sha256":"15f78dc7746ffab2e66ead72872078ffcfd853c9004fd145c33f6fcfbeba6f25"
+"groesse":89507,
+"sha256":"55972260c7ff8ccb7097d12d10a7a0f3cf8923b4f4e615b314d565b2959f33f7"
 },
 "zerstoerer/abenteuer.js":{
 "groesse":145504,
@@ -9985,8 +9985,8 @@
 "sha256":"574a7cf642a01cebf4b2bc372e38d69dd2c6258e5ede3657f99761fc2c8df62f"
 },
 "zerstoerer/mutationen.js":{
-"groesse":35767,
-"sha256":"cc5af30fbce189ac1ca5b62b35f3bbf9f16cede12eaa12b44c42fa5a5376a62b"
+"groesse":36309,
+"sha256":"d047eccd30f644a3f3bff178b392b653a08853fccf41fd90a911dd72e2eab31f"
 },
 "zerstoerer/nemesis.js":{
 "groesse":245187,
@@ -10068,6 +10068,10 @@
 "groesse":42583,
 "sha256":"72a120c597bec5e9e0f5d0f6502c3a40f1620e378e23980efc564cee37a73611"
 },
+"zerstoerer/synergie69.js":{
+"groesse":28781,
+"sha256":"8204592602056844bf26fde8ffc236f70defe4555d12bdae5406d18a77b131ff"
+},
 "zerstoerer/tagebuch.js":{
 "groesse":29141,
 "sha256":"4248c9839ab8d859f42f8b74a09c3a6df22dc3bf3f4985257f4a8b7b3cd025a3"
@@ -10093,8 +10097,8 @@
 "sha256":"8ca5a8e1ca2d794cd48dda6237968282ad30cad3da811ddae8bcb090e3301846"
 },
 "zerstoerer/ui.js":{
-"groesse":223547,
-"sha256":"2ebfd81d7fdbd08c9ed4197aaf94a9c6be1aa2c9175ef72e3b01b3f1ad11f413"
+"groesse":223860,
+"sha256":"9174d93f004057c521ea0756a4be5243d00321cc5dbdbd87dc65ee7fbe2b6899"
 },
 "zerstoerer/vielfalt61.js":{
 "groesse":36041,
@@ -10141,5 +10145,5 @@
 "sha256":"1437181731d4ecd8f93e72f72ee85ac181a09073b5a665fe44870f9a652104c0"
 }
 },
-"stand":218
+"stand":219
 }
