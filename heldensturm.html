@@ -43965,7 +43965,7 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
   if((a[0]==='falter'||a[0]==='eidechse')&&(w==='regen'||w==='gewitter'||w==='schnee'))return false;if(a[0]==='frosch'&&!wasser().length&&G.themeKey!=='pilze')return false;if(a[0]==='ente'&&!teiche().length)return false;if(w==='gewitter'&&OUTDOOR.has(G.themeKey)&&/^(spatz|taube|kraehe|hase|reh|eichhorn|huhn|katze)$/.test(a[0]))return false;return true})}
  const teiche=()=>wasser().filter(o=>o.t==='c'?o.r>=46:Math.min(o.w,o.h)>=70);
  const imTeich=(o,x,y,m)=>o.t==='c'?(x-o.x)*(x-o.x)+((y-o.y)*(y-o.y))<(o.r-m)*(o.r-m):x>o.x+m&&x<o.x+o.w-m&&y>o.y+m&&y<o.y+o.h-m;
- function neu(k,x,y,grp){const o={k,x,y,z:0,vz:0,vx:0,vy:0,st:'ruhe',ck:(Math.random()*4)|0,t:0,ph:rnd(TAU),dir:Math.random()<0.5?-1:1,grp,a:0,wT:rnd(0.5,2.5),ax:x,ay:y,c:0};
+ function neu(k,x,y,grp){const o={k,x,y,z:0,vz:0,vx:0,vy:0,st:'ruhe',ck:(Math.random()*4)|0,t:0,ph:rnd(TAU),dir:Math.random()<0.5?-1:1,grp,a:0,wT:rnd(0.5,2.5),ax:x,ay:y,c:0};if(k==='hase'&&!G.bot&&Math.random()<(TI.goldP||0.007))o.gold=1;
   if(k==='falter'){o.z=rnd(8,22);o.c=pick(FARB.falter)}if(k==='katze'){o.zahm=Math.random()<0.45?1:0;if(o.zahm)try{const n='amb/a_schnurren';if(AC&&!BUF[n]&&!TI.ladS){TI.ladS=1;fetch(n+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject(r.status)).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>{BUF[n]=buf}).catch(()=>{TI.ladS=0})}}catch(e){}const f=G.themeKey==='geisterdorf'?['#1e1b20','#2a2628']:pick([['#c8803a','#9a5e28'],['#7a7470','#5a5450'],['#1e1b20','#2e2a2c'],['#d8ccb8','#a89a88']]);o.c=f[0];o.c2=f[1]}if(k==='fleder'){o.z=rnd(40,70);o.ax=x;o.ay=y;o.rr=rnd(26,60)}return o}
  function gruppe(camX,camY,vw,vh,imBild){const A=arten();if(!A.length)return;let sum=0;for(const a of A)sum+=a[1];let r=Math.random()*sum,k=A[0][0];for(const a of A){r-=a[1];if(r<=0){k=a[0];break}}
   const S=SP[k];for(let t=0;t<30;t++){let x,y;if(imBild){x=camX+rnd(40,vw-40);y=camY+rnd(60,vh-40)}else{const s=(Math.random()*4)|0,m=rnd(50,220);
@@ -44113,12 +44113,14 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
  function motte(c,o,t){const f=Math.abs(Math.sin(t*38+o.ph));c.save();c.globalAlpha=0.12;ell(c,o.x,o.y,1.6,0.6,'#000');c.globalAlpha=0.9;c.translate(o.x,o.y-o.z);c.scale(o.dir,1);
   poly(c,'#e8dcc4',0,0,-2.6,-1.2-2.4*f,-3.2,0.6,-0.4,0.6);poly(c,'#d8c8a8',0,0,2.4,-1-2*f,2.8,0.6,0.4,0.6);ell(c,0,0.2,0.6,1.3,'#b8a888');c.restore()}
  function hase(c,o,t){const al=o.weg?Math.max(0,1-o.weg):1,z=o.z||0,fl=o.st==='flieh',st=!fl&&o.wach&&!(o.hT>0),mm=o.mampf>0?Math.sin(t*22)*0.35:0;c.save();c.globalAlpha=al*(0.3-Math.min(0.15,z/60));ell(c,o.x,o.y+2.6,6.4,1.7,'#000');c.globalAlpha=al;c.translate(o.x,o.y-z);c.scale(o.dir,1);
-  const fell='#8a7258',dkl='#6e5a44',hel='#b49c7e',stz=fl?(Math.sin(o.t*15+o.ph)>0?1:-1):0;
+  const fell=o.gold?'#e0b43a':'#8a7258',dkl=o.gold?'#b8862e':'#6e5a44',hel=o.gold?'#f4dc8a':'#b49c7e',stz=fl?(Math.sin(o.t*15+o.ph)>0?1:-1):0;
   if(st){/* aufgerichtet, Ohren hoch */ell(c,-0.6,-3.2,3.4,4,fell);ell(c,0.2,-2.2,2,2.6,hel);circ(c,-3.6,-0.6,1.6,'#f4f0e8');ell(c,1.4,-7.6,2.5,2.1,fell);
    poly(c,fell,0.4,-9,-0.6,-15.4,1.2,-15.6,1.8,-9.2);poly(c,dkl,1.8,-9.2,2.4,-15,3.8,-14.6,2.8,-9);poly(c,'#c89890',0.7,-10,0.2,-14.4,0.9,-14.5,1.3,-10);circ(c,2.8,-8,0.55,'#0c0808');circ(c,3.7,-7.2,0.45,'#5a3a36');ln(c,dkl,0.9,0.6,0.4,0.8,1.6)}
   else{const lg=fl?3.2*stz:0;ell(c,-0.6,-2.2,5.4,3,fell);ell(c,-1,-3.3,3.6,1.2,dkl);ell(c,0.6,-1.2,3,1.6,hel);circ(c,-5.4,-2.4,1.6,'#f4f0e8');
    ell(c,4,-3.8+mm*0.3,2.5,2.1,fell);const oa=fl?0.9:0.35;c.save();c.translate(3.2,-5.4);c.rotate(-oa);ell(c,-0.6,-3.4,0.95,3.6,fell);ell(c,-0.6,-3.2,0.5,2.8,'#c89890');c.restore();c.save();c.translate(4.2,-5.2);c.rotate(-oa+0.2);ell(c,0,-3.2,0.95,3.4,dkl);c.restore();
-   circ(c,5.2,-4.2,0.55,'#0c0808');circ(c,6.4,-3.4+mm*0.4,0.45,'#5a3a36');ln(c,dkl,1,2.4,0.4,2.8+lg,1.6);ln(c,dkl,1.2,-3.4,0.6,-4.2-lg,1.8)}c.restore()}
+   circ(c,5.2,-4.2,0.55,'#0c0808');circ(c,6.4,-3.4+mm*0.4,0.45,'#5a3a36');ln(c,dkl,1,2.4,0.4,2.8+lg,1.6);ln(c,dkl,1.2,-3.4,0.6,-4.2-lg,1.8)}
+  if(o.gold){for(let i=0;i<3;i++){const a=t*2+i*2.1+o.ph,r=7+Math.sin(t*3+i)*2;c.globalAlpha=al*(0.5+0.5*Math.sin(t*6+i*2));c.fillStyle='#fff4c0';c.beginPath();c.arc(Math.cos(a)*r,-4+Math.sin(a)*r*0.6,0.7,0,TAU);c.fill()}
+   if(!TI.goldGes&&G.state==='play'){TI.goldGes=1;try{erfolgMelde('gold_hase');word(o.x,o.y-30,'Ein goldener Hase!','#f2c64a');if(SAY[P.id]){SAY[P.id].goldhase=[{barradin:'Ein GOLDENER Hase! Das wird ein Lied!',friedrich:'Rex, still. So einen sieht man einmal im Leben.',echo:'Ein Geist des Waldes … hallo.',ezekiel:'Gold, das wegläuft. Typisch.'}[P.id]||'Ein goldener Hase!'];say('goldhase',1)}}catch(e){}}}c.restore()}
  function ratte(c,o,t){const run=o.lauf?Math.sin(t*36+o.ph):0,al=o.weg?Math.max(0,1-o.weg):1;c.save();c.globalAlpha=al;ell(c,o.x,o.y+2.4,6,1.6,'rgba(0,0,0,.3)');c.translate(o.x,o.y);c.scale(o.dir,1);
   const sw=Math.sin(t*(o.lauf?18:4)+o.ph);c.strokeStyle='#b08a80';c.lineWidth=0.9;c.lineCap='round';c.beginPath();c.moveTo(-4.4,0.6);c.quadraticCurveTo(-8,1+sw*2,-11,-0.5+sw*2.5);c.stroke();
   ell(c,-0.5,-1.2+run*0.4,5,2.7,'#5a4e46');ell(c,-1,-2,3.6,1.3,'#6a5e54');ell(c,4,-1.4+run*0.3,2.6,1.8,'#5a4e46');poly(c,'#5a4e46',5.6,-2.2,8,-1,5.6,-0.4);circ(c,8,-1,0.6,'#c08888');circ(c,3.2,-3,1.1,'#7a6a62');circ(c,3.2,-3,0.6,'#c09090');circ(c,5.4,-1.9,0.45,'#0c0808');
@@ -44345,6 +44347,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
  erfolgNeu({k:'welt',r:'s',id:'tier_alle',n:'Naturkundler',d:'Zehn verschiedene Tierarten aufgescheucht – von Spatz und Eule bis Krabbe und Eidechse.',ic:'auge',m:'tierArt',ziel:10});
  erfolgNeu({k:'kurios',r:'b',id:'tier_wuff',n:'Jagdfieber',d:'Rex hat 10 Tiere angebellt.',ic:'pfote',z:'tierWuff',ziel:10,geheim:1});
  erfolgNeu({k:'kurios',r:'g',id:'tier_buch',n:'Das volle Tierbuch',d:'Alle 19 Tierarten der lebendigen Welt zu Gesicht bekommen (Tierbuch neben dem Bestiarium).',ic:'feder',m:'tierSicht',ziel:19});
+ erfolgNeu({k:'kurios',r:'g',id:'gold_hase',n:'Der goldene Hase',d:'Einen der sehr seltenen goldenen Hasen gesehen. Ob es ihn wirklich gibt?',ic:'feder',geheim:1});
  erfolgNeu({k:'kurios',r:'b',id:'angler',n:'Petri Heil',d:'Fünf Fische gefangen – einfach still am Ufer stehen, bis einer anbeißt.',ic:'feder',z:'angeln',ziel:5});
  erfolgNeu({k:'kurios',r:'b',id:'tier_echo',n:'Freund der Tiere',d:'Als Echo ganz nah an ein Wildtier herangekommen – vor dem Druiden fliehen sie erst spät.',ic:'feder',geheim:1});
  erfolgNeu({k:'kurios',r:'b',id:'tier_rex',n:'Guter Junge',d:'Rex gekrault – einfach mal neben ihm stehen bleiben, wenn gerade Ruhe ist.',ic:'pfote',geheim:1});
