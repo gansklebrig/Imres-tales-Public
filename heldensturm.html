@@ -44155,7 +44155,7 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
  function zug(oben,t){const Z_=TI.zug;if(!Z_)return;const c=cx;for(const b of Z_.B){const x=Z_.x+b.dx,y=Z_.y+b.dy,f=Math.sin(t*9+b.ph),ang=Math.atan2(Z_.vy,Z_.vx);
   if(!oben){c.save();c.globalAlpha=0.14;c.translate(x+70,y+150);c.rotate(ang);c.scale(2.6,2.6);c.fillStyle='#000';c.beginPath();c.ellipse(0,0,4,1.6,0,0,TAU);c.fill();c.beginPath();c.moveTo(0,0);c.lineTo(-2,-7-3*f);c.lineTo(2,0);c.lineTo(-2,7+3*f);c.closePath();c.fill();c.restore()}
   else{c.save();c.globalAlpha=0.85;c.translate(x,y);c.rotate(ang);c.scale(1.9,1.9);c.fillStyle=Z_.kr?'#1e1b20':'#3a3430';c.beginPath();c.ellipse(0,0,4,1.4,0,0,TAU);c.fill();c.beginPath();c.moveTo(1,0);c.quadraticCurveTo(-2,-4,-3,-7-3*f);c.lineTo(-0.5,0);c.quadraticCurveTo(-2,4,-3,7+3*f);c.closePath();c.fill();c.beginPath();c.arc(4,0,1.2,0,TAU);c.fill();c.restore()}}}
- function zeichne(oben,t){try{zug(oben,t)}catch(e){TI.zerr=String(e&&e.stack||e)}if(!TI.L.length||!G.cam)return;const c=cx,vw=W/ZOOM,vh=H/ZOOM,x0=G.cam.x-vw/2-30,y0=G.cam.y-vh/2-30,x1=x0+vw+60,y1=y0+vh+60;for(const o of TI.L){const yy=o.y-o.z;if(o.x<x0||o.x>x1||yy<y0||yy>y1)continue;const hoch=o.z>8||o.k==='fleder'||o.k==='falter'||o.k==='fisch';if(hoch!==oben)continue;if(!TI.gs.has(o.k)&&o.k!=='feder'){TI.gs.add(o.k);try{const E_=erfS(),L_=E_.m.tierSicht||[];if(L_.indexOf(o.k)<0&&!G.bot){(TI.neuQ||(TI.neuQ=[])).push(o.k);try{const S_=STAGES[G.stage]||{};const on=ORTE[S_.ort]&&ORTE[S_.ort].name||S_.name||'';if(!SAVE.tierOrt)SAVE.tierOrt={};if(on&&!SAVE.tierOrt[o.k]){const d_=new Date();SAVE.tierOrt[o.k]=on+' · '+d_.getDate()+'.'+(d_.getMonth()+1)+'.'+d_.getFullYear()}}catch(e){}}erfolgListe('tierSicht',o.k)}catch(e){}}c.save();try{c.translate(o.x,o.y);c.scale(TI.GR,TI.GR);c.translate(-o.x,-o.y);ZE[o.k](c,o,t)}catch(e){}c.restore()}c.globalAlpha=1}
+ function zeichne(oben,t){try{zug(oben,t)}catch(e){TI.zerr=String(e&&e.stack||e)}if(!TI.L.length||!G.cam)return;const c=cx,vw=W/ZOOM,vh=H/ZOOM,x0=G.cam.x-vw/2-30,y0=G.cam.y-vh/2-30,x1=x0+vw+60,y1=y0+vh+60;for(const o of TI.L){const yy=o.y-o.z;if(o.x<x0||o.x>x1||yy<y0||yy>y1)continue;const hoch=o.z>8||o.k==='fleder'||o.k==='falter'||o.k==='fisch';if(hoch!==oben)continue;if(!TI.gs.has(o.k)&&o.k!=='feder'){TI.gs.add(o.k);try{const E_=erfS(),L_=E_.m.tierSicht||[];if(L_.indexOf(o.k)<0&&!G.bot){(TI.neuQ||(TI.neuQ=[])).push(o.k+'|'+G.stage);try{const S_=STAGES[G.stage]||{};const on=ORTE[S_.ort]&&ORTE[S_.ort].name||S_.name||'';if(!SAVE.tierOrt)SAVE.tierOrt={};if(on&&!SAVE.tierOrt[o.k]){const d_=new Date();SAVE.tierOrt[o.k]=on+' · '+d_.getDate()+'.'+(d_.getMonth()+1)+'.'+d_.getFullYear()}}catch(e){}}erfolgListe('tierSicht',o.k)}catch(e){}}c.save();try{c.translate(o.x,o.y);c.scale(TI.GR,TI.GR);c.translate(-o.x,-o.y);ZE[o.k](c,o,t)}catch(e){}c.restore()}c.globalAlpha=1}
  /* Einhängen: Aktualisieren neben dem Staub, Bodentiere unter den Figuren, Flieger darüber */
  /* Barradins kleine Vorstellung lockt Spatzen an: sie landen in der Nähe und hören zu */
  hook('tick',()=>{try{if(TI.aus||G.state!=='play'||G.paused||!soll()||!OUTDOOR.has(G.themeKey)||tagZ()==='nacht')return;if(typeof DT==='undefined'||!DT||!(DT.idle instanceof WeakMap))return;
@@ -44180,7 +44180,7 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
   const L={barradin:'Eine schwarze Katze! Von links! … Oder rechts? Egal – Pech! Schnell, ein Glückslied!',friedrich:'Nur eine Katze, Rex. Nur eine Katze.',echo:'Schwarze Katzen bringen kein Pech. Sie bringen Katzen.',ezekiel:'Sie kreuzt meinen Weg. Mutig.'}[P.id];if(L&&SAY[P.id]){SAY[P.id].schwarzkatze=[L];say('schwarzkatze',1)}break}}catch(e){}});
  /* Neu im Tierbuch: kurze, ruhige Meldung, sobald keine Gegner in der Nähe sind */
  const TNAME={huhn:'Huhn',spinne:'Spinne',spatz:'Spatz',taube:'Taube',kraehe:'Krähe',eule:'Eule',falter:'Schmetterling',motte:'Nachtfalter',fleder:'Fledermaus',ratte:'Ratte',katze:'Katze',hase:'Hase',reh:'Reh',eichhorn:'Eichhörnchen',ente:'Ente',frosch:'Frosch',krabbe:'Krabbe',fisch:'Fisch',eidechse:'Eidechse'};
- hook('tick',()=>{try{if(!TI.neuQ||!TI.neuQ.length||G.state!=='play'||G.paused||!P)return;if(G.enemies.some(e=>!e.dead&&!e.wlZz&&Math.abs(e.x-P.x)<450&&Math.abs(e.y-P.y)<350))return;if(G.time-(TI.neuT||-99)<4)return;TI.neuT=G.time;const k=TI.neuQ.shift();if(TNAME[k])toast('Neu im Tierbuch: <b>'+TNAME[k]+'</b>','#d8e0b0',{minor:1})}catch(e){}});
+ hook('tick',()=>{try{if(!TI.neuQ||!TI.neuQ.length||G.state!=='play'||G.paused||!P)return;if(G.enemies.some(e=>!e.dead&&!e.wlZz&&Math.abs(e.x-P.x)<450&&Math.abs(e.y-P.y)<350))return;if(G.time-(TI.neuT||-99)<4)return;TI.neuT=G.time;const q=String(TI.neuQ.shift()).split('|'),k=q[0];if(q[1]!=null&&+q[1]!==G.stage)return;if(TNAME[k])toast('Neu im Tierbuch: <b>'+TNAME[k]+'</b>','#d8e0b0',{minor:1})}catch(e){}});
  /* Spinnen seilen sich an Spinnweben ab (Höhlen, Gräber, Spinnwebgänge) */
  hook('tick',(dt)=>{try{if(TI.aus||G.state!=='play'||G.paused||!P||!G.deco||!soll())return;TI.sT=(TI.sT||0)-dt;if(TI.sT>0)return;TI.sT=2;
   let n=0;const hat=new Set();for(const o of TI.L)if(o.k==='spinne'){n++;hat.add(o.lt)}if(n>=4)return;const vw=W/ZOOM,vh=H/ZOOM,C=G.cam||P;
@@ -44378,7 +44378,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
   if(o.k==='spatz'||o.k==='taube'||o.k==='kraehe')erfolgZaehl('tierVogel',1);erfolgListe('tierArt',o.k);if(o.k==='katze')erfolgMelde('tier_katze');if(quelle==='rex')erfolgZaehl('tierWuff',1)}catch(e){}};
 }catch(e){console.error('tierErf',e)}})();
 /* „Neu in Heldensturm“: kleine Karte im Titel (rechts unten), einmal je Neuerungsstand; nur wer schon gespielt hat, nur auf größeren Bildschirmen */
-(function(){try{const NEU={id:'2026-12-05',t:['Lebendige Welt: 19 Tierarten – Vögel, Hühner, Katzen, Hasen, Rehe, Eichhörnchen, Enten, Fische, Spinnen … sie fliehen, wenn ihr kommt (Echo lassen sie nah heran)','Tierbuch bei Bestiarium & Erfolgen: jede entdeckte Art mit Bild und Fundort','Stillstehen lohnt sich: am Ufer angeln, am Feuer rasten – und jeder Held erlebt dabei etwas Eigenes','Fotomodus (Pause oder F8): Kamera frei, Filter, Chronik-Rahmen, Bild speichern','Barradins Tagebuch: ein Eintrag über jeden Lauf, als Pergament speicherbar','Seltene Begegnungen: goldener Hase, weißes Reh, Goldfisch … (siehe Tierbuch)','Windböen, wechselnder Regen, echte Schritt-, Feuer- und Vogelgeräusche','Option „Dunkle Orte“ (Grafik): Höhlen, Kerker und Nacht heller','Im Dezember: Lichterketten, Tannen und Schneemänner in Dorf und Markt']};
+(function(){try{const NEU={id:'2026-12-05',t:['Lebendige Welt: 19 Tierarten – Vögel, Hühner, Katzen, Hasen, Rehe, Eichhörnchen, Enten, Fische, Spinnen … sie fliehen, wenn ihr kommt (Echo lassen sie nah heran)','Tierbuch bei Bestiarium & Erfolgen: jede entdeckte Art mit Bild und Fundort','Stillstehen lohnt sich: am Ufer angeln, am Feuer rasten – und jeder Held erlebt dabei etwas Eigenes','Fotomodus (Pause oder F8): Kamera frei, Filter, Chronik-Rahmen, Bild speichern','Barradins Tagebuch: ein Eintrag über jeden Lauf, als Pergament speicherbar','Seltene Begegnungen: goldener Hase, weißes Reh, Goldfisch … (siehe Tierbuch)','Windböen, wechselnder Regen, echte Schritt-, Feuer- und Vogelgeräusche','Option „Dunkle Orte“ (Grafik): Höhlen, Kerker und Nacht heller','Im Dezember: Adventskalender im Hauptmenü (ein Türchen je Tag), Lichterketten, Tannen und Schneemänner']};
  function karte(){try{if(SAVE.neuGesehen===NEU.id||G.state!=='title'||typeof SPL==='undefined'||SPL.view!=='main')return;if(innerWidth<900||innerHeight<560)return;if(!(SAVE.tutDone||(SAVE.slots&&Object.keys(SAVE.slots).length)))return;
   const r=scr.querySelector('.slm-r');if(!r||r.querySelector('.hsNeu'))return;const d=document.createElement('div');d.className='hsNeu';
   d.innerHTML=`<div class="eyebrow" style="color:#e5b454;margin-bottom:4px">Neu in Heldensturm</div><ul>${NEU.t.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><button class="slbtn" data-act="hsneu-ok">Verstanden</button>`;
@@ -44725,6 +44725,96 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
  {const _s=swSumHtml;swSumHtml=function(win){const h=_s.apply(this,arguments);try{if(!G.bot&&TB.lauf!==G.runId){TB.lauf=G.runId;const t=text(!!win);let ort='';try{const S=STAGES[Math.min(STAGES.length-1,G.stage)]||{};ort=ORTE[S.ort]&&ORTE[S.ort].name||S.name||''}catch(e){}if(!Array.isArray(SAVE.tgb))SAVE.tgb=[];SAVE.tgb.unshift({d:datum(),t:t.tit,p:t.p,o:ort,w:!!win,h:(P&&P.hero&&P.hero.name)||''});SAVE.tgb.length=Math.min(SAVE.tgb.length,24);try{persist()}catch(e){}}}catch(e){}try{if(h&&h.lastIndexOf('</div>')>0){TB.win=!!win;const i=h.lastIndexOf('</div>');return h.slice(0,i)+`<div class="swtg" style="margin-top:6px"><button class="btn small" data-act="tagebuch" title="Ein kurzer Eintrag über diesen Lauf – in Barradins Worten">✒ Barradins Tagebuch</button></div>`+h.slice(i)}}catch(e){}return h}}
  document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest('[data-act="tagebuch"]');if(!b)return;ev.stopPropagation();ev.preventDefault();try{sfx('ui')}catch(e){}auf(TB.win)},true);
 }catch(e){console.error('tagebuch',e)}})();
+/* ================= Paket „adventskalender“: ein Türchen je Dezembertag im Titel – window.__hsADVKAL =================
+   1.–24. Dezember: Beim ersten Besuch des Hauptmenüs am Tag erscheint ein Türchen (nach der „Neu“-Karte). Öffnen gibt Gold
+   und einen Satz von einem der Helden (oder Rex). „Später“ schließt ohne zu öffnen. Nur heutiges Türchen; verpasste bleiben zu.
+   Bedienung: Maus/Touch, Tastatur (Enter/Esc/Pfeile), Controller (A/B, Kreuz). SAVE.advk={j:Jahr,o:[Tage]}. Abschalten: __hsADVKAL.aus=1 */
+(function(){try{if(window.__hsADVKAL)return;const AK=window.__hsADVKAL={aus:0,tag:0};
+ const T=[null,
+  ['Barradin','Erstes Türchen! Ich habe ein Lied darüber geschrieben. Es hat vierundzwanzig Strophen – eine pro Tag.'],
+  ['Friedrich','Hinter dem Türchen: Spuren im Schnee. Ein Fuchs war zuerst da. Den Rest hat er dir gelassen.'],
+  ['Rex','Rex hat etwas im Schnee vergraben – und es für dich wieder ausgebuddelt. Stolz wie Oskar.'],
+  ['Echo','Ein Eichhörnchen hat hier seinen Wintervorrat versteckt. Es teilt. Ausnahmsweise.'],
+  ['Ezekiel','Kein Lebkuchen. Gold. Gold ist ehrlicher.'],
+  ['Barradin','Nikolaustag! Stiefel geputzt? Ich habe vorsichtshalber alle vier Paar gefüllt.'],
+  ['Imre','Der Spielleiter würfelt … eine natürliche 20. Für deinen Geldbeutel.'],
+  ['Friedrich','Tannenzweige, Harz, trockenes Feuerholz. Und ganz unten etwas, das glänzt.'],
+  ['Barradin','Ich habe es auf Diskette gesichert. Sicher ist sicher.'],
+  ['Echo','Ein Rotkehlchen hat mir verraten, wo das hier lag. Ich habe versprochen, es weiterzugeben.'],
+  ['Rex','Rex wedelt so heftig, dass der Schnee vom Dach rutscht. Darunter: ein Beutel.'],
+  ['Ezekiel','Die Hälfte ist geschafft. Ich zähle mit. Ich zähle immer mit.'],
+  ['Barradin','Mehr Kerzen! Mehr Licht! Mehr Publikum!'],
+  ['Friedrich','Rex hat den Weg gefunden. Ich habe nur noch aufgemacht.'],
+  ['Imre','Rettungswurf auf Weihnachtsstimmung: geschafft.'],
+  ['Echo','Drei Wintervögel an der Futterstelle – und darunter ein kleiner Schatz.'],
+  ['Barradin','Ich kenne den Cheat für unendlich Gold. Leider funktioniert er nur heute. Und nur ein bisschen.'],
+  ['Ezekiel','Jemand hat mir einen Strohstern geschenkt. Ich weiß nicht, was ich damit soll. Nimm du das Gold.'],
+  ['Rex','Rex bringt einen Stock. Dann noch einen. Am dritten hängt ein Beutel.'],
+  ['Friedrich','Vier Tage noch. Selbst die Rehe kommen jetzt näher an die Dörfer.'],
+  ['Echo','Die längste Nacht des Jahres. Ab morgen wird es wieder heller.'],
+  ['Barradin','Ich übe schon das Weihnachtslied. Die Nachbarn üben schon das Weghören.'],
+  ['Imre','Morgen ist es so weit. Heute gibt es schon mal Inspiration – und Gold.'],
+  ['Alle','Frohe Weihnachten – von Barradin, Friedrich, Echo, Ezekiel und Rex!']];
+ const gold=d=>d===24?500:d===6?200:50+d*5;
+ const heute=()=>{if(AK.tag)return AK.tag;const d=new Date();return d.getMonth()===11&&d.getDate()<=24?d.getDate():0};
+ const st=()=>{const j=new Date().getFullYear();if(!SAVE.advk||SAVE.advk.j!==j)SAVE.advk={j,o:[]};return SAVE.advk};
+ let box=null,raf=0,fokus0=null;
+ function css(){if(document.getElementById('hsAdvCss'))return;const s=document.createElement('style');s.id='hsAdvCss';s.textContent=
+  '#hsAdv{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(8,5,3,.62);animation:hsAdvIn .35s ease-out}'+
+  '@keyframes hsAdvIn{from{opacity:0}to{opacity:1}}'+
+  '#hsAdv .pg{width:min(92vw,430px);max-height:94vh;box-sizing:border-box;padding:clamp(8px,2.2vh,16px) clamp(12px,2.4vw,20px);border-radius:12px;background:linear-gradient(170deg,#2c1c12,#1a110b 70%);border:1px solid rgba(229,180,84,.55);box-shadow:0 10px 40px rgba(0,0,0,.6),inset 0 0 0 3px rgba(120,30,24,.35);color:#eadcc0;text-align:center;font-size:clamp(13px,2.4vh,16px)}'+
+  '#hsAdv h3{margin:0;font-family:"IM Fell English SC","IM Fell English",serif;color:#e5b454;font-size:clamp(17px,3.6vh,24px);font-weight:normal;letter-spacing:.03em}'+
+  '#hsAdv .dt{font-size:.82em;color:#bfa985;margin:1px 0 clamp(5px,1.4vh,10px)}'+
+  '#hsAdv .tf{position:relative;height:clamp(84px,27vh,190px);width:min(100%,clamp(120px,40vh,260px));margin:0 auto;perspective:700px;border-radius:6px;background:radial-gradient(ellipse at 50% 60%,#4a2e16,#1e130a);box-shadow:inset 0 0 18px rgba(0,0,0,.8)}'+
+  '#hsAdv .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;opacity:0;transition:opacity .4s .35s}'+
+  '#hsAdv.auf .in{opacity:1}'+
+  '#hsAdv .gb{position:relative;width:clamp(36px,9vh,58px);height:clamp(28px,7vh,44px);background:#8e2a20;border-radius:3px;box-shadow:0 3px 8px rgba(0,0,0,.5)}'+
+  '#hsAdv .gb:before{content:"";position:absolute;left:44%;top:0;width:12%;height:100%;background:#e5b454}'+
+  '#hsAdv .gb:after{content:"";position:absolute;left:-4%;top:-18%;width:108%;height:26%;background:#a8382a;border-radius:2px;border-bottom:2px solid rgba(0,0,0,.25)}'+
+  '#hsAdv .gl{font-weight:600;color:#f0d890;font-size:1.05em}'+
+  '#hsAdv .tu{position:absolute;inset:0;transform-origin:0 50%;transition:transform .9s cubic-bezier(.3,.7,.3,1);border-radius:6px;cursor:pointer;background:repeating-linear-gradient(90deg,#7a2a1e 0 14px,#702619 14px 28px);border:2px solid #c9953e;box-shadow:inset 0 0 0 4px rgba(0,0,0,.18),0 2px 10px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;backface-visibility:hidden}'+
+  '#hsAdv .tu b{font-family:"IM Fell English SC","IM Fell English",serif;font-size:clamp(34px,11vh,78px);color:#f2d68a;text-shadow:0 2px 0 #4a160e,0 0 14px rgba(242,214,138,.35);font-weight:normal}'+
+  '#hsAdv .tu i{position:absolute;right:9%;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:#e5b454;box-shadow:0 0 4px #e5b454}'+
+  '#hsAdv .tu:after{content:"";position:absolute;left:50%;top:7%;width:clamp(16px,4vh,26px);height:clamp(16px,4vh,26px);margin-left:calc(clamp(16px,4vh,26px)/-2);border-radius:50%;border:4px solid #3e6a2a;box-shadow:inset 0 0 0 2px #2c4e1c}'+
+  '#hsAdv.auf .tu{transform:rotateY(-108deg)}'+
+  '#hsAdv .sp{margin:clamp(5px,1.6vh,10px) auto 0;min-height:2.6em;max-width:26em;line-height:1.35;color:#eadcc0;font-weight:normal;font-style:italic}'+
+  '#hsAdv .sp em{display:block;font-style:normal;color:#e5b454;font-size:.85em;margin-bottom:1px;font-weight:600}'+
+  '#hsAdv .lei{display:flex;justify-content:center;gap:3px;margin:clamp(5px,1.4vh,10px) 0 0;flex-wrap:wrap}'+
+  '#hsAdv .lei span{width:clamp(7px,1.6vh,11px);height:clamp(7px,1.6vh,11px);border-radius:2px;background:rgba(234,220,192,.12)}'+
+  '#hsAdv .lei span.o{background:#c9953e}#hsAdv .lei span.h{outline:1px solid #f0d890}'+
+  '#hsAdv .kn{display:flex;justify-content:center;gap:8px;margin-top:clamp(6px,1.8vh,12px)}'+
+  '#hsAdv .kn button{font:inherit;font-size:.92em;padding:.35em 1em;border-radius:7px;border:1px solid rgba(229,180,84,.5);background:rgba(60,40,22,.9);color:#eadcc0;cursor:pointer}'+
+  '#hsAdv .kn button.padf,#hsAdv .kn button:focus{outline:2px solid #f0d890;background:rgba(110,70,30,.95)}'+
+  '@media (prefers-reduced-motion:reduce){#hsAdv .tu{transition:none}#hsAdv{animation:none}}';document.head.appendChild(s)}
+ function zu(){if(!box)return;box.remove();box=null;cancelAnimationFrame(raf);try{if(fokus0&&fokus0.focus)fokus0.focus({preventScroll:true})}catch(e){}}
+ function fok(b){if(!b)return;try{b.focus({preventScroll:true})}catch(e){}box.querySelectorAll('button').forEach(x=>x.classList.toggle('padf',x===b))}
+ function oeffnen(){if(!box||box.classList.contains('auf'))return;const d=box._d,S=st();if(S.o.indexOf(d)>=0)return;S.o.push(d);const g=gold(d);SAVE.gold=(SAVE.gold||0)+g;
+  try{persist()}catch(e){}box.classList.add('auf');try{sfx('magic')}catch(e){}setTimeout(()=>{try{sfx('coin')}catch(e){}},500);
+  const l=box.querySelector('.lei span:nth-child('+d+')');if(l)l.classList.add('o');
+  try{erfolgZaehl('advent',1,null)}catch(e){}
+  const kn=box.querySelector('.kn');kn.innerHTML='<button data-ak="zu">Schön!</button>';setTimeout(()=>fok(kn.querySelector('button')),50)}
+ function auf(){const d=heute();if(!d||box)return;css();fokus0=document.activeElement;const S=st(),q=T[d];box=document.createElement('div');box.id='hsAdv';box._d=d;box.setAttribute('role','dialog');box.setAttribute('aria-label','Adventskalender, Türchen '+d);
+  let lei='';for(let i=1;i<=24;i++)lei+='<span class="'+(S.o.indexOf(i)>=0?'o':'')+(i===d?' h':'')+'"></span>';
+  box.innerHTML='<div class="pg"><h3>Heldensturm-Adventskalender</h3><div class="dt">'+d+'. Dezember · Türchen '+d+' von 24</div>'+
+   '<div class="tf"><div class="in"><div class="gb"></div><div class="gl">+'+gold(d)+' Gold</div></div><div class="tu" data-ak="tuer" title="Öffnen"><b>'+d+'</b><i></i></div></div>'+
+   '<div class="sp"><em>'+esc(q[0]==='Rex'?'Rex':q[0]==='Alle'?'Alle zusammen':q[0]==='Imre'?'Imre, der Spielleiter':q[0])+'</em>'+esc(q[1])+'</div>'+
+   '<div class="lei" aria-hidden="true">'+lei+'</div><div class="kn"><button data-ak="auf">Türchen öffnen</button><button data-ak="spaet">Später</button></div></div>';
+  const sp=box.querySelector('.sp');sp.style.visibility='hidden';
+  document.body.appendChild(box);fok(box.querySelector('[data-ak="auf"]'));
+  box.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-ak]');if(!b){if(ev.target===box&&box.classList.contains('auf'))zu();return}ev.stopPropagation();const a=b.dataset.ak;
+   if(a==='auf'||a==='tuer'){oeffnen();setTimeout(()=>{if(box)sp.style.visibility=''},600)}else if(a==='spaet'){AK.spaet=1;try{sfx('ui')}catch(e){}zu()}else if(a==='zu'){try{sfx('ui')}catch(e){}zu()}});
+  const loop=()=>{if(!box)return;try{for(const s of Object.values(PADS.st)){const p=s.pr||[];if(p[1]||p[9]){s.pr=s.pr.map(()=>false);if(!box.classList.contains('auf'))AK.spaet=1;zu();return}if(p[0]){s.pr=s.pr.map(()=>false);const f=document.activeElement;if(f&&box.contains(f))f.click()}
+    if(p[14]||p[15]||Math.abs(s.lx||0)>0.6){const B=[...box.querySelectorAll('button')],i=B.indexOf(document.activeElement);const n=B[(i+1)%B.length];if(n&&(p[14]||p[15]||!s._akT||performance.now()-s._akT>300)){s._akT=performance.now();fok(n)}if(p[14]||p[15])s.pr=s.pr.map(()=>false)}}}catch(e){}raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop)}
+ AK.auf=auf;AK.zu=zu;
+ addEventListener('keydown',ev=>{if(!box)return;if(ev.code==='Escape'||ev.code==='Backspace'){ev.preventDefault();ev.stopImmediatePropagation();if(!box.classList.contains('auf'))AK.spaet=1;zu()}else if(ev.code==='Tab'||ev.code==='ArrowLeft'||ev.code==='ArrowRight'||ev.code==='ArrowUp'||ev.code==='ArrowDown'){ev.preventDefault();ev.stopImmediatePropagation();const B=[...box.querySelectorAll('button')],i=B.indexOf(document.activeElement);fok(B[(i+(ev.code==='ArrowLeft'||ev.code==='ArrowUp'?B.length-1:1))%B.length])}else if(ev.code==='Enter'||ev.code==='Space'||ev.code==='NumpadEnter'){ev.preventDefault();ev.stopImmediatePropagation();const f=document.activeElement;if(f&&box.contains(f))f.click()}else ev.stopImmediatePropagation()},true);
+ function pruef(){try{if(AK.aus||AK.spaet||box||G.state!=='title'||typeof SPL==='undefined'||SPL.view!=='main')return;const d=heute();if(!d||st().o.indexOf(d)>=0)return;
+  if(!(SAVE.tutDone||(SAVE.slots&&Object.keys(SAVE.slots).length)))return;const n=document.querySelector('.hsNeu');if(n&&n.offsetParent)return;if([...document.querySelectorAll('[role="dialog"]')].some(e=>e.offsetParent))return;auf()}catch(e){console.error('advkal',e)}}
+ AK.pruef=pruef;
+ if(typeof showTitle==='function'){const s0=showTitle;showTitle=function(){const x=s0.apply(this,arguments);setTimeout(pruef,1300);return x}}
+ document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest?ev.target.closest('[data-act="hsneu-ok"]'):null;if(b)setTimeout(pruef,700)},true);
+ setTimeout(pruef,1800);
+ erfolgNeu({k:'kurios',r:'b',id:'advent',n:'Türchen für Türchen',d:'Zehn Türchen des Heldensturm-Adventskalenders geöffnet (1.–24. Dezember, im Hauptmenü).',ic:'stern',z:'advent',ziel:10});
+}catch(e){console.error('advkal',e)}})();
 
 /* «/echo2» */
 /* «padziel» */
