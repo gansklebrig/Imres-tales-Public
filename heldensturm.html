@@ -44800,6 +44800,21 @@ hook('tick',()=>{try{if(G.state!=='play'||!P||G.time<5||SAVE.weltLeben===false)r
    const sp=(Math.sin(t*3+o.x*0.1)+1)/2;if(sp>0.7){c.globalAlpha=al*(sp-0.7)*3;c.fillStyle='#fff6d0';c.beginPath();c.arc(4,-11,1.4,0,6.2832);c.fill()}c.restore()}}catch(e){FE.err=String(e&&e.stack||e)}return r};
  try{erfolgNeu({k:'kurios',r:'b',id:'eier',n:'Eiersuche',d:'Zu Ostern 10 bemalte Eier gefunden (draußen, rund um Ostern).',ic:'stern',z:'eier',ziel:10,geheim:1});erfolgNeu({k:'kurios',r:'b',id:'kuerbis',n:'Kürbiszeit',d:'Rund um Halloween 10 geschnitzte Kürbisse gefunden.',ic:'flamme',z:'kuerbis',ziel:10,geheim:1})}catch(e){}
 }catch(e){console.error('fest',e)}})();
+/* ================= Paket „fliesen“: Steinplatten statt flacher Fläche in Labor, Wachhaus, Schmiede und Ruinen – window.__hsFLIESEN =================
+   Große, leicht versetzte Platten mit zarten Fugen und sanfter Helligkeitsstreuung (je Platte fest, keine Bewegung). Bodenebene, unter allem.
+   Ruinen: einzelne Platten fehlen/gesprungen. Ultra-/Spargrafik: aus. Abschalten: __hsFLIESEN.aus=1 */
+(function(){try{if(window.__hsFLIESEN)return;const FL_=window.__hsFLIESEN={aus:0};const TH={labor:{w:56,h:38,hell:'rgba(255,248,230,',dunkel:'rgba(0,0,0,',f:0.09},wachhaus:{w:72,h:44,hell:'rgba(240,236,220,',dunkel:'rgba(0,0,0,',f:0.08},schmiede:{w:64,h:40,hell:'rgba(255,220,170,',dunkel:'rgba(0,0,0,',f:0.09},ruine:{w:60,h:42,hell:'rgba(230,226,214,',dunkel:'rgba(0,0,0,',f:0.07,riss:1}};
+ const h=(a,b,c)=>{const s=Math.sin(a*12.9898+b*78.233+c*37.719)*43758.5453;return s-Math.floor(s)};
+ const dd=drawDecals;drawDecals=function(inView){const r=dd.apply(this,arguments);try{if(FL_.aus||G.state!=='play'||G.room||!G.cam||hsSehrLeicht())return r;const T=TH[G.themeKey];if(!T)return r;
+  const c=cx,vw=W/ZOOM,vh=H/ZOOM,X0=G.cam.x-vw/2-T.w,Y0=G.cam.y-vh/2-T.h,X1=X0+vw+T.w*2,Y1=Y0+vh+T.h*2,j0=Math.floor(Y0/T.h),j1=Math.ceil(Y1/T.h);const K=G.ka,km=K&&K.an&&K.M?K:null;
+  const frei=(x,y)=>{if(!km)return true;const i=Math.floor(x/km.Z),j=Math.floor(y/km.Z);if(i<0||j<0||i>=km.n||j>=km.n)return false;return!km.M[j*km.n+i]};
+  const A_=[],H_=[],D_=[],R_=[];for(let j=j0;j<=j1;j++){const off=(j&1)?T.w/2:0,i0=Math.floor((X0-off)/T.w),i1=Math.ceil((X1-off)/T.w);for(let i=i0;i<=i1;i++){const x=i*T.w+off,y=j*T.h;if(!(frei(x+2,y+2)&&frei(x+T.w-2,y+2)&&frei(x+2,y+T.h-2)&&frei(x+T.w-2,y+T.h-2)))continue;const v=h(i,j,1);if(T.riss&&v<0.07)continue;A_.push(x,y);if(v>0.62)H_.push(x,y);else if(v<0.3)D_.push(x,y);if(T.riss&&h(i,j,3)<0.18)R_.push(x,y,i,j)}}
+  if(!A_.length)return r;c.save();c.globalAlpha=1;c.fillStyle=T.hell+T.f+')';c.beginPath();for(let q=0;q<H_.length;q+=2)c.rect(H_[q]+1,H_[q+1]+1,T.w-2,T.h-2);c.fill();c.fillStyle=T.dunkel+(T.f*1.1)+')';c.beginPath();for(let q=0;q<D_.length;q+=2)c.rect(D_[q]+1,D_[q+1]+1,T.w-2,T.h-2);c.fill();
+  c.strokeStyle='rgba(0,0,0,.22)';c.lineWidth=1.2;c.beginPath();for(let q=0;q<A_.length;q+=2)c.rect(A_[q],A_[q+1],T.w,T.h);c.stroke();
+  c.strokeStyle=T.hell+'0.06)';c.lineWidth=1;c.beginPath();for(let q=0;q<A_.length;q+=2){c.moveTo(A_[q]+1,A_[q+1]+1.5);c.lineTo(A_[q]+T.w-1,A_[q+1]+1.5)}c.stroke();
+  if(R_.length){c.strokeStyle='rgba(0,0,0,.3)';c.lineWidth=1;c.beginPath();for(let q=0;q<R_.length;q+=4){const x=R_[q],y=R_[q+1],i=R_[q+2],j=R_[q+3];c.moveTo(x+T.w*h(i,j,4),y+2);c.lineTo(x+T.w*0.5,y+T.h*0.5);c.lineTo(x+T.w*h(i,j,5),y+T.h-2)}c.stroke()}
+  c.restore()}catch(e){FL_.err=String(e&&e.stack||e);FL_.aus=1}return r};
+}catch(e){console.error('fliesen',e)}})();
 /* ================= Paket „feuerwerk“: Silvester und Neujahr – window.__hsFEUERWERK =================
    31. Dezember und 1. Januar: Im Titel steigt ab und zu eine Rakete auf und zerplatzt (Gold, Rot, Grün, Warmweiß, Orange – kein Blau);
    im Spiel draußen bei Nacht gelegentlich ein fernes Feuerwerk am oberen Bildrand. Einmal je Tag „Frohes neues Jahr!“ (1. Januar).
