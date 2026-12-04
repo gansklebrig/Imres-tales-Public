@@ -44356,7 +44356,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
   const a=Math.atan2(dy,dx),sd=(m.s^=1)?1:-1,o2=pfote?2.2:3.2;SP.L.push({x:x-Math.sin(a)*o2*sd,y:y+6+Math.cos(a)*o2*sd*0.6,a,t:0,p:pfote?1:0,sn:art==='schnee'?1:0});m.x=x;m.y=y;if(SP.L.length>SP.MAX)SP.L.splice(0,SP.L.length-SP.MAX)}
  function upd(dt){const key=G.stage+'|'+G.themeKey+'|'+(G.room?1:0);if(key!==SP.key){SP.key=key;SP.L.length=0}
   if(SP.aus||G.state!=='play'||G.room)return;let lt=false;try{lt=spLeicht()||gfxL()<=0}catch(e){}if(lt){SP.L.length=0;return}const art=boden();for(const s of SP.L)s.t+=dt;while(SP.L.length&&SP.L[0].t>(SP.L[0].sn?16:7))SP.L.shift();if(!art||G.paused||G.overlay)return;
-  const H=G.mp&&typeof PL!=='undefined'&&PL.length?PL:[P];for(const q of H){if(!q||q.dead||q.down||q.flying)continue;try{if(blkPunkt(q.x,q.y+6,2)||wlLoPunkt(q.x,q.y+6,2))continue}catch(e){}schritt(q,false,art)}
+  const H=G.mp&&typeof PL!=='undefined'&&PL.length?PL:[P];for(const q of H){if(!q||q.dead||q.down||q.flying)continue;try{if(blkPunkt(q.x,q.y+6,2)||wlLoPunkt(q.x,q.y+6,2))continue}catch(e){}schritt(q,q.form==='bear'||q.form==='rat',art)}
   for(const a of G.allies)if(a&&!a.dead&&a.kind==='rex')schritt(a,true,art);
   /* im Schnee hinterlassen auch Fuchs, Hase und Reh Spuren */
   if(art==='schnee'){try{const T=window.__hsTIER;if(T&&T.L&&!T.aus)for(const o of T.L){if((o.k==='fuchs'||o.k==='hase'||o.k==='reh')&&!(o.z>2)&&!o.weg&&Math.abs(o.x-P.x)<600&&Math.abs(o.y-P.y)<420)schritt(o,true,art)}}catch(e){}}}
