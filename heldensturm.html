@@ -44346,7 +44346,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
 /* ================= Fußspuren auf weichem Boden – window.__hsSPUR =================
    Helden hinterlassen auf Waldboden, Erde, Uferschlamm und Friedhofserde eine kurze Spur (verblasst nach einigen Sekunden),
    bei Schnee überall draußen und länger sichtbar; Rex hinterlässt Pfotenabdrücke. Abschalten: __hsSPUR.aus=1 */
-(function(){try{if(window.__hsSPUR)return;const SP=window.__hsSPUR={v:2,aus:0,L:[],key:'',MAX:70};
+(function(){try{if(window.__hsSPUR)return;const SP=window.__hsSPUR={v:2,aus:0,L:[],key:'',MAX:90};
  const WEICH=new Set(['wald','strasse','nacht','see','teich','hof','wurzeldorf','geisterdorf','grab','pilze','ruine']);
  const draussen=()=>{try{return OUTDOOR.has(G.themeKey)}catch(e){return false}};
  function boden(){let w='klar';try{const q=WX();if(q)w=q.w}catch(e){}if(w==='schnee'&&draussen())return'schnee';return WEICH.has(G.themeKey)?'erde':null}
@@ -44355,7 +44355,9 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
  function upd(dt){const key=G.stage+'|'+G.themeKey+'|'+(G.room?1:0);if(key!==SP.key){SP.key=key;SP.L.length=0}
   if(SP.aus||G.state!=='play'||G.room)return;let lt=false;try{lt=spLeicht()||gfxL()<=0}catch(e){}if(lt){SP.L.length=0;return}const art=boden();for(const s of SP.L)s.t+=dt;while(SP.L.length&&SP.L[0].t>(SP.L[0].sn?16:7))SP.L.shift();if(!art||G.paused||G.overlay)return;
   const H=G.mp&&typeof PL!=='undefined'&&PL.length?PL:[P];for(const q of H){if(!q||q.dead||q.down||q.flying)continue;try{if(blkPunkt(q.x,q.y+6,2)||wlLoPunkt(q.x,q.y+6,2))continue}catch(e){}schritt(q,false,art)}
-  for(const a of G.allies)if(a&&!a.dead&&a.kind==='rex')schritt(a,true,art)}
+  for(const a of G.allies)if(a&&!a.dead&&a.kind==='rex')schritt(a,true,art);
+  /* im Schnee hinterlassen auch Fuchs, Hase und Reh Spuren */
+  if(art==='schnee'){try{const T=window.__hsTIER;if(T&&T.L&&!T.aus)for(const o of T.L){if((o.k==='fuchs'||o.k==='hase'||o.k==='reh')&&!(o.z>2)&&!o.weg&&Math.abs(o.x-P.x)<600&&Math.abs(o.y-P.y)<420)schritt(o,true,art)}}catch(e){}}}
  function zeichne(){if(!SP.L.length||!G.cam)return;const c=cx,vw=W/ZOOM,vh=H/ZOOM,x0=G.cam.x-vw/2-10,y0=G.cam.y-vh/2-10,x1=x0+vw+20,y1=y0+vh+20;for(const s of SP.L){if(s.x<x0||s.x>x1||s.y<y0||s.y>y1)continue;const life=s.sn?16:7,k=s.t/life,al=(s.sn?0.5:0.36)*Math.min(1,(1-k)*2.2);if(al<=0.01)continue;
    c.save();c.translate(s.x,s.y);c.rotate(s.a+Math.PI/2);c.scale(1.7,1.7);c.globalAlpha=al;c.fillStyle=s.sn?'#6e6a64':'#2a2018';
    if(s.p){c.beginPath();c.ellipse(0,0.8,1.6,1.3,0,0,TAU);c.fill();for(const [px,py] of [[-1.6,-1.4],[-0.55,-2.2],[0.55,-2.2],[1.6,-1.4]]){c.beginPath();c.arc(px,py,0.6,0,TAU);c.fill()}}
