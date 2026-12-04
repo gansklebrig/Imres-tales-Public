@@ -44347,8 +44347,8 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
  let ui=null,vig=null,bl=null;
  const uiBau=()=>{if(ui)return;ui=document.createElement('div');ui.id='hsFotoUi';ui.setAttribute('data-foto-v','1');
   vig=document.createElement('div');vig.id='hsFotoVig';vig.setAttribute('data-foto-v','1');bl=document.createElement('div');bl.id='hsFotoBlitz';bl.setAttribute('data-foto-v','1');document.body.appendChild(vig);document.body.appendChild(bl);document.body.appendChild(ui)};
- const uiMal=()=>{if(!ui)return;ui.innerHTML='<div class="r"><b>Fotomodus</b><button class="btn small" data-fm="filter">Filter: '+FM.F[FM.f][0]+'</button><button class="btn small" data-fm="zin">+</button><button class="btn small" data-fm="zout">−</button><button class="btn small gold" data-fm="shot">Foto speichern</button><button class="btn small" data-fm="aus">Zurück</button></div>'+
-  '<div class="h">Bewegen: WASD · Sticks · Ziehen &nbsp;·&nbsp; Zoom: Q/E · Mausrad · LT/RT &nbsp;·&nbsp; Filter: F · Y &nbsp;·&nbsp; Foto: Leertaste · A &nbsp;·&nbsp; Leiste: H · X &nbsp;·&nbsp; Zurück: Esc · B</div>';
+ const uiMal=()=>{if(!ui)return;ui.innerHTML='<div class="r"><b>Fotomodus</b><button class="btn small" data-fm="filter">Filter: '+FM.F[FM.f][0]+'</button><button class="btn small" data-fm="rahmen">Rahmen: '+(FM.rahmen?'Chronik':'Aus')+'</button><button class="btn small" data-fm="zin">+</button><button class="btn small" data-fm="zout">−</button><button class="btn small gold" data-fm="shot">Foto speichern</button><button class="btn small" data-fm="aus">Zurück</button></div>'+
+  '<div class="h">Bewegen: WASD · Sticks · Ziehen &nbsp;·&nbsp; Zoom: Q/E · Mausrad · LT/RT &nbsp;·&nbsp; Filter: F · Y &nbsp;·&nbsp; Foto: Leertaste · A &nbsp;·&nbsp; Rahmen: R · Select &nbsp;·&nbsp; Leiste: H · X &nbsp;·&nbsp; Zurück: Esc · B</div>';
   ui.classList.toggle('weg',!FM.ui);const v=VIG[FM.f];vig.style.background=v?'radial-gradient(ellipse at center,rgba(0,0,0,0) 52%,rgba(10,6,4,'+v+') 100%)':'none'};
  function an(){if(FM.on||!darf())return false;FM.on=1;FM.n=0;const c=G.cam||P;FM.x=c.x;FM.y=c.y;FM.z=1;FM.ui=1;FM.k={};FM.hx=P.x;FM.hy=P.y;G.shake=0;G.banner=null;try{KANAME.t=0}catch(e){}
   try{hideScreen()}catch(e){}hud.hidden=true;G.overlay='foto';G.paused=true;G.resumeT=0;uiBau();markier();document.body.classList.add('hsFoto');uiMal();try{sfx('ui')}catch(e){}
@@ -44366,7 +44366,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
   let mx=(FM.k.r?1:0)-(FM.k.l?1:0),my=(FM.k.d?1:0)-(FM.k.u?1:0);
   for(const s of Object.values(PADS.st)){const dz=v=>Math.abs(v)>0.18?v:0;mx+=dz(s.lx)+dz(s.rx);my+=dz(s.ly)+dz(s.ry);const b=s.b||[],p=s.pr||[];
    if(b[6])zoom(Math.exp(-dt*1.2));if(b[7])zoom(Math.exp(dt*1.2));if(p[4])zoom(1/1.15);if(p[5])zoom(1.15);
-   if(p[0])FM.want=1;if(p[3])filt();if(p[2])leiste();if(p[1]||p[9]){s.pr=s.pr.map(()=>false);aus();return}
+   if(p[0])FM.want=1;if(p[8])rahmen();if(p[3])filt();if(p[2])leiste();if(p[1]||p[9]){s.pr=s.pr.map(()=>false);aus();return}
    if(p.some(Boolean))s.pr=s.pr.map(()=>false)}
   if(FM.k.zi)zoom(Math.exp(dt*1.2));if(FM.k.zo)zoom(Math.exp(-dt*1.2));
   const sp=520/Math.max(0.6,FM.z)*dt;FM.x+=clamp(mx,-1.4,1.4)*sp;FM.y+=clamp(my,-1.4,1.4)*sp;
@@ -44379,7 +44379,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
    for(const c of L){try{g.drawImage(c,0,0,w,h)}catch(e){}}try{g.filter='none'}catch(e){}try{const H_=window.__hsHELL,c_=H_&&H_.farbe&&H_.farbe();if(c_){g.globalCompositeOperation='screen';g.fillStyle=c_;g.fillRect(0,0,w,h);g.globalCompositeOperation='source-over'}}catch(e){}
    const v=VIG[FM.f];if(v){const r=Math.hypot(w,h)/2,gr=g.createRadialGradient(w/2,h/2,r*0.52*Math.min(1,h/w*1.6),w/2,h/2,r);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(10,6,4,'+v+')');g.fillStyle=gr;g.fillRect(0,0,w,h)}
    const fz=Math.max(12,Math.round(h/48));g.font='700 '+fz+'px "Alegreya SC","Alegreya Sans",serif';g.textAlign='right';g.textBaseline='bottom';g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=fz*0.4;g.fillStyle='rgba(240,226,200,.82)';
-   const ort=(()=>{try{const S=STAGES[G.stage];return S&&(S.name||S.n)||''}catch(e){return''}})();g.fillText('Heldensturm'+(ort?' · '+ort:'')+' · imrestales.de',w-fz*0.9,h-fz*0.7);
+   const ort=(()=>{try{const S=STAGES[G.stage];return S&&(S.name||S.n)||''}catch(e){return''}})();if(!FM.rahmen)g.fillText('Heldensturm'+(ort?' · '+ort:'')+' · imrestales.de',w-fz*0.9,h-fz*0.7);g.shadowBlur=0;FM.ort=ort;
    if(bl){bl.style.transition='none';bl.style.opacity='.75';void bl.offsetWidth;bl.style.transition='opacity .35s ease-out';bl.style.opacity='0'}
    try{if(AC)whoosh(0.06,3200,1800,0.25)}catch(e){}try{sfx('ui')}catch(e){}
    try{erfolgMelde('foto_1')}catch(e){}
@@ -44387,14 +44387,25 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
     let viewer=false;try{viewer=typeof chImViewer==='function'&&chImViewer()}catch(e){}
     if(viewer){hinweis('<b>Speichern ist in dieser Ansicht gesperrt.</b> Bild gedrückt halten oder rechts anklicken → „Bild speichern unter …“. Auf imrestales.de wird es direkt gespeichert.',url);return}
     try{const a=document.createElement('a');a.href=url;a.download=name();a.rel='noopener';document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(url)},6000);hinweis('Foto gespeichert: <b>'+name()+'</b>')}catch(e){hinweis('Speichern nicht möglich – Bild gedrückt halten oder rechts anklicken.',url)}};
-   if(o.toBlob)o.toBlob(fin,'image/png');else fin(null)}catch(e){console.error('foto',e);hinweis('Das Foto konnte nicht erzeugt werden.')}}
+   const out=FM.rahmen?rahmenBild(o):o;if(out.toBlob)out.toBlob(fin,'image/png');else fin(null)}catch(e){console.error('foto',e);hinweis('Das Foto konnte nicht erzeugt werden.')}}
  FM.shot=shot;
+ /* Chronik-Rahmen: Pergament mit dunkler Linie, Bildunterschrift mit Ort, Held und Datum */
+ function rahmenBild(o){const w=o.width,h=o.height,rd=Math.round(h*0.05),unt=Math.round(h*0.11),R=document.createElement('canvas');R.width=w+rd*2;R.height=h+rd+unt;const g=R.getContext('2d');
+  const gr=g.createRadialGradient(R.width/2,R.height/2,R.height*0.2,R.width/2,R.height/2,R.width*0.75);gr.addColorStop(0,'#eee2c6');gr.addColorStop(1,'#c9b48c');g.fillStyle=gr;g.fillRect(0,0,R.width,R.height);
+  /* Papierfasern */g.globalAlpha=0.06;for(let i=0;i<600;i++){g.fillStyle=Math.random()<0.5?'#6a4a2a':'#fff8e8';g.fillRect(Math.random()*R.width,Math.random()*R.height,1+Math.random()*2,1)}g.globalAlpha=1;
+  g.fillStyle='rgba(40,26,14,.35)';g.fillRect(rd-3,rd-3,w+6,h+6);g.drawImage(o,rd,rd);g.strokeStyle='#3a2614';g.lineWidth=Math.max(1.5,h/400);g.strokeRect(rd-0.5,rd-0.5,w+1,h+1);
+  g.strokeStyle='rgba(90,60,30,.5)';g.lineWidth=1;g.strokeRect(rd*0.45,rd*0.45,R.width-rd*0.9,R.height-rd*0.9);
+  const fz=Math.round(unt*0.34);g.fillStyle='#3a2614';g.textAlign='center';g.textBaseline='middle';g.font=fz+'px "IM Fell English SC","IM Fell English",serif';
+  let held='';try{const H=HEROES[P.id];held=H&&(H.name||H.n)||''}catch(e){}const ort=FM.ort||'';g.fillText(ort||'Heldensturm',R.width/2,h+rd+unt*0.38);
+  const d=new Date(),mon=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'][d.getMonth()];
+  g.font='italic '+Math.round(fz*0.6)+'px "IM Fell English",serif';g.fillStyle='#5a3e22';g.fillText((held?held+' · ':'')+d.getDate()+'. '+mon+' '+d.getFullYear()+' · aus der Chronik von Heldensturm',R.width/2,h+rd+unt*0.72);return R}
+ const rahmen=()=>{FM.rahmen=FM.rahmen?0:1;uiMal();try{sfx('ui')}catch(e){}};
  /* Bild erst am Ende des Durchgangs abgreifen (alle Ebenen fertig gezeichnet) */
  {const _r=render;render=function(dt){if(FM.on)try{upd(dt)}catch(e){console.error('foto',e)}return _r.apply(this,arguments)}}
  {const _h=hudUpdate;hudUpdate=function(){const r=_h.apply(this,arguments);if(FM.on&&FM.want){FM.want=0;shot()}return r}}
  const KM={KeyW:'u',ArrowUp:'u',KeyS:'d',ArrowDown:'d',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r',KeyE:'zi',KeyQ:'zo',Equal:'zi',Minus:'zo',NumpadAdd:'zi',NumpadSubtract:'zo'};
  addEventListener('keydown',ev=>{if(!FM.on)return;const c=ev.code;ev.stopImmediatePropagation();ev.preventDefault();if(ev.repeat&&!KM[c])return;
-  if(KM[c]){FM.k[KM[c]]=1;return}if(c==='Escape'||c==='KeyP'||c==='Backspace'){aus();return}if(c==='Space'||c==='Enter'||c==='NumpadEnter'){FM.want=1;return}if(c==='KeyF'){filt();return}if(c==='KeyH'){leiste();return}},true);
+  if(KM[c]){FM.k[KM[c]]=1;return}if(c==='Escape'||c==='KeyP'||c==='Backspace'){aus();return}if(c==='Space'||c==='Enter'||c==='NumpadEnter'){FM.want=1;return}if(c==='KeyF'){filt();return}if(c==='KeyH'){leiste();return}if(c==='KeyR'){rahmen();return}},true);
  /* F8 im Spiel: direkt in den Fotomodus */
  addEventListener('keydown',ev=>{if(FM.on||ev.code!=='F8'||ev.repeat)return;if(G.state!=='play'||G.overlay&&G.overlay!=='pause')return;ev.preventDefault();ev.stopImmediatePropagation();if(!G.overlay)try{openOverlay('pause')}catch(e){}an()},true);
  addEventListener('keyup',ev=>{if(!FM.on)return;const m=KM[ev.code];if(m)FM.k[m]=0;ev.stopImmediatePropagation()},true);
@@ -44403,7 +44414,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
  addEventListener('pointermove',ev=>{if(!FM.on||!dr||ev.pointerId!==dr.id)return;const k=1/(ZOOM*FM.z||1);FM.x=dr.fx-(ev.clientX-dr.x)*k;FM.y=dr.fy-(ev.clientY-dr.y)*k;ev.stopImmediatePropagation()},true);
  addEventListener('pointerup',ev=>{if(dr&&ev.pointerId===dr.id)dr=null},true);
  addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest('[data-fm]');if(!b)return;ev.stopImmediatePropagation();ev.preventDefault();const a=b.dataset.fm;
-  if(a==='go'){an();return}if(!FM.on)return;if(a==='filter')filt();else if(a==='shot')FM.want=1;else if(a==='aus')aus();else if(a==='zin')zoom(1.15);else if(a==='zout')zoom(1/1.15)},true);
+  if(a==='go'){an();return}if(!FM.on)return;if(a==='filter')filt();else if(a==='shot')FM.want=1;else if(a==='aus')aus();else if(a==='rahmen')rahmen();else if(a==='zin')zoom(1.15);else if(a==='zout')zoom(1/1.15)},true);
  /* Bildschirm-Anzeigen auf der Leinwand (Ortsbanner, Wetter-Pillen, Kombo, Mehrspieler-Leiste, Schadenszahlen) im Fotomodus aus */
  {const _a=drawBanner;drawBanner=function(){if(FM.on)return;return _a.apply(this,arguments)}}
  {const _a=drawPills;drawPills=function(){if(FM.on)return;return _a.apply(this,arguments)}}
