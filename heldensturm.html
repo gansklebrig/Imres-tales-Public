@@ -31088,6 +31088,7 @@ function chSatz(R){const r=chRng(chHash(R.id+'|satz')),pl=R.h.length>1,V=(s,p)=>
   2:[`Ein kluger Rückzug ist auch eine Heldentat.`,`Im Lager wartete schon der Eintopf.`,`Für heute ist genug erzählt.`],3:[`Am Ende war die Sanduhr schneller.`,`Die Zeit lief ab – nicht der Mut.`]}[R.w]||[''];
  if(!pl&&op[1]&&M.length&&R.h[0]&&M[0].indexOf(CH_HN[R.h[0].i]+' hielt ')===0)M[0]=M[0].slice(CH_HN[R.h[0].i].length+1);
  let s=op[0];if(M.length===1)s+=', '+M[0];else if(M.length===2)s+=', '+M[0]+' – und '+M[1];
+ try{const wx=String(R.wx||''),w=wx.split('|')[0],n=wx.indexOf('nacht')>=0;const W_={schnee:'im Schneetreiben',regen:'im strömenden Regen',gewitter:'unter Blitz und Donner',nebel:'im dichten Nebel'}[w]||(n?'unter dem Sternenhimmel':'');if(W_&&r()<0.75)s=s.replace(/\s+/g,' ').trim()+' – '+W_}catch(e){}
  s=s.replace(/\s+/g,' ').trim();s=s.charAt(0).toUpperCase()+s.slice(1)+'. '+chPick(r,end);return s.trim()}
 function chZahl(n){n=Math.round(+n||0);try{if(typeof fmt==='function'&&n>=1e6)return fmt(n)}catch(e){}return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.')}
 /* Ein Satz von Rex (Hundesprache mit freier Übersetzung) */
@@ -31111,7 +31112,7 @@ function chBuild(win){const L=mpL().filter(q=>q&&q.hero&&CH_HEROES.indexOf(q.id)
   const mn=r.min<0.995?Math.max(1,Math.round(r.min*100)):100;
   return{i:q.id,l:chN(q.level,1,9999,1),nn:G.net||G.mp?chT(q.netName||'',16):'',hit:Math.round(chN(r.hit,0,1e15,0)),hk:chT(hk,32),mn,mu:chN(r.multi,0,9999,0)|0,se:chN(r.serie,0,99999,0)|0,el:chN(r.el,0,99999,0)|0,ms:chT(String(r.minS||'').replace(/^Tiefe \d+ · /,''),32),
    bw:chBestWaffe(q),kt:Array.isArray(q.karten)?q.karten.filter(k=>typeof k==='string'&&typeof FKD==='object'&&FKD[k]).slice(0,8):[],ar:ruDescStr(q),dn:q.down?1:0}});
- const R={v:1,id:(Math.round((G.runId||Math.random())*1e9)).toString(36)+t.toString(36),t,m:MODES[G.mode]?G.mode:'kampagne',d:chN(G.diff,0,200,0),dn:chT(G.mode==='taeglich'?'':(typeof diffNm==='function'?diffNm():''),20),
+ const R={v:1,wx:(()=>{try{const x=WX();return x&&OUTDOOR.has(G.themeKey)?(x.w==='klar'?'':x.w)+(x.z==='nacht'?'|nacht':''):''}catch(e){return''}})(),id:(Math.round((G.runId||Math.random())*1e9)).toString(36)+t.toString(36),t,m:MODES[G.mode]?G.mode:'kampagne',d:chN(G.diff,0,200,0),dn:chT(G.mode==='taeglich'?'':(typeof diffNm==='function'?diffNm():''),20),
   w,o:ort,s:Math.round(chN(G.time,0,1e7,0)),k:Math.round(chN(G.kills,0,1e9,0)),st:G.mode==='abstieg'?chN(G.depth,0,1e6,0):chN(G.stage+(win?1:0),0,999,0),sn:chN(STAGES.length,0,999,0),
   b:RS.b.slice(0,10),bn:RS.bn,h,mp:L.length>1?1:0,on:G.net?1:0};
  R.c=chSatz(R);R.x=chRex(R);return R}
@@ -31121,7 +31122,7 @@ function chClean(x){if(!x||typeof x!=='object'||Array.isArray(x))return null;con
   return{i:h.i,l:chN(h.l,1,9999,1)|0,nn:chT(h.nn,16),hit:Math.round(chN(h.hit,0,1e15,0)),hk:chT(h.hk,32),mn:chN(h.mn,0,100,100)|0,ms:chT(h.ms,32),mu:chN(h.mu,0,9999,0)|0,se:chN(h.se,0,99999,0)|0,el:chN(h.el,0,99999,0)|0,bw:bw&&bw.n?bw:null,
    kt:Array.isArray(h.kt)?h.kt.filter(k=>typeof k==='string'&&/^[a-z0-9_]{1,24}$/.test(k)).slice(0,8):[],ar:typeof h.ar==='string'&&h.ar.length<200&&/^[a-z_.|0-9]*$/.test(h.ar)?h.ar:'',dn:h.dn?1:0}}).filter(Boolean):[];
  if(!H.length)return null;
- return{v:1,id:chT(x.id,24)||'x'+chHash(JSON.stringify(H)).toString(36),t:chN(x.t,0,9e15,0),m:CH_MODES[x.m]?x.m:'kampagne',d:chN(x.d,0,200,0)|0,dn:chT(x.dn,20),w:[0,1,2,3].indexOf(x.w)>=0?x.w:0,o:chT(x.o,40),
+ return{v:1,wx:/^(schnee|regen|gewitter|nebel|sporen|beben)?(\|nacht)?$/.test(String(x.wx||''))?String(x.wx||''):'',id:chT(x.id,24)||'x'+chHash(JSON.stringify(H)).toString(36),t:chN(x.t,0,9e15,0),m:CH_MODES[x.m]?x.m:'kampagne',d:chN(x.d,0,200,0)|0,dn:chT(x.dn,20),w:[0,1,2,3].indexOf(x.w)>=0?x.w:0,o:chT(x.o,40),
   s:chN(x.s,0,1e7,0)|0,k:chN(x.k,0,1e9,0)|0,st:chN(x.st,0,1e6,0)|0,sn:chN(x.sn,0,999,0)|0,b:Array.isArray(x.b)?x.b.filter(b=>Array.isArray(b)&&typeof b[0]==='string'&&/^[a-z0-9_]{1,30}$/.test(b[0])).slice(0,10).map(b=>[b[0],chT(b[1],40)]):[],
   bn:chN(x.bn,0,1e4,0)|0,h:H,mp:H.length>1?1:0,on:x.on?1:0,c:chT(x.c,420),x:chT(x.x,200)}}
 /* Speicher: die letzten 20 Seiten, neueste zuerst */
