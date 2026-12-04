@@ -43965,7 +43965,8 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
  const wasser=()=>((G.wl&&G.wl.lo)||[]).filter(o=>/wasser/.test(o.k||''));
  function soll(){if(TI.aus||G.bot&&!TI.bot)return 0;try{if((window.__hsULTRA&&window.__hsULTRA.on)||(typeof UL!=='undefined'&&UL&&UL.on))return 0}catch(e){}if(G.room||G.state!=='play')return 0;
   const L=ART[G.themeKey];if(!L)return 0;let n=fxQ()>1?16:8;try{if(spLeicht())n=6;if(gfxL()<=0)n=4}catch(e){}const w=wetter();if(w==='regen'||w==='gewitter'||w==='schnee')n=Math.round(n*0.4);return n}
- function arten(){const L=ART[G.themeKey]||[],z=tagZ(),w=wetter();return L.filter(a=>{if(a[2]==='tag'&&z==='nacht')return false;if(a[2]==='nacht'&&z!=='nacht'&&!(G.theme&&G.theme.dark>=0.4))return false;
+ function arten(){const A_=arten0();try{const m=new Date().getMonth();if(m>=3&&m<=5)return A_.map(a=>a[0]==='falter'?[a[0],a[1]*2,a[2]]:a)}catch(e){}return A_}
+  function arten0(){const L=ART[G.themeKey]||[],z=tagZ(),w=wetter();return L.filter(a=>{if(a[2]==='tag'&&z==='nacht')return false;if(a[2]==='nacht'&&z!=='nacht'&&!(G.theme&&G.theme.dark>=0.4))return false;
   if((a[0]==='falter'||a[0]==='eidechse')&&(w==='regen'||w==='gewitter'||w==='schnee'))return false;if(a[0]==='frosch'&&!wasser().length&&G.themeKey!=='pilze')return false;if(a[0]==='ente'&&!teiche().length)return false;if((a[0]==='ente'||a[0]==='frosch')&&TI.eis&&TI.eis())return false;if(w==='gewitter'&&OUTDOOR.has(G.themeKey)&&/^(spatz|taube|kraehe|hase|reh|eichhorn|huhn|katze)$/.test(a[0]))return false;return true})}
  const teiche=()=>wasser().filter(o=>o.t==='c'?o.r>=46:Math.min(o.w,o.h)>=70);
  const imTeich=(o,x,y,m)=>o.t==='c'?(x-o.x)*(x-o.x)+((y-o.y)*(y-o.y))<(o.r-m)*(o.r-m):x>o.x+m&&x<o.x+o.w-m&&y>o.y+m&&y<o.y+o.h-m;
