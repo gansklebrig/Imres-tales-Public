@@ -21116,14 +21116,15 @@ function kaFelsAlt(g,K,C,i0,j0,i1,j1,at){const Z=K.Z,n=K.n,D=K.md;for(let j=j0;j
   if(!at(i,j+1)){const fh=20;const gr=g.createLinearGradient(0,y+Z-fh,0,y+Z);gr.addColorStop(0,C.face);gr.addColorStop(1,C.lo);g.fillStyle=gr;g.fillRect(x-1,y+Z-fh,Z+2,fh);
    g.strokeStyle='rgba(0,0,0,.3)';g.lineWidth=1;g.beginPath();for(let k=0;k<3;k++){const xx=x+6+kaH(i,j,k+20)*(Z-12);g.moveTo(xx,y+Z-fh+2);g.lineTo(xx+(kaH(i,j,k+40)-0.5)*4,y+Z-2)}g.stroke();g.fillStyle=C.hi;g.globalAlpha=0.35;g.fillRect(x,y+Z-fh-2,Z,2);g.globalAlpha=1}
   if(!at(i,j-1)){g.fillStyle=C.hi;g.globalAlpha=0.3;g.fillRect(x+2,y,Z-4,3);g.globalAlpha=1}}}
-function kaWald(g,K,C,i0,j0,i1,j1,at){const Z=K.Z,n=K.n,D=K.md,tot=G.themeKey==='geisterdorf'||G.themeKey==='wurzeldorf';
+function kaWald(g,K,C,i0,j0,i1,j1,at){const Z=K.Z,n=K.n,D=K.md,tot=G.themeKey==='geisterdorf'||G.themeKey==='wurzeldorf';let sn=false,hb=false;try{if(SAVE.weltLeben!==false&&OUTDOOR.has(G.themeKey)){const x=wxFor(G.stage);sn=!!x&&x.w==='schnee';if(!sn&&!tot){const d_=new Date(),m=d_.getMonth();hb=window.__hsJZ?window.__hsJZ==='herbst':(m===8&&d_.getDate()>=15)||m===9||m===10}}}catch(e){}
  g.fillStyle=C.deep;kaMS(g,(i,j)=>i<0||j<0||i>=n||j>=n||D[j*n+i]>=1,i0,j0,i1,j1,Z,0);g.fill();
  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const d=D[j*n+i];if(!d)continue;const x=i*Z,y=j*Z,k=d===1?2:d===2?1:kaH(i,j,1)<0.6?1:0;
   for(let q=0;q<k;q++){const h=kaH(i,j,q+2),r=(d===1?20:24)+h*14,px=x+Z/2+(kaH(i,j,q+7)-0.5)*Z*0.8,py=y+Z/2+(kaH(i,j,q+11)-0.5)*Z*0.8-(d===1?4:0);
    if(d===1&&!at(i,j+1)){g.fillStyle=C.trunk;g.fillRect(px-3,py+r*0.4,6,12)}
    g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.arc(px+5,py+7,r,0,TAU);g.fill();
-   const col=C.c[Math.floor(kaH(i,j,q+13)*C.c.length)];g.fillStyle=d>=3?bT(col,-0.25):col;g.beginPath();g.arc(px,py,r,0,TAU);g.fill();
+   let col=C.c[Math.floor(kaH(i,j,q+13)*C.c.length)];if(hb&&kaH(i,j,q+19)<0.55)col=['#9a6a2a','#a8742a','#8a4a22','#9a8a30'][Math.floor(kaH(i,j,q+23)*4)];g.fillStyle=d>=3?bT(col,-0.25):col;g.beginPath();g.arc(px,py,r,0,TAU);g.fill();
    g.fillStyle=bT(col,0.12);g.beginPath();g.arc(px-r*0.25,py-r*0.3,r*0.55,0,TAU);g.fill();
+   if(sn){g.fillStyle=d>=3?'rgba(236,234,228,.42)':'rgba(244,242,236,.7)';g.beginPath();g.ellipse(px-r*0.12,py-r*0.32,r*0.72,r*0.46,0,Math.PI*0.95,Math.PI*2.05);g.closePath();g.fill()}
    if(d<=2){g.fillStyle=C.hi;g.beginPath();g.arc(px-r*0.35,py-r*0.42,r*0.25,0,TAU);g.fill();if(tot&&kaH(i,j,q+17)<0.5){g.strokeStyle='#2e2620';g.lineWidth=3;g.beginPath();g.moveTo(px,py);g.lineTo(px+r*0.9,py-r*0.7);g.stroke()}}}}}
 function kaMauer(g,K,C,i0,j0,i1,j1,at){const Z=K.Z,n=K.n,D=K.md;
  g.fillStyle=C.deep;g.fillRect(i0*Z,j0*Z,(i1-i0+1)*Z,(j1-j0+1)*Z);
