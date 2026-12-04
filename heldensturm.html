@@ -44627,7 +44627,13 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
 }catch(e){console.error('dachschnee',e)}})();
 /* … und auf den Baumkronen: weiße Kappen auf den drei Kronenteilen (wächst mit der Zeit, wie auf den Dächern) */
 (function(){try{const DS=window.__hsDACHSCHNEE;const KR=[[-8,-14,14],[9,-12,13],[0,-24,15]];
- const _dd=drawDeco;drawDeco=function(d,t){const r=_dd.apply(this,arguments);try{if(!d||d.k!=='tree'||DS.aus||SAVE.weltLeben===false||G.state!=='play'||G.room)return r;const x=WX();if(!x||x.w!=='schnee'||!OUTDOOR.has(G.themeKey))return r;
+ const jz=()=>{if(window.__hsJZ)return window.__hsJZ;const d=new Date(),m=d.getMonth(),t=d.getDate();if((m===8&&t>=15)||m===9||m===10)return'herbst';if(m===3||(m===4&&t<=20))return'bluete';return null};
+ const HF=['#c8742a','#d89a2e','#a8442a','#c8b040'];
+ const _dd=drawDeco;drawDeco=function(d,t){const r=_dd.apply(this,arguments);try{if(!d||d.k!=='tree'||DS.aus||SAVE.weltLeben===false||G.state!=='play'||G.room)return r;const x=WX();if(!x||!OUTDOOR.has(G.themeKey))return r;
+  if(x.w!=='schnee'){const j=jz();if(!j)return r;const c=cx,s=d.s||1,v=d.v||0.5;c.save();c.translate(d.x,d.y);c.scale(s,s);
+   if(j==='herbst'){/* Herbstlaub: Kronen gelb, orange, rostrot getönt – je Baum etwas anders */c.globalAlpha=0.38+v*0.2;c.fillStyle=HF[(v*7|0)%HF.length];c.beginPath();for(const [kx,ky,kr] of KR){c.moveTo(kx+kr*0.92,ky);c.arc(kx,ky,kr*0.92,0,6.2832)}c.fill()}
+   else if(v<0.55){/* Frühling: Blüten an manchen Bäumen */c.globalAlpha=0.85;c.fillStyle=v<0.25?'#f4e8ee':'#f0c8d4';c.beginPath();for(let i=0;i<14;i++){const kk=KR[i%3],a=i*2.4+v*9,rr=kk[2]*(0.3+((i*37)%10)/14);c.moveTo(kk[0]+Math.cos(a)*rr+1.4,kk[1]+Math.sin(a)*rr);c.arc(kk[0]+Math.cos(a)*rr,kk[1]+Math.sin(a)*rr,1.4,0,6.2832)}c.fill()}
+   c.restore();return r}
   const a=Math.min(0.75,0.25+(G.time-(DS.t0||0))/60*0.5),c=cx,s=d.s||1;c.save();c.translate(d.x,d.y);c.scale(s,s);c.globalAlpha=a;c.fillStyle='#eeece6';c.beginPath();for(const [kx,ky,kr] of KR){c.moveTo(kx+kr*0.72,ky-kr*0.5);c.ellipse(kx,ky-kr*0.5,kr*0.72,kr*0.36,0,Math.PI,2*Math.PI);c.closePath()}c.fill();c.restore()}catch(e){}return r}}catch(e){console.error('baumschnee',e)}})();
 /* ================= Paket „advent“: Lichterketten an den Häusern im Dezember – window.__hsADVENT =================
    Vom 1. Dezember bis 6. Januar hängen in Dorf und Markt (und vereinzelt in den Gassen) warme Lichterketten unter den Dachkanten:
