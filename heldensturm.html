@@ -43942,11 +43942,11 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
   geisterdorf:[['kraehe',3],['ratte',1],['katze',1]],grab:[['kraehe',3],['fleder',1],['eule',1,'nacht']],ruine:[['kraehe',2],['eidechse',1,'tag'],['ratte',1]],wurzeldorf:[['kraehe',3]],
   kerker:[['ratte',3]],wachhaus:[['ratte',3]],tunnel:[['ratte',2],['fleder',2]],mine:[['ratte',2],['fleder',2]],minenetz:[['fleder',2],['ratte',1]],
   hoehle:[['fleder',3]],spinnweben:[['fleder',2]],pilze:[['fleder',1],['frosch',1]],
-  see:[['frosch',3]],teich:[['frosch',3],['falter',1,'tag']],steinbruch:[['eidechse',3]],glutgang:[['eidechse',2]],
+  see:[['frosch',3],['krabbe',2]],teich:[['frosch',3],['falter',1,'tag'],['krabbe',1]],kuostadt:[['krabbe',3]],flucht:[['krabbe',2]],steinbruch:[['eidechse',3]],glutgang:[['eidechse',2]],
   schmiede:[['ratte',2]],gracklstugh:[['ratte',2]]};
  /* Gruppengröße, Schreckradius, Fluchttempo */
  const SP={spatz:{g:[3,6],r:125,v:210,fl:1},taube:{g:[2,5],r:110,v:180,fl:1},kraehe:{g:[2,4],r:150,v:190,fl:1},falter:{g:[1,3],r:55,v:60,fl:1},
-  fleder:{g:[3,6],r:165,v:230,fl:1},ratte:{g:[1,2],r:115,v:175},katze:{g:[1,1],r:105,v:200},eule:{g:[1,1],r:140,v:150,fl:1},frosch:{g:[1,3],r:85,v:90},eidechse:{g:[1,2],r:95,v:260}};
+  fleder:{g:[3,6],r:165,v:230,fl:1},ratte:{g:[1,2],r:115,v:175},katze:{g:[1,1],r:105,v:200},eule:{g:[1,1],r:140,v:150,fl:1},krabbe:{g:[1,3],r:90,v:120},frosch:{g:[1,3],r:85,v:90},eidechse:{g:[1,2],r:95,v:260}};
  const FARB={falter:['#e89a48','#e8c850','#ece4d0','#b8503a','#c87ab0']};
  const tagZ=()=>{try{const x=WX();return x?x.z:'tag'}catch(e){return'tag'}},wetter=()=>{try{const x=WX();return x?x.w:'klar'}catch(e){return'klar'}};
  const boden=(x,y,r)=>{if(x<40||y<40||x>WORLD-40||y>WORLD-40)return false;const K=G.ka;if(K&&K.an){const i=Math.floor(x/K.Z),j=Math.floor(y/K.Z);if(i<0||j<0||i>=K.n||j>=K.n||K.M[j*K.n+i])return false}
@@ -43962,14 +43962,14 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
  function gruppe(camX,camY,vw,vh,imBild){const A=arten();if(!A.length)return;let sum=0;for(const a of A)sum+=a[1];let r=Math.random()*sum,k=A[0][0];for(const a of A){r-=a[1];if(r<=0){k=a[0];break}}
   const S=SP[k];for(let t=0;t<30;t++){let x,y;if(imBild){x=camX+rnd(40,vw-40);y=camY+rnd(60,vh-40)}else{const s=(Math.random()*4)|0,m=rnd(50,220);
     x=s===0?camX-m:s===1?camX+vw+m:camX+rnd(0,vw);y=s===2?camY-m:s===3?camY+vh+m:camY+rnd(0,vh);if(s<2)y=camY+rnd(0,vh)}
-   if(k==='frosch'&&wasser().length){const o=pick(wasser());if(o.t==='c'){const a=rnd(TAU);x=o.x+Math.cos(a)*(o.r+18);y=o.y+Math.sin(a)*(o.r+16)}else{const u=Math.random(),sd=Math.random()<0.5;if(o.w>=o.h){x=o.x+u*o.w;y=sd?o.y-16:o.y+o.h+18}else{y=o.y+u*o.h;x=sd?o.x-18:o.x+o.w+18}}
+   if((k==='frosch'||(k==='krabbe'&&Math.random()<0.7))&&wasser().length){const o=pick(wasser());if(o.t==='c'){const a=rnd(TAU);x=o.x+Math.cos(a)*(o.r+18);y=o.y+Math.sin(a)*(o.r+16)}else{const u=Math.random(),sd=Math.random()<0.5;if(o.w>=o.h){x=o.x+u*o.w;y=sd?o.y-16:o.y+o.h+18}else{y=o.y+u*o.h;x=sd?o.x-18:o.x+o.w+18}}
     if(imBild&&(x<camX||x>camX+vw||y<camY||y>camY+vh))continue}
    if(Math.hypot(x-P.x,y-P.y)<(imBild?260:200))continue;if(k!=='fleder'&&!boden(x,y))continue;if(k==='ratte'&&!wandNah(x,y))continue;
    if(G.enemies.some(e=>!e.dead&&Math.abs(e.x-x)<120&&Math.abs(e.y-y)<120))continue;
    const n=ri(S.g[0],S.g[1]),grp=++TI.n;for(let q=0;q<n;q++){const px=x+rnd(-22,22)*(q?1:0),py=y+rnd(-14,14)*(q?1:0);if(k!=='fleder'&&k!=='falter'&&!boden(px,py))continue;TI.L.push(neu(k,px,py,grp))}return}}
  function laut(o){try{if(!TI.gl)TI.gl={};if(TI.gl[o.grp])return;TI.gl[o.grp]=1;const n={eule:'tierEule',spatz:'tierFlatter',taube:'tierFlatter',kraehe:'tierKrah',ratte:'tierFiep',frosch:'tierQuak',fleder:'tierFleder'}[o.k];if(n&&Math.hypot(o.x-P.x,o.y-P.y)<520)sfxAt(n,o.x,o.y)}catch(e){}}
  function schreck(o,fx,fy,sofort){if(o.st==='flieh'||o.st==='weg')return;laut(o);try{if(TI.melde&&o.k!=='fisch')TI.melde(o)}catch(e){}o.st='flieh';o.t=sofort?0:-rnd(0,0.25);let dx=o.x-fx,dy=o.y-fy;const d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;
-  const a=Math.atan2(dy,dx)+rnd(-0.6,0.6),S=SP[o.k];o.vx=Math.cos(a)*S.v*rnd(0.85,1.15);o.vy=Math.sin(a)*S.v*rnd(0.85,1.15);o.dir=o.vx<0?-1:1;TI.flieh++;
+  let a=Math.atan2(dy,dx)+rnd(-0.6,0.6);if(o.k==='krabbe')a=dx>=0?rnd(-0.3,0.3):Math.PI+rnd(-0.3,0.3);const S=SP[o.k];o.vx=Math.cos(a)*S.v*rnd(0.85,1.15);o.vy=Math.sin(a)*S.v*rnd(0.85,1.15);o.dir=o.vx<0?-1:1;TI.flieh++;
   if(S.fl)o.vz=rnd(70,120);if(o.k==='frosch'){const W_=wasser();let best=null,bd=1e9;for(const w of W_){const cx_=w.t==='c'?w.x:clamp(o.x,w.x,w.x+w.w),cy_=w.t==='c'?w.y:clamp(o.y,w.y,w.y+w.h),dd=Math.hypot(cx_-o.x,cy_-o.y);if(dd<bd){bd=dd;best=[cx_,cy_]}}
    if(best&&bd<160){const b=Math.atan2(best[1]-o.y,best[0]-o.x);o.vx=Math.cos(b)*S.v;o.vy=Math.sin(b)*S.v;o.ziel=best}}
   /* die ganze Gruppe mit */for(const q of TI.L)if(q!==o&&q.grp===o.grp&&q.st!=='flieh'&&q.st!=='weg')schreck(q,fx+rnd(-20,20),fy+rnd(-20,20))}
@@ -44001,8 +44001,8 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
     else if(o.k==='spatz'||o.k==='taube'||o.k==='kraehe'){if(o.wT<=0){o.wT=rnd(0.6,2.4);if(Math.random()<0.55){const a=rnd(TAU),d=rnd(6,16),nx=o.x+Math.cos(a)*d,ny=o.y+Math.sin(a)*d*0.6;if(boden(nx,ny)){o.hx=nx;o.hy=ny;o.hT=0.18;o.dir=nx<o.x?-1:1}}else o.dir=-o.dir}
      if(o.hT>0){o.hT-=dt;const k=Math.min(1,dt/0.18);o.x+=(o.hx-o.x)*k*2;o.y+=(o.hy-o.y)*k*2;o.z=Math.sin(Math.max(0,o.hT)/0.18*Math.PI)*3}else o.z=0}
     else if(o.k==='katze'){if(o.wT<=0){o.wT=rnd(2,5);o.putz=Math.random()<0.4?1.2:0}if(o.putz>0)o.putz-=dt;o.lauf=0}
-    else if(o.k==='ratte'||o.k==='eidechse'){if(o.wT<=0){o.wT=rnd(0.8,3);if(Math.random()<0.6){const a=rnd(TAU),d=rnd(14,40);o.hx=o.x+Math.cos(a)*d;o.hy=o.y+Math.sin(a)*d;o.hT=d/(o.k==='ratte'?70:120)}}
-     if(o.hT>0){o.hT-=dt;const dx=o.hx-o.x,dy=o.hy-o.y,d=Math.hypot(dx,dy)||1,v=o.k==='ratte'?70:120,nx=o.x+dx/d*v*dt,ny=o.y+dy/d*v*dt;o.dir=dx<0?-1:1;if(boden(nx,ny,4)){o.x=nx;o.y=ny;o.lauf=1}else o.hT=0}else o.lauf=0}
+    else if(o.k==='ratte'||o.k==='eidechse'||o.k==='krabbe'){if(o.wT<=0){o.wT=rnd(0.8,3);if(Math.random()<0.6){const a=o.k==='krabbe'?(Math.random()<0.5?0:Math.PI)+rnd(-0.3,0.3):rnd(TAU),d=rnd(14,40);o.hx=o.x+Math.cos(a)*d;o.hy=o.y+Math.sin(a)*d;o.hT=d/(o.k==='ratte'?70:o.k==='krabbe'?45:120)}}
+     if(o.hT>0){o.hT-=dt;const dx=o.hx-o.x,dy=o.hy-o.y,d=Math.hypot(dx,dy)||1,v=o.k==='ratte'?70:o.k==='krabbe'?45:120,nx=o.x+dx/d*v*dt,ny=o.y+dy/d*v*dt;o.dir=dx<0?-1:1;if(boden(nx,ny,4)){o.x=nx;o.y=ny;o.lauf=1}else o.hT=0}else o.lauf=0}
     else if(o.k==='frosch'){if(o.wT<=0){o.wT=rnd(2,5);o.quak=0.5}if(o.quak>0)o.quak-=dt}
     else if(o.k==='falter'){const a=o.t*0.9+o.ph;o.x=o.ax+Math.sin(a)*26+Math.sin(a*2.3)*8;o.y=o.ay+Math.cos(a*0.7)*14;o.z=14+Math.sin(o.t*2.1+o.ph)*6;o.dir=Math.cos(a)>0?1:-1;if(o.t>18){o.st='flieh';o.vx=rnd(-40,40);o.vy=rnd(-30,0);o.vz=20}}
     else if(o.k==='fleder'){const a=o.t*1.6*(o.grp%2?1:-1)+o.ph;o.x=o.ax+Math.cos(a)*o.rr;o.y=o.ay+Math.sin(a)*o.rr*0.5;o.z=55+Math.sin(o.t*3+o.ph)*8;o.dir=-Math.sin(a)*(o.grp%2?1:-1)>0?1:-1}}
@@ -44044,10 +44044,14 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
    const hy=o.putz>0?-6+Math.sin(t*10)*0.6:-7.2;circ(c,1.6,hy,2.4,col);poly(c,col,0.2,hy-1.6,0.6,hy-4,2,hy-2);poly(c,col,2.4,hy-2,3.4,hy-4,3.8,hy-1.4);circ(c,2.6,hy-0.4,0.42,'#e8d070');ln(c,dk,0.6,0.4,0.6,0.4,-1.4)}
   c.restore()}
  function fisch(c,o,t){c.save();c.globalAlpha=0.2;ell(c,o.x,o.y,4,1.2,'#000');c.globalAlpha=1;c.translate(o.x,o.y-o.z);c.rotate(o.rot||0);c.scale(o.dir*1.5,1.5);ell(c,0,0,4.2,1.6,'#8a8a78');ell(c,0.4,0.5,3,0.8,'#c8c4b0');poly(c,'#7a7a68',-3.6,0,-6.4,-2,-6.4,2);circ(c,2.8,-0.3,0.45,'#100c0c');ln(c,'rgba(230,226,210,.6)',0.6,-2,-1.2,2,-1.4);c.restore()}
+ function krabbe(c,o,t){const al=o.weg?Math.max(0,1-o.weg/1.3):1,run=o.lauf?Math.sin(t*34+(o.ph||0)):0,sch=Math.sin(t*3+(o.ph||0));c.save();c.globalAlpha=0.3*al;ell(c,o.x,o.y+1.4,5,1.4,'#000');c.globalAlpha=al;c.translate(o.x,o.y);
+  for(const s of [-1,1])for(let q=0;q<3;q++){const x0=s*2.6,lx=s*(5+q*0.4),ly=-0.4+q*1.2+(q%2?run:-run)*0.8;ln(c,'#8a3a22',0.8,x0,-1+q*0.8,lx,ly)}
+  ell(c,0,-1.6,3.8,2.6,'#b8502e');ell(c,0,-2.2,2.8,1.6,'#c8643a');for(const s of [-1,1]){ln(c,'#8a3a22',0.9,s*2.4,-3,s*4.4,-5.2-(s>0?sch:-sch)*0.6);ell(c,s*5,-5.8-(s>0?sch:-sch)*0.6,1.4,1,'#c8643a')}
+  circ(c,-1,-4.2,0.55,'#1a0c08');circ(c,1,-4.2,0.55,'#1a0c08');c.restore()}
  function eule(c,o,t){if(o.st==='flieh'&&o.t>=0)return vogel(c,o,t);c.save();c.globalAlpha=0.3;ell(c,o.x,o.y+1.5,4.5,1.4,'#000');c.globalAlpha=1;c.translate(o.x,o.y);const d=o.dreh>0?Math.sin((0.8-o.dreh)/0.8*Math.PI)*1.6:0;
   ell(c,0,-4.5,3.6,4.6,'#6a5038');ell(c,0,-3,2.4,3,'#8a7050');for(let q=0;q<3;q++)ln(c,'#5a4028',0.5,-1.2+q*1.2,-3.6,-1.2+q*1.2,-1.8);ell(c,d,-8,3.2,2.6,'#7a5e40');poly(c,'#6a5038',-2.6+d,-9.6,-2+d,-11.6,-1+d,-9.8);poly(c,'#6a5038',2.6+d,-9.6,2+d,-11.6,1+d,-9.8);ell(c,d,-7.8,2.6,1.9,'#a8906a');
   const bl=Math.sin(t*0.9+(o.ph||0))>0.96;circ(c,-1.1+d,-8,0.9,bl?'#6a5038':'#f0c040');circ(c,1.1+d,-8,0.9,bl?'#6a5038':'#f0c040');if(!bl){circ(c,-1.1+d,-8,0.4,'#100c0c');circ(c,1.1+d,-8,0.4,'#100c0c')}poly(c,'#c8a050',d-0.4,-7.2,d+0.4,-7.2,d,-6.2);ln(c,'#c8a050',0.6,-1,0,-1,0.8);ln(c,'#c8a050',0.6,1,0,1,0.8);c.restore()}
- const ZE={eule,katze,fisch,spatz:vogel,taube:vogel,kraehe:vogel,ratte,fleder,frosch,falter,eidechse};
+ const ZE={krabbe,eule,katze,fisch,spatz:vogel,taube:vogel,kraehe:vogel,ratte,fleder,frosch,falter,eidechse};
  function zug(oben,t){const Z_=TI.zug;if(!Z_)return;const c=cx;for(const b of Z_.B){const x=Z_.x+b.dx,y=Z_.y+b.dy,f=Math.sin(t*9+b.ph),ang=Math.atan2(Z_.vy,Z_.vx);
   if(!oben){c.save();c.globalAlpha=0.14;c.translate(x+70,y+150);c.rotate(ang);c.scale(2.6,2.6);c.fillStyle='#000';c.beginPath();c.ellipse(0,0,4,1.6,0,0,TAU);c.fill();c.beginPath();c.moveTo(0,0);c.lineTo(-2,-7-3*f);c.lineTo(2,0);c.lineTo(-2,7+3*f);c.closePath();c.fill();c.restore()}
   else{c.save();c.globalAlpha=0.85;c.translate(x,y);c.rotate(ang);c.scale(1.9,1.9);c.fillStyle=Z_.kr?'#1e1b20':'#3a3430';c.beginPath();c.ellipse(0,0,4,1.4,0,0,TAU);c.fill();c.beginPath();c.moveTo(1,0);c.quadraticCurveTo(-2,-4,-3,-7-3*f);c.lineTo(-0.5,0);c.quadraticCurveTo(-2,4,-3,7+3*f);c.closePath();c.fill();c.beginPath();c.arc(4,0,1.2,0,TAU);c.fill();c.restore()}}}
@@ -44169,7 +44173,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
 /* Erfolge rund ums Tierleben (Kategorie „Erkundung“/„Kurioses“) */
 (function(){try{if(typeof erfolgNeu!=='function'||!window.__hsTIER||window.__hsTIER.err)return;const TI=window.__hsTIER;
  erfolgNeu({k:'welt',r:'b',id:'tier_vogel50',n:'Vogelscheuche',d:'50 Vogelschwärme aufgescheucht.',ic:'feder',z:'tierVogel',ziel:50});
- erfolgNeu({k:'welt',r:'s',id:'tier_alle',n:'Naturkundler',d:'Jede Tierart einmal aufgescheucht: Spatz, Taube, Krähe, Eule, Ratte, Katze, Fledermaus, Frosch, Schmetterling, Eidechse.',ic:'auge',m:'tierArt',ziel:10});
+ erfolgNeu({k:'welt',r:'s',id:'tier_alle',n:'Naturkundler',d:'Zehn verschiedene Tierarten aufgescheucht – von Spatz und Eule bis Krabbe und Eidechse.',ic:'auge',m:'tierArt',ziel:10});
  erfolgNeu({k:'kurios',r:'b',id:'tier_wuff',n:'Jagdfieber',d:'Rex hat 10 Tiere angebellt.',ic:'pfote',z:'tierWuff',ziel:10,geheim:1});
  erfolgNeu({k:'kurios',r:'b',id:'tier_katze',n:'Kein Freund der Katzen',d:'Eine Katze aufgescheucht.',ic:'ratte',geheim:1});
  const lt=TI.laerm;TI.melde=function(o,quelle){try{if(G.bot)return;if(!TI.mg)TI.mg={};if(TI.mg[o.grp])return;TI.mg[o.grp]=1;
