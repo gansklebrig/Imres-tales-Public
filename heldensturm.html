@@ -44231,7 +44231,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
    c.save();c.globalAlpha=0.5*(1-k)*Math.min(1,k*5);const gr=c.createRadialGradient(0,0,0,0,0,1);c.translate(q.x+fx*(7+k*10),q.y-24-k*8);c.scale(3+k*7,2.4+k*5);gr.addColorStop(0,'rgba(245,245,240,1)');gr.addColorStop(1,'rgba(245,245,240,0)');c.fillStyle=gr;c.beginPath();c.arc(0,0,1,0,TAU);c.fill();c.restore()}}catch(e){}return r};
 }catch(e){console.error('schnee2',e)}})();
 /* Optionen → Grafik: Schalter „Lebendige Welt“ (Tiere, Schornsteinrauch, Fußspuren, Regenspritzer, Schneedecke) – SAVE.weltLeben */
-(function(){try{const setz=()=>{const aus=SAVE.weltLeben===false?1:0;for(const k of ['__hsTIER','__hsSPUR','__hsSCHLOT','__hsREGEN2','__hsSCHNEE2','__hsSCHRITTKLANG'])try{if(window[k]&&typeof window[k]==='object')window[k].aus=aus}catch(e){}};
+(function(){try{const setz=()=>{const aus=SAVE.weltLeben===false?1:0;for(const k of ['__hsTIER','__hsSPUR','__hsSCHLOT','__hsREGEN2','__hsSCHNEE2','__hsSCHRITTKLANG','__hsFEUERKLANG'])try{if(window[k]&&typeof window[k]==='object')window[k].aus=aus}catch(e){}};
  setTimeout(setz,0);
  const zeile=()=>{const an=SAVE.weltLeben!==false;return`<div class="row" data-wl2-row style="margin-top:6px;align-items:center"><span class="muted" style="margin-right:4px">Lebendige Welt:</span><button class="btn small ${an?'gold':''}" data-act="wl2" data-v="1" title="Tiere, Schornsteinrauch, Fußspuren, Regen- und Schneeeffekte">An</button><button class="btn small ${an?'':'gold'}" data-act="wl2" data-v="0">Aus</button></div>`};
  let plan=false;function einsetzen(){plan=false;try{for(const box of document.querySelectorAll('#gfxBox')){const alt=box.querySelector('[data-wl2-row]');if(alt){alt.outerHTML=zeile();continue}const r=box.querySelector('[data-kgr-row]')||(box.querySelector('[data-act="perf"]')&&box.querySelector('[data-act="perf"]').closest('.row'));if(r)r.insertAdjacentHTML('afterend',zeile())}}catch(e){}}
@@ -44387,6 +44387,21 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
  /* beim Betreten eines Gebiets schon vorladen */
  hook('tick',()=>{if(SK.aus||!AC||SK.pk===G.themeKey+'|'+(G.wx&&G.wx.w))return;SK.pk=G.themeKey+'|'+(G.wx&&G.wx.w);try{laden(MAP[obGrund()]||'s')}catch(e){}});
 }catch(e){console.error('schrittklang',e)}})();
+/* ================= Paket „feuerklang“: Lagerfeuer und Fackeln knistern hörbar, wenn man nahe ist – window.__hsFEUERKLANG =================
+   Nur CC0 (g_feuer_* Kenney/OpenGameArt, n_feuerknistern_6/10/11/15 Freesound-CC0). Links/rechts nach Lage, leiser mit Abstand.
+   Hängt am Schalter „Lebendige Welt“. */
+(function(){try{if(window.__hsFEUERKLANG)return;
+ const FK=window.__hsFEUERKLANG={aus:0,n:0,t:0,ck:0,f:null,v:0,lad:0,
+  L:['amb/g_feuer_1','amb/g_feuer_2','amb/g_feuer_3','amb/g_feuer_4','amb/g_feuer_5','amb/n_feuerknistern_6','amb/n_feuerknistern_10','amb/n_feuerknistern_11','amb/n_feuerknistern_15']};
+ const GROSS={wl_feuer:1,feuer:1,ar_feuer:1,ve_feuer:1},KLEIN={torch:1,fackeln:1};
+ function laden(){if(FK.lad||!AC)return;FK.lad=1;for(const n of FK.L){if(BUF[n])continue;fetch(n+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject(r.status)).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(d=>{BUF[n]=d}).catch(()=>{})}}
+ SND.feuerNah=()=>{const L=FK.L.filter(n=>BUF[n]);if(!L.length)return false;return smp(L[(Math.random()*L.length)|0],FK.v,{r:0.85+Math.random()*0.3})};
+ hook('tick',(dt)=>{try{if(FK.aus||SAVE.weltLeben===false||!SAVE.sound||!AC||G.state!=='play'||G.paused||!P||!G.deco)return;
+  FK.ck-=dt;if(FK.ck<=0){FK.ck=0.25;let best=null,bv=0;for(const d of G.deco){const g=GROSS[d.k]?1:KLEIN[d.k]?0.35:0;if(!g)continue;const dx=d.x-P.x,dy=d.y-P.y;if(Math.abs(dx)>340||Math.abs(dy)>300)continue;const R=g>=1?320:150,dd=Math.hypot(dx,dy);if(dd>R)continue;const v=g*Math.pow(1-dd/R,1.4);if(v>bv){bv=v;best=d}}FK.f=best;FK.pv=bv;if(best)laden()}
+  if(!FK.f||FK.pv<0.03)return;FK.t-=dt;if(FK.t>0)return;FK.t=0.28+Math.random()*0.5;
+  /* im Kampfgetümmel leiser */let kampf=0;for(const e of G.enemies){if(!e.dead&&!e.wlZz&&Math.abs(e.x-P.x)<300&&Math.abs(e.y-P.y)<300){kampf=1;break}}
+  FK.v=0.16*FK.pv*(kampf?0.5:1);sfxAt('feuerNah',FK.f.x,FK.f.y);FK.n++}catch(e){FK.err=String(e&&e.stack||e)}});
+}catch(e){console.error('feuerklang',e)}})();
 
 /* «/echo2» */
 /* «padziel» */
