@@ -45090,7 +45090,7 @@ hook('tick',()=>{try{const T=window.__hsTIER;if(!T||!T.gs||G.state!=='play'||!P|
   const l=box.querySelector('.lei span:nth-child('+d+')');if(l)l.classList.add('o');
   try{erfolgZaehl('advent',1,null)}catch(e){}
   const kn=box.querySelector('.kn');kn.innerHTML='<button data-ak="zu">Schön!</button>';setTimeout(()=>fok(kn.querySelector('button')),50)}
- function auf(){const d=heute();if(!d||box)return;css();fokus0=document.activeElement;const S=st(),q=T[d];box=document.createElement('div');box.id='hsAdv';box._d=d;box.setAttribute('role','dialog');box.setAttribute('aria-label','Adventskalender, Türchen '+d);
+ function auf(){const d=heute();if(!d||box)return;try{const ob=document.querySelector('[data-act="hs-adv"]');if(ob)ob.remove()}catch(e){}css();fokus0=document.activeElement;const S=st(),q=T[d];box=document.createElement('div');box.id='hsAdv';box._d=d;box.setAttribute('role','dialog');box.setAttribute('aria-label','Adventskalender, Türchen '+d);
   let lei='';for(let i=1;i<=24;i++)lei+='<span class="'+(S.o.indexOf(i)>=0?'o':'')+(i===d?' h':'')+'"></span>';
   box.innerHTML='<div class="pg"><h3>Heldensturm-Adventskalender</h3><div class="dt">'+d+'. Dezember · Türchen '+d+' von 24</div>'+
    '<div class="tf"><div class="in"><div class="gb"></div><div class="gl">+'+gold(d)+' Gold</div></div><div class="tu" data-ak="tuer" title="Öffnen"><b>'+d+'</b><i></i></div></div>'+
