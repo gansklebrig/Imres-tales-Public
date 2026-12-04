@@ -144,8 +144,10 @@
   let fogSpr = null;
   function fogSprite() {
     if (fogSpr) return fogSpr; const S = 128, cv2 = mk(S, S / 2), c = cv2.getContext("2d");
-    const gr = c.createRadialGradient(S / 2, S / 4, 0, S / 2, S / 4, S / 2); gr.addColorStop(0, "rgba(120,60,50,1)"); gr.addColorStop(0.55, "rgba(90,40,36,.45)"); gr.addColorStop(1, "rgba(60,24,24,0)");
-    c.fillStyle = gr; c.fillRect(0, 0, S, S / 2); return (fogSpr = cv2);
+    /* W59 Auftritt: elliptischer Verlauf, der innerhalb des Bildes ganz ausläuft (vorher harte Ober-/Unterkante → Streifen über dem Mond) */
+    c.setTransform(1, 0, 0, 0.5, 0, 0);
+    const gr = c.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); gr.addColorStop(0, "rgba(120,60,50,1)"); gr.addColorStop(0.55, "rgba(90,40,36,.45)"); gr.addColorStop(1, "rgba(60,24,24,0)");
+    c.fillStyle = gr; c.fillRect(0, 0, S, S); c.setTransform(1, 0, 0, 1, 0, 0); return (fogSpr = cv2);
   }
   function newEmber(any) {
     return { x: rnd() * W, y: any ? H * (0.4 + rnd() * 0.65) : H + 10, v: 14 + rnd() * 30, sw: rnd() * TAU, a: 0.4 + rnd() * 0.6, r: 0.7 + rnd() * 1.6, life: 0 };

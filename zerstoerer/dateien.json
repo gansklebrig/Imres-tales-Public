@@ -9753,8 +9753,8 @@
 "sha256":"3ab7b7816ddadc9aa1ef272db3236698570d927a2f28af60f6ead1f3ac0a9320"
 },
 "zerstoerer.html":{
-"groesse":84477,
-"sha256":"81d52dd5f32948d14ca4af23191581af9a94c585a6a5e74fb3da33ae5421a20a"
+"groesse":87782,
+"sha256":"d88bad68d48c026a63cb53d292e907ad86b1e14ebb4ecc8dc160ebc0495b7811"
 },
 "zerstoerer/abenteuer.js":{
 "groesse":145504,
@@ -9775,6 +9775,10 @@
 "zerstoerer/auftraege.js":{
 "groesse":94703,
 "sha256":"fc0db68edcad3a79a34210c7ef1efeff0c7ce6066dea7495d1dc02bac816d800"
+},
+"zerstoerer/auftritt59.js":{
+"groesse":18234,
+"sha256":"9451347f51c50a400f510aa31b321099364b0c141e7859e64f3828bc3000db9d"
 },
 "zerstoerer/ausgleich.js":{
 "groesse":15576,
@@ -9863,6 +9867,10 @@
 "zerstoerer/frei.js":{
 "groesse":27427,
 "sha256":"f4fd106407e5463901364f8cbe92a9c1494cb693e3628f3209f2ccd6f130c54e"
+},
+"zerstoerer/gefuehl58.js":{
+"groesse":8782,
+"sha256":"19bab06f9c7a9145c29e7a889c8de9a6c8b80f7c90a3bc1e4737c0a95973af49"
 },
 "zerstoerer/gegner.js":{
 "groesse":114838,
@@ -9969,8 +9977,8 @@
 "sha256":"5966c1d08e9f8041073d12d517b3860c38c455fc6d7883f7a6902a0a6cc50a55"
 },
 "zerstoerer/optik2.js":{
-"groesse":55026,
-"sha256":"542065ad99f29a88188370bfcecaaefd4abc85622756216c5874391f925e1187"
+"groesse":55242,
+"sha256":"ec0e796d23043564572d2473ba558b874548111921a5b29010d3b5e970abe84a"
 },
 "zerstoerer/optik3.js":{
 "groesse":16639,
@@ -10105,5 +10113,5 @@
 "sha256":"1437181731d4ecd8f93e72f72ee85ac181a09073b5a665fe44870f9a652104c0"
 }
 },
-"stand":208
+"stand":209
 }
