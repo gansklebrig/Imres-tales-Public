@@ -14520,13 +14520,13 @@ function txtOvPrep(){const on=txtOvOn();let c=TXO.cv;
  if(!on){if(c&&TXO.n){TXO.g.setTransform(1,0,0,1,0,0);TXO.g.clearRect(0,0,c.width,c.height);TXO.n=0}if(c)c.hidden=true;TXO.on=false;return}
  if(!c){c=TXO.cv=document.createElement('canvas');c.id='txtov';c.setAttribute('aria-hidden','true');const base=$('cv');base.parentNode.insertBefore(c,base.nextSibling);TXO.g=c.getContext('2d')}
  const dpr=Math.min(2,window.devicePixelRatio||1),pw=Math.round(innerWidth*dpr),ph=Math.round(innerHeight*dpr);if(c.width!==pw||c.height!==ph){c.width=pw;c.height=ph}
- if(TXO.n||c._new!==0){TXO.g.setTransform(1,0,0,1,0,0);TXO.g.clearRect(0,0,pw,ph);c._new=0}TXO.n=0;
+ if(TXO.n||c._new!==0){TXO.g.setTransform(1,0,0,1,0,0);TXO.g.clearRect(0,0,pw,ph);c._new=0}TXO.n=0;TXO.L={};
  const base=$('cv');TXO.k=pw/Math.max(1,base.width);TXO.on=true;txtOvPatch(cx)}
 const TXO_P=['font','fillStyle','strokeStyle','lineWidth','globalAlpha','textAlign','textBaseline','lineJoin','miterLimit','shadowColor','shadowBlur','shadowOffsetX','shadowOffsetY','direction','letterSpacing','globalCompositeOperation'];
 function txtOvPatch(c){if(!c||c._txo)return;c._txo=1;const ft=c.fillText,stx=c.strokeText;
- const go=(fn,a)=>{const g=TXO.g,k=TXO.k,m=c.getTransform();g.setTransform(m.a*k,m.b*k,m.c*k,m.d*k,m.e*k,m.f*k);for(const p of TXO_P){try{if(g[p]!==c[p])g[p]=c[p]}catch(e){}}
-  if(g.globalCompositeOperation!=='source-over'&&g.globalCompositeOperation!=='lighter')g.globalCompositeOperation='source-over';
-  if(c.shadowBlur)g.shadowBlur=c.shadowBlur*k;g[fn].apply(g,a);TXO.n++};
+ const go=(fn,a)=>{const g=TXO.g,k=TXO.k,m=c.getTransform(),L=TXO.L||(TXO.L={});g.setTransform(m.a*k,m.b*k,m.c*k,m.d*k,m.e*k,m.f*k);for(const p of TXO_P){try{const v=c[p];if(L[p]!==v){g[p]=v;L[p]=v}}catch(e){}}
+  if(L.globalCompositeOperation!=='source-over'&&L.globalCompositeOperation!=='lighter'){g.globalCompositeOperation='source-over';L.globalCompositeOperation='source-over'}
+  if(c.shadowBlur){g.shadowBlur=c.shadowBlur*k;L.shadowBlur=-1}g[fn].apply(g,a);TXO.n++};
  c.fillText=function(){if(TXO.on&&TXO.rend&&c===cx)return go('fillText',arguments);return ft.apply(c,arguments)};
  c.strokeText=function(){if(TXO.on&&TXO.rend&&c===cx)return go('strokeText',arguments);return stx.apply(c,arguments)}}
 {const _rd=render;render=function(dt){try{txtOvPrep()}catch(e){TXO.on=false}TXO.rend=1;try{return _rd.apply(this,arguments)}finally{TXO.rend=0;/* Ebene nur zeigen, wenn wirklich Text darauf steht (spart Zusammensetzen) */try{const c=TXO.cv;if(c){const v=TXO.on&&TXO.n>0;if(v!==!c.hidden)c.hidden=!v}}catch(e){}}}}
