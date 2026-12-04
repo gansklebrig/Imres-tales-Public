@@ -21134,6 +21134,7 @@ function kaMauer(g,K,C,i0,j0,i1,j1,at){const Z=K.Z,n=K.n,D=K.md;
  g.beginPath();for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const d=D[j*n+i];if(d===1)g.rect(i*Z,j*Z,Z,Z)}g.fillStyle=C.top;g.fill();
  /* Steinfugen auf der Krone */
  g.strokeStyle=C.mortar;g.lineWidth=1;g.beginPath();for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const d=D[j*n+i];if(!d||d>2)continue;const x=i*Z,y=j*Z;for(let r=0;r<4;r++){const yy=y+r*10;g.moveTo(x,yy);g.lineTo(x+Z,yy);const off=(r+j)%2?10:0;for(let xx=x+off;xx<x+Z;xx+=20){g.moveTo(xx,yy);g.lineTo(xx,yy+10)}}}g.stroke();
+ try{if(SAVE.weltLeben!==false&&OUTDOOR.has(G.themeKey)){const x_=wxFor(G.stage);if(x_&&x_.w==='schnee'){g.beginPath();for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const d=D[j*n+i];if(d)g.rect(i*Z,j*Z,Z,Z-(at(i,j+1)?0:24))}g.fillStyle='rgba(240,238,232,.42)';g.fill()}}}catch(e){}
  /* Innenfläche dicker Mauern: dunkles Schieferdach */
  g.strokeStyle='rgba(255,255,255,.04)';g.lineWidth=1;g.beginPath();for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const d=D[j*n+i];if(d<3)continue;const x=i*Z,y=j*Z;for(let yy=y+8;yy<y+Z;yy+=13){g.moveTo(x,yy);g.lineTo(x+Z,yy)}}g.stroke();
  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const d=D[j*n+i];if(!d)continue;const x=i*Z,y=j*Z;
