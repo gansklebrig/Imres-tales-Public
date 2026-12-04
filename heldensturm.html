@@ -44878,6 +44878,13 @@ hook('tick',dt=>{try{if(G.state!=='play'||G.paused||!P||P.id!=='friedrich'||G.re
  setTimeout(pruef,1800);
  erfolgNeu({k:'kurios',r:'b',id:'advent',n:'Türchen für Türchen',d:'Zehn Türchen des Heldensturm-Adventskalenders geöffnet (1.–24. Dezember, im Hauptmenü).',ic:'stern',z:'advent',ziel:10});
 }catch(e){console.error('advkal',e)}})();
+/* Eigene Fenster (Adventskalender, Tagebuch, „Neu“-Fenster) bedienen den Controller selbst – solange eines offen ist, bleibt das Menü dahinter stumm */
+{const _pm=padMenu;padMenu=function(){let box=null;try{box=document.querySelector('#hsAdv,#hsTgb,.hsNeuM')}catch(e){}if(!box)return _pm.apply(this,arguments);
+ try{const now=performance.now();for(const s of Object.values(PADS.st)){const p=s.pr||[];const B=[...box.querySelectorAll('button')].filter(b=>b.offsetParent!==null);const f=document.activeElement,i=B.indexOf(f);
+  const fok=n=>{if(!n)return;try{n.focus({preventScroll:true})}catch(e){}B.forEach(x=>x.classList.toggle('padf',x===n))};
+  if(p[0]){s.pr=p.map(()=>false);(i>=0?B[i]:B[0]).click();break}
+  if(p[1]||p[9]){s.pr=p.map(()=>false);const z=box.querySelector('[data-ak="spaet"],[data-ak="zu"],[data-tg="zu"],[data-act="hsneu-ok"]');if(z)z.click();break}
+  const lx=s.lx||0,dir=p[15]||p[13]?1:p[14]||p[12]?-1:Math.abs(lx)>0.6&&(!s._mdT||now-s._mdT>300)?(lx>0?1:-1):0;if(dir&&B.length){s._mdT=now;fok(B[((i<0?0:i)+dir+B.length)%B.length]);s.pr=p.map(()=>false)}}}catch(e){}}}
 /* Rex trägt im Dezember (bis 6. Januar) einen roten Wollschal – Ende flattert beim Laufen. Aus mit „Lebendige Welt: Aus“. */
 (function(){try{const zeit=()=>{const A=window.__hsADVENT;if(A&&A.aus)return false;if(A&&A.test)return true;const d=new Date(),m=d.getMonth();return m===11||(m===0&&d.getDate()<=6)};
  const _r=drawRex;drawRex=function(c,x,y,fl,t,moving){const r=_r.apply(this,arguments);try{if(!zeit())return r;c.save();c.translate(x,y);c.scale(fl,1);
