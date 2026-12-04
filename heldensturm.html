@@ -31060,7 +31060,9 @@ function chNamen(L){const n=L.map(h=>CH_HN[h.i]||h.i);return n.length<2?n[0]||'D
 const chGen=n=>/[sßxz]$/.test(n)?n+'’':n+'s';
 /* Artikel der Boss-Namen beugen: k='akk'|'dat'|'nom' (Satzinneres: klein) */
 function chKasus(n,k){const m=/^(Der|Die|Das)\s+(.*)$/.exec(String(n||''));if(!m)return n;const a=m[1],r=m[2];
- const T={akk:{Der:'den',Die:'die',Das:'das'},dat:{Der:'dem',Die:'der',Das:'dem'},nom:{Der:'der',Die:'die',Das:'das'}}[k]||{};return(T[a]||a.toLowerCase())+' '+r}
+ const T={akk:{Der:'den',Die:'die',Das:'das'},dat:{Der:'dem',Die:'der',Das:'dem'},nom:{Der:'der',Die:'die',Das:'das'}}[k]||{};
+ /* schwache Adjektivendung: „den Schwarzen Klumpen“, „der Alten Hexe“ (Adjektiv auf -e vor großgeschriebenem Wort) */
+ let r2=r;if((k==='akk'&&a==='Der')||k==='dat'){r2=r.replace(/^([A-ZÄÖÜ]?[a-zäöüß]+e)(?= [A-ZÄÖÜ])/,'$1n');if(a==='Der')r2=r2.replace(/(^|[ -])(Riese|Drache|Rabe|Löwe|Bote|Hüne|Recke|Falke)$/,'$1$2n')}return(T[a]||a.toLowerCase())+' '+r2}
 function chSatz(R){const r=chRng(chHash(R.id+'|satz')),pl=R.h.length>1,V=(s,p)=>pl?p:s,N=chNamen(R.h),ort=R.o||'',dn=R.dn||'Normal';
  /* Eröffnung: [Satz, Subjekt sind die Helden (dann darf ein Verb-Baustein direkt folgen)] */
  const OP={kampagne:[[`${N} ${V('zog','zogen')} auf „${dn}“ hinaus in die Welt von Imres Tales`,1],[`${N} ${V('folgte','folgten')} der alten Geschichte${ort?' bis zum Kapitel „'+ort+'“':''}`,1],[`Auf „${dn}“ ${V('wagte','wagten')} sich ${N} an die Kampagne`,1]],
@@ -31078,6 +31080,7 @@ function chSatz(R){const r=chRng(chHash(R.id+'|satz')),pl=R.h.length>1,V=(s,p)=>
  const end={1:[`Die Taverne hat eine neue Geschichte.`,`Das Lied darüber wird noch lange gesungen.`,`Ein Sieg, der in die Chronik gehört.`].concat(ort?[`Von „${ort}“ wird man noch lange erzählen.`]:[]),
   0:[`Auch dunkle Seiten gehören in jede Chronik.`,`Man wird von diesem Mut erzählen.`,`Morgen wird neu gewürfelt.`].concat(ort?[`Bei „${ort}“ endete der Weg – vorerst.`]:[]).concat(/Kuo|Tempel|See|Unterreich/i.test(ort)?[`Ploopploopeen hätte für so viel Mut eine Kerze entzündet.`]:[]),
   2:[`Ein kluger Rückzug ist auch eine Heldentat.`,`Im Lager wartete schon der Eintopf.`,`Für heute ist genug erzählt.`],3:[`Am Ende war die Sanduhr schneller.`,`Die Zeit lief ab – nicht der Mut.`]}[R.w]||[''];
+ if(!pl&&op[1]&&M.length&&R.h[0]&&M[0].indexOf(CH_HN[R.h[0].i]+' hielt ')===0)M[0]=M[0].slice(CH_HN[R.h[0].i].length+1);
  let s=op[0];if(M.length===1)s+=', '+M[0];else if(M.length===2)s+=', '+M[0]+' – und '+M[1];
  s=s.replace(/\s+/g,' ').trim();s=s.charAt(0).toUpperCase()+s.slice(1)+'. '+chPick(r,end);return s.trim()}
 function chZahl(n){n=Math.round(+n||0);try{if(typeof fmt==='function'&&n>=1e6)return fmt(n)}catch(e){}return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.')}
@@ -31088,6 +31091,7 @@ function chRex(R){const r=chRng(chHash(R.id+'|rex'));const b=(R.b||[]).length?R.
   2:[['Wuff?','Gehen wir heim? Gut. Es gibt Eintopf.'],['Wuff.','Kluge Nase.']],3:[['Wuff! Wuff! Wuff!','Ich hab die Sanduhr angebellt. Sie hat nicht zugehört.']]}[R.w]||[['Wuff.','…']];
  if(R.k>=500)L.push(['Wuff…','Bei '+chZahl(R.k)+' hab ich aufgehört zu zählen.']);if(knapp<10&&knapp>0)L.push(['Wiff!','Bei '+knapp+' % hab ich weggeschaut.']);
  const x=chPick(r,L);return x[0]+'|'+x[1]}
+try{window.__hsCHRON.satz=chSatz;window.__hsCHRON.rex=chRex;window.__hsCHRON.kasus=chKasus}catch(e){}
 
 /* ---------- Datensatz bauen (Gastgeber/Einzelspiel, nach endRun) ---------- */
 function chBestWaffe(q){const A=[q.eq&&q.eq.weapon,q.eq&&q.eq.ranged].filter(Boolean);if(!A.length)return null;let dm=null;try{dm=q.dmR||null}catch(e){}
