@@ -44673,6 +44673,27 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
    h=h.replace(/(<button role="tab"[^>]*data-t="best">[^<]*<\/button>)/,'$1'+btn);if(t==='tier')h=h.replace('<h2 style="margin:0">Bestiarium</h2>','<h2 style="margin:0">Tierbuch</h2>');if(t==='tgb')h=h.replace('<h2 style="margin:0">Bestiarium</h2>','<h2 style="margin:0">Barradins Tagebuch</h2>')}catch(e){}return h}}
  {const _rb=renderBestiary;renderBestiary=function(){try{if(G.state==='title'&&typeof SPL!=='undefined'&&SPL.wt==='tier')return TB.html();if(G.state==='title'&&typeof SPL!=='undefined'&&SPL.wt==='tgb'&&window.__hsTAGEBUCH)return window.__hsTAGEBUCH.liste()}catch(e){}return _rb.apply(this,arguments)}}
 }catch(e){console.error('tierbuch',e)}})();
+/* ================= Paket „stern“: Sternschnuppen in klaren Nächten – window.__hsSTERN =================
+   Draußen, nachts, bei klarem Himmel zieht alle 25–60 s eine Sternschnuppe übers Bild (weiß-gold, kein Blau).
+   Die erste je Gebiet: „Wünsch dir was“ – +10 % Glück für dieses Gebiet; der Held sagt einmal je Lauf etwas dazu.
+   Rücksicht: REDUCED oder „Lebendige Welt: Aus“ → keine. Abschalten: __hsSTERN.aus=1 */
+(function(){try{if(window.__hsSTERN)return;const SN=window.__hsSTERN={aus:0,L:[],k:'',next:0};
+ const rnd_=(a,b)=>a+Math.random()*(b-a);
+ const klar=()=>{try{if(SN.aus||SAVE.weltLeben===false||(typeof REDUCED!=='undefined'&&REDUCED))return false;const x=WX();if(!x)return false;const out=OUTDOOR.has(G.themeKey)||G.themeKey==='nacht';return out&&x.z==='nacht'&&x.w==='klar'&&!G.room}catch(e){return false}};
+ const SAG={barradin:['Ich wünsch mir … nein, das verrat ich nicht. Sonst wird’s ein Lied.'],friedrich:['Sternschnuppe. Rex, wünsch dir was. … Wurst? Dachte ich mir.'],echo:['Ein Stern fällt. Die Nacht teilt ihr Licht.'],ezekiel:['Ich wünsche mir nichts. Ich nehme mir.']};
+ {const ws=wxStats;wxStats=function(s){ws.apply(this,arguments);try{if(SN.wunsch&&SN.wunsch===G.stage+'|'+G.runId)s.luck+=0.1}catch(e){}}}
+ hook('tick',()=>{try{if(G.state!=='play'||G.paused)return;const k=G.stage+'|'+G.runId;if(SN.k!==k){SN.k=k;SN.L.length=0;SN.next=G.time+rnd_(10,28)}if(!klar()||G.time<SN.next)return;SN.next=G.time+rnd_(25,60);
+  const dir=Math.random()<0.5?1:-1;SN.L.push({t0:G.time,x:rnd_(0.15,0.85),y:rnd_(0.05,0.35),dir,len:rnd_(0.22,0.32),d:rnd_(1,1.4)});
+  if(SN.wunsch!==k&&P&&!P.dead){SN.wunsch=k;try{recalc()}catch(e){}try{toast('Sternschnuppe! <b>+10 % Glück</b> hier','#f0d890',{minor:1})}catch(e){}try{erfolgZaehl('stern',1)}catch(e){}
+   if(SN.sag!==G.runId&&SAG[P.id]&&msgL()<2){SN.sag=G.runId;SAY[P.id]=SAY[P.id]||{};SAY[P.id].stern=SAG[P.id];setTimeout(()=>{try{say('stern',1)}catch(e){}},900)}}}catch(e){SN.err=String(e&&e.stack||e)}});
+ {const dw=drawWeather;drawWeather=function(t){const r=dw.apply(this,arguments);try{if(!SN.L.length)return r;const c=cx;c.save();c.lineCap='round';
+  for(let i=SN.L.length-1;i>=0;i--){const o=SN.L[i],u=(G.time-o.t0)/o.d;if(u>=1||u<0){SN.L.splice(i,1);continue}const al=Math.sin(Math.PI*u);
+   const hx=(o.x+o.dir*u*0.32)*W,hy=(o.y+u*0.16)*H,tx=hx-o.dir*o.len*W*0.9*Math.min(1,u*3),ty=hy-o.len*H*0.45*Math.min(1,u*3);
+   const g=c.createLinearGradient(tx,ty,hx,hy);g.addColorStop(0,'rgba(255,230,170,0)');g.addColorStop(0.7,'rgba(255,240,200,'+(0.5*al)+')');g.addColorStop(1,'rgba(255,250,232,'+al+')');c.strokeStyle=g;c.lineWidth=Math.max(2.4,H/220);c.beginPath();c.moveTo(tx,ty);c.lineTo(hx,hy);c.stroke();c.globalCompositeOperation='lighter';c.lineWidth=Math.max(6,H/80);c.globalAlpha=0.25;c.beginPath();c.moveTo((tx+hx*2)/3,(ty+hy*2)/3);c.lineTo(hx,hy);c.stroke();c.globalCompositeOperation='source-over';c.globalAlpha=1;
+   c.globalAlpha=al;c.fillStyle='#fff8e4';c.beginPath();c.arc(hx,hy,Math.max(2.2,H/200),0,6.2832);c.fill();c.globalAlpha=al*0.45;c.fillStyle='#ffe6a0';c.beginPath();c.arc(hx,hy,Math.max(6,H/70),0,6.2832);c.fill();c.globalAlpha=1}
+  c.restore()}catch(e){SN.err=String(e&&e.stack||e)}return r}}
+ erfolgNeu({k:'welt',r:'b',id:'sternschnuppe',n:'Wünsch dir was',d:'Drei Sternschnuppen gesehen – sie fallen nur draußen in klaren Nächten.',ic:'stern',z:'stern',ziel:3,geheim:1});
+}catch(e){console.error('stern',e)}})();
 /* ================= Paket „boe“: Windböen – window.__hsBOE =================
    Draußen zieht alle 9–18 s eine Bö durchs Bild: eine Welle läuft quer über die Wiese, Halme und Blumen legen sich nacheinander um,
    ein paar Blätter (Herbstlaub, Blüten, im Schnee Flocken) wirbeln mit, dazu ein leises Rauschen. Rein optisch/akustisch.
