@@ -44202,6 +44202,7 @@ hook('stats',s=>{try{if(E2.aus||!P||P.id!=='echo')return;const lv=Math.max(1,P.l
   return best}
  hook('tick',(dt)=>{try{if(TI.aus||G.state!=='play'||G.paused||!P||P.dead||G.bot||G.mp&&PL.length>1){AN.st=0;return}const ruhig=TI.stillT>0;
   if(AN.gk!==G.stage+'|'+G.runId){AN.gk=G.stage+'|'+G.runId;AN.n=0}
+  if(!AN.st&&!SAVE.angelTip&&G.time>(AN.tipT||0)){AN.tipT=G.time+1.2;try{if(!(erfS().z.angeln>0)&&!G.enemies.some(e=>!e.dead&&!e.wlZz&&Math.abs(e.x-P.x)<450&&Math.abs(e.y-P.y)<320)&&uferPunkt()){SAVE.angelTip=1;try{persist()}catch(e){}toast('Tipp: Am Ufer kurz stillstehen – vielleicht beißt etwas an.','#d8e0b0',{minor:1})}}catch(e){}}
   if(!AN.st){if(!ruhig||TI.stillT<3.5||AN.n>=4||G.time<(AN.cd||0))return;const u=uferPunkt();if(!u)return;AN.st=1;AN.x=u.x;AN.y=u.y;AN.t=0;AN.biss=rnd(3,7);AN.nb=0;try{sfxAt('tierPlatsch',u.x,u.y)}catch(e){}G.fxs.push({k:'tierRing',x:u.x,y:u.y,t:0,life:1.4});return}
   if(!ruhig){if(AN.st===2){try{word(AN.x,AN.y-18,'Weg ist er …','#d8c8a8')}catch(e){}}AN.st=0;AN.cd=G.time+4;return}
   AN.t+=dt;if(AN.st===1&&AN.t>=AN.biss){AN.st=2;AN.t=0;try{sfxAt('tierPlatsch',AN.x,AN.y);word(AN.x,AN.y-20,'Biss! Stillhalten …','#f0d890')}catch(e){}return}
