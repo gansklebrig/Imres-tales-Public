@@ -42449,7 +42449,7 @@ function zellen(camX,camY,vw,vh){const k=(G.runId|0)+'|'+G.stage+'|'+tk();if(k!=
    const L=zellen(cX,cY,vw,vh);c.save();c.globalAlpha=1;for(const[i,j,z]of L)c.drawImage(z.cv,i*Z,j*Z,Z,Z);c.restore();
    MC.L=L}}catch(e){if(!MC.err)MC.err=String(e&&e.stack||e)}return r}}
 function halme(L,t,cX,cY,vw,vh){const c=cx,Q=mpL();c.save();c.lineCap='round';for(const[,,z]of L)for(const d of z.dyn){if(d.x<cX-20||d.x>cX+vw+20||d.y<cY-20||d.y>cY+vh+30)continue;if(P&&Math.abs(d.x-P.x)+Math.abs(d.y-P.y)>520)continue;
-  let b=Math.sin(t*1.6+d.ph+d.x*0.01)*2.2;for(const q of Q){if(!q)continue;const dx=d.x-q.x,dy=d.y-q.y,dd2=dx*dx+dy*dy;if(dd2<45*45){const k=1-Math.sqrt(dd2)/45;b+=Math.sign(dx||1)*k*9}}
+  let b=Math.sin(t*1.6+d.ph+d.x*0.01)*2.2;try{const B_=window.__hsBOE;if(B_&&B_.b)b+=B_.bieg(d.x,d.y)}catch(e){}for(const q of Q){if(!q)continue;const dx=d.x-q.x,dy=d.y-q.y,dd2=dx*dx+dy*dy;if(dd2<45*45){const k=1-Math.sqrt(dd2)/45;b+=Math.sign(dx||1)*k*9}}
   if(d.k==='halm'){for(let s=-1;s<=1;s++){c.beginPath();c.moveTo(d.x+s*2,d.y);c.quadraticCurveTo(d.x+s*2+b*0.4,d.y-d.h*0.6,d.x+s*3+b,d.y-d.h+Math.abs(s)*3);c.strokeStyle=s?'#4a7a32':'#6a9a40';c.lineWidth=1.2;c.stroke()}}
   else{c.beginPath();c.moveTo(d.x,d.y);c.quadraticCurveTo(d.x+b*0.4,d.y-d.h*0.6,d.x+b,d.y-d.h);c.strokeStyle='#4a7a32';c.lineWidth=1.1;c.stroke();const fx=d.x+b,fy=d.y-d.h;c.fillStyle=d.c;for(let i=0;i<5;i++){const a=i/5*TAU+t*0.2;c.beginPath();c.ellipse(fx+Math.cos(a)*2,fy+Math.sin(a)*2,1.8,1.1,a,0,TAU);c.fill()}c.fillStyle='#f2d060';c.beginPath();c.arc(fx,fy,1,0,TAU);c.fill()}}
  c.restore()}
@@ -44284,7 +44284,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
    c.save();c.globalAlpha=0.5*(1-k)*Math.min(1,k*5);const gr=c.createRadialGradient(0,0,0,0,0,1);c.translate(q.x+fx*(7+k*10),q.y-24-k*8);c.scale(3+k*7,2.4+k*5);gr.addColorStop(0,'rgba(245,245,240,1)');gr.addColorStop(1,'rgba(245,245,240,0)');c.fillStyle=gr;c.beginPath();c.arc(0,0,1,0,TAU);c.fill();c.restore()}}catch(e){}return r};
 }catch(e){console.error('schnee2',e)}})();
 /* Optionen → Grafik: Schalter „Lebendige Welt“ (Tiere, Schornsteinrauch, Fußspuren, Regenspritzer, Schneedecke) – SAVE.weltLeben */
-(function(){try{const setz=()=>{const aus=SAVE.weltLeben===false?1:0;for(const k of ['__hsTIER','__hsSPUR','__hsSCHLOT','__hsREGEN2','__hsSCHNEE2','__hsSCHRITTKLANG','__hsFEUERKLANG','__hsADVENT'])try{if(window[k]&&typeof window[k]==='object')window[k].aus=aus}catch(e){}};
+(function(){try{const setz=()=>{const aus=SAVE.weltLeben===false?1:0;for(const k of ['__hsTIER','__hsSPUR','__hsSCHLOT','__hsREGEN2','__hsSCHNEE2','__hsSCHRITTKLANG','__hsFEUERKLANG','__hsADVENT','__hsBOE'])try{if(window[k]&&typeof window[k]==='object')window[k].aus=aus}catch(e){}};
  setTimeout(setz,0);
  const zeile=()=>{const an=SAVE.weltLeben!==false;return`<div class="row" data-wl2-row style="margin-top:6px;align-items:center"><span class="muted" style="margin-right:4px">Lebendige Welt:</span><button class="btn small ${an?'gold':''}" data-act="wl2" data-v="1" title="Tiere, Schornsteinrauch, Fußspuren, Regen- und Schneeeffekte">An</button><button class="btn small ${an?'':'gold'}" data-act="wl2" data-v="0">Aus</button></div>`};
  let plan=false;function einsetzen(){plan=false;try{for(const box of document.querySelectorAll('#gfxBox')){const alt=box.querySelector('[data-wl2-row]');if(alt){alt.outerHTML=zeile();continue}const r=box.querySelector('[data-kgr-row]')||(box.querySelector('[data-act="perf"]')&&box.querySelector('[data-act="perf"]').closest('.row'));if(r)r.insertAdjacentHTML('afterend',zeile())}}catch(e){}}
@@ -44298,7 +44298,7 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
  erfolgNeu({k:'welt',r:'s',id:'tier_alle',n:'Naturkundler',d:'Zehn verschiedene Tierarten aufgescheucht – von Spatz und Eule bis Krabbe und Eidechse.',ic:'auge',m:'tierArt',ziel:10});
  erfolgNeu({k:'kurios',r:'b',id:'tier_wuff',n:'Jagdfieber',d:'Rex hat 10 Tiere angebellt.',ic:'pfote',z:'tierWuff',ziel:10,geheim:1});
  erfolgNeu({k:'kurios',r:'g',id:'tier_buch',n:'Das volle Tierbuch',d:'Alle 19 Tierarten der lebendigen Welt zu Gesicht bekommen (Tierbuch neben dem Bestiarium).',ic:'feder',m:'tierSicht',ziel:19});
- erfolgNeu({k:'kurios',r:'b',id:'tier_echo',n:'Freundin der Tiere',d:'Als Echo ganz nah an ein Wildtier herangekommen – vor der Druidin fliehen sie erst spät.',ic:'feder',geheim:1});
+ erfolgNeu({k:'kurios',r:'b',id:'tier_echo',n:'Freund der Tiere',d:'Als Echo ganz nah an ein Wildtier herangekommen – vor dem Druiden fliehen sie erst spät.',ic:'feder',geheim:1});
  erfolgNeu({k:'kurios',r:'b',id:'tier_rex',n:'Guter Junge',d:'Rex gekrault – einfach mal neben ihm stehen bleiben, wenn gerade Ruhe ist.',ic:'pfote',geheim:1});
  erfolgNeu({k:'kurios',r:'b',id:'tier_streichel',n:'Katzenflüsterer',d:'Eine zutrauliche Katze gestreichelt – einfach stehen bleiben, wenn sie nicht wegläuft.',ic:'herz',geheim:1});
  erfolgNeu({k:'kurios',r:'b',id:'tier_katze',n:'Kein Freund der Katzen',d:'Eine Katze aufgescheucht.',ic:'ratte',geheim:1});
@@ -44533,6 +44533,22 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
    h=h.replace(/(<button role="tab"[^>]*data-t="best">[^<]*<\/button>)/,'$1'+btn);if(t==='tier')h=h.replace('<h2 style="margin:0">Bestiarium</h2>','<h2 style="margin:0">Tierbuch</h2>')}catch(e){}return h}}
  {const _rb=renderBestiary;renderBestiary=function(){try{if(G.state==='title'&&typeof SPL!=='undefined'&&SPL.wt==='tier')return TB.html()}catch(e){}return _rb.apply(this,arguments)}}
 }catch(e){console.error('tierbuch',e)}})();
+/* ================= Paket „boe“: Windböen – window.__hsBOE =================
+   Draußen zieht alle 9–18 s eine Bö durchs Bild: eine Welle läuft quer über die Wiese, Halme und Blumen legen sich nacheinander um,
+   ein paar Blätter (Herbstlaub, Blüten, im Schnee Flocken) wirbeln mit, dazu ein leises Rauschen. Rein optisch/akustisch.
+   Hängt am Schalter „Lebendige Welt“. */
+(function(){try{if(window.__hsBOE)return;const BO=window.__hsBOE={aus:0,n:0,b:null,nT:6};
+ const ok=()=>!BO.aus&&SAVE.weltLeben!==false&&G.state==='play'&&!G.room&&OUTDOOR.has(G.themeKey)&&!/lava|glut|asche/.test(G.themeKey);
+ /* Biegung durch die Bö an Stelle x,y zur Zeit t (von den Halmen abgefragt) */
+ BO.bieg=(x,y)=>{const b=BO.b;if(!b)return 0;const p=(G.time-b.t0)*b.v+b.x0+(y-b.y0)*b.sch,d=(x-p)*b.dir;if(d<-40||d>170)return 0;const k=d<0?(1+d/40):Math.exp(-d/70);return b.dir*b.st*k};
+ hook('tick',(dt)=>{try{if(!ok()||G.paused){BO.b=null;return}const vw=W/ZOOM,vh=H/ZOOM,C=G.cam||P;if(BO.b&&(G.time-BO.b.t0)>BO.b.d)BO.b=null;BO.nT-=dt;if(BO.b||BO.nT>0)return;
+  let w_='klar';try{w_=WX().w}catch(e){}BO.nT=rnd(9,18)*(w_==='nebel'?2:1);const dir=Math.random()<0.65?1:-1,v=rnd(230,330);
+  BO.b={t0:G.time,dir,v:v*dir,x0:dir>0?C.x-vw/2-60:C.x+vw/2+60,y0:C.y,sch:rnd(-0.25,0.25),st:rnd(5,8),d:(vw+240)/v};BO.n++;
+  try{if(AC&&SAVE.sound!==false)whoosh(Math.min(2.6,BO.b.d*0.8),260,700,0.045)}catch(e){}
+  /* mitwirbelnde Blätter */const th=G.themeKey;let col=null;try{if(w_==='schnee')col=['#f4f2ee','#e8e6e0'];else if(/wald|strasse|teich|friedhof|hof/.test(th))col=['#c88a3a','#a8602a','#d8b048','#8a9a40'];else if(/dorf|markt/.test(th))col=['#f0c0c8','#f4e4a0','#e8e0d0']}catch(e){}
+  if(col){let lt=false;try{lt=spLeicht()}catch(e){}const m=lt?3:7;for(let q=0;q<m;q++){const y=C.y+rnd(-vh/2+30,vh/2-20);G.fxs.push({k:'boeBlatt',x:BO.b.x0-dir*rnd(0,120),y,t:-q*rnd(0.05,0.18),life:BO.b.d+0.6,vx:v*dir*rnd(0.85,1.1),c:pick(col),ph:rnd(TAU),z:rnd(8,26)})}}}catch(e){BO.err=String(e&&e.stack||e)}});
+ HFX.boeBlatt=(f,k,c)=>{const t=Math.max(0,k*f.life);if(t<=0)return;const x=f.x+f.vx*t,y=f.y+Math.sin(t*3+f.ph)*10-f.z-Math.sin(t*1.3)*6,a=t*7+f.ph;c.save();c.globalAlpha=Math.min(1,t*3,(1-k)*4)*0.9;c.translate(x,y);c.rotate(a);c.scale(1,Math.abs(Math.cos(a*0.7))*0.8+0.2);c.fillStyle=f.c;c.beginPath();c.ellipse(0,0,2.6,1.3,0,0,6.2832);c.fill();c.restore()};
+}catch(e){console.error('boe',e)}})();
 
 /* «/echo2» */
 /* «padziel» */
