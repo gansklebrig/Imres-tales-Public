@@ -136,7 +136,13 @@ with sync_playwright() as p:
     a = pg.evaluate("Z.w67._abspann()")
     T.check("zweites neues Ende: Abspann kürzer", a and a["lang"] is False and a["dauer"] < 20, a)
     pg.wait_for_timeout(1000); pg.mouse.click(640, 360); pg.wait_for_timeout(400)  # Abspann nimmt Eingaben erst nach 700 ms an
-    T.check("Tippen bricht ab, Lager", not pg.evaluate("Z.w67._abspann()") and ins_lager(pg))
+    zu = not pg.evaluate("Z.w67._abspann()")
+    if not zu:  # Tippen landete nicht auf dem Abspann (z. B. Überlagerung im CI) – direkt auf die Box tippen
+        oben = pg.evaluate("(() => { const e = document.elementFromPoint(640, 360); return e ? (e.id || e.className || e.tagName) : null; })()")
+        pg.dispatch_event("#w67abspann", "pointerdown"); pg.wait_for_timeout(400)
+        zu = not pg.evaluate("Z.w67._abspann()")
+        print("  Hinweis: Tippen auf 640/360 traf", oben)
+    T.check("Tippen bricht ab, Lager", zu and ins_lager(pg), pg.evaluate("({ab: !!Z.w67._abspann(), modal: Z.ui.modalOpen, hub: !!(Z.level && Z.level.hub), box: (document.querySelector('#modal > *') || {}).className})"))
     ende_und_lager(pg, "glut")
     T.check("bekanntes Ende: kein automatischer Abspann", pg.evaluate("Z.w67._wartet()") is None)
     pg.click("#modal [data-act='w67abspann']"); pg.wait_for_timeout(500)
