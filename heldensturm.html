@@ -44795,6 +44795,16 @@ hook('tick',()=>{try{const T=window.__hsTIER;if(!T||!T.gs||G.state!=='play'||!P|
    if(x.w==='gewitter'){const f=(t%5.3);if(f<0.12){g.globalAlpha=(0.12-f)*4;g.fillStyle='#fff6e0';g.fillRect(0,0,w,h)}}}
   else if(x.w==='nebel'||x.w==='sporen'){const col=x.w==='sporen'?'120,170,90':'215,210,195';for(let i=0;i<3;i++){const gy=h*(0.45+i*0.14),gr=g.createLinearGradient(0,gy-14,0,gy+14);gr.addColorStop(0,'rgba('+col+',0)');gr.addColorStop(0.5,'rgba('+col+',.22)');gr.addColorStop(1,'rgba('+col+',0)');g.globalAlpha=1;g.fillStyle=gr;g.fillRect(-20+Math.sin(t*0.3+i)*20,gy-14,w+40,28)}}
   g.restore()}catch(e){}return r}}catch(e){console.error('buchwetter',e)}})();
+/* Gemeinsam im Schneetreiben: stehen zwei Helden eine Weile ruhig beieinander, fliegt ab und zu ein Schneeball (nur Spaß, kein Schaden) */
+(function(){try{const S_={t:0,pos:new Map()};
+ HFX.schneeball=(f,k,c)=>{if(k<0.6){const u=k/0.6,x=f.x+(f.x2-f.x)*u,y=f.y+(f.y2-f.y)*u-Math.sin(u*Math.PI)*30;c.globalAlpha=1;c.fillStyle='#f4f2ec';c.beginPath();c.arc(x,y-16,2.6,0,6.2832);c.fill();c.globalAlpha=0.25;c.fillStyle='#000';c.beginPath();c.ellipse(f.x+(f.x2-f.x)*u,f.y+(f.y2-f.y)*u,2.4,1,0,0,6.2832);c.fill()}
+  else{const u=(k-0.6)/0.4;c.fillStyle='#f4f2ec';for(let i=0;i<7;i++){const a=i/7*6.2832;c.globalAlpha=(1-u)*0.85;c.beginPath();c.arc(f.x2+Math.cos(a)*u*10,f.y2-16+Math.sin(a)*u*7,1.4,0,6.2832);c.fill()}}c.globalAlpha=1};
+ hook('tick',dt=>{try{if(G.state!=='play'||G.paused||!G.mp||typeof PL==='undefined'||PL.length<2||SAVE.weltLeben===false)return;const x=WX();if(!x||x.w!=='schnee')return;
+  const ruhig=[];for(const q of PL){if(!q||q.down||q.dead)continue;const p=S_.pos.get(q)||{x:q.x,y:q.y,t:0};p.t=Math.hypot(q.x-p.x,q.y-p.y)<1?p.t+dt:0;p.x=q.x;p.y=q.y;S_.pos.set(q,p);if(p.t>2.5)ruhig.push(q)}
+  if(ruhig.length<2||G.time<S_.t)return;if(G.enemies.some(e=>!e.dead&&!e.wlZz&&Math.abs(e.x-ruhig[0].x)<420&&Math.abs(e.y-ruhig[0].y)<320))return;
+  const a=ruhig[Math.random()*ruhig.length|0],L=ruhig.filter(q=>q!==a&&Math.hypot(q.x-a.x,q.y-a.y)<280);if(!L.length)return;const b=L[Math.random()*L.length|0];S_.t=G.time+rnd(5,9);
+  G.fxs.push({k:'schneeball',x:a.x,y:a.y,x2:b.x,y2:b.y,t:0,life:1});try{sfxAt('throw',a.x,a.y)}catch(e){}
+  setTimeout(()=>{try{word(b.x,b.y-36,['Plopp!','Hey!','Na warte!','Treffer!'][Math.random()*4|0],'#f4f2ec')}catch(e){}},600)}catch(e){}})}catch(e){console.error('schneeball',e)}})();
 /* ================= Paket „stern“: Sternschnuppen in klaren Nächten – window.__hsSTERN =================
    Draußen, nachts, bei klarem Himmel zieht alle 25–60 s eine Sternschnuppe übers Bild (weiß-gold, kein Blau).
    Die erste je Gebiet: „Wünsch dir was“ – +10 % Glück für dieses Gebiet; der Held sagt einmal je Lauf etwas dazu.
