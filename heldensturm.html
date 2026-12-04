@@ -44674,6 +44674,9 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
    h=h.replace(/(<button role="tab"[^>]*data-t="best">[^<]*<\/button>)/,'$1'+btn);if(t==='tier')h=h.replace('<h2 style="margin:0">Bestiarium</h2>','<h2 style="margin:0">Tierbuch</h2>');if(t==='tgb')h=h.replace('<h2 style="margin:0">Bestiarium</h2>','<h2 style="margin:0">Barradins Tagebuch</h2>')}catch(e){}return h}}
  {const _rb=renderBestiary;renderBestiary=function(){try{if(G.state==='title'&&typeof SPL!=='undefined'&&SPL.wt==='tier')return TB.html();if(G.state==='title'&&typeof SPL!=='undefined'&&SPL.wt==='tgb'&&window.__hsTAGEBUCH)return window.__hsTAGEBUCH.liste()}catch(e){}return _rb.apply(this,arguments)}}
 }catch(e){console.error('tierbuch',e)}})();
+/* Dezember (bis 6. Januar): draußen fällt statt Regen oft Schnee – passend zu Tannen, Schneemännern und Lichterketten */
+(function(){try{const _w=wxRoll;wxRoll=function(i){const o=_w.apply(this,arguments);try{const d=new Date(),m=d.getMonth();if(!(m===11||(m===0&&d.getDate()<=6))||SAVE.weltLeben===false)return o;const S=STAGES[i];if(!S||!OUTDOOR.has(S.theme)||i<1)return o;
+  if(o.w==='regen'&&wxRand(i,7)<0.6)o.w='schnee';else if(o.w==='klar'&&wxRand(i,8)<0.12)o.w='schnee'}catch(e){}return o}}catch(e){console.error('dezschnee',e)}})();
 /* ================= Paket „stern“: Sternschnuppen in klaren Nächten – window.__hsSTERN =================
    Draußen, nachts, bei klarem Himmel zieht alle 25–60 s eine Sternschnuppe übers Bild (weiß-gold, kein Blau).
    Die erste je Gebiet: „Wünsch dir was“ – +10 % Glück für dieses Gebiet; der Held sagt einmal je Lauf etwas dazu.
