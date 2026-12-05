@@ -45962,7 +45962,7 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
  hook('tick',()=>{try{if(G.state!=='play'||G.paused)return;for(const q of mpL()){const b=q&&q.rollBuf;if(!b)continue;if(G.time>b.t||q.down){q.rollBuf=null;continue}if(q.dash||(q.rollCd||0)>G.time)continue;q.rollBuf=null;const f=()=>rt(q.lix||0,q.liy||0);q===P?f():withP(q,f)}}catch(e){}})}catch(e){console.warn('rollbuf',e)}})();
 
 /* Controller im Neues-Spiel-Ablauf: Start = „Weiter“ bzw. „Abenteuer beginnen“, Y = „Empfohlen“ (Attribute). Hinweis unten in der Fußzeile. */
-(function(){try{const PR={};const MAP=[[9,['atb-weiter','sl-nstart','stage-go','next-stage','fire-go','run-go']],[3,['atb-empf']]];
+(function(){try{const PR={};const MAP=[[9,['atb-weiter','sl-nstart','stage-go','next-stage','fire-go','ev-done','run-go']],[3,['atb-empf']]];
  const sicht=a=>{const e=document.querySelector('[data-act="'+a+'"]');return e&&e.offsetParent&&!e.disabled?e:null};
  const pm=padMenu;padMenu=function(){const r=pm.apply(this,arguments);try{if(G.state!=='title'&&G.state!=='between')return r;const modal=document.querySelector('.hsNeuM,#hsAdv,#hsTbM,#hsTbBox,[role=dialog]:not([hidden])');
   const gps=navigator.getGamepads?navigator.getGamepads():[];for(const gp of gps){if(!gp||!gp.buttons)continue;for(const [bi,acts] of MAP){const on=!!(gp.buttons[bi]&&gp.buttons[bi].pressed),k=gp.index+':'+bi;if(on&&!PR[k]&&!(modal&&modal.offsetParent)){for(const a of acts){const el=sicht(a);if(el){try{sfx('ui')}catch(e){}el.click();break}}}PR[k]=on}}
