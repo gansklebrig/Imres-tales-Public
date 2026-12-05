@@ -44847,6 +44847,9 @@ hook('tick',()=>{try{if(G.state!=='play'||!P||G.bot||G.time<6||SAVE.weltLeben===
  /* Spiel: draußen bei Nacht, ferne Raketen am oberen Bildrand (Bildschirmebene) */
  {const dw=drawWeather;let lt=0;drawWeather=function(t){const r=dw.apply(this,arguments);try{if(!ok()||G.state!=='play')return r;const x=WX();if(!x||!(x.z==='nacht'||x.z==='daemmer')||!(OUTDOOR.has(G.themeKey)||G.themeKey==='nacht')||G.room)return r;
   const now=G.time,dt=Math.min(0.05,Math.max(0,lt?now-lt:0));lt=now;if(now>FW.ntS){FW.ntS=now+2.5+Math.random()*5;if(FW.T.length<4)rakete(FW.T,W,H*0.55,Math.max(1.2,H/450))}const c=cx;c.save();c.globalAlpha=1;schritt(FW.T,c,dt,Math.max(1.2,H/450));c.restore()}catch(e){FW.err=String(e&&e.stack||e)}return r}}
+ /* Rex mag kein Feuerwerk: Friedrich beruhigt ihn einmal je Lauf */
+ hook('tick',()=>{try{if(!ok()||G.state!=='play'||!P||P.id!=='friedrich'||!FW.T.length||FW.rexL===G.runId||G.rexBub||msgL()>=2||G.time<(G.sayCd||0))return;const rex=G.allies.find(q=>q.kind==='rex'&&!q.dead);if(!rex)return;if(G.enemies.some(e=>!e.dead&&!e.wlZz&&Math.abs(e.x-P.x)<420&&Math.abs(e.y-P.y)<320))return;
+  FW.rexL=G.runId;G.rexBub={t:0,txt:'Wuff …?'};SAY.friedrich=SAY.friedrich||{};SAY.friedrich.fwRex=['Ganz ruhig, Rex. Die sind weit weg. Ich bin da.'];setTimeout(()=>{try{say('fwRex',1)}catch(e){}},900)}catch(e){}});
  hook('tick',()=>{try{if(!ok()||G.state!=='play'||!P)return;const d=new Date();if(!FW.test&&!(d.getMonth()===0&&d.getDate()===1))return;const tag=d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate();if(SAVE.nyGruss===tag)return;if(G.time<4)return;SAVE.nyGruss=tag;
   toast('<b>Frohes neues Jahr!</b> – von Barradin, Friedrich, Echo, Ezekiel und Rex','#ffd27a');try{if(P.id==='friedrich'||G.allies.some(a=>a.kind==='rex'))G.rexBub={t:0,txt:'WUFF! *zittert beim Knallen*'}}catch(e){}}catch(e){}});
 }catch(e){console.error('feuerwerk',e)}})();
