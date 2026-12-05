@@ -9,6 +9,8 @@ Geprüft wird:
   * Thru, USB-Noten und Master-Clock aus mehreren Fäden gleichzeitig: nichts doppelt, nichts ineinander.
   * Die Buchse wird geschlossen, sobald die Bühne nicht mehr läuft und beim Beenden.
   * Ohne /dev/ttyAMA0 (oder wenn ttymidi sie hat) passiert nichts.
+  * MIDI-Kanäle (1.10): Thru „Kanal rein“ filtert, „Kanal raus“ schreibt um (auch USB), unter der Sperre, Stand zeigt
+    die Kanäle; Umstellen lässt nichts hängen (All Notes Off); Optionen nehmen nur 1–16 (bzw. 0) an.
   * Brücke: /zyn/din antwortet; zyn.js hat die Zeilen, „Handpan führt“ ist Standard und wird einmalig umgestellt.
 Aufruf: python3 zynthian/tests/din_test.py"""
 import importlib.util
@@ -112,9 +114,10 @@ herr, knecht = pty.openpty()
 pfad = os.ttyname(knecht)
 buehne = {"an": True}
 thru = {"an": True}
+kan = {"ein": 0, "aus": 0}
 ev = []
 D = M.DinBuchse(ev.append, aktiv=lambda: buehne["an"], thru=lambda: thru["an"], pfad=pfad, konfig=konfig,
-                alsa_pruefen=lambda: False, pruef_abstand=0.2)
+                alsa_pruefen=lambda: False, pruef_abstand=0.2, kanaele=lambda: (kan["ein"], kan["aus"]))
 D.start()
 pruefe(warte(lambda: D.offen()), "Buchse geöffnet (Status %s, %s)" % (D.status, D.baud))
 pruefe(D.status == "direkt" and D.baud.startswith("38400"), "mit Overlay „midi-uart“: 38400 Baud")
@@ -137,6 +140,31 @@ pruefe(not D.usb_weiter(b"\x90\x30\x40"), "Thru aus: auch keine USB-Noten")
 thru["an"] = True
 pruefe(not D.usb_weiter(b"\xf8") and lesen_alles(herr, 0.2) == b"", "USB: Clock wird nicht durchgereicht")
 pruefe(D.usb_weiter(b"\x92\x30\x40") and lesen_alles(herr, 0.3) == b"\x92\x30\x40", "USB-Note → DIN-Ausgang")
+
+print("== MIDI-Kanäle beim Thru")
+pruefe(M.thru_umschreiben(b"\x90\x32\x64") == b"\x90\x32\x64", "alle / wie gekommen: unverändert")
+pruefe(M.thru_umschreiben(b"\x90\x32\x64", 1, 5) == b"\x94\x32\x64", "Kanal 1 → 5: Note auf Kanal 5")
+pruefe(M.thru_umschreiben(b"\x91\x32\x64", 1, 5) is None, "Kanal rein 1: Kanal 2 wird nicht weitergeleitet")
+pruefe(M.thru_umschreiben(b"\xe3\x00\x40", 0, 16) == b"\xef\x00\x40" and M.thru_umschreiben(b"\xc2\x07", 3, 0) == b"\xc2\x07",
+       "Pitch Bend auf 16 umgeschrieben, Programmwechsel Kanal 3 durchgelassen")
+pruefe(M.thru_umschreiben(b"\xf8", 0, 5) is None, "Clock wird auch beim Umschreiben nie durchgereicht")
+pruefe(M.kanaele_pruefen(lambda: (17, -1)) == (0, 0) and M.kanaele_pruefen(lambda: 1 / 0) == (0, 0) and M.kanaele_pruefen(lambda: ("3", 5)) == (3, 5),
+       "kaputte Kanal-Werte → alle / wie gekommen")
+kan.update(ein=1, aus=5)
+n_vor = D.thru_n
+os.write(herr, b"\x90\x32\x64\x91\x33\x64\x80\x32\x00\xb0\x07\x64")
+aus = lesen_alles(herr, 0.5)
+pruefe(aus == b"\x94\x32\x64\x84\x32\x00\xb4\x07\x64", "Handpan Kanal 1 → Streichfett Kanal 5, Kanal 2 bleibt draußen (%s)" % aus.hex())
+pruefe(D.thru_n - n_vor == 3 and D.gefiltert_n >= 1, "Zähler: 3 weitergeleitet, 1 gefiltert")
+pruefe(warte(lambda: any(e.get("kanal") == 2 and e.get("note") == 51 for e in ev)), "die Bühne hört Kanal 2 trotzdem")
+pruefe(D.usb_weiter(b"\x90\x30\x40") and lesen_alles(herr, 0.3) == b"\x94\x30\x40", "USB-Note Kanal 1 → DIN Kanal 5")
+pruefe(not D.usb_weiter(b"\x99\x24\x40") and lesen_alles(herr, 0.3) == b"", "USB-Note Kanal 10 (Kanal rein 1): nichts geht hinaus")
+st = D.stand()
+pruefe(st["kanal_ein"] == 1 and st["kanal_aus"] == 5, "Stand zeigt Kanal 1 → 5")
+pruefe(D.alle_noten_aus() and len(lesen_alles(herr, 0.5)) == 16 * 6, "Umstellen: Haltepedal los + All Notes Off auf allen 16 Kanälen")
+kan.update(ein=0, aus=0)
+os.write(herr, b"\x93\x32\x64")
+pruefe(lesen_alles(herr, 0.4) == b"\x93\x32\x64", "zurück auf alle / wie gekommen")
 
 print("== Gleichzeitig: Thru + USB + Master-Clock")
 takt = M.MidiTakt()
@@ -253,14 +281,66 @@ spec.loader.exec_module(B)
 pruefe(B.OPT_STANDARD.get("midiThru") is True, "Option midiThru, Standard an")
 srv = B.ThreadingHTTPServer(("127.0.0.1", 0), B.Handler)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-j = json.loads(urllib.request.urlopen("http://127.0.0.1:%d/zyn/din" % srv.server_address[1], timeout=5).read())
-pruefe(j.get("status") == "aus" and j.get("thru") is True, "GET /zyn/din antwortet (ohne MIDI: aus)")
+basis = "http://127.0.0.1:%d" % srv.server_address[1]
+j = json.loads(urllib.request.urlopen(basis + "/zyn/din", timeout=5).read())
+pruefe(j.get("status") == "aus" and j.get("thru") is True and j.get("kanal_ein") == 0 and j.get("kanal_aus") == 0,
+       "GET /zyn/din antwortet (ohne MIDI: aus, Kanäle alle / wie gekommen)")
+std = B.OPT_STANDARD
+pruefe(std.get("thruKanalEin") == 0 and std.get("thruKanalAus") == 0 and (std.get("kanalFlaeche"), std.get("kanalBass"), std.get("kanalGlocken"), std.get("kanalBordun")) == (1, 2, 3, 4),
+       "Standard: Thru alle / wie gekommen, Begleitung 1–4 wie bisher")
+
+
+def opt_post(d):
+    rq = urllib.request.Request(basis + "/zyn/optionen", data=json.dumps(d).encode(), headers={"Content-Type": "application/json"})
+    return json.loads(urllib.request.urlopen(rq, timeout=5).read())
+
+
+o = opt_post({"thruKanalEin": 1, "thruKanalAus": 5, "kanalFlaeche": 7, "steuerKanal": 0, "kickKanal": 11})
+pruefe(o["thruKanalEin"] == 1 and o["thruKanalAus"] == 5 and o["kanalFlaeche"] == 7 and o["steuerKanal"] == 0 and o["kickKanal"] == 11, "POST /zyn/optionen: Kanäle frei 1–16")
+pruefe(B.thru_kanaele() == (1, 5), "Brücke reicht (1, 5) an die DIN-Buchse")
+o = opt_post({"thruKanalAus": 17, "kickKanal": 0, "kanalBass": "x", "thruKanalEin": -1})
+pruefe(o["thruKanalAus"] == 5 and o["kickKanal"] == 11 and o["kanalBass"] == 2 and o["thruKanalEin"] == 1, "ungültige Kanäle werden nicht übernommen")
+j = json.loads(urllib.request.urlopen(basis + "/zyn/din", timeout=5).read())
+pruefe(j.get("kanal_ein") == 1 and j.get("kanal_aus") == 5, "GET /zyn/din zeigt die Thru-Kanäle")
+gespeichert = json.load(open(os.path.join(tmp, "optionen.json"), encoding="utf-8"))
+pruefe(gespeichert.get("thruKanalAus") == 5, "Kanäle in optionen.json gespeichert")
 srv.shutdown()
 js = open(os.path.join(ZYN, "zyn.js"), encoding="utf-8").read()
 pruefe("const NEO_STD = { an: true," in js and "mitspielen: false" in js, "„Handpan führt“ ist Standard an, Mitspielen aus")
 pruefe('"imres-zp-neo-18"' in js, "einmalige Umstellung gespeicherter Einstellungen (Merker)")
 pruefe("/zyn/din" in js and "data-din-ein" in js and "data-din-thru" in js and js.count("dinZeilen(") >= 3, "Zeilen DIN-Eingang und MIDI-Thru in Handpan- und Optionen-Menü")
 pruefe("midiThru: true" in js, "zyn.js kennt midiThru (Standard an)")
+pruefe("KANAL_REIHE" in js and all('"%s"' % k in js for k in ("handpan", "thruKanalEin", "thruKanalAus", "steuerKanal", "kickKanal", "kanalFlaeche", "kanalBass", "kanalGlocken", "kanalBordun", "mitspieler")),
+       "Liste 🎹 MIDI-Kanäle mit allen Kanal-Einstellungen")
+pruefe(js.count("kanalZeilen(") >= 4 and 'kanalZeilen("o")' in js and 'kanalZeilen("n"' in js and 'kanalZeilen("b"' in js, "Kanal-Liste in Optionen, Handpan- und Begleitungs-Menü")
+pruefe("Kanal 1)" not in js and "Kanal 1–3" not in js, "keine fest eingetragenen Begleitungs-Kanäle mehr in den Texten")
+pruefe("thruKanalText()" in js and '" → "' in js, "Anzeige MIDI-Thru mit „Kanal 1 → 5“")
+fern = open(os.path.join(ZYN, "fern.html"), encoding="utf-8").read()
+pruefe("thruKanalEin" in fern and "thruKanalAus" in fern and "kanalFlaeche" in fern, "Fernbedienung kennt die Kanäle")
+if os.system("command -v node >/dev/null 2>&1") == 0:
+    probe = os.path.join(tmp, "kanal_probe.js")
+    with open(probe, "w", encoding="utf-8") as f:
+        f.write(r"""
+const W = (d) => d; let OPT = { thruKanalEin: 0, thruKanalAus: 0 };
+const NEO = { kanal: 0 }, MS = { kanal: 0 }; const neoMerken = () => {}, msMerken = () => {};
+const optSetzen = n => Object.assign(OPT, n); const BEGL = { an: false };
+""" + js[js.index("  const KANAL_EINST = {"):js.index("  function kanalWertText(")] + js[js.index("  function thruKanalText()"):js.index("  function dinThruText()")] + r"""
+const erg = [];
+kanalStellen("thruKanalAus", -1); erg.push(OPT.thruKanalAus);           // wie gekommen ◀ → 16
+kanalStellen("thruKanalAus", 1); erg.push(OPT.thruKanalAus);            // 16 ▶ → wie gekommen (0)
+kanalStellen("handpan", 1); erg.push(NEO.kanal);                        // alle → 1
+kanalStellen("mitspieler", -1); erg.push(MS.kanal);                     // 1 ◀ → 16 (intern 15)
+OPT.kickKanal = 16; kanalStellen("kickKanal", 1); erg.push(OPT.kickKanal); // 16 ▶ → 1 (kein „alle“)
+OPT.thruKanalEin = 1; OPT.thruKanalAus = 5; erg.push(thruKanalText());
+OPT.thruKanalEin = 3; OPT.thruKanalAus = 0; erg.push(thruKanalText());
+console.log(JSON.stringify(erg));
+""")
+    import subprocess
+    aus = subprocess.run(["node", probe], capture_output=True, text=True)
+    pruefe(aus.stdout.strip() == json.dumps([16, 0, 1, 15, 1, " · Kanal 1 → 5", " · nur Kanal 3"], ensure_ascii=False, separators=(",", ":")),
+           "Kanal-Wahl in zyn.js: rundum, „alle“ nur wo sinnvoll, Anzeige (%s)" % (aus.stdout.strip() or aus.stderr.strip()[-200:]))
+else:
+    print("  (node fehlt – Kanal-Wahl in zyn.js übersprungen)")
 
 if fehler:
     print("FEHLER:", len(fehler))

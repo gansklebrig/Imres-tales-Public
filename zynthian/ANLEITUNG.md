@@ -6,6 +6,28 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.10 – 🎹 MIDI-Kanäle frei wählbar
+
+Alle MIDI-Kanäle stehen jetzt in **einer** Liste: **MENU → 🎚 Optionen → 🎹 MIDI-Kanäle** (ganz unten, unter den DIN-Zeilen). Jede Zeile: **SEL / Antippen = nächster Kanal, ◀ ▶ oder Drehregler = vor und zurück**. Gespeichert wird sofort.
+
+| Zeile | Werte | wofür |
+|---|---|---|
+| 🪘 Handpan-Kanal | alle · 1–16 | auf diesem Kanal hört „Handpan führt die Band“ zu („alle“ = alles außer Steuer- und Kick-Kanal). Im Handpan-Menü weiter auch per Anschlagen lernen. |
+| 🔁 MIDI-Thru: Kanal rein | alle · 1–16 | nur dieser Kanal geht vom DIN-Eingang (und von USB-Geräten) zum DIN-Ausgang |
+| 🔁 MIDI-Thru: Kanal raus | wie gekommen · 1–16 | beim Weiterleiten auf diesen Kanal umschreiben – z. B. **Handpan Kanal 1 → Streichfett Kanal 5**, ohne am Streichfett etwas umzustellen |
+| 🎛 Steuer-Kanal | alle · 1–16 | Noten 36–43 → F1–F4, CC 20–23 → Regler, CC 119 |
+| 🥁 Kick-Kanal | 1–16 | Bassdrum der Drum-Machine für „Pumpen auf die Bassdrum“ |
+| 🎹 Begleitung: Fläche / Bass / Glocken / Bordun | je 1–16 (Standard 1 · 2 · 3 · 4) | auf welchen Kanälen die Synth-Begleitung nach außen spielt |
+| 🎻 Mitspieler als MIDI | 1–16 | Kanal der Noten, die der Mitspieler (Eingänge) an den Zynthian schickt |
+
+- **Im Handpan-Menü** stehen direkt unter „🔁 MIDI-Thru“ auch „Kanal rein“ und „Kanal raus“, im **Begleitungs-Menü** die vier Begleitungs-Kanäle. Auch auf der Fernbedienung (Handy) unter Optionen.
+- Die Thru-Zeile zeigt die Kanäle mit: „🔁 MIDI-Thru: **an · Kanal 1 → 5 · zuletzt weitergeleitet vor 2 s**“ („nur Kanal 3“, wenn nur gefiltert wird).
+- Umgeschrieben wird in der Brücke, in derselben Sperre, unter der auch Clock und USB-Noten hinausgehen – nichts läuft ineinander. Noten auf anderen Kanälen hört die Bühne trotzdem (nur weitergeleitet werden sie nicht).
+- **Nichts bleibt hängen:** Beim Umstellen von MIDI-Thru oder seiner Kanäle schickt die Brücke „Haltepedal los“ und „All Notes Off“ auf allen 16 Kanälen zum DIN-Ausgang (nur wenn die Buchse offen ist), beim Umstellen der Begleitungs-Kanäle gehen die Begleit-Noten aus.
+- Standard wie bisher: Thru „alle → wie gekommen“, Begleitung 1–4, Steuer-Kanal 16, Kick-Kanal 10. Ungültige Werte (z. B. 17) nimmt die Brücke nicht an. Stand als JSON: `http://<IP>:8790/zyn/din` (`kanal_ein`, `kanal_aus`, `gefiltert_n`).
+
+---
+
 ## Neu in 1.8 – 🎹 DIN-MIDI kommt an · 🔁 MIDI-Thru · 🪘 Handpan führt von Anfang an
 
 **Was schiefging:** Die Neotone hing per DIN-Kabel am MIDI-Eingang des Zynthian, aber in Barden Beats kam nichts an, und zum Streichfett ging nichts weiter. Grund: Die DIN-Buchse des Zynthian V5 ist eine serielle Schnittstelle (`/dev/ttyAMA0`). Ins MIDI-System kommt sie nur über „ttymidi“, und das gehört zur Zynthian-Oberfläche – solange Barden Beats vorne ist, läuft es nicht. Die Bühne hörte bis 1.7 nur das MIDI-System ab (USB-Geräte), die DIN-Buchse also gar nicht.

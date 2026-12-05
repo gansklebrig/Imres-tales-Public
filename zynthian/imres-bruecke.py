@@ -64,7 +64,14 @@ OPT_STANDARD = {
     "umschaltCC": True,       # CC 119 unter 64 → von der Bühne zurück zum Mischpult
     "noten": True, "regler": True,
     "midiThru": True,         # DIN-Eingang (und USB-Noten) → DIN-Ausgang, z. B. Handpan → Streichfett
+    # 🎹 MIDI-Kanäle (seit 1.10 alle frei wählbar)
+    "thruKanalEin": 0,        # MIDI-Thru: Kanal rein – 0 = alle, 1–16 = nur dieser wird weitergeleitet
+    "thruKanalAus": 0,        # MIDI-Thru: Kanal raus – 0 = wie gekommen, 1–16 = beim Weiterleiten umschreiben
+    "kanalFlaeche": 1, "kanalBass": 2, "kanalGlocken": 3, "kanalBordun": 4,   # Begleitung nach außen (MidiNoten)
 }
+# erlaubte Bereiche der Kanal-Einstellungen (Werte außerhalb werden nicht übernommen)
+OPT_BEREICH = {"thruKanalEin": (0, 16), "thruKanalAus": (0, 16), "steuerKanal": (0, 16), "kickKanal": (1, 16),
+               "kanalFlaeche": (1, 16), "kanalBass": (1, 16), "kanalGlocken": (1, 16), "kanalBordun": (1, 16)}
 OPT_ERLAUBT = {
     "takt": ("aus", "slave", "master"),
     "skala": ("kurd", "celtic", "integral", "amara", "pygmy", "hijaz", "sabye", "mixo", "grundton"),
@@ -99,6 +106,8 @@ def opt_setzen(neu):
                 try:
                     v = int(v)
                 except (TypeError, ValueError):
+                    continue
+                if k in OPT_BEREICH and not (OPT_BEREICH[k][0] <= v <= OPT_BEREICH[k][1]):
                     continue
             else:
                 v = str(v)
@@ -696,7 +705,8 @@ class Handler(SimpleHTTPRequestHandler):
             if din:
                 return self.json_antwort(din.stand())
             return self.json_antwort({"status": "aus", "offen": False, "zuletzt": None, "vor": None, "clock_vor": None,
-                                      "thru": bool(OPT.get("midiThru", True)), "thru_vor": None, "thru_n": 0})
+                                      "thru": bool(OPT.get("midiThru", True)), "thru_vor": None, "thru_n": 0,
+                                      "kanal_ein": OPT.get("thruKanalEin", 0), "kanal_aus": OPT.get("thruKanalAus", 0)})
         if p == "/zyn/last":
             return self.json_antwort(last_messen())
         if p == "/zyn/haenger":
@@ -874,7 +884,12 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.json_antwort({"fehler": "unbekannt"})
             return self.json_antwort({"ok": True})
         if p == "/zyn/optionen":
-            neu = opt_setzen(d if isinstance(d, dict) else {})
+            d = d if isinstance(d, dict) else {}
+            vorher = (OPT.get("midiThru"), OPT.get("thruKanalEin"), OPT.get("thruKanalAus"))
+            neu = opt_setzen(d)
+            # Thru-Kanäle umgestellt: was am Streichfett noch klingt, auf allen Kanälen loslassen (im Hintergrund)
+            if din and vorher != (neu.get("midiThru"), neu.get("thruKanalEin"), neu.get("thruKanalAus")):
+                threading.Thread(target=din.alle_noten_aus, daemon=True).start()
             if takt:
                 takt.an = neu.get("takt") == "master"
             senden({"typ": "optionen", "optionen": neu})
@@ -1873,13 +1888,19 @@ def sicherung(d):
     return {"ok": True, "liste": liste}
 
 
+def thru_kanaele():
+    """(Kanal rein, Kanal raus) für MIDI-Thru aus den Optionen"""
+    return OPT.get("thruKanalEin", 0), OPT.get("thruKanalAus", 0)
+
+
 def main():
     if not os.path.isdir(SEITE):
         print("Seite nicht gefunden:", SEITE)
     global takt, din
     if imres_midi and not ARGS.kein_midi:
         # DIN-Buchse direkt: nur solange die Bühne läuft, danach wieder zu (die Tekk-Maschine braucht sie)
-        din = imres_midi.DinBuchse(midi_ereignis, buehne_laeuft, thru=lambda: bool(OPT.get("midiThru", True)))
+        din = imres_midi.DinBuchse(midi_ereignis, buehne_laeuft, thru=lambda: bool(OPT.get("midiThru", True)),
+                                   kanaele=thru_kanaele)
         din.start()
         atexit.register(din.beenden)
         # beim Beenden des Dienstes (SIGTERM) sauber über atexit schließen

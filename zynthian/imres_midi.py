@@ -275,6 +275,29 @@ _DATEN_KANAL = {0x80: 2, 0x90: 2, 0xA0: 2, 0xB0: 2, 0xC0: 1, 0xD0: 1, 0xE0: 2}
 _DATEN_SYSTEM = {0xF1: 1, 0xF2: 2, 0xF3: 1}
 
 
+def kanaele_pruefen(quelle):
+    """(rein, raus) aus der Einstellung holen, kaputte Werte → 0 (alle / wie gekommen)"""
+    try:
+        ein, aus = quelle()
+        ein, aus = int(ein), int(aus)
+    except Exception:
+        return 0, 0
+    return (ein if 1 <= ein <= 16 else 0), (aus if 1 <= aus <= 16 else 0)
+
+
+def thru_umschreiben(b, ein=0, aus=0):
+    """Kanal-Nachricht für MIDI-Thru: ein = 1–16 lässt nur diesen Kanal durch (sonst None), aus = 1–16 setzt den Kanal
+    (z. B. Handpan auf Kanal 1 → Streichfett auf Kanal 5); 0 = alle bzw. wie gekommen"""
+    b = bytes(b)
+    if not b or not (0x80 <= b[0] <= 0xEF):
+        return None
+    if ein and (b[0] & 15) + 1 != ein:
+        return None
+    if aus:
+        b = bytes([(b[0] & 0xF0) | (aus - 1)]) + b[1:]
+    return b
+
+
 class MidiLeser:
     """setzt aus einem Bytestrom vollständige MIDI-Nachrichten zusammen: Running Status, Realtime-Bytes (Clock usw.)
     auch mitten in einer Nachricht, SysEx wird übersprungen, kaputte Reste verworfen"""
@@ -359,11 +382,13 @@ class DinBuchse(threading.Thread):
     reicht Kanal-Nachrichten 0x80–0xEF an den DIN-Ausgang weiter (MIDI-Thru). Geschrieben wird immer unter einer
     Sperre, damit Thru-Nachrichten, Noten von USB-Geräten und die Clock nie ineinander laufen."""
 
-    def __init__(self, melden, aktiv=None, thru=None, pfad=None, konfig=None, alsa_pruefen=None, pruef_abstand=5.0):
+    def __init__(self, melden, aktiv=None, thru=None, pfad=None, konfig=None, alsa_pruefen=None, pruef_abstand=5.0, kanaele=None):
         super().__init__(daemon=True)
         self.melden = melden
         self.aktiv = aktiv or (lambda: True)
         self.thru = thru or (lambda: True)
+        # (Kanal rein, Kanal raus) für MIDI-Thru: rein 0 = alle, 1–16 = nur dieser · raus 0 = wie gekommen, 1–16 = umschreiben
+        self.kanaele = kanaele or (lambda: (0, 0))
         self.pfad = pfad or os.environ.get("IMRES_DIN", "/dev/ttyAMA0")
         self.konfig = konfig or os.environ.get("IMRES_DIN_KONFIG", "/boot/firmware/config.txt")
         self.alsa_pruefen = alsa_pruefen or din_in_alsa
@@ -378,6 +403,7 @@ class DinBuchse(threading.Thread):
         self.zuletzt_text, self.zuletzt_zeit, self.clock_zeit = "", 0.0, 0.0
         self.ein_n = 0
         self.thru_zeit, self.thru_n, self.usb_n = 0.0, 0, 0
+        self.gefiltert_n = 0      # nicht weitergeleitet, weil auf einem anderen Kanal als „Kanal rein“
 
     # ---- Stand für die Anzeige ----
     def offen(self):
@@ -386,10 +412,11 @@ class DinBuchse(threading.Thread):
     def stand(self):
         jetzt = time.monotonic()
         vor = lambda t: round(jetzt - t, 1) if t else None
+        ein, aus = kanaele_pruefen(self.kanaele)
         return {"status": self.status, "offen": self.offen(), "pfad": self.pfad, "baud": self.baud,
                 "zuletzt": self.zuletzt_text or None, "vor": vor(self.zuletzt_zeit), "clock_vor": vor(self.clock_zeit),
                 "ein_n": self.ein_n, "thru": bool(self.thru()), "thru_vor": vor(self.thru_zeit), "thru_n": self.thru_n,
-                "usb_n": self.usb_n}
+                "usb_n": self.usb_n, "gefiltert_n": self.gefiltert_n, "kanal_ein": ein, "kanal_aus": aus}
 
     def _melden(self, e):
         try:
@@ -460,11 +487,18 @@ class DinBuchse(threading.Thread):
         self.schliessen("aus")
 
     # ---- Schreiben (Thru, USB-Noten, Clock) ----
-    def schreiben(self, b):
-        """eine ganze Nachricht unter der Sperre schreiben – nie zwei ineinander; False, wenn die Buchse zu ist"""
+    def schreiben(self, b, umschreiben=False):
+        """eine ganze Nachricht unter der Sperre schreiben – nie zwei ineinander; False, wenn die Buchse zu ist.
+        umschreiben=True (MIDI-Thru): erst unter der Sperre nach „Kanal rein“ filtern und auf „Kanal raus“ setzen;
+        gibt None zurück, wenn die Nachricht auf einem anderen Kanal kam (dann wird nichts geschrieben)."""
         with self.sperre:
             if self.fd is None:
                 return False
+            if umschreiben:
+                b = thru_umschreiben(b, *kanaele_pruefen(self.kanaele))
+                if b is None:
+                    self.gefiltert_n += 1
+                    return None
             rest, frist = memoryview(bytes(b)), time.monotonic() + 0.05
             try:
                 while rest:
@@ -483,12 +517,22 @@ class DinBuchse(threading.Thread):
         """Kanal-Nachricht von einem USB-Gerät (ALSA) → DIN-Ausgang (nie zurück ans selbe Gerät: das ist nicht die DIN-Buchse)"""
         if not b or not (0x80 <= b[0] <= 0xEF) or not self.thru():
             return False
-        if self.schreiben(b):
+        if self.schreiben(b, umschreiben=True):
             self.usb_n += 1
             self.thru_n += 1
             self.thru_zeit = time.monotonic()
             return True
         return False
+
+    def alle_noten_aus(self):
+        """nach dem Umstellen der Thru-Kanäle: „All Notes Off“ + Haltepedal los auf allen 16 Kanälen, damit am
+        Streichfett nichts hängen bleibt (nur wenn die Buchse offen ist – nie an einen leeren Ausgang)"""
+        if self.fd is None:
+            return False
+        for k in range(16):
+            self.schreiben(bytes([0xB0 | k, 64, 0]))
+            self.schreiben(bytes([0xB0 | k, 123, 0]))
+        return True
 
     def echtzeit(self, b):
         """Clock/Start/Stop als Master (von MidiTakt)"""
@@ -516,7 +560,7 @@ class DinBuchse(threading.Thread):
                     text = "Aftertouch"
                 if text:                 # Note aus zählt nicht als „zuletzt“
                     self.zuletzt_text, self.zuletzt_zeit = text, jetzt
-                if self.thru() and self.schreiben(m):
+                if self.thru() and self.schreiben(m, umschreiben=True):
                     self.thru_n += 1
                     self.thru_zeit = jetzt
             self.auswerter.nachricht(m)

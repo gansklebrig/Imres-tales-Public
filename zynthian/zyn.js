@@ -122,6 +122,7 @@ html.zyn-welten body { padding-bottom: 90px; }
 .zyn-menue .zyn-opt { max-height: 74vh; overflow: auto; padding-right: 4px; }
 .zyn-menue .zyn-opt button { padding: 8px 12px; font-size: 15px; }
 .zyn-menue .zyn-opt button b { color: #f2cf6a; font-weight: 700; }
+.zyn-menue .zyn-ueber { grid-column: 1 / -1; color: #e8b04a; font-weight: 700; font-size: 15px; padding: 8px 4px 2px; border-bottom: 1px solid #3a2e24; }
 .zyn-leiste .rec { background: #8a1010; border-color: #ff5050; animation: zynblink 1s steps(2) infinite; }
 @keyframes zynblink { 50% { opacity: .45; } }
 /* Fokus der Pfeiltasten */
@@ -499,7 +500,8 @@ html.zyn-welten body { padding-bottom: 90px; }
   const tonartName = () => { const sk = SKALEN[OPT.skala] || SKALEN.kurd; return OPT.skala === "grundton" ? NOTEN[OPT.grund] + " (" + W("nur Grundton", "root only") + ")" : NOTEN[OPT.grund] + " " + String(sk[0]).replace(/\s*\(.*\)$/, ""); };
   const skalaToene = () => { const sk = SKALEN[OPT.skala] || SKALEN.kurd; return sk[2] ? W("Töne: ", "Notes: ") + sk[2].map(i => NOTEN[(OPT.grund + i) % 12]).join(" · ") : W("nur der Grundton ", "root only ") + NOTEN[OPT.grund]; };
   let OPT = { takt: "slave", kulisseImTakt: true, versatzMs: 15, tonartAn: false, grund: 2, skala: "kurd", mikro: false, mikroSpannung: true, mikroAusweichen: true, mikroEmpf: 50,
-    kickDucken: false, kickKanal: 10, kickNote: 36, duckTiefe: 40, steuerKanal: 16, programmWechsel: true, umschaltCC: true, noten: true, regler: true, midiThru: true };
+    kickDucken: false, kickKanal: 10, kickNote: 36, duckTiefe: 40, steuerKanal: 16, programmWechsel: true, umschaltCC: true, noten: true, regler: true, midiThru: true,
+    thruKanalEin: 0, thruKanalAus: 0, kanalFlaeche: 1, kanalBass: 2, kanalGlocken: 3, kanalBordun: 4 };
   try { Object.assign(OPT, JSON.parse(sessionStorage.getItem("imres-zyn-opt") || "{}")); } catch (_) {}
   function optSetzen(neu, still) {
     Object.assign(OPT, neu); try { sessionStorage.setItem("imres-zyn-opt", JSON.stringify(OPT)); } catch (_) {}
@@ -537,27 +539,27 @@ html.zyn-welten body { padding-bottom: 90px; }
       zeile("mikroAusweichen", "· " + W("Kulisse weicht aus", "Backdrop makes room"), an(OPT.mikroAusweichen), W("leiser, solange ihr spielt", "quieter while you play")) +
       zeile("mikroEmpf", "· " + W("Empfindlichkeit", "Sensitivity"), OPT.mikroEmpf + " %") +
       zeile("kickDucken", "🥁 " + W("Pumpen auf die Bassdrum", "Duck on the kick"), an(OPT.kickDucken), W("MIDI-Note der Drum-Machine", "Drum machine MIDI note") + ": " + W("Kanal ", "channel ") + OPT.kickKanal + ", Note " + OPT.kickNote) +
-      zeile("kickKanal", "· " + W("Kick-Kanal", "Kick channel"), OPT.kickKanal) + zeile("duckTiefe", "· " + W("Pump-Tiefe", "Duck depth"), OPT.duckTiefe + " %") +
-      zeile("steuerKanal", "🎛 " + W("Steuer-Kanal", "Control channel"), OPT.steuerKanal ? OPT.steuerKanal : W("alle", "all"), W("für Noten 36–43, CC 20–23 und CC 119", "for notes 36–43, CC 20–23 and CC 119")) +
+      zeile("duckTiefe", "· " + W("Pump-Tiefe", "Duck depth"), OPT.duckTiefe + " %") +
       zeile("noten", "· " + W("Noten → F1–F4", "Notes → F1–F4"), an(OPT.noten)) + zeile("regler", "· " + W("CC 20–23 → Drehregler", "CC 20–23 → knobs"), an(OPT.regler)) +
       zeile("programmWechsel", "🔢 Program Change", an(OPT.programmWechsel), W("wählt Stimmung (im Abend-Set: dessen Stimmungen) bzw. Klangwelt", "picks mood / soundscape")) +
       zeile("umschaltCC", "🔀 " + W("Umschalten per CC 119", "Switch via CC 119"), an(OPT.umschaltCC), W("Wert unter 64 → zurück zum Mischpult", "value below 64 → back to the mixing desk")) +
-      dinZeilen("o") +
+      dinZeilen("o") + kanalZeilen("o") +
       '<button type="button" data-zm="zu">✕ ' + W("Fertig", "Done") + "</button></div>";
     const zyklus = (k, l) => { const i = l.indexOf(OPT[k]); return l[(i + 1) % l.length]; };
     const a = { zu: menueZu };
     const neu = {
       takt: () => ({ takt: zyklus("takt", ["aus", "slave", "master"]) }), versatzMs: () => ({ versatzMs: zyklus("versatzMs", [0, 5, 10, 15, 20, 30, 40, 60, 80]) }),
       grund: () => ({ grund: (OPT.grund + 1) % 12, tonartAn: true }), skala: () => ({ skala: zyklus("skala", Object.keys(SKALEN)), tonartAn: true }),
-      mikroEmpf: () => ({ mikroEmpf: zyklus("mikroEmpf", [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]) }), kickKanal: () => ({ kickKanal: OPT.kickKanal % 16 + 1 }),
-      duckTiefe: () => ({ duckTiefe: zyklus("duckTiefe", [20, 30, 40, 50, 60, 70, 80]) }), steuerKanal: () => ({ steuerKanal: (OPT.steuerKanal + 1) % 17 })
+      mikroEmpf: () => ({ mikroEmpf: zyklus("mikroEmpf", [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]) }), 
+      duckTiefe: () => ({ duckTiefe: zyklus("duckTiefe", [20, 30, 40, 50, 60, 70, 80]) })
     };
-    ["takt", "kulisseImTakt", "versatzMs", "tonartAn", "grund", "skala", "mikro", "mikroSpannung", "mikroAusweichen", "mikroEmpf", "kickDucken", "kickKanal", "duckTiefe", "steuerKanal", "noten", "regler", "programmWechsel", "umschaltCC"].forEach(k => {
+    ["takt", "kulisseImTakt", "versatzMs", "tonartAn", "grund", "skala", "mikro", "mikroSpannung", "mikroAusweichen", "mikroEmpf", "kickDucken", "duckTiefe", "noten", "regler", "programmWechsel", "umschaltCC"].forEach(k => {
       a["o:" + k] = () => { optSetzen(neu[k] ? neu[k]() : { [k]: !OPT[k] }); optionenMenue(k); };
     });
     a["o:erkennen"] = () => { menueZu(); tonartErkennen(); };
     a["o:din"] = () => { dinHolen(); optionenMenue("din"); };
     a["o:midiThru"] = () => { optSetzen({ midiThru: !OPT.midiThru }); optionenMenue("midiThru"); };
+    kanalAktionen(a, "o", k => optionenMenue(k));
     const m = menue(h, a); menueArt = "optionen";
     if (fokusK) { const b = m.querySelector('[data-zm="o:' + fokusK + '"]'); if (b) fokusSetzen(b); }
   }
@@ -2429,7 +2431,9 @@ html.zyn-welten body { padding-bottom: 90px; }
   const BEGL_STD = { an: false, pad: true, bass: true, glocken: true, drone: false, gm: false, ziele: {} };
   let BEGL = Object.assign({}, BEGL_STD); try { Object.assign(BEGL, JSON.parse(lies("imres-zp-begl", "{}")) || {}); } catch (_) {}
   const beglMerken = () => schreib("imres-zp-begl", JSON.stringify(BEGL));
-  const KAN = { pad: 0, bass: 1, glocken: 2, drone: 3 };
+  /* Kanäle der Begleitung: frei wählbar unter 🎹 MIDI-Kanäle (Optionen speichern 1–16, hier 0–15 für die Brücke) */
+  const kanalNr = (k, std) => { const v = +OPT[k]; return (v >= 1 && v <= 16 ? v : std) - 1; };
+  const KAN = { get pad() { return kanalNr("kanalFlaeche", 1); }, get bass() { return kanalNr("kanalBass", 2); }, get glocken() { return kanalNr("kanalGlocken", 3); }, get drone() { return kanalNr("kanalBordun", 4); } };
   /* Ensembles: zu jeder Stimmungsfamilie eine passende Besetzung (General-MIDI-Programme für FluidSynth, dazu Ideen für andere Synths) */
   const ENSEMBLES = {
     taverne: { name: W("🍺 Tavernen-Kapelle", "🍺 Tavern band"), st: ["trinklied", "dorffest", "marktplatz", "kamin", "shanty", "hof"],
@@ -2451,9 +2455,9 @@ html.zyn-welten body { padding-bottom: 90px; }
   const ensembleVon = st => Object.keys(ENSEMBLES).find(k => ENSEMBLES[k].st.includes(st)) || "abenteuer";
   let beglPad = [], beglBass = null, beglDrone = [], beglArp = 0, beglLief = false, beglEns = "", beglPuffer = [], beglT = 0;
   /* wohin jede Stimme geht: alle Geräte, nur Zynthian, ein bestimmtes Gerät (z. B. Streichfett) oder aus */
-  const beglZiel = k => { const r = Object.keys(KAN).find(x => KAN[x] === k); return (r && BEGL.ziele && BEGL.ziele[r]) || "alle"; };
+  const beglZiel = x => { const r = x.r || Object.keys(KAN).find(y => KAN[y] === x.k); return (r && BEGL.ziele && BEGL.ziele[r]) || "alle"; };
   function beglSenden(liste, alleAus) {
-    liste = liste.map(x => (x.z ? x : Object.assign({ z: beglZiel(x.k) }, x))).filter(x => x.z !== "aus");
+    liste = liste.map(x => (x.z ? x : Object.assign({ z: beglZiel(x) }, x))).filter(x => x.z !== "aus");
     beglPuffer.push(...liste);
     if (alleAus) { fetch("/zyn/noten", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ alleAus: true }) }).catch(() => {}); }
     if (beglT) return;
@@ -2464,16 +2468,16 @@ html.zyn-welten body { padding-bottom: 90px; }
   function beglEreignis(e) {
     if (!BEGL.an) return; const t = performance.now() + e.bisMs, a = e.akkord, v = beglStaerke(), ev = [], z = pz() || {};
     beglLief = true;
-    if (BEGL.gm && z.stimmung) { const en = ensembleVon(z.stimmung); if (en !== beglEns) { beglEns = en; const E = ENSEMBLES[en]; ["pad", "bass", "glocken", "drone"].forEach(r => ev.push({ k: KAN[r], pc: E[r][0], t: t - 30 })); } }
+    if (BEGL.gm && z.stimmung) { const en = ensembleVon(z.stimmung); if (en !== beglEns) { beglEns = en; const E = ENSEMBLES[en]; ["pad", "bass", "glocken", "drone"].forEach(r => ev.push({ r, k: KAN[r], pc: E[r][0], t: t - 30 })); } }
     if (e.art === "akkord") {
-      if (BEGL.pad) { beglPad.forEach(n => ev.push({ k: KAN.pad, n, v: 0, t })); beglPad = [a.grund, a.terz, a.quinte]; beglPad.forEach(n => ev.push({ k: KAN.pad, n, v: Math.round(v * .8), t: t + 2 })); }
-      if (BEGL.bass) { if (beglBass != null) ev.push({ k: KAN.bass, n: beglBass, v: 0, t }); beglBass = a.grund - 12; ev.push({ k: KAN.bass, n: beglBass, v: Math.min(127, v + 8), t: t + 2 }); }
+      if (BEGL.pad) { beglPad.forEach(n => ev.push({ r: "pad", k: KAN.pad, n, v: 0, t })); beglPad = [a.grund, a.terz, a.quinte]; beglPad.forEach(n => ev.push({ r: "pad", k: KAN.pad, n, v: Math.round(v * .8), t: t + 2 })); }
+      if (BEGL.bass) { if (beglBass != null) ev.push({ r: "bass", k: KAN.bass, n: beglBass, v: 0, t }); beglBass = a.grund - 12; ev.push({ r: "bass", k: KAN.bass, n: beglBass, v: Math.min(127, v + 8), t: t + 2 }); }
       if (BEGL.drone) { const g = OPT.tonartAn ? 36 + OPT.grund : 36 + ((a.grund % 12) + 12) % 12, soll = [g, g + 7];
-        if (beglDrone[0] !== g) { beglDrone.forEach(n => ev.push({ k: KAN.drone, n, v: 0, t })); beglDrone = soll; soll.forEach(n => ev.push({ k: KAN.drone, n, v: 60, t: t + 2 })); } }
+        if (beglDrone[0] !== g) { beglDrone.forEach(n => ev.push({ r: "drone", k: KAN.drone, n, v: 0, t })); beglDrone = soll; soll.forEach(n => ev.push({ r: "drone", k: KAN.drone, n, v: 60, t: t + 2 })); } }
     } else if (e.art === "schlag" && BEGL.glocken) {
       const los = z.intensitaet || 5; if (Math.random() < .25 + los * .065) {
         const toene = [a.quinte + 12, a.terz + 12, a.grund + 24, a.terz + 24], n = toene[beglArp++ % toene.length];
-        ev.push({ k: KAN.glocken, n, v: Math.round(v * .75), t }, { k: KAN.glocken, n, v: 0, t: t + e.sd * 3000 }); }
+        ev.push({ r: "glocken", k: KAN.glocken, n, v: Math.round(v * .75), t }, { r: "glocken", k: KAN.glocken, n, v: 0, t: t + e.sd * 3000 }); }
     }
     if (ev.length) beglSenden(ev);
   }
@@ -2487,9 +2491,10 @@ html.zyn-welten body { padding-bottom: 90px; }
     const an = x => x ? "✅ " + W("an", "on") : "⬜ " + W("aus", "off"), a = { zu: menueZu };
     const z = (k, t, w, u) => '<button type="button" data-zm="b:' + k + '"><span>' + t + ": <b>" + w + "</b></span>" + (u ? "<small>" + u + "</small>" : "") + "</button>";
     ["an", "pad", "bass", "glocken", "drone", "gm"].forEach(k => { a["b:" + k] = () => { BEGL[k] = !BEGL[k]; beglMerken(); if (k === "an" && !BEGL.an) beglAus(); if (k === "gm") beglEns = ""; beglMenue(k); }; });
-    a["b:test"] = () => { const t = performance.now() + 50; beglSenden([[60, 64, 67].map(n => ({ k: KAN.pad, n, v: 90, t })), [60, 64, 67].map(n => ({ k: KAN.pad, n, v: 0, t: t + 900 })), [{ k: KAN.bass, n: 36, v: 100, t }, { k: KAN.bass, n: 36, v: 0, t: t + 900 }], [{ k: KAN.glocken, n: 79, v: 90, t: t + 300 }, { k: KAN.glocken, n: 79, v: 0, t: t + 800 }]].flat()); zeige("🎹 " + W("Testakkord auf Kanal 1–3", "Test chord on channels 1–3")); };
+    a["b:test"] = () => { const t = performance.now() + 50; beglSenden([[60, 64, 67].map(n => ({ r: "pad", k: KAN.pad, n, v: 90, t })), [60, 64, 67].map(n => ({ r: "pad", k: KAN.pad, n, v: 0, t: t + 900 })), [{ r: "bass", k: KAN.bass, n: 36, v: 100, t }, { r: "bass", k: KAN.bass, n: 36, v: 0, t: t + 900 }], [{ r: "glocken", k: KAN.glocken, n: 79, v: 90, t: t + 300 }, { r: "glocken", k: KAN.glocken, n: 79, v: 0, t: t + 800 }]].flat()); zeige("🎹 " + W("Testakkord auf Kanal ", "Test chord on channels ") + [KAN.pad, KAN.bass, KAN.glocken].map(x => x + 1).join(" · ")); };
     a["b:aus"] = () => { beglAus(); zeige("🔇 " + W("Alle Noten aus", "All notes off")); };
     a["b:ideen"] = beglIdeen;
+    kanalAktionen(a, "b", k => beglMenue(k));
     if (!beglMenue.geraete || Date.now() - (beglMenue.geholt || 0) > 4000) { beglMenue.geraete = beglMenue.geraete || []; beglMenue.geholt = Date.now(); fetch("/zyn/midigeraete").then(r => r.json()).then(j => { beglMenue.geraete = (j.geraete || []).map(g => g.name); if (menueArt === "begl") beglMenue(fokusK); }).catch(() => {}); }
     BEGL.ziele = BEGL.ziele || {};
     const ZIEL_L = () => ["alle", "zynthian"].concat(beglMenue.geraete || []).concat(["aus"]);
@@ -2504,22 +2509,23 @@ html.zyn-welten body { padding-bottom: 90px; }
       const g = beglMenue.geraete || [], sf = g.find(n => /streichfett|waldorf/i.test(n)) || g[0];
       if (!sf) { zeige("⚠ " + W("Kein externes MIDI-Gerät gefunden", "No external MIDI device found"), null, W("Streichfett per USB oder MIDI-Interface anstecken", "Connect Streichfett via USB or a MIDI interface")); return; }
       Object.assign(BEGL, { an: true, pad: true }); BEGL.ziele = { pad: sf, bass: "zynthian", glocken: "zynthian", drone: "zynthian" }; beglMerken();
-      zeige("🎻 " + W("Flächen → ", "Pads → ") + sf, null, W("Streichfett auf MIDI-Kanal 1 stellen · Testakkord kommt", "Set Streichfett to MIDI channel 1 · test chord coming"));
+      zeige("🎻 " + W("Flächen → ", "Pads → ") + sf, null, W("Streichfett auf MIDI-Kanal " + (KAN.pad + 1) + " stellen · Testakkord kommt", "Set Streichfett to MIDI channel " + (KAN.pad + 1) + " · test chord coming"));
       setTimeout(() => a["b:test"](), 600); beglMenue("streichfett");
     };
     const h = "<h3>🎹 " + W("Synth-Begleitung", "Synth accompaniment") + '</h3><div class="reihe zyn-opt">' +
       z("an", "🎹 " + W("Begleitung", "Accompaniment"), an(BEGL.an), W("Die Bühne spielt ihre Akkorde als MIDI mit – in eurer Tonart, im Takt", "The stage plays its chords as MIDI – in key, in time")) +
-      '<button type="button" data-zm="b:streichfett">🎻 ' + W("Test: Streichfett spielt die Flächen", "Test: Streichfett plays the pads") + "<small>" + W("Akkorde gehen nur an den Streichfett (Kanal 1), der Rest an den Zynthian", "chords only to the Streichfett (ch. 1), the rest to Zynthian") + "</small></button>" +
-      z("pad", "· " + W("Fläche (Kanal 1)", "Pad (channel 1)"), an(BEGL.pad), W("gehaltene Akkorde", "held chords")) + (BEGL.pad ? zielZeile("pad") : "") +
-      z("bass", "· " + W("Bass (Kanal 2)", "Bass (channel 2)"), an(BEGL.bass), W("Grundton eine Oktave tiefer", "root an octave down")) + (BEGL.bass ? zielZeile("bass") : "") +
-      z("glocken", "· " + W("Glocken/Arpeggio (Kanal 3)", "Bells/arpeggio (channel 3)"), an(BEGL.glocken), W("Akkordtöne auf den Schlägen – je mehr los ist, desto mehr", "chord tones on beats – busier when busy")) + (BEGL.glocken ? zielZeile("glocken") : "") +
-      z("drone", "· " + W("Bordun (Kanal 4)", "Drone (channel 4)"), an(BEGL.drone), W("Grundton + Quinte der Handpan-Tonart", "root + fifth of the handpan key")) + (BEGL.drone ? zielZeile("drone") : "") +
+      '<button type="button" data-zm="b:streichfett">🎻 ' + W("Test: Streichfett spielt die Flächen", "Test: Streichfett plays the pads") + "<small>" + W("Akkorde gehen nur an den Streichfett (Kanal " + (KAN.pad + 1) + "), der Rest an den Zynthian", "chords only to the Streichfett (ch. " + (KAN.pad + 1) + "), the rest to Zynthian") + "</small></button>" +
+      z("pad", "· " + W("Fläche (Kanal ", "Pad (channel ") + (KAN.pad + 1) + ")", an(BEGL.pad), W("gehaltene Akkorde", "held chords")) + (BEGL.pad ? zielZeile("pad") : "") +
+      z("bass", "· " + W("Bass (Kanal ", "Bass (channel ") + (KAN.bass + 1) + ")", an(BEGL.bass), W("Grundton eine Oktave tiefer", "root an octave down")) + (BEGL.bass ? zielZeile("bass") : "") +
+      z("glocken", "· " + W("Glocken/Arpeggio (Kanal ", "Bells/arpeggio (channel ") + (KAN.glocken + 1) + ")", an(BEGL.glocken), W("Akkordtöne auf den Schlägen – je mehr los ist, desto mehr", "chord tones on beats – busier when busy")) + (BEGL.glocken ? zielZeile("glocken") : "") +
+      z("drone", "· " + W("Bordun (Kanal ", "Drone (channel ") + (KAN.drone + 1) + ")", an(BEGL.drone), W("Grundton + Quinte der Handpan-Tonart", "root + fifth of the handpan key")) + (BEGL.drone ? zielZeile("drone") : "") +
+      '<div class="zyn-ueber">🎹 ' + W("MIDI-Kanäle der Begleitung", "Accompaniment MIDI channels") + "</div>" + kanalZeilen("b", ["kanalFlaeche", "kanalBass", "kanalGlocken", "kanalBordun"], true) +
       z("gm", "🎼 " + W("Klänge je Stimmung wechseln", "Switch sounds per mood"), an(BEGL.gm), W("sendet General-MIDI-Programme (FluidSynth mit GM-Soundfont)", "sends General MIDI programs (FluidSynth GM soundfont)")) +
       '<button type="button" data-zm="b:ideen">🎻 ' + W("Ensembles & Klangideen", "Ensembles & sound ideas") + "<small>" + W("welche Synths zu welcher Stimmung passen", "which synths fit which mood") + "</small></button>" +
       '<button type="button" data-zm="b:test">🔔 ' + W("Testakkord senden", "Send test chord") + '</button><button type="button" data-zm="b:aus">🔇 ' + W("Alle Noten aus", "All notes off") + "</button>" +
       '<button type="button" data-zm="zu">✕ ' + W("Fertig", "Done") + "</button></div>" +
-      '<p class="hinweis">' + W("Im Zynthian: „Zusammen mit Zynthian“ starten, Ketten auf MIDI-Kanal 1–4 anlegen, „Barden Beats“ als MIDI-Eingang aktivieren. Externe Synths am USB bekommen die Noten automatisch.", "In Zynthian: start “Together with Zynthian”, create chains on MIDI ch. 1–4, enable “the stage Begleitung” as MIDI input. USB synths get the notes automatically.") + "</p>";
-    const m = menue(h, a); menueArt = "begl"; if (fokusK) { const b = m.querySelector('[data-zm="b:' + fokusK + '"]') || (fokusK[0] === "z" && m.querySelector('[data-zm="bz:' + fokusK.slice(1) + '"]')); if (b) fokusSetzen(b); }
+      '<p class="hinweis">' + W("Kanäle frei wählbar: MENU → 🎚 Optionen → 🎹 MIDI-Kanäle. Im Zynthian: „Zusammen mit Zynthian“ starten, Ketten auf diesen MIDI-Kanälen anlegen, „Barden Beats“ als MIDI-Eingang aktivieren. Externe Synths am USB bekommen die Noten automatisch.", "In Zynthian: start “Together with Zynthian”, create chains on MIDI ch. 1–4, enable “the stage Begleitung” as MIDI input. USB synths get the notes automatically.") + "</p>";
+    const m = menue(h, a); menueArt = "begl"; if (fokusK) { const b = m.querySelector('[data-zm="b:' + fokusK + '"]') || m.querySelector('[data-zm="b:k:' + fokusK + '"]') || (fokusK[0] === "z" && m.querySelector('[data-zm="bz:' + fokusK.slice(1) + '"]')); if (b) fokusSetzen(b); }
   }
   function beglIdeen() {
     const zeile = E => "<div style=\"grid-column:1/-1\"><b style=\"min-width:0\">" + E.name + "</b></div>" +
@@ -2775,12 +2781,19 @@ html.zyn-welten body { padding-bottom: 90px; }
     const z = d.zuletzt ? W("zuletzt: ", "last: ") + d.zuletzt + vorText(d.vor) : d.clock_vor != null && d.clock_vor < 3 ? W("Clock kommt an", "clock arriving") : W("noch nichts angekommen", "nothing arrived yet");
     return st + (d.status === "direkt" ? " · " + z : "");
   }
+  /* „Kanal 1 → 5“, „alle → 5“, „nur Kanal 1“ – leer, wenn alles unverändert durchgeht */
+  function thruKanalText() {
+    const e = +OPT.thruKanalEin || 0, a = +OPT.thruKanalAus || 0;
+    if (!e && !a) return "";
+    if (!a) return " · " + W("nur Kanal ", "channel ") + e + W("", " only");
+    return " · " + (e ? W("Kanal ", "channel ") + e : W("alle Kanäle", "all channels")) + " → " + a;
+  }
   function dinThruText() {
     const d = DIN;
     if (!OPT.midiThru) return W("aus", "off");
-    if (!d) return W("an", "on");
-    if (d.status !== "direkt") return W("an · wartet auf die DIN-Buchse", "on · waiting for the DIN port");
-    return W("an", "on") + " · " + (d.thru_vor != null ? W("zuletzt weitergeleitet", "last forwarded") + vorText(d.thru_vor) : W("noch nichts angekommen", "nothing arrived yet"));
+    if (!d) return W("an", "on") + thruKanalText();
+    if (d.status !== "direkt") return W("an", "on") + thruKanalText() + W(" · wartet auf die DIN-Buchse", " · waiting for the DIN port");
+    return W("an", "on") + thruKanalText() + " · " + (d.thru_vor != null ? W("zuletzt weitergeleitet", "last forwarded") + vorText(d.thru_vor) : W("noch nichts angekommen", "nothing arrived yet"));
   }
   /* zwei Menüzeilen; die Werte aktualisieren sich jede Sekunde, solange das Menü offen ist */
   function dinZeilen(vor) {
@@ -2793,6 +2806,49 @@ html.zyn-welten body { padding-bottom: 90px; }
     }).catch(() => {});
   }
   setInterval(() => { if (!document.hidden && document.querySelector("[data-din-ein]")) dinHolen(); }, 1000);
+
+  /* ---------- 🎹 MIDI-Kanäle: alle Kanal-Einstellungen in einer Liste, jede frei 1–16 (bzw. alle / wie gekommen) ----------
+     SEL oder Antippen = nächster Kanal, ◀ ▶ / Regler = vor und zurück. Gespeichert wird sofort (Optionen in der Brücke,
+     Handpan- und Mitspieler-Kanal im Gerät). Reihenfolge = Anzeige. */
+  const KANAL_EINST = {
+    handpan: { titel: () => "🪘 " + W("Handpan-Kanal", "Handpan channel"), lo: 0, null: () => W("alle (außer Steuerung/Drums)", "all (except control/drums)"),
+      unter: () => W("auf diesem Kanal hört „Handpan führt“ zu · im Handpan-Menü auch per Anschlagen lernen", "“Handpan leads” listens here"),
+      hol: () => NEO.kanal || 0, setz: v => { NEO.lernen = false; NEO.kanal = v; neoMerken(); } },
+    thruKanalEin: { titel: () => "🔁 MIDI-Thru: " + W("Kanal rein", "channel in"), lo: 0, null: () => W("alle", "all"),
+      unter: () => W("nur dieser Kanal geht vom DIN-Eingang (und USB) zum DIN-Ausgang", "only this channel is forwarded to DIN out") },
+    thruKanalAus: { titel: () => "🔁 MIDI-Thru: " + W("Kanal raus", "channel out"), lo: 0, null: () => W("wie gekommen", "as received"),
+      unter: () => W("beim Weiterleiten auf diesen Kanal umschreiben – z. B. Handpan Kanal 1 → Streichfett Kanal 5", "rewrite to this channel, e.g. handpan 1 → Streichfett 5") },
+    steuerKanal: { titel: () => "🎛 " + W("Steuer-Kanal", "Control channel"), lo: 0, null: () => W("alle", "all"),
+      unter: () => W("für Noten 36–43 → F1–F4, CC 20–23 → Regler, CC 119", "for notes 36–43, CC 20–23 and CC 119") },
+    kickKanal: { titel: () => "🥁 " + W("Kick-Kanal (Drum-Machine)", "Kick channel (drum machine)"), lo: 1, unter: () => W("für „Pumpen auf die Bassdrum“, Note ", "for kick ducking, note ") + OPT.kickNote },
+    kanalFlaeche: { titel: () => "🎹 " + W("Begleitung: Fläche", "Accompaniment: pad"), lo: 1 },
+    kanalBass: { titel: () => "🎹 " + W("Begleitung: Bass", "Accompaniment: bass"), lo: 1 },
+    kanalGlocken: { titel: () => "🎹 " + W("Begleitung: Glocken/Arpeggio", "Accompaniment: bells"), lo: 1 },
+    kanalBordun: { titel: () => "🎹 " + W("Begleitung: Bordun", "Accompaniment: drone"), lo: 1 },
+    mitspieler: { titel: () => "🎻 " + W("Mitspieler als MIDI", "Double as MIDI"), lo: 1, unter: () => W("Kanal, auf dem der Mitspieler (Eingänge) Noten an den Zynthian schickt", "channel for the mic follower notes"),
+      hol: () => (MS.kanal || 0) + 1, setz: v => { MS.kanal = v - 1; msMerken(); } }
+  };
+  const KANAL_REIHE = ["handpan", "thruKanalEin", "thruKanalAus", "steuerKanal", "kickKanal", "kanalFlaeche", "kanalBass", "kanalGlocken", "kanalBordun", "mitspieler"];
+  const kanalHolen = id => { const e = KANAL_EINST[id]; return e.hol ? e.hol() : (+OPT[id] || 0); };
+  function kanalStellen(id, st) {
+    const e = KANAL_EINST[id], n = 17 - e.lo, v = e.lo + ((kanalHolen(id) - e.lo + st) % n + n) % n;
+    if (e.setz) e.setz(v); else optSetzen({ [id]: v });
+    if (/^kanal(Flaeche|Bass|Glocken|Bordun)$/.test(id) && typeof beglAus === "function" && BEGL.an) beglAus();   /* nichts hängen lassen */
+  }
+  function kanalWertText(id) { const e = KANAL_EINST[id], v = kanalHolen(id); return v ? W("Kanal ", "channel ") + v : e.null ? e.null() : "–"; }
+  /* die Zeilen; ohne Überschrift, wenn ohneTitel */
+  function kanalZeilen(vor, ids, ohneTitel) {
+    return (ohneTitel ? "" : '<div class="zyn-ueber">🎹 ' + W("MIDI-Kanäle", "MIDI channels") + "</div>") + (ids || KANAL_REIHE).map(id => {
+      const e = KANAL_EINST[id], u = e.unter ? e.unter() : "";
+      return '<button type="button" data-zm="' + vor + ":k:" + id + '"><span>' + e.titel() + ": <b>" + kanalWertText(id) + "</b></span><small>" + (u ? u + " · " : "") + W("SEL: nächster · ◀ ▶ wählen", "SEL: next · ◀ ▶ choose") + "</small></button>";
+    }).join("");
+  }
+  function kanalAktionen(a, vor, neuZeichnen) {
+    KANAL_REIHE.forEach(id => {
+      a[vor + ":k:" + id] = () => { kanalStellen(id, 1); neuZeichnen("k:" + id); };
+      a[vor + ":k:" + id + ":stufe"] = st => { kanalStellen(id, st); neuZeichnen("k:" + id); };
+    });
+  }
   dinHolen();
 
   /* ===================== 🪘 Handpan führt die Band (MIDI, z. B. Neotone) =====================
@@ -2887,11 +2943,12 @@ html.zyn-welten body { padding-bottom: 90px; }
     a["n:kanal:stufe"] = st => { NEO.lernen = false; NEO.kanal = (NEO.kanal + st + 17) % 17; neoMerken(); neoMenue("kanal"); };
     a["n:din"] = () => { dinHolen(); neoMenue("din"); };
     a["n:midiThru"] = () => { optSetzen({ midiThru: !OPT.midiThru }); neoMenue("midiThru"); };
+    kanalAktionen(a, "n", k => neoMenue(k));
     const zuletzt = neoNoten.length ? NOTEN[neoNoten[neoNoten.length - 1].n % 12] + " · " + Math.round((performance.now() - neoNoten[neoNoten.length - 1].t) / 1000) + " s" : W("noch nichts gehört", "nothing heard yet");
     const h = "<h3>🪘 " + W("Handpan führt die Band (MIDI)", "Handpan leads the band (MIDI)") + '</h3><div class="reihe zyn-opt">' +
       z("an", "🪘 " + W("Handpan führt", "Handpan leads"), an(NEO.an), W("Neotone o. ä. per DIN- oder USB-MIDI · zuletzt: ", "Neotone etc. via DIN or USB MIDI · last: ") + zuletzt) +
-      dinZeilen("n") +
-      z("kanal", "· " + W("MIDI-Kanal", "MIDI channel"), NEO.lernen ? W("🎯 schlag einen Ton an …", "🎯 strike a note …") : NEO.kanal ? NEO.kanal : W("alle (außer Steuerung/Drums)", "all (except control/drums)"), W("SEL: lernen (einen Ton anschlagen) · ◀ ▶ von Hand", "SEL: learn (strike a note) · ◀ ▶ manual")) +
+      dinZeilen("n") + kanalZeilen("n", ["thruKanalEin", "thruKanalAus"], true) +
+      z("kanal", "· 🪘 " + W("Handpan-Kanal", "Handpan channel"), NEO.lernen ? W("🎯 schlag einen Ton an …", "🎯 strike a note …") : NEO.kanal ? NEO.kanal : W("alle (außer Steuerung/Drums)", "all (except control/drums)"), W("SEL: lernen (einen Ton anschlagen) · ◀ ▶ von Hand", "SEL: learn (strike a note) · ◀ ▶ manual")) +
       z("tonart", "· 🎼 " + W("Tonart folgt", "Key follows"), an(NEO.tonart), W("Grundton und Skala aus deinem Spiel – die Band gleitet hinüber", "root and scale from your playing – the band glides over")) +
       z("energie", "· 🔥 " + W("Energie folgt", "Energy follows"), an(NEO.energie), W("fest und dicht anschlagen = mehr los, sanft = ruhiger", "hard and dense = busier, soft = calmer")) +
       z("antworten", "· 💬 " + W("Antworten", "Call & response"), an(NEO.antworten), W("in deinen Pausen spielt die Band eine Abwandlung deiner Phrase zurück", "in your pauses the band plays a variation of your phrase")) +

@@ -287,7 +287,12 @@ const OPTS = [
   ["steuerKanal", "🎛 Steuer-Kanal", kanaele(true), "Noten 36–43, CC 20–23, CC 119"],
   ["noten", "Noten → F1–F4", null, null, 1], ["regler", "CC 20–23 → Drehregler", null, null, 1],
   ["programmWechsel", "🔢 Program Change → Stimmung", null],
-  ["umschaltCC", "🔀 Umschalten per CC 119", null, "Wert unter 64 → zurück zum Mischpult"]
+  ["umschaltCC", "🔀 Umschalten per CC 119", null, "Wert unter 64 → zurück zum Mischpult"],
+  ["midiThru", "🔁 MIDI-Thru", null, "DIN-Eingang (und USB) → DIN-Ausgang, z. B. Handpan → Streichfett"],
+  ["thruKanalEin", "MIDI-Thru: Kanal rein", kanaele(true), "nur dieser Kanal wird weitergeleitet", 1],
+  ["thruKanalAus", "MIDI-Thru: Kanal raus", [[0, "wie gekommen"]].concat(kanaele(false)), "beim Weiterleiten umschreiben, z. B. 1 → 5", 1],
+  ["kanalFlaeche", "🎹 Begleitung: Fläche", kanaele(false)], ["kanalBass", "Begleitung: Bass", kanaele(false), null, 1],
+  ["kanalGlocken", "Begleitung: Glocken", kanaele(false), null, 1], ["kanalBordun", "Begleitung: Bordun", kanaele(false), null, 1]
 ];
 function optZeichnen(o) {
   const el = $("opt");
