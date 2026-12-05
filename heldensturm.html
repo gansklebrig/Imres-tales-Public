@@ -43341,7 +43341,7 @@ hook('dmgMul',(e,o)=>{if(!an()||!P||!P.id||!o)return 1;const v=verteilt(P);let n
 if(typeof ev2Start==='function'){const es=ev2Start;ev2Start=function(ev){const r=es.apply(this,arguments);try{if(an()&&G.ev&&G.ev.ev&&G.ev.ev.opts){for(const o of G.ev.ev.opts){if(!o||!o.skill||!PROBE[o.skill])continue;if(!o.atB0)o.atB0=Object.assign({},o.bonus||{});const b=Object.assign({},o.atB0);
    for(const q of mpL()){if(!q||!q.id)continue;const z=Math.floor(((verteilt(q)[PROBE[o.skill]])|0)/2);if(z)b[q.id]=(b[q.id]||0)+z}o.bonus=b}if(typeof ev2Render==='function')ev2Render()}}catch(e){aErr(e)}return r}}
 /* ---------- Lauf: Punkte holen, ersten Stern aus dem Builder anwenden ---------- */
-if(typeof startRun==='function'){const sr=startRun;startRun=function(){const r=sr.apply(this,arguments);try{if(P&&P.id&&an()){sync(P);
+if(typeof startRun==='function'){const sr=startRun;startRun=function(){const r=sr.apply(this,arguments);try{if(A.pend&&P&&P.id===A.pend.h&&SAVE.slot)bauAnw()}catch(e){aErr(e)}try{if(P&&P.id&&an()){sync(P);
   const h=hz(P.id);const st=h&&h.attr&&h.attr.st;if(st&&!G.bot){const n=P.hero.tree.find(x=>x.id===st);const leer=!Object.keys(P.ranks||{}).some(k=>P.ranks[k]>0);if(n&&leer&&P.sp>0&&canLearn(n)){learn(n)}delete h.attr.st;persist()}
   recalc();P.atLv=P.level;if(frei(P)>0&&!G.bot)later(2.2,()=>{if(frei(P)>0)toast(`<b>${frei(P)} Attributpunkt${frei(P)>1?'e':''} frei.</b> Verteile sie im Beutel unter „Attribute“.`,'#ffd27a',{sofort:1})})}}catch(e){aErr(e)}return r}}
 /* Stufenaufstieg: alle 5 Stufen ein Punkt */
@@ -43408,8 +43408,10 @@ document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.
  const fk=b.dataset.k?`[data-act="${a}"][data-k="${b.dataset.k}"]`:b.dataset.id?`[data-act="${a}"][data-id="${b.dataset.id}"]`:`[data-act="${a}"]`;showTitle();/* zweimal dieselbe Fähigkeit bestätigt → weiter zu „Weiter“ (Enter/A-Taste läuft so flüssig durch) */const nb=B.zuW?null:scr.querySelector(fk);B.zuW=0;if(nb&&!nb.disabled)try{nb.focus({preventScroll:true})}catch(e){}else{const w=scr.querySelector('[data-act="atb-weiter"]');if(w)try{w.focus({preventScroll:true})}catch(e){}}
  }catch(e){aErr(e)}},true);
 /* Spielplatz anlegen: Builder-Ergebnis speichern */
-document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest('[data-act="sl-nstart"]');if(!b||b.disabled||A.aus)return;const W=SPL.nw;if(!W||!W.bau||!W.h)return;const bau={h:W.h,s:W.bau.s,st:W.bau.st};
- setTimeout(()=>{try{setSeq(bau.h,bau.s);const h=SAVE.heroes[bau.h];if(bau.st)h.attr.st=bau.st;h.attr.v=1;persist()}catch(e){aErr(e)}},0)},true);
+document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest('[data-act="sl-nstart"]');if(!b||b.disabled||A.aus)return;const W=SPL.nw;if(!W||!W.bau||!W.h)return;const bau={h:W.h,s:W.bau.s,st:W.bau.st};A.pend=bau;
+ setTimeout(()=>{try{bauAnw()}catch(e){aErr(e)}},0)},true);
+/* Bauplan in den neuen Spielstand schreiben – direkt beim Start (startRun-Hülle), sonst gleich danach */
+function bauAnw(){const bau=A.pend;if(!bau)return;A.pend=null;setSeq(bau.h,bau.s);const h=SAVE.heroes[bau.h];if(bau.st)h.attr.st=bau.st;h.attr.v=1;persist()}
 /* ---------- Lager: neu verteilen ---------- */
 const preis=n=>Math.max(100,n*40);
 function lagerHtml(id){const s=seq(id);if(!s.length)return'';const p=preis(s.length);
