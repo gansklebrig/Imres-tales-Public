@@ -21923,10 +21923,10 @@ function dtRuf(e,k,force){try{if(G.bot||!e||e.boss||e.guard||NET.role==='guest'|
  let oy=e.dtN?-14:0;for(const f of G.fxs)if(f.k==='dtRuf'&&Math.abs(f.x-e.x)<120&&Math.abs(f.y-(e.y-e.r))<50)oy-=22;G.fxs.push({k:'dtRuf',x:e.x,y:e.y-e.r,oy,eid:k==='t'?0:dtEid(e),txt,c:T.c,t:0,life:k==='t'?2.4:2.1});return true}catch(er){return false}}
 function dtFind(id){if(!id)return null;for(const e of G.enemies)if(e.dtI===id)return e;return null}
 Object.assign(HFX,{dtRuf(f,k,c,t){let x=f.x,y=f.y;const e=dtFind(f.eid);if(e&&!e.dead){x=e.x;y=e.y-e.r;f.x=x;f.y=y}
- const a=Math.min(1,k*9,(1-k)*5);if(a<=0.02)return;y-=16+k*7-(f.oy||0);c.font='800 11px "Alegreya Sans",sans-serif';const w=Math.min(190,c.measureText(f.txt).width)+12,h=17,bx=x-w/2,by=y-h;
- c.globalAlpha=a*0.9;c.fillStyle='rgba(24,16,14,.9)';c.beginPath();if(c.roundRect)c.roundRect(bx,by,w,h,7);else c.rect(bx,by,w,h);c.fill();c.beginPath();c.moveTo(x-4,by+h);c.lineTo(x,by+h+5);c.lineTo(x+4,by+h);c.fill();
+ const a=Math.min(1,k*9,(1-k)*5);if(a<=0.02)return;y-=16+k*7-(f.oy||0);c.font='800 11px "Alegreya Sans",sans-serif';const w=Math.min(190,c.measureText(f.txt).width)+12,h=17;let bx=x-w/2,by=y-h;/* am Bildrand nicht abschneiden: Blase in die Sicht schieben (Spitze bleibt am Gegner) */try{if(!G.vp){const C=camXY(),vw=W/ZOOM;bx=Math.max(C.x+6,Math.min(C.x+vw-w-6,bx));by=Math.max(C.y+44,by)}}catch(e){}
+ c.globalAlpha=a*0.9;c.fillStyle='rgba(24,16,14,.9)';c.beginPath();if(c.roundRect)c.roundRect(bx,by,w,h,7);else c.rect(bx,by,w,h);c.fill();c.beginPath();{const px=Math.max(bx+8,Math.min(bx+w-8,x));c.moveTo(px-4,by+h);c.lineTo(px,by+h+5);c.lineTo(px+4,by+h)}c.fill();
  c.strokeStyle=f.c;c.lineWidth=1;c.globalAlpha=a*0.55;c.beginPath();if(c.roundRect)c.roundRect(bx,by,w,h,7);else c.rect(bx,by,w,h);c.stroke();
- c.globalAlpha=a;c.fillStyle=f.c;c.textAlign='center';c.textBaseline='middle';c.fillText(f.txt,x,by+h/2+0.5,w-8);c.textBaseline='alphabetic'}});
+ c.globalAlpha=a;c.fillStyle=f.c;c.textAlign='center';c.textBaseline='middle';c.fillText(f.txt,bx+w/2,by+h/2+0.5,w-8);c.textBaseline='alphabetic'}});
 /* Aufwachen: einer aus der Gruppe ruft Alarm */
 {const w0=wlWeck;wlWeck=function(g,e0,kette){const war=g?!!g.wach:0;const r=w0.apply(this,arguments);try{if(!war&&!G.bot){const e=e0&&!e0.dead?e0:g&&g.m&&g.m.find(x=>!x.dead);if(e&&dtR()<(kette?0.35:0.8))dtRuf(e,'a')}}catch(er){}return r}}
 /* Seltene Eliten: Name und Titel aus der Kampagne (Hash statt Zufall) */
