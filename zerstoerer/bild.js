@@ -334,6 +334,8 @@
         if (lcPix + tw * CH <= LC_MAX) {
           t = document.createElement("canvas"); t.width = tw; t.height = CH; const g = t.getContext("2d");
           g.imageSmoothingEnabled = true; g.setTransform(1 / kx, 0, 0, 1 / ky, -t0, 0); g.drawImage(src, 0, 0);
+          /* W78: deckende Streifen (Himmel/Ferne/Bilderbuchseite) als undurchsichtige Leinwand – Kopieren ohne Mischen (schnell78.js) */
+          if (Z.schnell78 && Z.schnell78.opak) { const t2 = Z.schnell78.opak(t); if (t2 !== t) t = t2; }
           e.tiles[k] = t; lcPix += tw * CH; lcMade++;
         }
       }

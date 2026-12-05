@@ -72,9 +72,16 @@ with sync_playwright() as pw:
       __z.step(5); const x0 = Math.abs(e.x + e.w / 2 - px);
       e.hp = Math.ceil(e.hpMax * 0.35); Z.hitEnemy(e, Math.ceil(e.hpMax * 0.1), {});
       const fl = !!(e._t66 && e._t66.flieh > 0), wach0 = !!s.aware, rz = s.alertT || 0;
-      for (let i = 0; i < 240; i++) { P.vx = 0; P.hp = P.hpMax; __z.step(1); }
-      return { fl, x0, x1: Math.abs(e.x + e.w / 2 - px), dead: e.dead, wach0, rz, wach: !!s.aware, schlaf: !!s.sleep, stat: Object.assign({}, Z.taktik66.stat) }; }""")
-    T.check("Goblin mit wenig Leben flieht (einmal) und entfernt sich", f["fl"] and f["stat"]["flucht"] == 1 and (f["dead"] or f["x1"] > f["x0"] + 20), f)
+      let xmax = 0, steh = 0, sx = e.x;
+      for (let i = 0; i < 240; i++) { P.vx = 0; P.hp = P.hpMax; __z.step(1);
+        if (!e.dead) xmax = Math.max(xmax, Math.abs(e.x + e.w / 2 - px));
+        if (i % 30 === 29) { if (i > 30 && e._t66 && e._t66.flieh > 0 && Math.abs(e.x - sx) < 4) steh++; sx = e.x; } } /* erste halbe Sekunde: Umdrehen und Anlauf */
+      return { fl, x0, xmax, steh, hops: Z.taktik66.stat.fluchtHop || 0, x1: Math.abs(e.x + e.w / 2 - px), dead: e.dead, wach0, rz, wach: !!s.aware, schlaf: !!s.sleep, stat: Object.assign({}, Z.taktik66.stat) }; }""")
+    # W77: gemessen wird der größte Abstand während der Flucht (nach 2,2–3 s Flucht kehrt er planmäßig zurück) – und dass er nicht
+    # auf der Stelle rennt (früher schob ihn der nachrückende Kamerad im Weg bis zu 2 s zurück; jetzt hüpft er darüber)
+    T.check("Goblin mit wenig Leben flieht (einmal) und entfernt sich", f["fl"] and f["stat"]["flucht"] == 1 and (f["dead"] or f["xmax"] > f["x0"] + 60), f)
+    # Festlauf-Schutz: kommt er 0,4 s nicht voran, gibt er die Flucht auf – höchstens ein Messfenster (0,5 s) ohne Fortschritt
+    T.check("Flüchtender rennt nicht auf der Stelle (Kamerad im Weg → drüber, sonst Flucht aufgeben)", f["dead"] or f["steh"] <= 1, f)
     T.check("Hilferuf weckt den schlafenden Nachbarn mit Reaktionszeit ≥ 0,45 s", f["wach0"] and f["rz"] >= 0.45 and not f["schlaf"] and f["stat"]["ruf"] >= 1, f)
     # Fernkämpfer in der Ecke: duckt sich (Vorwarnung) und springt über Ezekiel auf die andere Seite
     pg.evaluate(EBENE)

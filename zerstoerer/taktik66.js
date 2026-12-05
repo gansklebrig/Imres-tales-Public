@@ -179,7 +179,7 @@
     /* Wand-Starren beenden: über 1 s gegen eine Wand gelaufen → stehen bleiben und lauern */
     if (NAH[d.ai] && dir) {
       const s = e._t66 || (e._t66 = { zug: false, seit: 0, warte: 0, platz: 0, seite: 0, flanke: 0, flieh: 0, floh: false, wand: 0, hop: 0, hopCd: 0, hopS: 0 });
-      if (s.lauer > 0) { s.lauer -= dt; return [0, 0]; }
+      if (s.lauer > 0 && !(s.flieh > 0)) { s.lauer -= dt; return [0, 0]; } /* W77: nicht während der Flucht */
       if (e.hitWall === dir && e.onGround) s.wand += dt; else s.wand = Math.max(0, s.wand - dt * 2);
       if (s.wand > 1) { s.wand = 0; s.lauer = 1.4 + Math.random() * 0.6; stat.lauern++; return [0, 0]; }
     }
@@ -190,6 +190,26 @@
       s.fliehT = (s.fliehT || 0) + dt;
       if (s.fliehT > 0.5 && (e.hitWall === weg || (e.onGround && Math.abs(e.vx) < 8))) { s.flieh = 0; return null; } /* in der Enge: kämpft wieder */
       e.face = weg;
+      /* W77: Verbündeter im Fluchtweg (z. B. der Nächste im Reigen, der gerade nachrückt oder ausholt) – die Trennung in gegner.js
+         schob den Flüchtenden bis zu 2 s auf der Stelle zurück (lief mit voller Geschwindigkeit, kam nicht vom Fleck).
+         Jetzt hüpft er über den Kameraden hinweg, sofern über ihm Luft ist; sonst gibt er die Flucht auf und kämpft. */
+      if (e.onGround && !(e.jT > 0)) {
+        const ex = e.x + e.w / 2, fy = e.y + e.h;
+        for (const o of Z.enemies) {
+          if (o === e || !lebt(o) || o.def.fly || o.def.boss || Math.abs(o.y + o.h - fy) > 10) continue;
+          const d = (o.x + o.w / 2) - ex;
+          if (U.sign(d) !== weg || Math.abs(d) > (o.w + e.w) * 0.5 + 10) continue;
+          const tx = Math.floor(ex / T), ty = Math.floor((e.y - 2) / T);
+          if (W.solidT(W.tile(tx, ty)) || W.solidT(W.tile(tx, ty - 1))) { s.flieh = 0; return null; }
+          e.vy = -300; e.vx = weg * Math.max(140, Math.abs(e.vx)); e.jT = 0.6; e.gapJ = true; e.onGround = false; stat.fluchtHop = (stat.fluchtHop || 0) + 1;
+          break;
+        }
+      }
+      /* W77: allgemeiner Festlauf-Schutz (Kiste, Stufe, Gedränge – alles, was ihn bremst, ohne hitWall zu setzen): kommt er in
+         0,4 s keine 6 px voran, gibt er die Flucht auf und kämpft wieder, statt mit voller Geschwindigkeit auf der Stelle zu laufen */
+      if (s.fpx == null || s.fliehT < dt * 1.5) { s.fpx = e.x; s.fpt = 0; }
+      s.fpt += dt;
+      if (s.fpt >= 0.4) { const weit = Math.abs(e.x - s.fpx); s.fpx = e.x; s.fpt = 0; if (s.fliehT > 0.5 && weit < 6 && e.onGround) { s.flieh = 0; stat.fluchtFest = (stat.fluchtFest || 0) + 1; return null; } }
       return [weg, 1.2];
     }
     if (s.zug) return null;
@@ -256,6 +276,7 @@
     for (const o of Z.enemies) if (o !== e && lebt(o) && !o.def.boss && Math.abs(o.x - e.x) < 260 && Math.abs(o.y - e.y) < 120) freunde++;
     if (!freunde) return;
     e._t66.floh = true; e._t66.flieh = 2.2 + Math.random() * 0.8; e._t66.fliehT = 0; e._t66.zug = false; stat.flucht++;
+    e._t66.lauer = 0; e._t66.wand = 0; /* W77: ein laufendes Lauern (Wand-Starren) hielt den Flüchtenden bis zu 2 s auf der Stelle fest */
     if (e.act && !e.act.armor && Z.cancelEnemyAct) Z.cancelEnemyAct(e);
     if (FX.text) FX.text(ex, e.y - 12, L(["Hilfe!", "Help!"]), "#ffb070", true);
     if (Z.audio && Z.audio.play && e.def.snd) Z.audio.play(e.def.snd, { x: e.x, y: e.y, vol: 0.45, rate: 1.35 });

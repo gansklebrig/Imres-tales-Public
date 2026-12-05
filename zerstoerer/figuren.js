@@ -43,7 +43,9 @@
     const [rgb, ca] = parseCol(col); if (ca <= 0) return;
     const pa = c.globalAlpha, po = c.globalCompositeOperation;
     c.globalCompositeOperation = "lighter"; c.globalAlpha = pa * (a == null ? 1 : a) * ca;
-    c.drawImage(baseSprite(rgb, rgb), x - r, y - r, r * 2, r * 2);
+    /* W78: Leuchtfleck in Bildschirmgröße zwischenspeichern und pixelgenau kopieren (G.drawScaled, schnell78.js) */
+    if (Z.schnell78 && Z.schnell78.an() && Z.gfx && Z.gfx.drawScaled && c.canvas && c.canvas.id === "cv") Z.gfx.drawScaled(c, baseSprite(rgb, rgb), x - r, y - r, r * 2, r * 2);
+    else c.drawImage(baseSprite(rgb, rgb), x - r, y - r, r * 2, r * 2);
     c.globalAlpha = pa; c.globalCompositeOperation = po;
   }
   Z.glowSprite = glowSprite;

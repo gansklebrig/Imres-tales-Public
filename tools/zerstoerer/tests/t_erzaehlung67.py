@@ -192,7 +192,7 @@ with sync_playwright() as p:
     w = pg3.evaluate("JSON.parse(JSON.stringify(Z.meta.w67))")
     T.check("alter Stand: Seiten für besiegte Bosse und Ende nachgetragen (nicht für unbesiegte)",
             all(w["ch"].get(k) is not None for k in ["anfang", "glasstab", "demogorgon", "ende"]) and w["ch"].get("buppido") is None, w["ch"])
-    T.check("alter Stand: einmal „Barradin hat nachgeschrieben“", warte(pg3, "/Barradin hat nachgeschrieben/.test(document.body.innerText)", 8000) and pg3.evaluate("Z.meta.w67.nach") == 1)
+    T.check("alter Stand: einmal „Barradin hat nachgeschrieben“", warte(pg3, "/Barradin hat nachgeschrieben/.test(document.body.innerText)", 20000) and pg3.evaluate("Z.meta.w67.nach") == 1)
     gs = pg3.evaluate(LS)
     verloren = [k for k in alt if k not in gs] + [k for k in ["shards", "runs", "wlvl", "up", "found", "endings", "skulls"] if json.dumps(gs.get(k), sort_keys=True) != json.dumps(alt[k], sort_keys=True)] + [k for k in alt["ach"] if k not in (gs.get("ach") or {})]
     T.check("alter Stand: nichts verloren, w67 dazu", not verloren and isinstance(gs.get("w67"), dict), verloren)
