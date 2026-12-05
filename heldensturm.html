@@ -44625,13 +44625,13 @@ addEventListener('keydown',ev=>{try{if(ev.repeat||ev.altKey||ev.ctrlKey||ev.meta
  document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest?ev.target.closest('[data-act="hell"]'):null;if(!b)return;ev.stopPropagation();ev.preventDefault();try{sfx('ui')}catch(e){}SAVE.hell=+b.dataset.v||0;try{persist()}catch(e){}HL.upd();
   const fo=document.activeElement===b;einsetzen();if(fo){const n=document.querySelector(`[data-act="hell"][data-v="${b.dataset.v}"]`);if(n)try{n.focus({preventScroll:true});n.classList.add('padf')}catch(e){}}},true);
 }catch(e){console.error('hell',e)}})();
-/* ================= Schnee auf den Dächern: bei Schneetreiben legt sich nach und nach eine weiße Schicht auf die Dächer =================
+/* ================= Schnee auf den Dächern: bei Schneetreiben legt sich nach und nach eine weiße Schicht auf die Dächer (Dez.–Feb. bleibt bei klarem Wetter etwas liegen) =================
    Nur Häuser draußen (nicht Ruinen), obere Dachfläche (die Traufe bleibt frei, damit davor stehende Figuren nicht überdeckt werden).
    Je Haus ein paar weiche Schneewehen. Abschalten: „Lebendige Welt: Aus“ oder window.__hsDACHSCHNEE.aus=1 */
 (function(){try{if(window.__hsDACHSCHNEE)return;const DS=window.__hsDACHSCHNEE={aus:0,k:'',t0:0};
  const h=(a,b,c)=>{const s=Math.sin(a*12.9898+b*78.233+c*37.719)*43758.5453;return s-Math.floor(s)};
- const dp=drawPartsNormal;drawPartsNormal=function(){const r=dp.apply(this,arguments);try{if(DS.aus||SAVE.weltLeben===false||G.state!=='play'||!G.cam||G.room)return r;const x=WX();if(!x||x.w!=='schnee')return r;
-  const K=G.ka;if(!K||!K.lots||!K.T||K.T.mas!=='haus'||K.T.ruin)return r;const k=G.stage+'|'+G.runId;if(DS.k!==k){DS.k=k;DS.t0=G.time}const a=Math.min(0.42,0.12+(G.time-DS.t0)/60*0.3);
+ const dp=drawPartsNormal;drawPartsNormal=function(){const r=dp.apply(this,arguments);try{if(DS.aus||SAVE.weltLeben===false||G.state!=='play'||!G.cam||G.room)return r;const x=WX();if(!x)return r;let liegt=0;if(x.w!=='schnee'){const m_=new Date().getMonth();if((m_===11||m_<=1)&&(x.w==='klar'||x.w==='nebel'||x.w==='still'))liegt=1;else return r}
+  const K=G.ka;if(!K||!K.lots||!K.T||K.T.mas!=='haus'||K.T.ruin)return r;const k=G.stage+'|'+G.runId;if(DS.k!==k){DS.k=k;DS.t0=G.time}const a=liegt?0.26:Math.min(0.42,0.12+(G.time-DS.t0)/60*0.3);
   const c=cx,vw=W/ZOOM,vh=H/ZOOM,X0=G.cam.x-vw/2-20,Y0=G.cam.y-vh/2-20,X1=X0+vw+40,Y1=Y0+vh+40;
   /* einmal je Karte: Dächer mit Schneefläche, Wehen und Eiszapfen vorberechnen, nach 400er-Raster einsortiert */
   if(K._dsG===undefined){const Gd=new Map();for(const o of K.lots){const rh=o.front?o.h-22:o.h;if(o.w<30||rh<30)continue;const top=o.y+3,bot=o.y+rh-30;const e={x0:o.x,x1:o.x+o.w,y0:o.y,y1:o.y+rh,r:bot-top>=10?[o.x+3,top,o.w-6,bot-top]:null,w:[],z:[]};
