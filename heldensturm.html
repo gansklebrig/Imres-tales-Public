@@ -477,6 +477,7 @@ details.stats .stat{padding:0 12px 12px}
 (function(){
 'use strict';
 /* ================= Grundlagen ================= */
+const KA_N4=[[1,0],[-1,0],[0,1],[0,-1]];/* Vierer-Nachbarschaft, einmal angelegt (Kartenaufbau) */
 const TAU=Math.PI*2;let WORLD=2600;/*karte*/
 const rnd=(a,b)=>b===undefined?Math.random()*(a===undefined?1:a):a+Math.random()*(b-a);
 const ri=(a,b)=>Math.floor(a+Math.random()*(b-a+1));
@@ -20668,10 +20669,15 @@ function kaUfer(K,P_,sa,sb,L,rw){const h=Math.floor(L/2),s0=Math.max(P_.base+3,P
 
 /* Zusammenhang prüfen: Flutfüllung über Boden (Maske) ab Startzelle; liefert Distanzfeld */
 function kaFlut(K,src,block){const n=K.n,T=n*n,d=new Int32Array(T).fill(-1),q=new Int32Array(T);let h=0,t=0;for(const c of src){if(K.M[c]||d[c]>=0)continue;d[c]=0;q[t++]=c}
- while(h<t){const c=q[h++],i=c%n,j=(c/n)|0;for(const[a,b]of [[1,0],[-1,0],[0,1],[0,-1]]){const ii=i+a,jj=j+b;if(ii<0||jj<0||ii>=n||jj>=n)continue;const k=jj*n+ii;if(K.M[k]||d[k]>=0||(block&&block[k]))continue;d[k]=d[c]+1;q[t++]=k}}return d}
+ const M=K.M;/* Nachbarn ohne Array-Anlage je Zelle (gleiche Reihenfolge: +x, −x, +y, −y) */
+ while(h<t){const c=q[h++],i=c%n,j=(c/n)|0,dc=d[c]+1;let k;
+  if(i+1<n){k=c+1;if(!M[k]&&d[k]<0&&!(block&&block[k])){d[k]=dc;q[t++]=k}}
+  if(i>0){k=c-1;if(!M[k]&&d[k]<0&&!(block&&block[k])){d[k]=dc;q[t++]=k}}
+  if(j+1<n){k=c+n;if(!M[k]&&d[k]<0&&!(block&&block[k])){d[k]=dc;q[t++]=k}}
+  if(j>0){k=c-n;if(!M[k]&&d[k]<0&&!(block&&block[k])){d[k]=dc;q[t++]=k}}}return d}
 /* Inseln innerhalb eines Abschnitts an den Hauptteil anbinden (oder füllen, wenn winzig) */
 function kaInseln(K,s,ref){const n=K.n,d=kaFlut(K,[ref]);const seen=new Uint8Array(n*n);
- for(let c=0;c<n*n;c++){if(K.M[c]||K.sid[c]!==s||d[c]>=0||seen[c])continue;const comp=[];const st=[c];seen[c]=1;while(st.length){const k=st.pop();comp.push(k);const i=k%n,j=(k/n)|0;for(const[a,b]of [[1,0],[-1,0],[0,1],[0,-1]]){const kk=(j+b)*n+i+a;if(!K.M[kk]&&!seen[kk]&&d[kk]<0){seen[kk]=1;st.push(kk)}}}
+ for(let c=0;c<n*n;c++){if(K.M[c]||K.sid[c]!==s||d[c]>=0||seen[c])continue;const comp=[];const st=[c];seen[c]=1;while(st.length){const k=st.pop();comp.push(k);const i=k%n,j=(k/n)|0;for(const[a,b]of KA_N4){const kk=(j+b)*n+i+a;if(!K.M[kk]&&!seen[kk]&&d[kk]<0){seen[kk]=1;st.push(kk)}}}
   if(comp.length<10){for(const k of comp){K.M[k]=1;K.sid[k]=255}continue}
   let bi=-1,bd=1e9,bk=-1;for(const k of comp){const i=k%n,j=(k/n)|0;for(let r=1;r<14&&bd>r;r++){for(let b=-r;b<=r;b++)for(let a=-r;a<=r;a++){if(Math.max(Math.abs(a),Math.abs(b))!==r)continue;const ii=i+a,jj=j+b;if(ii<1||jj<1||ii>=n-1||jj>=n-1)continue;const kk=jj*n+ii;if(d[kk]>=0&&K.sid[kk]===s){const dd=Math.hypot(a,b);if(dd<bd){bd=dd;bi=kk;bk=k}}}}}
   if(bi>=0)kaLinie(K,bk%n,(bk/n)|0,bi%n,(bi/n)|0,3,s,null,0)}}
@@ -20946,7 +20952,7 @@ function kaKarrenWeg(){const K=G.ka,W=G.wl,O=G.obj,N=W.nav;{const q=wlNahFrei(O.
  /* Weg über die Kartenmaske (Wände, Flüsse) – kleine Hindernisse räumt danach die Schneise */
  const n=K.n,tc=Math.floor(O.ty/K.Z)*n+Math.floor(O.tx/K.Z),dM=kaFlut(K,[tc],K.lo);let c=Math.floor(O.sy/K.Z)*n+Math.floor(O.sx/K.Z);const pts=[[O.sx,O.sy]];
  if(dM[c]<0){let bd=1e9;for(let k=0;k<n*n;k++){if(dM[k]<0)continue;const dd=Math.hypot(k%n-c%n,((k/n)|0)-((c/n)|0));if(dd<bd){bd=dd;c=k}}}
- for(let it=0;it<2000&&dM[c]>0;it++){const i=c%n,j=(c/n)|0;let nx=-1;for(const[a,b]of [[1,0],[-1,0],[0,1],[0,-1]]){const k=(j+b)*n+i+a;if(dM[k]===dM[c]-1){nx=k;break}}if(nx<0)break;c=nx;pts.push([kaW(c%n),kaW((c/n)|0)])}
+ for(let it=0;it<2000&&dM[c]>0;it++){const i=c%n,j=(c/n)|0;let nx=-1;for(const[a,b]of KA_N4){const k=(j+b)*n+i+a;if(dM[k]===dM[c]-1){nx=k;break}}if(nx<0)break;c=nx;pts.push([kaW(c%n),kaW((c/n)|0)])}
  pts.push([O.tx,O.ty]);
  /* vereinfachen: Strecke frei (Maske, Flüsse), Abstand zu Wänden */
  const frei=(a,b)=>{const L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(L/14);for(let i=1;i<n;i++){const px=a[0]+(b[0]-a[0])*i/n,py=a[1]+(b[1]-a[1])*i/n;for(const[ox,oy]of [[0,0],[26,0],[-26,0],[0,26],[0,-26]]){const ii=Math.floor((px+ox)/K.Z),jj=Math.floor((py+oy)/K.Z),k=jj*K.n+ii;if(K.M[k]||K.lo[k])return false}}return true};
@@ -26102,7 +26108,7 @@ function ka2Aeste(F,n,D,skip){const S=ka2Skelett(F,n),N=n*n;
  /* Gebiet je Ast: Bodenzellen, deren nächster Skelettpunkt auf dem Ast jenseits des Kreuzungsradius liegt */
  const lab=new Int32Array(N).fill(-2),q=[];for(let c=0;c<N;c++)if(S[c]){lab[c]=-1;q.push(c)}
  for(const B of br){const jx=B.jn%n,jy=(B.jn/n)|0,jr=D[B.jn];for(const c of B.path)if(Math.hypot(c%n-jx,((c/n)|0)-jy)>jr+0.5&&lab[c]===-1)lab[c]=B.id}
- for(let h=0;h<q.length;h++){const c=q[h],i=c%n,j=(c/n)|0;for(const[a,b]of [[1,0],[-1,0],[0,1],[0,-1]]){const ii=i+a,jj=j+b;if(ii<0||jj<0||ii>=n||jj>=n)continue;const k=jj*n+ii;if(!F[k]||lab[k]!==-2)continue;lab[k]=lab[c];q.push(k)}}
+ for(let h=0;h<q.length;h++){const c=q[h],i=c%n,j=(c/n)|0;for(const[a,b]of KA_N4){const ii=i+a,jj=j+b;if(ii<0||jj<0||ii>=n||jj>=n)continue;const k=jj*n+ii;if(!F[k]||lab[k]!==-2)continue;lab[k]=lab[c];q.push(k)}}
  for(const B of br)B.cells=[];for(let c=0;c<N;c++)if(lab[c]>=0)br[lab[c]].cells.push(c);return br}
 
 /* Start an das hintere Ende des Startabschnitts (Blick und Weg zeigen nach vorn) */
