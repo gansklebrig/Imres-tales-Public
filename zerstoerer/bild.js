@@ -663,6 +663,7 @@
       for (let k = 1; k < 8; k++) { let moved = false; for (const xx of [d.x - k, d.x + k]) { if (xx < 1 || xx >= W - 1) continue; const i0 = d.y * W + xx, i1 = (d.y - 1) * W + xx; if (!sol[i0] && !win[i0] && !win[i1] && !sol[i1] && !clear[i0]) { d.x = xx; moved = true; break; } } if (moved) break; }
     }
     PR = { sol, dep, win, clear, comps, W, H };
+    G.pr84 = () => PR; /* W84: Öffnungsmaske für schnell84.js (Hintergrund nur dort malen, wo er durchscheint) */
     G.openings = comps;
     /* Farben */
     const wall = B.wall, tl = B.tile;
@@ -2848,8 +2849,11 @@
     const pf = Z.prof, tm = pf ? () => performance.now() : null; let t0 = pf ? tm() : 0;
     const mark = k => { if (pf) { c.getImageData(0, 0, 1, 1); const n = tm(); pf[k] = (pf[k] || 0) + n - t0; t0 = n; } };
     const lay = !Z.gq || Z.gq.layers !== false;
+    /* W84: Hintergrund nur in den Bereichen malen, die die Mauer-Chunks nicht ganz verdecken (schnell84.js) */
+    const k84 = !Z.noLayers && Z.schnell84 && Z.schnell84.vor ? Z.schnell84.vor(c, cam) : false;
     try { if (Z.noLayers) {} else if (!lay && !leanBack() && lv.hub && !(G.off && G.off.lagerhimmel)) { hubBack(c, cam); } else if (!lay && !leanBack() && lv.arena && !(G.off && G.off.arenahimmel)) { arenaBack(c, cam); } else if (!lay && !leanBack() && (B.open || lv.out) && B.sky && !(G.off && G.off.fensterhimmel)) { skyBack(c, cam); } else if (lay && (B.open || lv.out || lv.hub || lv.arena)) { drawLayers(c, cam); if (!Z.gq || Z.gq.critters !== false) { updCritters(dt, cam); drawCritters(c, cam); } } else { c.fillStyle = B.wall; c.fillRect(cam.x - 2, cam.y - 2, cam.w + 4, cam.h + 4); } }
     catch (err) { rFail(c, "hintergrund", err); WT(); c.fillStyle = B.wall || "#0c080c"; c.fillRect(cam.x - 2, cam.y - 2, cam.w + 4, cam.h + 4); }
+    if (k84) { Z.schnell84.nach(c); WT(); } /* W84: Ende */
     mark("layers");
     /* Riesen im Hintergrund (Demogorgon im Herz des Sees): hinter Boden und Plattformen */
     try { Z.drawBehindTiles && Z.drawBehindTiles(c, cam, t); } catch (err) { rFail(c, "dahinter", err); WT(); }

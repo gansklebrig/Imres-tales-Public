@@ -34,6 +34,8 @@
     if (!neu) {
       sx = Math.round(PX) - Math.round(P.PX); sy = Math.round(PY) - Math.round(P.PY);
       if (Math.abs(sx) > RAND - 3 || Math.abs(sy) > RAND - 3 || t < P.t || (t >= P.due - 1e-4 && !Z.schnell79.halten)) neu = true; /* halten: Prüfhilfe (nur kopieren) */
+      /* W84: nur teilweise gemalt (schnell84.js) – reicht der gemalte Bereich für das, was jetzt durchscheinen kann? sonst neu */
+      if (!neu && P.reg84 && !(Z.schnell84 && Z.schnell84.reicht(P.reg84, Z.schnell84.bereich(), RAND - sx, RAND - sy, cw, ch))) { neu = true; if (Z.schnell84) Z.schnell84.nachgeholt(); }
     }
     if (neu) {
       if (!P.cv || P.w !== W || P.h !== H || P.deckt !== deckt) {
@@ -47,7 +49,9 @@
       g.setTransform(a, 0, 0, a, m.e + RAND, m.f + RAND);
       /* sichtbarer Bereich in Weltkoordinaten: Bildschirm + Rand */
       const V = { x: (-RAND - m.e) / a, y: (-RAND - m.f) / a, w: W / a, h: H / a };
-      try { malen(g, V); } finally { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; }
+      /* W84: liegt ein Clip (Mauer verdeckt den Rest), nur dort (plus Rand) neu malen (schnell84.js) */
+      g.setTransform(1, 0, 0, 1, 0, 0); P.reg84 = Z.schnell84 && Z.schnell84.an() ? Z.schnell84.speicherClip(g, RAND, RAND, W, H) : null; g.setTransform(a, 0, 0, a, m.e + RAND, m.f + RAND);
+      try { malen(g, V); } finally { if (P.reg84) g.restore(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; } /* W84: restore */
       /* versetzt: die zweite Ebene wird eine halbe Periode früher neu gemalt (keine gemeinsamen Spitzen) */
       P.due = t + rate * (P.cv && P.neu === 0 ? 1 - P.phase : 1);
       P.a = a; P.lv = Z.level; P.key = key; P.PX = PX; P.PY = PY; P.t = t; sx = 0; sy = 0;

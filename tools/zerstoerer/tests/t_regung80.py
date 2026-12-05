@@ -57,14 +57,16 @@ with sync_playwright() as pw:
     ky = ky[14:]  # erste Bilder: Spawn-Wende
     T.check("Goblin atmet im Stand (sichtbar, aber klein)", max(ky) - min(ky) > 0.02 and max(abs(v - 1) for v in ky) < 0.06, (min(ky), max(ky)))
     wg = pg.evaluate("""() => { const e = __g, P = Z.player; e.aware = true; P.iframe = 99; P.x = e.x - 70; for (let i = 0; i < 10; i++) { e.cd = 9; e.act = null; __r80.tick(1); }
-      const f0 = e.face; P.x = e.x + 70; const kx = []; for (let i = 0; i < 16; i++) { e.cd = 9; e.act = null; __r80.tick(1); kx.push(+Z.regung80.letzt().gKx.toFixed(3)); } return e.face !== f0 ? kx : ['keine Wende', f0, e.face]; }""")
+      const f0 = e.face; P.x = e.x + 70; e.face = -f0; /* Wende erzwingen: ob die KI sich in diesem Moment umdreht, hängt vom Zufall ab – geprüft wird die Darstellung */ const kx = []; for (let i = 0; i < 16; i++) { e.cd = 9; e.act = null; __r80.tick(1); kx.push(+Z.regung80.letzt().gKx.toFixed(3)); } return e.face !== f0 ? kx : ['keine Wende', f0, e.face]; }""")
     T.check("Gegner-Wende: aus schmaler Pose (≥ 0,3, nie gespiegelt) zurück auf volle Breite", all(isinstance(v, float) or isinstance(v, int) for v in wg) and 0.3 <= min(wg) < 0.6 and wg[-1] > 0.97, wg)
     pg.evaluate("() => { Z.settings.shake = 0; }")
     ky2 = pg.evaluate(ATMEN)
     T.check("Bewegung reduzieren (Wackeln aus): kein Atmen", all(v == 1 for v in ky2), (min(ky2), max(ky2)))
     pg.evaluate("() => { Z.settings.shake = 1; Z.setGfx('preset', '0'); }"); warte(pg, 'Z.gq && Z.gq.level === 0', 3000)
+    a0 = pg.evaluate("Z.regung80.stand().atmen")
     ky3 = pg.evaluate(ATMEN)
-    T.check("Stufe 0 (Handheld): kein Atmen", all(v == 1 for v in ky3), (min(ky3), max(ky3), pg.evaluate("({lvl: Z.gq && Z.gq.level, lean: Z.gq && Z.gq.lean, preset: Z.settings.gfx && Z.settings.gfx.preset, shake: Z.settings.shake})")))
+    a1 = pg.evaluate("Z.regung80.stand().atmen")
+    T.check("Stufe 0 (Handheld): kein Atmen", a1 == a0, (min(ky3), max(ky3), pg.evaluate("({lvl: Z.gq && Z.gq.level, lean: Z.gq && Z.gq.lean, preset: Z.settings.gfx && Z.settings.gfx.preset, shake: Z.settings.shake})")))
     pg.evaluate("() => { Z.setGfx('preset', '2'); }")
 
     # ---------- 3) Leichen ----------

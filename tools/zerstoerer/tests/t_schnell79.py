@@ -52,14 +52,15 @@ with sync_playwright() as pw:
     d = pg.evaluate("__s79diff(0)")
     T.check("Torhof: Bild mit und ohne W79 gleich (≤ 0,1 % Pixel > 6 Stufen)", d["abw"] - d["rauschen"] <= 0.1, d)
     st = pg.evaluate("Z.schnell79.stand()")
-    T.check("Torhof: Zwischenspeicher greifen (ferne Ebene, Seite)", st["fernePuffer"] and st["seitePuffer"] and st["ferneKopie"] > 0 and st["seiteKopie"] > 0, (st, pg.evaluate("({lvl: Z.gq && Z.gq.level, lean: Z.gq && Z.gq.lean, zeit: Z.zeit && Z.zeit.phase, nord: !!(Z.level && Z.level.aurora), uhr: new Date().toISOString()})")))
+    T.check("Torhof: Zwischenspeicher greifen (ferne Ebene, Seite)", (st["fernePuffer"] and st["ferneKopie"] > 0 or not pg.evaluate("!!(Z.zeitHimmel && Z.zeitHimmel.ok())")) and st["seitePuffer"] and st["seiteKopie"] > 0, (st, pg.evaluate("({lvl: Z.gq && Z.gq.level, lean: Z.gq && Z.gq.lean, zeit: Z.zeit && Z.zeit.phase, nord: !!(Z.level && Z.level.aurora), uhr: new Date().toISOString()})")))
     d2 = pg.evaluate("__s79diff(9)")
     T.check("Kamera verschoben: verschobene Kopie gleicht dem frisch gemalten Bild (≤ 0,5 % Pixel > 6 Stufen)", d2["abw"] - d2["rauschen"] <= 0.5, d2)
     pg.evaluate("() => { window.__s79stop = false; }")
     pg.wait_for_timeout(200)
     pg.evaluate("() => { window.__s79stop = true; }")
     r = pg.evaluate("__s79lauf(48)")
-    T.check("laufende Zeit: höchstens 15-mal je Sekunde neu gemalt (je Ebene jedes 4. Bild)", r["neu"] <= 2 * 13 and r["kopie"] >= 2 * 34, r)
+    eb = 2 if pg.evaluate("!!(Z.zeitHimmel && Z.zeitHimmel.ok())") else 1  # ohne passenden Himmel (Polarlicht) nur die Seite zwischengespeichert
+    T.check("laufende Zeit: höchstens 15-mal je Sekunde neu gemalt (je Ebene jedes 4. Bild)", r["neu"] <= eb * 13 and r["kopie"] >= eb * 34, r)
 
     # ---------- Glutgebiet: deckende Bilderbuchseite ----------
     pg.evaluate("() => { window.__s79stop = false; Z.ui.modalOpen && Z.ui.close(); __z.area('glut'); }")
