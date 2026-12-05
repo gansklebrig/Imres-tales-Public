@@ -446,3 +446,9 @@ Mit Internet: **MENU → F4 System → ⬇ Bühne aktualisieren** (oder Fernbedi
   ```
   systemctl disable --now imres-bruecke imres-start; systemctl stop imres-buehne; rm -r /etc/systemd/system/imres-* /etc/systemd/system/zynthian.service.d/imres.conf; systemctl daemon-reload
   ```
+
+## Neu in 1.9
+
+- **DIN-Buchse nie doppelt lesen:** Läuft noch der Zynthian-Dienst „ttymidi“ (er liest die Buchse fürs Mischpult), wartet
+  Barden Beats, bis ZynSimple (ab 10.6) ihn anhält – höchstens ein paar Sekunden. Zwei Leser an einer Buchse teilen sich die
+  Bytes zufällig, dann kämen die Handpan-Noten zerstückelt an. Im Handpan-Menü steht solange „DIN-Eingang: wartet (ttymidi)“.

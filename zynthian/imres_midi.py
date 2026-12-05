@@ -319,6 +319,14 @@ class MidiLeser:
         return aus
 
 
+def ttymidi_laeuft():
+    """Liest der Zynthian-Dienst ttymidi gerade die DIN-Buchse?"""
+    try:
+        return subprocess.run(["pgrep", "-x", "ttymidi"], capture_output=True, timeout=3).returncode == 0
+    except Exception:
+        return False
+
+
 def din_in_alsa():
     """True, wenn die DIN-Buchse schon als ALSA-Port da ist (ttymidi o. ä.) – dann hört MidiEin sie"""
     try:
@@ -396,6 +404,9 @@ class DinBuchse(threading.Thread):
             return False
         if self.alsa_pruefen():
             self.status = "über ALSA"
+            return False
+        if ttymidi_laeuft():     # liest die Buchse schon (Zynthian) – ZynSimple ≥ 10.6 hält es gleich an; bis dahin warten,
+            self.status = "wartet (ttymidi)"   # sonst teilen sich zwei Leser die Bytes zufällig
             return False
         overlay = False
         try:
