@@ -470,7 +470,7 @@ details.stats .stat{padding:0 12px 12px}
  KB.bau=()=>{const m=KB.map||{},rev={},blk=new Set();for(const v in m){const p=m[v];if(p&&p!==v)rev[p]=v}for(const v in m){if(m[v]&&m[v]!==v&&!rev[v])blk.add(v)}KB.rev=rev;KB.blk=blk};
  const keyOf=c=>c==='Space'?' ':/^Key[A-Z]$/.test(c)?c.slice(3).toLowerCase():/^Digit\d$/.test(c)?c.slice(5):/^Shift/.test(c)?'Shift':c;
  const h=ev=>{try{if(!ev.isTrusted)return;const t=ev.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
-  if(KB.cap&&ev.type==='keydown'){ev.preventDefault();ev.stopImmediatePropagation();if(KB.on)KB.on(ev.code);return}
+  if(KB.cap){const z=document.querySelector('.kbmap');if(!z||!z.offsetParent){KB.cap=null}}if(KB.cap&&ev.type==='keydown'){ev.preventDefault();ev.stopImmediatePropagation();if(KB.on)KB.on(ev.code);return}
   if(!KB.rev)KB.bau();const v=KB.rev[ev.code];if(v){ev.preventDefault();ev.stopImmediatePropagation();const e2=new KeyboardEvent(ev.type,{code:v,key:keyOf(v),repeat:ev.repeat,shiftKey:ev.shiftKey,ctrlKey:ev.ctrlKey,altKey:ev.altKey,metaKey:ev.metaKey,bubbles:true,cancelable:true});(t||document).dispatchEvent(e2);return}
   if(KB.blk&&KB.blk.has(ev.code)){ev.preventDefault();ev.stopImmediatePropagation()}}catch(e){}};
  addEventListener('keydown',h,true);addEventListener('keyup',h,true)}catch(e){}})();
