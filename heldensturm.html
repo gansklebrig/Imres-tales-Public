@@ -6497,6 +6497,7 @@ const todayKey=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+
 function showLager(sel){G.lagerOn=1;const L=lagerS(),npcs=lagerNpcs(),neu=lagerNeu(true);const id=G.sel||'barradin';G.lagerSel=sel||G.lagerSel||null;
  const cur=npcs.find(n=>n.id===G.lagerSel);if(neu.length)toast('Neu im Lager: '+neu.map(n=>n.n).join(', '),'#ffd04a');
  let line=cur?pick(cur.say):'Das Feuer knistert. Wer hier sitzt, hat mit euch etwas erlebt.';
+ try{const d_=new Date(),m_=d_.getMonth();if(m_===11||(m_===0&&d_.getDate()<=6)){if(!cur)line=pick(['Das Feuer knistert, draußen fällt Schnee. Wer hier sitzt, hat mit euch etwas erlebt.','Jemand hat eine kleine Tanne neben das Feuer gestellt. Niemand gibt es zu.']);else if(Math.random()<0.35)line=pick(['Frohe Festtage! Setzt euch ans Feuer, es ist kalt geworden.','Habt ihr die Lichterketten in Phandalin gesehen? Die halbe Stadt leuchtet.','Bei dem Schnee sieht man jede Spur. Selbst Goblins in Zipfelmützen.','Ich hab euch einen Platz am Feuer freigehalten. Wie jedes Jahr.'])}}catch(e){}
  if(cur&&cur.gift&&L.gift!==todayKey()){const g=Math.round(20+15*lagerOrte().size);SAVE.gold+=g;L.gift=todayKey();persist();line+=` – Gundren steckt dir ${g} Gold zu. „Für unterwegs.“`;sfx('coin')}
  G.lagerLine=cur?cur.id+'|'+line:'';
  showScreen(`<div class="wrap narrow lager-wrap">
