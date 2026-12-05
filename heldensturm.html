@@ -46027,7 +46027,12 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
  /* Tastenbeschriftung an den Fähigkeitsknöpfen und in der Einführung folgt der eigenen Belegung; ebenso die Hinweise für Rolle und Heiltrank */
  {const sk0=skKey;skKey=function(i){const r=sk0.apply(this,arguments);try{if(r===String(i+1)){const p=KB.map['Digit'+(i+1)];if(p)return nm(p)}}catch(e){}return r}}
  {const tt0=tutText;tutText=function(){let r=tt0.apply(this,arguments);try{if(typeof r==='string'){if(KB.map.Space)r=r.replace('<b>Leertaste</b>','<b>'+nm(KB.map.Space)+'</b>');if(KB.map.KeyQ)r=r.replace('Heiltrank: <b>Q</b>','Heiltrank: <b>'+nm(KB.map.KeyQ)+'</b>')}}catch(e){}return r}}
+ /* Tastenschilder an Heiltrank- und Sprint-Knopf */
+ const knopf=()=>{try{const q=document.querySelector('#btnPot .key'),sp=document.querySelector('#btnSprint .key');if(q)q.textContent=KB.map.KeyQ?nm(KB.map.KeyQ):'Q';if(sp)sp.textContent=KB.map.ShiftLeft?nm(KB.map.ShiftLeft):'⇧'}catch(e){}};knopf();setInterval(knopf,2000);
  window.__hsKBMAP={ACT,lad}}catch(e){console.warn('kbmap',e)}})();
+/* Heiltrank-Knopf: kurzer Puls, wenn eine Ladung dazukommt */
+(function(){try{const st=document.createElement('style');st.textContent='#btnPot.hsPotA{animation:hsPotA .45s ease-out}#btnPot.hsPotB{animation:hsPotB .45s ease-out}@keyframes hsPotA{0%{transform:scale(1)}35%{transform:scale(1.14);box-shadow:0 0 18px rgba(255,120,140,.8)}100%{transform:scale(1)}}@keyframes hsPotB{0%{transform:scale(1)}35%{transform:scale(1.14);box-shadow:0 0 18px rgba(255,120,140,.8)}100%{transform:scale(1)}}';document.head.appendChild(st);
+ let last=-1;hook('tick',()=>{try{if(G.state!=='play'||!P||REDUCED)return;const n=P.pots|0;if(last>=0&&n>last){const b=document.getElementById('btnPot');if(b){const A=b.classList.contains('hsPotA');b.classList.remove(A?'hsPotA':'hsPotB');b.classList.add(A?'hsPotB':'hsPotA')}}last=n}catch(e){}})}catch(e){}})();
 
 /* Ladebild (statisch im HTML, sichtbar während das große Spielskript lädt) sanft ausblenden */
 (function(){try{const d=document.getElementById('hsLaden');if(!d)return;const weg=()=>{d.style.opacity='0';setTimeout(()=>{try{d.remove()}catch(e){}},500)};requestAnimationFrame(()=>requestAnimationFrame(weg))}catch(e){}})();
