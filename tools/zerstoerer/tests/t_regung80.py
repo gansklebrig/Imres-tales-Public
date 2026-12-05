@@ -52,12 +52,12 @@ with sync_playwright() as pw:
 
     # ---------- 2) Gegner: Atmen, Wende ----------
     ATMEN = """() => { __r80.reset(); const P = Z.player; const e = Z.spawnEnemy('goblin', P.x + 90, P.y + P.h - 20); e.y = P.y + P.h - e.h; e.intro = 0; e.spawnT = 0; P.x -= 100;
-      const ky = []; for (let i = 0; i < 110; i++) { e.aware = false; e.vx = 0; e.cd = 9; __r80.tick(1); ky.push(Z.regung80.letzt().gKy); } window.__g = e; return ky; }"""
+      const ky = []; for (let i = 0; i < 110; i++) { e.aware = false; e.vx = 0; e.cd = 9; e.act = null; e.kbT = 0; e.onGround = true; __r80.tick(1); ky.push(Z.regung80.letzt().gKy); } window.__g = e; return ky; }"""
     ky = pg.evaluate(ATMEN)
     ky = ky[14:]  # erste Bilder: Spawn-Wende
     T.check("Goblin atmet im Stand (sichtbar, aber klein)", max(ky) - min(ky) > 0.02 and max(abs(v - 1) for v in ky) < 0.06, (min(ky), max(ky)))
     wg = pg.evaluate("""() => { const e = __g, P = Z.player; e.aware = true; P.iframe = 99; P.x = e.x - 70; for (let i = 0; i < 10; i++) { e.cd = 9; e.act = null; __r80.tick(1); }
-      const f0 = e.face; P.x = e.x + 70; e.face = -f0; /* Wende erzwingen: ob die KI sich in diesem Moment umdreht, hängt vom Zufall ab – geprüft wird die Darstellung */ const kx = []; for (let i = 0; i < 16; i++) { e.cd = 9; e.act = null; __r80.tick(1); kx.push(+Z.regung80.letzt().gKx.toFixed(3)); } return e.face !== f0 ? kx : ['keine Wende', f0, e.face]; }""")
+      const f0 = e.face; P.x = e.x + 70; e.face = -f0; /* Wende erzwingen: ob die KI sich in diesem Moment umdreht, hängt vom Zufall ab – geprüft wird die Darstellung */ const kx = []; for (let i = 0; i < 16; i++) { e.cd = 9; e.act = null; e.face = -f0; __r80.tick(1); kx.push(+Z.regung80.letzt().gKx.toFixed(3)); } return e.face !== f0 ? kx : ['keine Wende', f0, e.face]; }""")
     T.check("Gegner-Wende: aus schmaler Pose (≥ 0,3, nie gespiegelt) zurück auf volle Breite", all(isinstance(v, float) or isinstance(v, int) for v in wg) and 0.3 <= min(wg) < 0.6 and wg[-1] > 0.97, wg)
     pg.evaluate("() => { Z.settings.shake = 0; }")
     ky2 = pg.evaluate(ATMEN)
