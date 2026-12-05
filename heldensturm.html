@@ -463,6 +463,15 @@ details.stats .stat{padding:0 12px 12px}
  const d=Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype,'cssText');if(d&&d.set)Object.defineProperty(CSSStyleDeclaration.prototype,'cssText',{configurable:true,enumerable:d.enumerable,get:d.get,set(v){d.set.call(this,um(' '+v).slice(1))}});
  const sa=Element.prototype.setAttribute;Element.prototype.setAttribute=function(k,v){if(k==='style')v=um(' '+v).slice(1);return sa.call(this,k,v)};
  window.__hsINSET=1}catch(e){}})();
+/* Tastatur-Belegung (früh registriert, damit die Umleitung vor allen anderen Tastatur-Hörern greift): Belegung kommt aus window.__hsKB.map (virtueller Code → physische Taste) */
+(function(){try{const KB=window.__hsKB={map:{},cap:null,on:null,rev:null,blk:null};
+ KB.bau=()=>{const m=KB.map||{},rev={},blk=new Set();for(const v in m){const p=m[v];if(p&&p!==v)rev[p]=v}for(const v in m){if(m[v]&&m[v]!==v&&!rev[v])blk.add(v)}KB.rev=rev;KB.blk=blk};
+ const keyOf=c=>c==='Space'?' ':/^Key[A-Z]$/.test(c)?c.slice(3).toLowerCase():/^Digit\d$/.test(c)?c.slice(5):/^Shift/.test(c)?'Shift':c;
+ const h=ev=>{try{if(!ev.isTrusted)return;const t=ev.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
+  if(KB.cap&&ev.type==='keydown'){ev.preventDefault();ev.stopImmediatePropagation();if(KB.on)KB.on(ev.code);return}
+  if(!KB.rev)KB.bau();const v=KB.rev[ev.code];if(v){ev.preventDefault();ev.stopImmediatePropagation();const e2=new KeyboardEvent(ev.type,{code:v,key:keyOf(v),repeat:ev.repeat,shiftKey:ev.shiftKey,ctrlKey:ev.ctrlKey,altKey:ev.altKey,metaKey:ev.metaKey,bubbles:true,cancelable:true});(t||document).dispatchEvent(e2);return}
+  if(KB.blk&&KB.blk.has(ev.code)){ev.preventDefault();ev.stopImmediatePropagation()}}catch(e){}};
+ addEventListener('keydown',h,true);addEventListener('keyup',h,true)}catch(e){}})();
 (function(){
 'use strict';
 /* ================= Grundlagen ================= */
@@ -45989,6 +45998,22 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
 /* PC: Rechtsklick ins Spielfeld = Ausweichrolle Richtung Mauszeiger */
 (function(){try{const el=document.getElementById('cv');if(!el)return;el.addEventListener('pointerdown',ev=>{try{if(ev.pointerType!=='mouse'||ev.button!==2||G.state!=='play'||G.paused||G.overlay||!P||G.bot)return;if(typeof rollNet==='function'&&rollNet())return;
  const kq=G.mp&&NET.role!=='guest'?PL.find(q=>!q.dev||q.dev==='kb'):null,q=kq||P;const f=()=>{const w=cursorW(),dx=w.x-P.x,dy=w.y-P.y,l=Math.hypot(dx,dy);if(l<4)rollTry(P.lix||0,P.liy||0);else rollTry(dx/l,dy/l)};q===P?f():withP(q,f);ev.preventDefault()}catch(e){}})}catch(e){console.warn('rechtsklick',e)}})();
+
+/* Tastatur-Belegung: Einstellungszeile (Optionen und Pause → Controller-Reiter), gespeichert in SAVE.kbMap; Bewegen bleibt WASD/Pfeile */
+(function(){try{const KB=window.__hsKB;if(!KB)return;const ACT=[['Space','Ausweichrolle'],['ShiftLeft','Sprinten'],['KeyQ','Heiltrank'],['Digit1','Fähigkeit 1'],['Digit2','Fähigkeit 2'],['Digit3','Fähigkeit 3'],['Digit4','Fähigkeit 4'],['Digit5','Fähigkeit 5'],['Digit6','Fähigkeit 6'],['KeyI','Beutel'],['KeyT','Talente'],['KeyM','Karte']];
+ const lad=()=>{const m=(typeof SAVE!=='undefined'&&SAVE&&SAVE.kbMap&&typeof SAVE.kbMap==='object')?SAVE.kbMap:{};KB.map={};for(const [v] of ACT)if(typeof m[v]==='string'&&m[v])KB.map[v]=m[v];KB.bau()};lad();
+ const eff=v=>KB.map[v]||v,nm=c=>c==='Space'?'Leertaste':/^Shift/.test(c)?'Shift':/^Key[A-Z]$/.test(c)?c.slice(3):/^Digit\d$/.test(c)?c.slice(5):/^Numpad\d$/.test(c)?'Num '+c.slice(6):/^Arrow/.test(c)?c.replace('Arrow','Pfeil '):/^Control/.test(c)?'Strg':/^Alt/.test(c)?'Alt':c==='Tab'?'Tab':c==='CapsLock'?'Feststell':c;
+ const VERBOTEN=/^(Escape|KeyW|KeyA|KeyS|KeyD|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Enter|NumpadEnter|F\d+|Tab|MetaLeft|MetaRight)$/;
+ const zeile=()=>`<div class="up chrow padmap kbmap"><div style="width:100%"><div class="t">Tastatur-Belegung<small>${KB.cap?'Taste drücken … (Esc bricht ab)':'frei einstellbar'}</small></div><div class="d">Aktion anklicken, dann die gewünschte Taste drücken. Ist die Taste schon belegt, tauschen die beiden Aktionen. Bewegen bleibt auf WASD und den Pfeiltasten.</div>
+  <div class="pmrow">${ACT.map(([v,n])=>`<button class="chip ${KB.cap===v?'pmcap':''}" data-act="kb-map" data-k="${v}"><span>${n}</span><b>${KB.cap===v?'Taste drücken …':nm(eff(v))}</b></button>`).join('')}<button class="chip" data-act="kb-mapdef">Standard wiederherstellen</button></div></div></div>`;
+ const auf=()=>{try{document.querySelectorAll('.ctlBox').forEach(el=>el.innerHTML=ctlRows())}catch(e){}};
+ const cr=ctlRows;ctlRows=function(){let r=cr.apply(this,arguments);try{if(!TOUCHDEV||MOUSE.has)r=zeile()+r}catch(e){}return r};
+ let capT=0;KB.on=code=>{const v=KB.cap;KB.cap=null;clearTimeout(capT);if(code!=='Escape'&&v&&!VERBOTEN.test(code)){const alt=eff(v);for(const [w] of ACT)if(w!==v&&eff(w)===code){KB.map[w]=alt;break}KB.map[v]=code;for(const [w] of ACT)if(KB.map[w]===w)delete KB.map[w];SAVE.kbMap=Object.assign({},KB.map);try{persist()}catch(e){}try{sfx('ui')}catch(e){}}else if(code!=='Escape'&&v){try{toast('Diese Taste ist fest vergeben.','#ff9a7a')}catch(e){}}KB.bau();auf()};
+ document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest('[data-act="kb-map"],[data-act="kb-mapdef"]');if(!b)return;ev.preventDefault();ev.stopPropagation();
+  if(b.dataset.act==='kb-mapdef'){KB.cap=null;KB.map={};SAVE.kbMap={};try{persist()}catch(e){}KB.bau();try{toast('Standard-Tastenbelegung wiederhergestellt.','#ffd04a')}catch(e){}auf();return}
+  const v=b.dataset.k;KB.cap=KB.cap===v?null:v;clearTimeout(capT);if(KB.cap)capT=setTimeout(()=>{KB.cap=null;auf()},6000);auf()},true);
+ /* Spielstand-Wechsel: Belegung neu lesen */setInterval(()=>{try{const m=SAVE.kbMap||{};if(JSON.stringify(m)!==JSON.stringify(KB.map))lad()}catch(e){}},3000);
+ window.__hsKBMAP={ACT,lad}}catch(e){console.warn('kbmap',e)}})();
 
 /* interner Testzugang */
 window.__hs={get G(){return G},stil(){return{makeItem,makeSetItem,itemDelta,meist,stilProfil,stilGrund,ruheK,recalc,renderInv,SETS,AFF,LEGEND,DBMAX,REFN,KUL,kulSpec,AMBI,ambiWunsch}},rsc(v){if(v!==undefined){RSC=v;resize()}return{RSC,GAUTO,DPR,PERF}},get keys(){return keys},call(n,...a){return({useSkill,usePotion,openOverlay,closeOverlay,netAct})[n](...a)},get P(){return P},get PL(){return PL},start(id,d){startRun(id,d||0);hideScreen();hud.hidden=false;G.state='play';G.paused=false},bot(on){G.bot=on},
