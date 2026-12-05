@@ -27689,35 +27689,35 @@ const B3={
 Object.assign(BOSSES,{
  b3worg:{n:'Grimmzahn der Worgreiter',shape:'beast',c:'#5a4a3a',t:'#8a2a24',hp:1.05,sp:92,dmg:1,size:3.2,b3:1,b3mus:'goblinboss',pc:'#e0a040',
   moves:['b3_hatz','fan','howl','b3_pfeilregen'],moves2:['b3_hatz','b3_pfeilregen','howl','fan','roar'],moves3:['b3_hatz','b3_pfeilregen','b3_rudel','roar','b3_spur'],
-  ph:[0.7,0.35],t:[['Grimmzahn bläst zur Jagd!','Das Rudel kommt aus dem Unterholz'],['Der Worg wittert Blut!','Grimmzahn reitet euch nieder']],h:[['wolf','wolf'],['wolfsreiter','wolf']],
+  ph:[0.7,0.35],b3t:[['Grimmzahn bläst zur Jagd!','Das Rudel kommt aus dem Unterholz'],['Der Worg wittert Blut!','Grimmzahn reitet euch nieder']],h:[['wolf','wolf'],['wolfsreiter','wolf']],
   say:'Ein Worg so groß wie ein Pony bricht durchs Unterholz, auf seinem Rücken ein narbiger Goblin mit Knochenspeer: Grimmzahn, der Worgreiter.',
   outro:'Der Worg jault und flieht in den Wald, Grimmzahn liegt im Staub. Rex beschnuppert den Knochenspeer und beschließt, dass er jetzt ihm gehört.'},
  b3nothic:{n:'Der Nothic aus den Gläsern',shape:'human',c:'#6a6458',t:'#c8ff5a',skin:'#8a8a78',hp:1.05,sp:84,dmg:1.05,size:2.8,b3:1,b3mus:'glasstab',pc:'#c8ff5a',
   moves:['b3_blick','claw','b3_einsicht','blink'],moves2:['b3_blick2','b3_einsicht','darkness','claw','blink'],moves3:['b3_faeulnis','b3_einsicht','b3_blick2','claw'],
-  ph:[0.7,0.35],t:[['Das Auge öffnet sich ganz!','„Ich sehe … eure Geheimnisse“'],['Fauliger Blick!','Der Nothic verliert den Verstand']],h:[['auge','auge'],['robe','robeArmbrust']],
+  ph:[0.7,0.35],b3t:[['Das Auge öffnet sich ganz!','„Ich sehe … eure Geheimnisse“'],['Fauliger Blick!','Der Nothic verliert den Verstand']],h:[['auge','auge'],['robe','robeArmbrust']],
   say:'In Glasstabs Kellern ist ein Glas zersprungen. Etwas Gebücktes mit einem einzigen riesigen Auge kriecht heraus und flüstert eure Namen: ein Nothic.',
   outro:'Das große Auge erlischt. Echo sammelt die Scherben ein, falls man daraus noch Geld machen kann. Barradin dichtet schon: „Ein Aug’ zu viel, ein Glas zu wenig“.'},
  b3schaedel:{n:'Der Flammenschädel',shape:'skel',c:'#e8e0c8',t:'#9aff5a',hp:1,sp:80,dmg:1.05,size:2.5,b3:1,b3mus:'schmiedewaechter',pc:'#9aff5a',kite:1,
   moves:['b3_feuerstrahl','b3_feuerball','radial'],moves2:['b3_feuerstrahl','b3_feuerball','b3_flammenring','radial'],moves3:['b3_feuerball3','b3_kreisfeuer','b3_flammenring','b3_feuerstrahl'],
-  ph:[0.7,0.35],t:[['Der Schädel ruft die Toten!','Knochen klappern in den Stollen'],['Grünes Feuer!','Der Flammenschädel lodert auf']],h:[['skelett','skelett','skelBogen'],['runenfunke','runenfunke']]},
+  ph:[0.7,0.35],b3t:[['Der Schädel ruft die Toten!','Knochen klappern in den Stollen'],['Grünes Feuer!','Der Flammenschädel lodert auf']],h:[['skelett','skelett','skelBogen'],['runenfunke','runenfunke']]},
  b3ratte:{n:'Der Rattenkönig',shape:'rat',c:'#6a5a4a',t:'#e5b454',skin:'#9a8a7a',crown:1,hp:1.05,sp:96,dmg:0.9,size:2.7,b3:1,b3mus:'drokey',pc:'#c8a070',
   moves:['b3_schwarm','b3_seuche','fan','blink'],moves2:['b3_kanal','b3_seuche','b3_schwarm','fan','blink'],moves3:['b3_kanal','b3_wutbiss','b3_seuche','b3_schwarm'],
-  ph:[0.7,0.35],t:[['Aus allen Gullys!','Der Rattenkönig ruft sein Volk'],['Die Seuche bricht aus!','Der Rattenkönig verliert die Krone und die Geduld']],h:[['ratte','ratte','ratte'],['ratte','ratte','ratte']],
+  ph:[0.7,0.35],b3t:[['Aus allen Gullys!','Der Rattenkönig ruft sein Volk'],['Die Seuche bricht aus!','Der Rattenkönig verliert die Krone und die Geduld']],h:[['ratte','ratte','ratte'],['ratte','ratte','ratte']],
   say:'Unter der Stadt quietscht und raschelt es. Ein Werratte mit Blechkrone und Mantel aus Lumpen steigt aus dem Kanal: der Rattenkönig. Echo fühlt sich seltsam verstanden.',
   outro:'Der Rattenkönig flieht durch den Gully, die Blechkrone bleibt liegen. Echo setzt sie probehalber auf. Sie steht ihm erschreckend gut.'},
  b3sporen:{n:'Der Sporenfürst',shape:'blob',c:'#a88a6a',t:'#e0c070',hp:1.1,sp:62,dmg:1,size:3.4,b3:1,b3mus:'wraith',pc:'#d0b050',
   moves:['spores','b3_pilzring','roots','b3_wurzelstoss'],moves2:['b3_sporenwelle','b3_pilzring','b3_wurzelstoss','spores'],moves3:['b3_sporenwelle','b3_pilzring','b3_wurzelstoss','b3_pilzring','roots'],
-  ph:[0.7,0.35],t:[['Der Hain erwacht!','Spinnen fliehen aus den Pilzen'],['Sporensturm!','Der Sporenfürst verstreut sich selbst']],h:[['netzspinne','brutspinne'],['riesenspinne','netzspinne']],
+  ph:[0.7,0.35],b3t:[['Der Hain erwacht!','Spinnen fliehen aus den Pilzen'],['Sporensturm!','Der Sporenfürst verstreut sich selbst']],h:[['netzspinne','brutspinne'],['riesenspinne','netzspinne']],
   say:'Ein Pilz, groß wie ein Haus, erhebt sich aus dem Hain. Sein Hut pulsiert im Takt, und die Luft schmeckt nach Erde und Träumen: der Sporenfürst.',
   outro:'Der Sporenfürst sinkt in sich zusammen und wird zu weichem, warmem Humus. Barradin niest elf Mal hintereinander. Friedrich zählt mit.'},
  b3duergar:{n:'Kriegsmeister Rußfaust',shape:'duergar',c:'#4a4246',t:'#ff6a2a',skin:'#7a7a82',hp:1.1,sp:78,dmg:0.95,size:2.7,b3:1,b3mus:'riese',pc:'#ff6a2a',
   moves:['slam','charge','b3_hammerwurf','b3_erdspalt'],moves2:['quake','b3_erdspalt','b3_hammerwurf','charge','slam'],moves3:['b3_hinterhalt','b3_erdspalt','slam','charge','b3_hammerwurf'],
-  ph:[0.7,0.35],t:[['Rußfaust wächst!','Duergar-Zorn: doppelte Größe'],['Rußfaust verschwindet!','Achtet auf das Flimmern']],h:[['duergar','duergarArmbrust'],['duergar','duergarRammer']],
+  ph:[0.7,0.35],b3t:[['Rußfaust wächst!','Duergar-Zorn: doppelte Größe'],['Rußfaust verschwindet!','Achtet auf das Flimmern']],h:[['duergar','duergarArmbrust'],['duergar','duergarRammer']],
   say:'Ein Duergar in rußgeschwärzter Rüstung schlägt seinen Hammer auf den Amboss. Funken regnen herab: Kriegsmeister Rußfaust will euch für die Grauen Geister ausliefern.',
   outro:'Rußfaust schrumpft auf normale Größe und flucht auf Zwergisch. Kardal übersetzt nicht. Er grinst nur.'},
  b3wurm:{n:'Der Purpurwurm',shape:'blob',c:'#7a3a6a',t:'#ffd0a0',hp:1.2,sp:70,dmg:1.1,size:4,b3:1,b3wurm:1,b3mus:'themberchaud',pc:'#e070c0',
   moves:['b3_graben','b3_schlucken','b3_schwanz'],moves2:['b3_graben','b3_beben','b3_schlucken','b3_saeure','b3_schwanz'],moves3:['b3_graben','b3_beben','b3_saeure','b3_graben','b3_schlucken'],
-  ph:[0.7,0.35],t:[['Der Boden bricht auf!','Der Purpurwurm wühlt sich durch den Fels'],['Säurespeichel!','Der Wurm frisst alles']],h:[['steinkriecher','steinsplitter'],['steinkriecher','steinkriecher']],
+  ph:[0.7,0.35],b3t:[['Der Boden bricht auf!','Der Purpurwurm wühlt sich durch den Fels'],['Säurespeichel!','Der Wurm frisst alles']],h:[['steinkriecher','steinsplitter'],['steinkriecher','steinkriecher']],
   say:'Der Fels zittert, Steine rieseln von der Decke. Dann bricht ein gewaltiger Schlund aus dem Boden: ein Purpurwurm, Herrscher der Tiefe.',
   outro:'Der Purpurwurm zieht sich in seinen Tunnel zurück und lässt einen Gang zurück, durch den Barradin aufrecht gehen kann. Er nennt ihn „Die Barradin-Passage“.'}});
 BOSSES.b3schaedel.say='Ein Totenschädel schwebt aus der Dunkelheit der Stollen, umhüllt von grünem Feuer. Er lacht – ein Flammenschädel, Wächter vergessener Zauber.';
@@ -27734,7 +27734,7 @@ for(const id in BOSSES){const d=BOSSES[id];if(!d.b3)continue;d.id=d.id||'b_'+id;
 setTimeout(()=>{try{for(const id in BOSSES){const d=BOSSES[id];if(d.b3)GORE[d.shape]=id==='b3schaedel'?'bone':id==='b3sporen'?'sap':GORE[d.gbase]||'flesh'}}catch(e){}},0);
 /* Phasen der alten Bosse an die Definition hängen */
 for(const id in B3.ALT){const d=BOSSES[id],a=B3.ALT[id];if(!d||d.phases||d.goosePh)continue;d.b3ph=a.ph;d.b3t=a.t;d.b3h=a.h;if(a.m2&&!d.moves2)d.moves2=a.m2;if(a.m3)d.moves3=a.m3;if(a.only3)d.b3only3=1}
-for(const id in BOSSES){const d=BOSSES[id];if(d.b3){d.b3ph=d.ph;d.b3t=d.t;d.b3h=d.h}}
+for(const id in BOSSES){const d=BOSSES[id];if(d.b3){d.b3ph=d.ph;d.b3t=d.b3t||d.t;d.b3h=d.h}}
 /* Phasenmarken auch für die Bosse mit eigenen Phasen (Themberchaud, Gans) */
 if(BOSSES.themberchaud)BOSSES.themberchaud.b3mk=[0.66,0.33];if(BOSSES.almightygoose)BOSSES.almightygoose.b3mk=[0.66,0.33];
 const b3Marks=d=>d&&(d.b3ph||d.b3mk)||null;
@@ -35444,22 +35444,22 @@ function ghKammerGlow(p,t){if(p.k==='gh_fund'&&p.act===1){const D=GH_ORT[p.type]
 Object.assign(BOSSES,{
  gh_mond:{n:'Silberfell der Mondwolf',shape:'beast',c:'#b8b2a4',t:'#f4efe0',hp:1.15,sp:118,dmg:1.05,size:3.4,b3:1,geheim:1,pc:'#f0eadc',
   moves:['gh_klauen','gh_mondsprung','gh_mondstrahl'],moves2:['gh_klauen','gh_mondsprung','gh_heulen','gh_mondstrahl','charge'],moves3:['gh_mondkreis','gh_mondsprung','gh_heulen','gh_mondstrahl','gh_klauen'],
-  ph:[0.7,0.35],t:[['Silberfell ruft das Rudel!','Geisterwölfe steigen aus dem Nebel'],['Der Mond verfinstert sich!','Silberfell jagt im Dunkeln']],h:[['wolf','wolf'],['wolf','wolf','wolf']],
+  ph:[0.7,0.35],b3t:[['Silberfell ruft das Rudel!','Geisterwölfe steigen aus dem Nebel'],['Der Mond verfinstert sich!','Silberfell jagt im Dunkeln']],h:[['wolf','wolf'],['wolf','wolf','wolf']],
   say:'Nebel kriecht über die Lichtung. Dann tritt er aus dem Mondlicht: ein Wolf aus Silber, groß wie ein Pferd, den Mond als Mal auf der Stirn – Silberfell, der Ahn aller Rudel.',
   outro:'Silberfell senkt den Kopf vor euch, fast wie ein Gruß. Dann zerfließt er im Mondlicht. Auf dem Gras liegt sein Fell, silbern und warm. Rex heult leise – und diesmal antwortet niemand.'},
  gh_spinne:{n:'Das gekränkte Spinnenidol',shape:'spider',c:'#7a7678',t:'#ff60b0',hp:1.2,sp:70,dmg:1.05,size:3.6,b3:1,geheim:1,pc:'#ff60b0',summon:['spinnchen','spinnchen','netzspinne'],
   moves:['gh_steinbein','gh_farbklecks','fan'],moves2:['gh_steinbein','gh_farbklecks','web','summon','gh_netzfaecher'],moves3:['gh_bruch','gh_farbklecks','gh_steinbein','summon','gh_netzfaecher'],
-  ph:[0.7,0.35],t:[['Das Idol bröckelt vor Wut!','„Meinen Bart behalte ich – aber euch nicht!“'],['Der Lack ist ab!','Steinsplitter regnen herab']],h:[['spinnchen','spinnchen','spinnchen'],['netzspinne','spinnchen']],
+  ph:[0.7,0.35],b3t:[['Das Idol bröckelt vor Wut!','„Meinen Bart behalte ich – aber euch nicht!“'],['Der Lack ist ab!','Steinsplitter regnen herab']],h:[['spinnchen','spinnchen','spinnchen'],['netzspinne','spinnchen']],
   say:'Ein Grollen aus Stein. Die Statue, die ihr bemalt habt – alle Statuen, die ihr bemalt habt – sind EIN Idol. Und es ist zutiefst gekränkt. Der gemalte Schnurrbart zittert vor Zorn.',
   outro:'Das Idol zerbricht. Zwischen den Trümmern liegt der Schnurrbart – unversehrt, irgendwie stolz. Barradin wischt eine Träne weg. „Er war unser bestes Werk.“'},
  gh_esse:{n:'Der Aschenwächter der Ersten Esse',shape:'golem',c:'#4a4246',t:'#ff8a2a',hp:1.25,sp:64,dmg:1.1,size:3.8,b3:1,geheim:1,pc:'#ff9a3a',
   moves:['gh_essenhammer','gh_funkenregen','gh_runenstrahl'],moves2:['gh_essenhammer','gh_funkenregen','gh_runenstrahl','gh_glutwelle'],moves3:['gh_kernschmelze','gh_essenhammer','gh_runenstrahl','gh_glutwelle','gh_funkenregen'],
-  ph:[0.7,0.35],t:[['Die Runen erwachen!','Der Wächter ruft die Rüstungen der Esse'],['Das Herz der Esse glüht!','Der Aschenwächter schmilzt sich frei']],h:[['ruestung','ruestung'],['runenfunke','runenfunke','runenfunke']],
+  ph:[0.7,0.35],b3t:[['Die Runen erwachen!','Der Wächter ruft die Rüstungen der Esse'],['Das Herz der Esse glüht!','Der Aschenwächter schmilzt sich frei']],h:[['ruestung','ruestung'],['runenfunke','runenfunke','runenfunke']],
   say:'Rune, Glyphe und Glut erwachen in seiner Brust. Aus der Asche der Ersten Esse erhebt sich ihr Hüter, ein Riese aus Eisen und Glut, der seit Jahrhunderten auf Schlüsselträger wartet.',
   outro:'Der Aschenwächter kniet nieder. Das Feuer in seiner Brust wird ruhig wie Kerzenlicht. „Die Esse gehört den Schlüsselträgern“, grollt es aus dem Eisen. Dann schweigt er für immer.'},
  gh_weberin:{n:'Die Weberin der Stille',shape:'spider',c:'#d8d0c4',t:'#e8302a',hp:1.25,sp:96,dmg:1.05,size:3.6,b3:1,geheim:1,pc:'#f4ead8',summon:['spinnchen','spinnchen','ettercap'],
   moves:['gh_faedenstrahl','gh_kokon','web'],moves2:['gh_faedenstrahl','gh_kokon','silence','fly','gh_seidenfaecher'],moves3:['gh_stille','gh_kokon','gh_faedenstrahl','fly','gh_seidenfaecher'],
-  ph:[0.7,0.35],t:[['Die Weberin spinnt Stille!','Kein Laut, kein Lied'],['Die Kokons zittern!','Die Weberin wird rasend']],h:[['spinnchen','spinnchen'],['ettercap','spinnchen']],
+  ph:[0.7,0.35],b3t:[['Die Weberin spinnt Stille!','Kein Laut, kein Lied'],['Die Kokons zittern!','Die Weberin wird rasend']],h:[['spinnchen','spinnchen'],['ettercap','spinnchen']],
   say:'Von der Decke senkt sich etwas Bleiches, Lautloses. Viele Augen, rot wie Glut. Die Weberin der Stille duldet keinen Laut in ihrem Reich – und Barradin hat eine Laute.',
   outro:'Die Weberin fällt, und mit ihr fällt die Stille. Zum ersten Mal hört ihr das Tropfen von Wasser, das Knistern der Fäden – und hinter euch ein leises Reißen von Seide.'}});
 const GH_BDEF={mond:'gh_mond',spinne:'gh_spinne',esse:'gh_esse',weberin:'gh_weberin'};
@@ -35467,7 +35467,7 @@ try{if(typeof OA_BOSS!=='undefined')Object.assign(OA_BOSS,{gh_mond:['Ein Geheimn
 const GH_BMUS={mond:'venomfang',spinne:'ilvara',esse:'schmiedewaechter',weberin:'wraith'};
 try{Object.assign(LORE,{b_gh_mond:'Der Ahn aller Rudel. Er springt dorthin, wo ihr steht – bleibt in Bewegung, und weicht dem Mondlicht aus.',b_gh_spinne:'Ein Idol aus Stein, beleidigt bis ins Mark. Seine Farbkleckse verlangsamen – nicht hineintreten.',
  b_gh_esse:'Der Hüter der Ersten Esse. Sein Hammer zerreißt den Boden in Linien; der Runenstrahl dreht sich langsam – lauft mit ihm.',b_gh_weberin:'Sie duldet keinen Laut. Ihre Kokons fesseln – wer getroffen wird, ist kurz eingesponnen.'})}catch(e){}
-for(const k in GH_BDEF){const d=BOSSES[GH_BDEF[k]];d.id='b_'+GH_BDEF[k];d.gbase=d.shape;d.gx=GH_BDEF[k];d.shape='g_'+GH_BDEF[k];GLOW[d.gx]=d.pc;d.b3ph=d.ph;d.b3t=d.t;d.b3h=d.h;d.ghB=k;try{if(typeof HOLY!=='undefined'&&HOLY.has(d.gbase))HOLY.add(d.shape)}catch(e){}}
+for(const k in GH_BDEF){const d=BOSSES[GH_BDEF[k]];d.id='b_'+GH_BDEF[k];d.gbase=d.shape;d.gx=GH_BDEF[k];d.shape='g_'+GH_BDEF[k];GLOW[d.gx]=d.pc;d.b3ph=d.ph;d.b3t=d.b3t||d.t;d.b3h=d.h;d.ghB=k;try{if(typeof HOLY!=='undefined'&&HOLY.has(d.gbase))HOLY.add(d.shape)}catch(e){}}
 setTimeout(()=>{try{GORE.g_gh_mond='spirit';GORE.g_gh_spinne='stone';GORE.g_gh_esse='stone';GORE.g_gh_weberin='ichor'}catch(e){}},0);
 const ghF=(F,c)=>F(c);
 /* --- Silberfell: riesiger silberner Wolf, Mondsichel auf der Stirn, Nebelschweif --- */
@@ -41596,7 +41596,7 @@ function teichDraw(C){const L=S.teich;if(!L.length)return;const c=cx,z=ZOOM,t=G.
 function flaschePlan(){if(S.fK===S.k)return;S.fK=S.k;S.flasche=null;try{if(G.mode!=='kampagne'||NET.role==='guest'||G.bot)return;const L=teiche();if(!L.length||R()>0.22)return;
   const T=L[Math.floor(R()*L.length)],o=T.o;for(let tr=0;tr<12;tr++){const a=Rn(0,TAU),x=o.x+Math.cos(a)*(o.r+16),y=o.y+Math.sin(a)*(o.r*0.7+14);if(typeof wlFrei==='function'&&!wlFrei(x,y,10))continue;S.flasche={x,y,used:0,t:Rn(0,6)};break}}catch(e){}}
 function flascheUpd(dt){const F=S.flasche;if(!F||F.used)return;F.t+=dt;const q=P;if(!q||q.down)return;if(Math.hypot(q.x-F.x,q.y-F.y)<26){F.used=1;LB.st.flaschen++;
-  const g=Math.round(Rn(18,36)*(1+0.06*(SL()||0)));SAVE.gold+=g;G.goldRun=(G.goldRun||0)+g;let id=-1;try{id=ghGeruechtNeu('zettel',0)}catch(e){}
+  const g=Math.round(Rn(18,36)*(1+0.06*(SL()||0)));SAVE.gold+=g;G.goldRun=(G.goldRun||0)+g;let id=-1;try{const GH_=window.__hsGEHEIM;if(GH_&&GH_.geruecht)id=GH_.geruecht('zettel',0)}catch(e){}/* früher direkt ghGeruechtNeu – außerhalb des Geheim-Moduls nicht erreichbar, die Flaschenpost enthielt nie ein Gerücht */
   try{sfx('coin')}catch(e){}word(F.x,F.y-30,`Flaschenpost! +${g} Gold`,'#e8d8a8');if(id<0){try{toast('In der Flasche: eine Karte mit einem Kreuz – und ein paar Münzen.','#e8d8a8')}catch(e){}}}}
 function flascheDraw(C){const F=S.flasche;if(!F||F.used)return;const c=cx,z=ZOOM,sx=(F.x-C.x)*z,sy=(F.y-C.y)*z;if(sx<-30||sy<-30||sx>W+30||sy>H+30)return;const b=Math.sin(G.time*2+F.t)*1.5;
  c.save();c.translate(sx,sy+b*z);c.rotate(0.35+0.08*Math.sin(G.time*1.3));c.scale(z,z);c.globalAlpha=0.35;c.fillStyle='#000';c.beginPath();c.ellipse(0,5,10,3,0,0,TAU);c.fill();c.globalAlpha=0.9;
