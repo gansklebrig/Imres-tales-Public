@@ -5676,9 +5676,11 @@ const BLK_ZELLE=160;
 const BLK_NATUR=new Set(['strasse','wald','nacht','geisterdorf','wurzeldorf','teich','see']);
 const BLK_HOEHLE=new Set(['hoehle','tunnel','mine','minenetz','spinnweben','pilze','steinbruch']);
 function blkStil(k){return BLK_NATUR.has(k)?'natur':BLK_HOEHLE.has(k)?'hoehle':'mauer'}
-function blkRaster(){const M=new Map(),add=(cx,cy,o)=>{const k=cx+','+cy;let a=M.get(k);if(!a)M.set(k,a=[]);a.push(o)};
+function blkRaster(){const M=new Map(),N=new Map();let numOk=true;/* Zahlen-Schlüssel gleich mitbauen (spart p2Bei das Umrechnen bei jedem neuen Raster – beim Stufenaufbau oft) */
+ const add=(cx,cy,o)=>{const k=cx+','+cy;let a=M.get(k);if(!a){M.set(k,a=[]);if(numOk){if(Math.abs(cx)<30000&&Math.abs(cy)<30000)N.set((cx+32768)*65536+(cy+32768),a);else numOk=false}}a.push(o)};
  for(const o of G.blk||[]){const x0=o.t==='c'?o.x-o.r:o.x,y0=o.t==='c'?o.y-o.r:o.y,x1=o.t==='c'?o.x+o.r:o.x+o.w,y1=o.t==='c'?o.y+o.r:o.y+o.h,m=40;
   for(let cx=Math.floor((x0-m)/BLK_ZELLE);cx<=Math.floor((x1+m)/BLK_ZELLE);cx++)for(let cy=Math.floor((y0-m)/BLK_ZELLE);cy<=Math.floor((y1+m)/BLK_ZELLE);cy++)add(cx,cy,o)}
+ if(numOk){try{N.n=M.size;(p2Bei.w||(p2Bei.w=new WeakMap())).set(M,N)}catch(e){}}
  G.blkG=M}
 const blkBei=(x,y)=>G.blkG?p2Bei(G.blkG,x,y):null;
 /* schiebt o (x,y) mit Radius r aus allen Hindernissen; gibt das letzte getroffene zurück */
@@ -9635,7 +9637,12 @@ function kwDrawBlk(p,t){const b=p.b;if(!b)return false;let e=KW.c.get(b);const r
   if(KW.fr!==G.time){KW.fr=G.time;KW.nb=0}if(KW.nb<6){KW.nb++;e=kwBake(b);if(e)KW.c.set(b,e)}else if(!(e&&e.th===G.themeKey))return false}
  if(!e)return false;cx.drawImage(e.cv,e.x,e.y,e.w,e.h);return true}
 /* beim Aufbau der Stufe gleich alles vorrendern */
-function kwVorrendern(){if(!G.blk)return;for(const b of G.blk){try{kwSpr(b)}catch(e){}}}
+/* Stufenaufbau schneller: nur Hindernisse nahe am Start sofort, der Rest in kleinen Häppchen danach (Leerlauf); kwDrawBlk backt Fehlendes ohnehin nach */
+function kwVorrendern(){if(!G.blk)return;const L=G.blk.slice(),c=P||G.cam||{x:0,y:0},R2=Math.pow(Math.max(900,(W/(ZOOM||1))*1.3),2),rest=[];
+ for(const b of L){const dx=(b.t==='r'?b.x+b.w/2:b.x)-c.x,dy=(b.t==='r'?b.y+b.h/2:b.y)-c.y;if(dx*dx+dy*dy<=R2){try{kwSpr(b)}catch(e){}}else rest.push(b)}
+ if(!rest.length)return;const tok=KW.vtok=(KW.vtok||0)+1,blk0=G.blk;
+ const schritt=dl=>{if(KW.vtok!==tok||G.blk!==blk0)return;let n=0;while(rest.length&&n<8&&(!dl||dl.didTimeout||dl.timeRemaining()>4)){try{kwSpr(rest.shift())}catch(e){}n++}if(rest.length)weiter()};
+ const weiter=()=>{if(window.requestIdleCallback)requestIdleCallback(schritt,{timeout:300});else setTimeout(schritt,16)};weiter()}
 /* leuchtende Teile nach dem Licht: Kristalle, Pilze, Glutadern, Runen */
 function kwGlow(inView,t){if(!G.blk||!G.blk.length||kwLite())return;const q=fxQ(),gco=cx.globalCompositeOperation;cx.globalCompositeOperation='lighter';
  for(const b of G.blk){const e=KW.c.get(b);if(!e||(!e.em&&!e.gl.length))continue;if(!inView(e.mx,e.my,e.rad))continue;const pu=0.72+0.28*Math.sin(t*1.7+e.ph);
