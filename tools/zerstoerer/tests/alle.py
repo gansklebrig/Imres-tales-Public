@@ -19,7 +19,7 @@ WURZEL = os.path.abspath(os.path.join(HIER, "..", "..", ".."))
 sys.path.insert(0, HIER)
 from gemeinsam import PORT, PEER_PORT  # noqa: E402
 
-TESTS = ["gesamt", "haken", "werkzeuge", "spielstaende", "ablauf", "rollen", "online", "online_schrein", "fluss", "lager65", "einstieg64", "erzaehlung67", "taktik66", "koop68", "synergie69", "wieder71", "qa70", "fluss73", "tempo76", "steuer74", "glanz75", "wucht77", "schnell78"]
+TESTS = ["gesamt", "haken", "werkzeuge", "spielstaende", "ablauf", "rollen", "online", "online_schrein", "fluss", "lager65", "einstieg64", "erzaehlung67", "taktik66", "koop68", "synergie69", "wieder71", "qa70", "fluss73", "tempo76", "steuer74", "glanz75", "wucht77", "schnell78", "schnell79", "regung80"]
 ONLINE = {"online", "online_schrein"}
 ZEIT = int(os.environ.get("ZS_TEST_ZEIT", "300"))
 

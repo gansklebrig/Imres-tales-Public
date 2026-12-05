@@ -1832,6 +1832,7 @@
     let alpha = e.hidden > 0 ? 0.12 : 1;
     if (e.spawnT > 0) alpha *= 1 - e.spawnT / 0.4;
     if (e.dead) alpha = d.boss ? Math.max(0, 1 - Math.max(0, e.deadT - 0.5) / 1.1) : Math.max(0, 1 - Math.max(0, e.deadT - 0.22) / 0.36);
+    if (e.dead && e.w80a != null) alpha = e.w80a; /* W80: Gefallene bleiben sichtbar und verblassen später (Deckkraft aus regung80.js) */
     if (alpha <= 0.001) return;
     /* Elite-Aura */
     if (e.elite && !e.dead && !e.disguise) { glow(c, cx, e.y + e.h * 0.5, e.h * 1.1, "rgba(255,120,40,.35)"); if (Math.random() < 0.3) Z.fx.p({ x: cx + (Math.random() - 0.5) * e.w, y: fy - Math.random() * e.h, vx: 0, vy: -30, life: 0.6, size: 2, col: "#ff8a3a", kind: "glow", add: true }); }

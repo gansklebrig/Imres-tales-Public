@@ -378,12 +378,19 @@
     const L = G.layers; if (!L) return;
     /* deckt die Bilderbuchseite alles, sind Himmel und ferne Ebene unsichtbar: zwei Vollbild-Durchgänge gespart */
     const cover = Z.bilderbuchCovers && Z.bilderbuchCovers();
-    if (!cover) { c.fillStyle = B.sky[2]; c.fillRect(cam.x - 2, cam.y - 2, cam.w + 4, cam.h + 4); }
     const lvH = lv.H * T;
     for (const [layer, px, py] of [[L.far, 0.12, 0.08], [L.mid, 0.32, 0.2]]) {
       /* R41: Versatz begrenzen – die Ebene deckt immer den ganzen Ausschnitt (keine freigelegte Unterkante, kein „schwebendes“ Mauerband in hohen Gebieten) */
       const ox = cam.x * (1 - px), oy = Math.max(cam.y + cam.h + 2 - L.H, Math.min(cam.y - 2, cam.y - (cam.y - (lvH - cam.h) * 0.5) * py - 40));
       if (cover && layer === L.far) { if (Z.drawBackLife) Z.drawBackLife(c, cam, G.time, B, oy, L.H); continue; }
+      /* W79: Himmelsgrund, ferne Ebene und Sternenhimmel zusammen aus dem Zwischenspeicher (schnell79.js) */
+      if (layer === L.far && Z.schnell79 && Z.schnell79.ferne && Z.schnell79.ferne(c, cam, ox, oy, layer.cv, (g, V) => {
+        g.fillStyle = B.sky[2]; g.fillRect(V.x - 2, V.y - 2, V.w + 4, V.h + 4);
+        const y0 = Math.max(oy, V.y - 2), y1 = Math.min(oy + L.H, V.y + V.h + 2);
+        if (y1 > y0) for (let x = Math.floor((V.x - ox) / LW) * LW + ox; x < V.x + V.w; x += LW) { const vx0 = Math.max(x, V.x - 2), vx1 = Math.min(x + LW, V.x + V.w + 2); if (vx1 > vx0) G.blitLayer(g, layer.cv, LW, L.H, x, oy, vx0, y0, vx1, y1); }
+        Z.zeitHimmel.male(g, cam, G.time, oy, V, B);
+      })) { if (Z.drawBackLife) Z.drawBackLife(c, cam, G.time, B, oy, L.H); continue; }
+      if (layer === L.far && !cover) { c.fillStyle = B.sky[2]; c.fillRect(cam.x - 2, cam.y - 2, cam.w + 4, cam.h + 4); } /* W79: Himmelsgrund hierher verlegt (vorher vor der Schleife, gleiche Reihenfolge) */
       let x = Math.floor((cam.x - ox) / LW) * LW + ox;
       const y0 = Math.max(oy, cam.y - 2), y1 = Math.min(oy + L.H, cam.y + cam.h + 2);
       if (y1 <= y0) continue;

@@ -562,6 +562,12 @@
   }
 
   /* Lagerbesuch: alte Spielstände melden nachgetragene Seiten einmal */
+  /* einmalige Meldung erst zeigen, wenn der Meldungsbereich frei ist (sonst kann sie hinter anderen Lager-Meldungen gleicher Stufe verfallen); spätestens nach 12 s */
+  function spaeter(fn) {
+    const t0 = Date.now();
+    const pruef = () => { const m = document.getElementById("meldungen"); const frei = !m || !m.querySelector(".an"); if (frei || Date.now() - t0 > 12000) fn(); else setTimeout(pruef, 400); };
+    setTimeout(pruef, 2500);
+  }
   Z.haken.nach("loadArea", "w67", function () {
     try {
       if (sz) szeneEnde(); nach = null; verbergen();
@@ -569,7 +575,7 @@
       const lv = Z.level, s = W(); if (!lv || !lv.hub || !s) return;
       if (!s.nach) {
         s.nach = 1; save();
-        if (nachgeschrieben > 0) setTimeout(() => notify("📜 <b>" + L(["Barradin hat nachgeschrieben", "Barradin has caught up"]) + "</b><br><small>" + nachgeschrieben + L([" neue Seiten in seiner Chronik – am Gedenkstein oder in seinem Fundbuch.", " new pages in his chronicle – at the memorial stone or in his ledger."]) + "</small>", 6500, "w67nach"), 2500);
+        if (nachgeschrieben > 0) spaeter(() => notify("📜 <b>" + L(["Barradin hat nachgeschrieben", "Barradin has caught up"]) + "</b><br><small>" + nachgeschrieben + L([" neue Seiten in seiner Chronik – am Gedenkstein oder in seinem Fundbuch.", " new pages in his chronicle – at the memorial stone or in his ledger."]) + "</small>", 6500, "w67nach"), 2500);
       }
     } catch (e) { console.error("W67 Erzaehlung", e); }
   });

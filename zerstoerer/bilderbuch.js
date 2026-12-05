@@ -2193,7 +2193,7 @@
       const col = k === "blut" ? "#ff6a40" : "#f4e8e4", br = k === "blut" ? 0.9 : zt.moonBright;
       if (br > 0.15) {
         c.globalCompositeOperation = "lighter"; c.fillStyle = col;
-        for (const m of Z.zeitMoons(cam)) {
+        for (const m of Z.zeitMoons(camEcht || cam)) { /* W79 */
           const mx = m.x - ox; if (mx < X0 - 60 || mx > X1 + 60) continue;
           for (const W of o.water) for (let y = W.y0, r = 0; y < W.y1; y += 1.6, r++) {
             const sp = 2 + (y - W.y0) * 0.45, n = 2 + (r & 1);
@@ -2214,16 +2214,25 @@
     if (life0 && !Z.bilderbuchCovers()) life0.apply(this, arguments);
     if (!Z.level) return;
     const tA = performance.now();
-    try { drawPage(c, cam, t); } finally { Z.bilderbuchMs = performance.now() - tA; }
+    /* W79: Seite samt Belebung aus dem Zwischenspeicher (schnell79.js) – sonst wie bisher */
+    try { if (!(Z.schnell79 && Z.schnell79.seite && Z.schnell79.seite(c, cam, t, drawPage, seitenLage))) drawPage(c, cam, t); } finally { Z.bilderbuchMs = performance.now() - tA; }
   };
-  function drawPage(c, cam, t) {
+  /* W79: Lage der Seite (Parallaxe) – auch für den Zwischenspeicher in schnell79.js */
+  function seitenLage(cam) {
     const q = curQ();
     if (!page || page.lvRef !== Z.level || page.q !== q || Math.abs(page.H - Math.ceil(Z.cam.h + 120)) > 2) build();
-    if (!page || page.none) return;
+    if (!page || page.none) return null;
     const lvH = Z.level.H * Z.TILE;
-    /* R41: senkrechten Versatz begrenzen – die Seite deckt immer den ganzen Ausschnitt (Bauwerke behalten ihren Fuß im Bild) */
-    const ox = cam.x * (1 - PF), py = Math.max(cam.y + cam.h + 2 - page.H, Math.min(cam.y - 2, cam.y - (cam.y - (lvH - cam.h) * 0.5) * PY - 30));
+    return { page: page, o: page.o, ox: cam.x * (1 - PF), py: Math.max(cam.y + cam.h + 2 - page.H, Math.min(cam.y - 2, cam.y - (cam.y - (lvH - cam.h) * 0.5) * PY - 30)) };
+  }
+  let camEcht = null; /* W79 */
+  /* W79: V = sichtbarer Bereich (Standard: cam); die Parallaxe richtet sich weiter nach cam */
+  function drawPage(c, cam, t, V) {
+    const q = curQ();
+    const lg = seitenLage(cam); if (!lg) return;
+    const ox = lg.ox, py = lg.py;
     const o = page.o;
+    camEcht = cam; cam = V || cam; /* W79: echte Kamera für den Mondpfad merken */
     /* Innenräume: Ränder ober- und unterhalb der Seite füllen */
     if (o.topFill && py > cam.y) { c.fillStyle = o.topFill; c.fillRect(cam.x - 2, cam.y - 2, cam.w + 4, py - cam.y + 3); }
     if (o.botFill && py + page.H < cam.y + cam.h) { c.fillStyle = o.botFill; c.fillRect(cam.x - 2, py + page.H - 1, cam.w + 4, cam.y + cam.h - py - page.H + 3); }

@@ -510,14 +510,17 @@
     c.save(); c.globalCompositeOperation = "lighter"; c.globalAlpha = 1; c.imageSmoothingEnabled = true;
     c.drawImage(AU, 0, 0, AW, AH, cam.x, oy + y0w, AW / R, AH / R); c.restore();
   }
-  function drawSkyLive(c, cam, t, oy) {
+  /* W79: V = sichtbarer Bereich (Standard: cam, für den Zwischenspeicher in schnell79.js größer), teil: 1 = nur unter dem
+     Himmels-Clip (ohne Morgennebel), 2 = nur Morgennebel */
+  function drawSkyLive(c, cam, t, oy, V, teil) {
     const st = state(); if (!st || !sky || !sky.path || sky.H !== Math.ceil(Z.cam.h + 120)) return;
     const q = qLevel(), rich = q >= 2, z = st.z;
     const ox = cam.x * (1 - PFX);
-    if (rich && st.aurora) drawAurora(c, cam, t, oy, z);
-    let x0 = Math.floor((cam.x - ox) / LW) * LW + ox;
-    for (; x0 < cam.x + cam.w; x0 += LW) {
-      const X0 = cam.x - x0, X1 = X0 + cam.w; /* sichtbarer Bereich in Kachelkoordinaten */
+    const VV = V || cam; /* W79 */
+    if (teil !== 2 && rich && st.aurora) drawAurora(c, cam, t, oy, z);
+    let x0 = Math.floor((VV.x - ox) / LW) * LW + ox;
+    for (; teil !== 2 && x0 < VV.x + VV.w; x0 += LW) {
+      const X0 = VV.x - x0, X1 = X0 + VV.w; /* sichtbarer Bereich in Kachelkoordinaten */
       c.save(); c.translate(x0, oy); c.clip(sky.path);
       c.globalCompositeOperation = "lighter";
       /* funkelnde Sterne */
@@ -538,7 +541,7 @@
           if (life < 1) {
             let sx, sy, ang;
             if (st.shower) { const rx = (z.mw + 150) % LW, ry = sky.H * 0.05, d0 = 15 + hsh(n * 11) * 70; ang = 0.3 + hsh(n * 5) * (PI - 0.6); sx = rx + Math.cos(ang) * d0; sy = ry + Math.sin(ang) * d0; }
-            else { sx = X0 + hsh(n * 13) * (X1 - X0); sy = sky.H * (0.04 + hsh(n * 17) * 0.25); ang = (hsh(n * 19) < 0.5 ? 0.35 : PI - 0.35) + (hsh(n) - 0.5) * 0.3; }
+            else { sx = (cam.x - x0) + hsh(n * 13) * cam.w; /* W79: nach der echten Kamera (wie bisher), nicht nach dem Speicherbereich */ sy = sky.H * (0.04 + hsh(n * 17) * 0.25); ang = (hsh(n * 19) < 0.5 ? 0.35 : PI - 0.35) + (hsh(n) - 0.5) * 0.3; }
             const L = 50 + hsh(n * 23) * 60, hx = sx + Math.cos(ang) * L * life, hy = sy + Math.sin(ang) * L * life, tl = Math.min(L * life, 28 + 20 * hsh(n * 29));
             const fire = hsh(n * 31) < 0.12, col = z.k === "blut" ? "#ff8a60" : fire ? "#ffc070" : "#fff6ea", fade = life < 0.15 ? life / 0.15 : 1 - Math.pow((life - 0.15) / 0.85, 2);
             const gr = c.createLinearGradient(hx, hy, hx - Math.cos(ang) * tl, hy - Math.sin(ang) * tl); gr.addColorStop(0, rgba(col, 0.9 * fade)); gr.addColorStop(1, rgba(col, 0));
@@ -572,7 +575,7 @@
       c.restore();
     }
     /* Morgennebel im fernen Tal: zieht langsam (nicht abgeschnitten, liegt vor den Bergen) */
-    if (rich && st.mist > 0.4) {
+    if (teil !== 1 && rich && st.mist > 0.4) {
       const col = z.k === "morgen" ? "#ffe0d8" : "#c8a8b0", y = oy + sky.H * 0.62;
       for (let i = 0; i < 4; i++) { const w = 260 + i * 60, sp = 3 + i * 1.6, span = cam.w + w * 2, x = cam.x - w + ((hsh(i * 9) * span + t * sp) % span); glow(c, x, y + i * 7, w * 0.5, 9 + i * 3, col, 0.13 * st.mist, true); }
       c.globalAlpha = 1;
@@ -655,10 +658,23 @@
   const life0 = Z.drawBackLife;
   Z.drawBackLife = function (c, cam, t, B, oy, LH) {
     if (Z.level && !(Z.bilderbuchCovers && Z.bilderbuchCovers())) { const tA = performance.now();
+      /* W79: Zenitfarbe und Sternenhimmel liegen schon im Zwischenspeicher der fernen Ebene (schnell79.js) – nur Nebel und nahe Wolken */
+      const w79 = Z.schnell79 && Z.schnell79.himmelBild === G.frame;
       /* über der fernen Ebene: Zenitfarbe statt der (getönten) Horizontfarbe, die bild.js als Grund füllt */
-      if (sky && oy > cam.y - 1 && B && B.sky) { c.fillStyle = shade(B.sky[0], -0.25); c.fillRect(cam.x - 2, cam.y - 2, cam.w + 4, oy - cam.y + 3); }
-      try { LIVE = true; drawSkyLive(c, cam, t, oy); nearDeck(c, cam, t, oy); } catch (err) { console.error("tageszeit live", err); sky = null; } finally { LIVE = false; } Z.zeitLiveMs = performance.now() - tA; }
+      if (!w79 && sky && oy > cam.y - 1 && B && B.sky) { c.fillStyle = shade(B.sky[0], -0.25); c.fillRect(cam.x - 2, cam.y - 2, cam.w + 4, oy - cam.y + 3); }
+      try { LIVE = true; drawSkyLive(c, cam, t, oy, null, w79 ? 2 : 0); nearDeck(c, cam, t, oy); } catch (err) { console.error("tageszeit live", err); sky = null; } finally { LIVE = false; } Z.zeitLiveMs = performance.now() - tA; }
     if (life0) return life0.apply(this, arguments);
+  };
+
+  /* W79: Zenitfarbe + Sternenhimmel (alles unter dem Himmels-Clip) für den Zwischenspeicher der fernen Ebene (schnell79.js).
+     ok(): nur ohne Polarlicht (eigene Leinwand in Bildschirmgröße) und wenn der Himmel zur Ebene passt. */
+  Z.zeitHimmel = {
+    ok: () => { const st = state(); return !!(st && sky && sky.path && sky.H === Math.ceil(Z.cam.h + 120) && !st.aurora); },
+    schluessel: () => sky,
+    male: function (c, cam, t, oy, V, B) {
+      if (sky && oy > V.y - 1 && B && B.sky) { c.fillStyle = shade(B.sky[0], -0.25); c.fillRect(V.x - 2, V.y - 2, V.w + 4, oy - V.y + 3); }
+      try { LIVE = true; drawSkyLive(c, cam, t, oy, V, 1); } catch (err) { console.error("tageszeit live", err); sky = null; } finally { LIVE = false; }
+    }
   };
 
   /* „Klare Mondnacht“ (wetter.js) passend zur Stunde benennen */
