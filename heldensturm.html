@@ -45521,9 +45521,12 @@ if(typeof wlBoden==='function'){const wr=wlBoden;wlBoden=function(t){const r=wr.
   c.restore()}catch(e){}return r}}
 if(typeof wlBoden==='function'){const wb=wlBoden;wlBoden=function(t){const r=wb.apply(this,arguments);try{if(RH.aus||G.room||typeof wxIs!=='function'||!wxIs('schnee'))return r;const V=wlSicht(),c=cx,Q=90;
   c.save();c.globalCompositeOperation='source-over';c.fillStyle='rgba(236,238,240,.12)';c.fillRect(V.x0-20,V.y0-20,V.x1-V.x0+40,V.y1-V.y0+40);
+  /* Schneekörner als weltfestes Muster: ein Füllbefehl statt bis zu Tausenden kleiner Rechtecke je Bild (gleiche Dichte wie vorher) */
+  {let S_=window.__hsSchneeMuster;if(!S_){const N=360,cv=document.createElement('canvas');cv.width=cv.height=N;const g=cv.getContext('2d');g.fillStyle='rgba(246,248,250,.42)';let h=0x9e3779b9;for(let k=0;k<256;k++){h=Math.imul(h^(h>>>15),2246822519)>>>0;const x=(h%1000)/1000*N,y=((h>>>10)%1000)/1000*N,z=1.4+((h>>>20)%3);g.fillRect(x,y,z,z*0.7)}S_=window.__hsSchneeMuster={cv,pat:null,ctx:null}}
+   if(S_.ctx!==c||!S_.pat){S_.pat=c.createPattern(S_.cv,'repeat');S_.ctx=c}if(S_.pat){c.fillStyle=S_.pat;c.fillRect(V.x0-20,V.y0-20,V.x1-V.x0+40,V.y1-V.y0+40)}}
   const i0=Math.floor(V.x0/Q)-1,i1=Math.ceil(V.x1/Q)+1,j0=Math.floor(V.y0/Q)-1,j1=Math.ceil(V.y1/Q)+1;
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){let h=(i*73856093)^(j*19349663);h=Math.imul(h^(h>>>13),1274126177)>>>0;
-   /* Schneekörner */c.fillStyle='rgba(246,248,250,.42)';for(let k=0;k<16;k++){h=Math.imul(h^(h>>>15),2246822519)>>>0;const x=(i+(h%1000)/1000)*Q,y=(j+((h>>>10)%1000)/1000)*Q,z=1.4+((h>>>20)%3);c.fillRect(x,y,z,z*0.7)}
+   /* Schneekörner: kommen jetzt als ein Muster (s. u.) – hier nur der Zufallsschritt, damit die Verwehungen an denselben Stellen bleiben */for(let k=0;k<16;k++)h=Math.imul(h^(h>>>15),2246822519)>>>0;
    /* hier und da eine kleine Verwehung */if((h%7)===0){const x=(i+0.5)*Q,y=(j+0.4)*Q,w=14+(h>>>8)%14;c.fillStyle='rgba(244,246,248,.20)';c.beginPath();c.ellipse(x,y,w,w*0.32,0,0,6.2832);c.ellipse(x+w*0.7,y+2,w*0.55,w*0.22,0,0,6.2832);c.fill()}}
   c.restore()}catch(e){}return r}}
 /* Feuer entstehen erst nach kaDeko (Lagergruppen) – daher nach dem ganzen Stufenaufbau */
