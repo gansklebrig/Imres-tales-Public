@@ -5113,7 +5113,7 @@ function hudUpdate(){if(G.state==='title'||G.state==='camp'||!P)return;
  const gl=P.sp>0;if(HC.glow!==gl){HC.glow=gl;hEl.btnTree.classList.toggle('glow',gl)}
  setT('invBadge',G.upCount>0?String(G.upCount):'');
  if(P.skBtns)for(let i=0;i<P.skBtns.length;i++){const b=P.skBtns[i],n=P.actives[i];const cd=Math.max(0,P.cds[n.id]||0),tot=n.cd(rank(n.id))*(1-P.st.cdr);const q=cd>0?Math.ceil(cd/tot*40)/40:0;
-  if(b.q!==q){b.q=q;b.cd.style.background=q>0?`conic-gradient(rgba(8,5,10,.72) ${q*360}deg, transparent 0)`:'none';b.el.classList.toggle('ready',q===0)}
+  if(b.q!==q){const was=b.q;b.q=q;b.cd.style.background=q>0?`conic-gradient(rgba(8,5,10,.72) ${q*360}deg, transparent 0)`:'none';b.el.classList.toggle('ready',q===0);if(q===0&&was>0&&!REDUCED){/* wieder bereit: kurzer Lichtring */const A=b.el.classList.contains('hsRdyA');b.el.classList.remove(A?'hsRdyA':'hsRdyB');b.el.classList.add(A?'hsRdyB':'hsRdyA')}}
   const sil=P.silT>0||P.stunT>0;if(b.sil!==sil){b.sil=sil;b.el.classList.toggle('sil',sil)}
   const tx=cd>0?(cd<1?f1(cd):String(Math.ceil(cd))):'';if(b.tx!==tx){b.tx=tx;b.cdt.textContent=tx}}}
 const AR={b_mock:420,b_dissonant:480,b_ballad:300,b_juggle:200,b_door:260,b_flute:300,e_icefan:230,e_chain:420,e_tempest:280,e_rat:200,e_roar:200,e_treant:350,e_wrath:450,f_strafe:420,f_onearrow:650,f_trap:300,f_leap:150,f_howl:300,f_wolves:400,z_fan:380,z_spin:120,z_lotus:250,z_dawn:200,z_leap:400,z_ascend:260,z_smoke:180,z_clone:300,z_mark:450,e_wave:150,b_pattern:250,b_fear:230,z_cleave:180,e_bear:260,z_frenzy:260,e_charge:420,z_step:420,b_mirror:300};
@@ -45946,6 +45946,9 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
   if(n>=halt&&!fall){fall=true;tr.style.transition=REDUCED?'none':'width .45s ease-out';tr.style.width=v+'%';w=v;halt=0}}};
  const hpS=spur('hpFill',()=>P.hp/P.st.maxHp),boS=spur('progFill',()=>{const b=hEl.progBar;if(!b||!b.classList.contains('boss'))return null;const x=HC.progFillw;return x==null?null:x/100});
  hook('tick',()=>{try{if(G.state!=='play'||!P||!P.st)return;hpS();boS()}catch(e){}})}catch(e){console.warn('hpspur',e)}})();
+
+/* Fähigkeit wieder bereit: Lichtring um den Knopf (zwei Klassen im Wechsel, damit die Animation ohne Neu-Layout neu startet) */
+(function(){try{const st=document.createElement('style');st.textContent='.sk.hsRdyA::after,.sk.hsRdyB::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid rgba(255,226,150,.95);pointer-events:none;opacity:0}.sk.hsRdyA::after{animation:hsRdyA .5s ease-out}.sk.hsRdyB::after{animation:hsRdyB .5s ease-out}@keyframes hsRdyA{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}@keyframes hsRdyB{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}';document.head.appendChild(st)}catch(e){}})();
 
 /* interner Testzugang */
 window.__hs={get G(){return G},stil(){return{makeItem,makeSetItem,itemDelta,meist,stilProfil,stilGrund,ruheK,recalc,renderInv,SETS,AFF,LEGEND,DBMAX,REFN,KUL,kulSpec,AMBI,ambiWunsch}},rsc(v){if(v!==undefined){RSC=v;resize()}return{RSC,GAUTO,DPR,PERF}},get keys(){return keys},call(n,...a){return({useSkill,usePotion,openOverlay,closeOverlay,netAct})[n](...a)},get P(){return P},get PL(){return PL},start(id,d){startRun(id,d||0);hideScreen();hud.hidden=false;G.state='play';G.paused=false},bot(on){G.bot=on},
