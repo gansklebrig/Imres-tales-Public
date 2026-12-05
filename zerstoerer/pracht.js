@@ -61,7 +61,9 @@
       if (y1 < b.y || y0 > yE) continue;
       const cy = Math.max(b.y, Math.min(yE, (y0 + y1) / 2)), u = (cy - b.y) / b.len, bx = b.x + b.s * (cy - b.y), hw = (b.w0 + (b.w1 - b.w0) * u) / 2;
       if (x1 < bx - hw || x0 > bx + hw) continue;
-      c.beginPath(); c.rect(b.x - 300, b.y - 60, 600 + b.len, b.len + 200);
+      /* W86: äußeres Rechteck nur so groß wie der Strahl (statt 600+ Weltpunkte) – die Clip-Maske kostet je Pixel ihrer Fläche (licht86.js) */
+      if (Z.licht86 && Z.licht86.an()) { const ex86 = b.x + b.s * b.len, xa86 = Math.min(b.x - b.w0 / 2, ex86 - b.w1 / 2) - 4, xb86 = Math.max(b.x + b.w0 / 2, ex86 + b.w1 / 2) + 4; c.beginPath(); c.rect(xa86, b.y - 4, xb86 - xa86, b.len + 8); }
+      else { c.beginPath(); c.rect(b.x - 300, b.y - 60, 600 + b.len, b.len + 200); } /* W86: Ende */
       c.moveTo(x0, y0); c.lineTo(x1, y0); c.lineTo(x1 + b.s * (Y - y0), Y); c.lineTo(x0 + b.s * (Y - y1), Y); c.lineTo(x0, y1); c.closePath();
       c.clip("evenodd"); n++;
     }
@@ -235,7 +237,7 @@
   let grade = null, gradeKey = "", gradeFrame = -1, cbase = null, cbaseKey = "";
   if (Z.gfx.lightOver) Z.gfx.lightOver.push(function (l, X0, Y0, sx, sy, LW, LH) {
     if (!rich() || !Z.level) return;
-    gradeSprite(); l.drawImage(grade, 0, 0, LW, LH); gradeFrame = Z.gfx.frame;
+    gradeSprite(); const g86 = Z.licht86 ? Z.licht86.fest("grade", grade, LW, LH, gradeKey) : null; if (g86) l.drawImage(g86, 0, 0); else l.drawImage(grade, 0, 0, LW, LH); gradeFrame = Z.gfx.frame; /* W86: in Kartengröße vorgerechnet */
   });
   function gradeSprite() {
     const B = Z.biome || {}, key = B.ambCol || "";
@@ -253,7 +255,7 @@
     const gv = Z.gebietVariante ? Z.gebietVariante() : null; /* W11 R38: Farbstimmung je Gebietsvariante */
     const key = (B.bg || "") + (outside ? "o" : "") + (zt ? zt.k + (zt.moonBright * 4 | 0) : "") + (gv ? gv.id : "");
     if (cbase && cbaseKey === key) return cbase;
-    cbaseKey = key; cbase = cbase || document.createElement("canvas"); cbase.width = 32; cbase.height = 18;
+    cbaseKey = key; cbase = cbase || document.createElement("canvas"); cbase.width = 32; cbase.height = 18; cbase._v86 = (cbase._v86 || 0) + 1; /* W86: Stand für den Zwischenspeicher in licht86.js */
     let P = GRADE[B.bg] || [[250, 238, 228], [238, 232, 232], [222, 212, 228]];
     /* Tageszeit dezent einmischen (tageszeit.js): Dämmerung gold/rosa, Nacht silbrig und etwas dunkler, Blutmond Rotstich.
        Draußen und hinter Bogenfenstern stärker, tief drinnen kaum. */

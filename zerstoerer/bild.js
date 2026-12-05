@@ -2542,6 +2542,7 @@
   Z.dunkelSanftWert = () => sanftV;
   function sanftTick(dt) { const ziel = (G.time || 0) - sanftT > 0.4 ? 0 : sanftZiel; sanftV += (ziel - sanftV) * Math.min(1, dt * 1.7); if (sanftV < 0.002) sanftV = 0; return Z.darkness > 0 ? 0 : sanftV; }
   function lightPass(c, cam, W, H, camX, camY) {
+    if (G.off.licht86) return false; /* W86: Messhilfe – Lichtdurchgang ganz aus (nur für Zeitmessungen) */
     let dark = Z.darkness > 0 ? 0.93 : B.dark * 0.82 + (Z.run && Z.run.skulls ? Z.run.skulls * 0.02 : 0);
     const lvl = lq(), t = G.time, dt = Math.min(0.1, Math.max(0, t - (G.lightT == null ? t : G.lightT))); G.lightT = t;
     const sv = sanftTick(dt); if (sv > 0) dark += (0.92 - dark) * sv * 0.8;
@@ -2555,13 +2556,16 @@
     return darkPass(c, cam, W, H, Z.darkness > 0 ? dark : Math.min(0.42 + 0.33 * sv, dark * 0.74));
   }
   function lightCanvas(W, H) {
-    const LD = (Z.gq && Z.gq.light) || 4; if (!G.light || G.light.width !== Math.ceil(W / LD) || G.light.height !== Math.ceil(H / LD)) { G.light = document.createElement("canvas"); G.light.width = Math.ceil(W / LD); G.light.height = Math.ceil(H / LD); G.lc = G.light.getContext("2d"); }
+    const LD = (Z.gq && Z.gq.light) || 4;
+    /* W86: Lichtkarte im Arbeitsspeicher, wenn licht86.js an ist (kein Zurücklesen je Bild) */
+    const k86 = !!(Z.licht86 && Z.licht86.an());
+    if (!G.light || G.light.width !== Math.ceil(W / LD) || G.light.height !== Math.ceil(H / LD) || G.light86 !== k86) { const w86 = Math.ceil(W / LD), h86 = Math.ceil(H / LD), cv86 = k86 ? Z.licht86.karte(w86, h86) : null; G.light86 = k86; if (cv86) { G.light = cv86; G.lc = cv86._g; } else { G.light = document.createElement("canvas"); G.light.width = w86; G.light.height = h86; G.lc = G.light.getContext("2d"); } } /* W86: Ende */
     return G.lc;
   }
   function overlays(l, cam, sx, sy) {
     l.globalAlpha = 1; l.globalCompositeOperation = "source-over";
     for (const f of G.lightOver) { try { f(l, cam.x, cam.y, sx, sy, G.light.width, G.light.height); } catch (e) { console.error(e); } l.globalAlpha = 1; l.globalCompositeOperation = "source-over"; }
-    if (!Z.gq || Z.gq.vignette !== false) { vigSprite(); l.drawImage(G.vig, 0, 0, G.light.width, G.light.height); }
+    if (!Z.gq || Z.gq.vignette !== false) { vigSprite(); const v86 = Z.licht86 ? Z.licht86.fest("vig", G.vig, G.light.width, G.light.height, G.vigKey) : null; if (v86) l.drawImage(v86, 0, 0); else l.drawImage(G.vig, 0, 0, G.light.width, G.light.height); } /* W86: Vignette in Kartengröße vorgerechnet */
     G.lightFrame = G.frame;
   }
   /* Stufe 0 (Handheld): klassische Dunkelheitskarte – Löcher ausgeschnitten, „source-over“ über die Szene (unverändert) */
@@ -2577,7 +2581,7 @@
       /* Ränder, die durch die Verschiebung frei werden, mit Dunkelheit füllen */
       l.globalCompositeOperation = "destination-over"; l.fillStyle = "rgba(" + G.darkRGB + "," + dark + ")"; l.fillRect(0, 0, G.light.width, G.light.height); l.globalCompositeOperation = "source-over";
       overlays(l, cam, sx, sy);
-      c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(G.light, 0, 0, W, H); c.restore();
+      c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = true; if (!(Z.licht86 && Z.licht86.hoch(c, G.light, W, H))) c.drawImage(G.light, 0, 0, W, H); c.restore(); /* W86: zweistufig hochskalieren (licht86.js) */
       return true;
     }
     l.globalCompositeOperation = "source-over"; l.clearRect(0, 0, G.light.width, G.light.height);
@@ -2590,7 +2594,7 @@
     if (Z.darkness <= 0 && Z.flashLight > 0) { l.globalAlpha = 1; l.fillStyle = "rgba(0,0,0," + Z.flashLight + ")"; l.fillRect(0, 0, G.light.width, G.light.height); }
     if (lean) { if (!dpBase || dpBase.width !== G.light.width || dpBase.height !== G.light.height) { dpBase = document.createElement("canvas"); dpBase.width = G.light.width; dpBase.height = G.light.height; } const bc = dpBase.getContext("2d"); bc.globalCompositeOperation = "copy"; bc.globalAlpha = 1; bc.drawImage(G.light, 0, 0); dpCam = dpCam || {}; dpCam.x = cam.x; dpCam.y = cam.y; dpFrame = G.frame; dpKey = key; }
     overlays(l, cam, sx, sy);
-    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(G.light, 0, 0, W, H); c.restore();
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = true; if (!(Z.licht86 && Z.licht86.hoch(c, G.light, W, H))) c.drawImage(G.light, 0, 0, W, H); c.restore(); /* W86: zweistufig hochskalieren (licht86.js) */
     return true;
   }
   /* Stufe 1–3: EINE Lichtkarte, die mit „multiply“ über der Szene liegt. Sie beginnt mit dem Umgebungslicht
@@ -2617,9 +2621,13 @@
     /* Umgebungslicht: Farbstimmung (weiß = neutral) × (1 − Dunkelheit) */
     l.globalCompositeOperation = "source-over"; l.globalAlpha = 1;
     const base = G.colorBase ? G.colorBase() : null;
-    if (base) l.drawImage(base, 0, 0, LW, LH); else { l.fillStyle = "#fff"; l.fillRect(0, 0, LW, LH); }
     const amb = Math.max(0, Math.min(1, (1 - dark) * 1.16)), av = (amb * 255) | 0; /* ×1,16 gleicht die Tönung aus */
+    /* W86: Grundton × Umgebungslicht einmal in Kartengröße vorgerechnet, je Bild nur kopiert (licht86.js) */
+    const b86 = base && Z.licht86 ? Z.licht86.grund(base, LW, LH, av) : null;
+    if (b86) { l.globalCompositeOperation = "copy"; l.drawImage(b86, 0, 0); } else { /* W86: Ende */
+    if (base) l.drawImage(base, 0, 0, LW, LH); else { l.fillStyle = "#fff"; l.fillRect(0, 0, LW, LH); }
     l.globalCompositeOperation = "multiply"; l.fillStyle = "rgb(" + av + "," + av + "," + av + ")"; l.fillRect(0, 0, LW, LH);
+    } /* W86 */
     /* Aufhellen (wie die alten Löcher, nur additiv weiß): je dunkler das Gebiet, desto mehr holt ein Licht heraus */
     a2.globalCompositeOperation = "source-over"; a2.globalAlpha = 1; a2.clearRect(0, 0, AW, AH);
     a2.globalCompositeOperation = "lighter";
@@ -2665,7 +2673,7 @@
     }
     overlays(l, cam, LW / cam.w, LH / cam.h);
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = true;
-    c.globalCompositeOperation = "multiply"; c.drawImage(G.light, 0, 0, W, H);
+    c.globalCompositeOperation = "multiply"; if (!(Z.licht86 && Z.licht86.hoch(c, G.light, W, H))) c.drawImage(G.light, 0, 0, W, H); /* W86: zweistufig hochskalieren (licht86.js) */
     if (lvl >= 2 && !G.off.bloom) bloom(c, cam, W, H, t);
     c.restore();
     return true;

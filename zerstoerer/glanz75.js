@@ -87,7 +87,7 @@
     g.fillStyle = h; g.fillRect(0, 0, 64, 32); SCH_L = cv;
   }
   function schein(c, cam, k) {
-    const lv = Z.level, T = Z.TILE || 16, t = Z.gfx.time || 0; scheinSpr();
+    const lv = Z.level, T = Z.TILE || 16, t = Z.gfx.time || 0, G0 = Z.gfx; scheinSpr(); /* W86: G0 für drawScaled */
     /* Kandidaten sammeln, bei zu vielen die dem Helden nächsten (Kosten = Fläche; Hoch höchstens 22, Ultra 50) */
     const ultra = stufe() >= 3, MAX = ultra ? 50 : 22, rk = ultra ? 1 : 0.85, P = Z.player, px = P ? P.x : cam.x + cam.w / 2, py = P ? P.y : cam.y + cam.h / 2;
     KAND.length = 0;
@@ -103,14 +103,16 @@
     if (KAND.length > MAX) KAND.sort((u, v) => u.d - v.d);
     let n = 0;
     c.globalCompositeOperation = "lighter";
-    for (let i = 0; i < KAND.length && n < MAX; i++, n++) { const q = KAND[i]; c.globalAlpha = Math.min(1, q.a * k); c.drawImage(q.spr, q.x - q.r, q.y - q.r, q.r * 2, q.r * 2); }
+    /* W86: Höfe in Bildschirmgröße zwischengespeichert pixelgenau kopieren statt je Bild gefiltert vergrößern (licht86.js) */
+    const ds86 = Z.licht86 && Z.licht86.an() && G0.drawScaled ? G0.drawScaled : null, m86 = ds86 ? c.getTransform() : null;
+    for (let i = 0; i < KAND.length && n < MAX; i++, n++) { const q = KAND[i]; c.globalAlpha = Math.min(1, q.a * k); if (ds86) ds86(c, q.spr, q.x - q.r, q.y - q.r, q.r * 2, q.r * 2, m86); else c.drawImage(q.spr, q.x - q.r, q.y - q.r, q.r * 2, q.r * 2); }
     const x0 = cam.x - 40, x1 = cam.x + cam.w + 40, y0 = cam.y - 40, y1 = cam.y + cam.h + 40;
     /* Lava-Oberflächen (bild.js sammelt die sichtbaren Spannen in Z.gfx.lava) */
     const G = Z.gfx, LA = G.lava;
     if (LA && G.lavaN) for (let i = 0; i < G.lavaN && n < MAX + 8; i += 3) {
       const xa = LA[i] * T - 12, xb = (LA[i + 1] + 1) * T + 12, y = LA[i + 2] * T;
       if (xb < x0 || xa > x1 || y < y0 || y > y1) continue; n++;
-      c.globalAlpha = Math.min(1, (0.5 + 0.08 * Math.sin(t * 2.3 + LA[i])) * k); c.drawImage(SCH_L, xa, y - 26, xb - xa, 40);
+      c.globalAlpha = Math.min(1, (0.5 + 0.08 * Math.sin(t * 2.3 + LA[i])) * k); if (ds86) ds86(c, SCH_L, xa, y - 26, xb - xa, 40, m86); else c.drawImage(SCH_L, xa, y - 26, xb - xa, 40); /* W86 */
     }
     c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
     st.hoefe = n;
