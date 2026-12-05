@@ -44936,7 +44936,14 @@ hook('tick',()=>{try{const T=window.__hsTIER;if(!T||!T.gs||G.state!=='play'||!P|
   if(ruhig.length<2||G.time<S_.t)return;if(G.enemies.some(e=>!e.dead&&!e.wlZz&&Math.abs(e.x-ruhig[0].x)<420&&Math.abs(e.y-ruhig[0].y)<320))return;
   const a=ruhig[Math.random()*ruhig.length|0],L=ruhig.filter(q=>q!==a&&Math.hypot(q.x-a.x,q.y-a.y)<280);if(!L.length)return;const b=L[Math.random()*L.length|0];S_.t=G.time+rnd(5,9);
   G.fxs.push({k:'schneeball',x:a.x,y:a.y,x2:b.x,y2:b.y,t:0,life:1});
-  setTimeout(()=>{try{word(b.x,b.y-36,['Plopp!','Hey!','Na warte!','Treffer!'][Math.random()*4|0],'#f4f2ec')}catch(e){}},600)}catch(e){}})}catch(e){console.error('schneeball',e)}})();
+  setTimeout(()=>{try{word(b.x,b.y-36,['Plopp!','Hey!','Na warte!','Treffer!'][Math.random()*4|0],'#f4f2ec')}catch(e){}},600)}catch(e){}})
+ /* Allein mit Rex: steht Friedrich im Schnee eine Weile still, wirft er Rex einen Schneeball zu – Rex fängt ihn (einmal je Stufe) */
+ let rk0='';hook('tick',()=>{try{if(G.state!=='play'||G.paused||G.mp||!P||P.id!=='friedrich'||SAVE.weltLeben===false||G.room)return;const x=WX();if(!x||x.w!=='schnee'||!OUTDOOR.has(G.themeKey))return;const T=window.__hsTIER;if(!T||!(T.stillT>5))return;if(T.angel&&T.angel.st)return;
+  const k=G.stage+'|'+G.runId;if(rk0===k||G.rexBub||msgL()>=2)return;const rex=G.allies.find(q=>q.kind==='rex'&&!q.dead);if(!rex)return;const dd=Math.hypot(rex.x-P.x,rex.y-P.y);if(dd>220)return;
+  if(G.enemies.some(e=>!e.dead&&!e.wlZz&&Math.abs(e.x-P.x)<420&&Math.abs(e.y-P.y)<320))return;rk0=k;
+  G.fxs.push({k:'schneeball',x:P.x,y:P.y,x2:rex.x,y2:rex.y,t:0,life:1});setTimeout(()=>{try{G.rexBub={t:0,txt:'Wuff!'};word(rex.x,rex.y-30,'Gefangen!','#f4f2ec')}catch(e){}},600);
+  try{const M=window.__hsMOM=window.__hsMOM||{};if(!M[G.runId])M[G.runId]='Friedrich warf Rex einen Schneeball zu. Rex hat ihn aus der Luft gefangen – und dann gegessen.'}catch(e){}}catch(e){}});
+}catch(e){console.error('schneeball',e)}})();
 /* Dezember (bis 6. Januar): leiser Schneefall über dem Lagerfeuer und den Lager-Szenen, Schnee am Boden schmilzt rund ums Feuer */
 (function(){try{const _fs=fireSparks;fireSparks=function(cv,c,fx,fy,t,dt,s){const r=_fs.apply(this,arguments);try{const d=new Date(),m=d.getMonth();if(!(m===11||(m===0&&d.getDate()<=6))||SAVE.weltLeben===false||(typeof REDUCED!=='undefined'&&REDUCED))return r;
   const W=cv.clientWidth||320,H=cv.clientHeight||200;c.save();c.globalCompositeOperation='source-over';
