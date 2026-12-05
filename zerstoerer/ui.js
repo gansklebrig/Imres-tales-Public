@@ -441,6 +441,7 @@
   function noteTick(dt) {
     try { kampfNahTick(dt); } catch (e) { console.error(e); } /* W11 R44 */
     if (ui.verdeckt) dt = 0; /* Kapitelseite liegt darüber: Meldungen warten */
+    if (ui.w73warte) dt = 0; /* W73: Einstiegshinweis (einstieg64.js) liegt im Meldungsbereich – Meldungen warten unsichtbar (fluss73.js) */
     if (ui._bpLeft > 0) { ui._bpLeft -= dt; if (ui._bpLeft <= 0) document.body.classList.remove("bossplatte"); } /* W11 R25: Boss-Titelband (nur Lage) */
     /* großer Gebietsname (Banner) sichtbar: Stimmungs-/Info-Meldungen warten unsichtbar, Antworten (prio 3) bleiben */
     const ban = !banner.hidden && banner.classList.contains("an");

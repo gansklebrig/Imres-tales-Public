@@ -1576,6 +1576,28 @@
       if (cand.length) { cand.sort((a, b) => a[0] - b[0]); chunkCanvas(cand[0][1], cand[0][2]); }
     }
   }
+  /* W73: Vorbau in Schritten – beim Betreten großer Arenen (Themberchaud, Venomfang) baute das erste Bild Felstiefe,
+     Mustervorlagen, Arena-Hintergrund und alle sichtbaren Chunks auf einmal (einmalig 40–60 ms, auf schwachen Geräten
+     150–230 ms). fluss73.js ruft das hier je Bild einmal auf, solange die Überblendung noch schwarz ist; jeder Aufruf
+     erledigt nur einen Schritt. Rückgabe true = alles Sichtbare fertig (das erste echte Bild baut dann nichts mehr). */
+  G.vorbau73 = function () {
+    if (!lv || !B) return true;
+    if (!PR || PR.W !== lv.W || PR.H !== lv.H) { prep(); return false; }
+    const det = detail();
+    if (G.det !== det) { G.det = det; G.chunks.clear(); }
+    const st = styleOf(), s = canPatT ? chunkScale() : 1, key = s + "|" + det + "|" + B.bg + "|" + B.wall + "|" + B.brick + "|" + B.tile.base + "|" + B.tile.dark;
+    if (!TEX || TEX.key !== key) { textures(st, det); return false; }
+    if (!G.lvBack || G.lvBack.lvRef !== lv) { const n0 = performance.now(); lvBackFor(); if (performance.now() - n0 > 2) return false; }
+    const cam = Z.cam; if (!cam) return true;
+    const cx0 = Math.floor(cam.x / (CH_W * T)), cx1 = Math.floor((cam.x + cam.w) / (CH_W * T));
+    const cy0 = Math.floor(cam.y / (CH_H * T)), cy1 = Math.floor((cam.y + cam.h) / (CH_H * T));
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+      if (cx < 0 || cy < 0 || cx * CH_W >= lv.W || cy * CH_H >= lv.H || G.chunks.has(cx + "," + cy)) continue;
+      chunkCanvas(cx, cy); return false;
+    }
+    return true;
+  };
+  /* Ende W73 */
   /* Flüssigkeiten leben: jedes Bild neu */
   /* sichtbare Lava-Oberflächen als waagerechte Läufe [x0, x1, y] (für das farbige Licht dieses Bildes) */
   G.lava = []; G.lavaN = 0; G.see = []; G.seeN = 0;
