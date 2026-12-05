@@ -36999,7 +36999,10 @@ function zlSpiel(name){if(!AC||!SFXB)return;const D=ZK[name];if(!D)return;const 
 for(const k in ZK)SND[k]=()=>zlSpiel(k);
 /* Im Leerlauf vorrendern (eins alle 60 ms, Start nach 4 s) */
 /* nicht mitten im Spiel: jedes Vorrendern ist ein Block von 10–80 ms → verpasste Bilder; im Spiel wird ein Klang bei Bedarf gerendert */
-(()=>{const L=Object.keys(ZK);let i=0;const step=()=>{if(i>=L.length)return;try{if(typeof G!=='undefined'&&G&&G.state==='play'&&!G.paused&&!G.overlay){setTimeout(step,700);return}}catch(e){}try{if(!ZKB[L[i]])zlRender(L[i])}catch(e){}i++;setTimeout(step,60)};setTimeout(step,1500)})();
+/* Titel ruckelte auf schwachen Geräten: nur bei eingeschaltetem Ton vorrendern, in Leerlaufzeit (requestIdleCallback) und auf schwachen Geräten mit größerem Abstand */
+(()=>{const L=Object.keys(ZK);let i=0;const weak=()=>{try{return !!(RG2&&RG2.weak)}catch(e){return false}};
+ const later=ms=>{if(window.requestIdleCallback)setTimeout(()=>requestIdleCallback(step,{timeout:1500}),ms);else setTimeout(step,ms)};
+ const step=()=>{if(i>=L.length)return;try{if(typeof SAVE!=='undefined'&&SAVE&&SAVE.sound===false){setTimeout(step,2500);return}if(typeof G!=='undefined'&&G&&G.state==='play'&&!G.paused&&!G.overlay){setTimeout(step,700);return}}catch(e){}try{if(!ZKB[L[i]])zlRender(L[i])}catch(e){}i++;later(weak()?260:60)};setTimeout(step,1500)})();
 /* WAV (Hörproben/Test) */
 function zlWav(name){const d=zlRender(name);if(!d)return null;const n=d.length,B=new ArrayBuffer(44+n*2),v=new DataView(B);const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,ZSR,true);v.setUint32(28,ZSR*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
