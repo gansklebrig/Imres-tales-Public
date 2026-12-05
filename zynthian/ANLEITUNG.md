@@ -6,6 +6,20 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.8 – 🎹 DIN-MIDI kommt an · 🔁 MIDI-Thru · 🪘 Handpan führt von Anfang an
+
+**Was schiefging:** Die Neotone hing per DIN-Kabel am MIDI-Eingang des Zynthian, aber in Barden Beats kam nichts an, und zum Streichfett ging nichts weiter. Grund: Die DIN-Buchse des Zynthian V5 ist eine serielle Schnittstelle (`/dev/ttyAMA0`). Ins MIDI-System kommt sie nur über „ttymidi“, und das gehört zur Zynthian-Oberfläche – solange Barden Beats vorne ist, läuft es nicht. Die Bühne hörte bis 1.7 nur das MIDI-System ab (USB-Geräte), die DIN-Buchse also gar nicht.
+
+- **DIN-Eingang direkt:** Hat das MIDI-System die Buchse nicht, öffnet die Brücke `/dev/ttyAMA0` jetzt selbst (wie die Tekk-Maschine) – nur solange die Bühne läuft, danach wird sie wieder freigegeben. Was dort ankommt, wirkt genau wie USB-MIDI: „Handpan führt die Band“, MIDI-Takt (Slave), Noten 36–43 → F1–F4, CC 20–23 → Regler, Programmwechsel, CC 119.
+- **🔁 MIDI-Thru (Standard an):** Alles, was am DIN-Eingang ankommt (Noten, Regler, Programmwechsel, Pitch Bend), geht sofort unverändert zum DIN-Ausgang – also Handpan → Streichfett, ohne Umweg. Noten von USB-Geräten (z. B. Handpan per USB) gehen ebenfalls zum DIN-Ausgang. Clock und SysEx werden **nicht** durchgereicht. Ist die Bühne MIDI-Master, geht ihre Clock jetzt auch aus der DIN-Buchse. Schalter: **MENU → 🎚 Optionen → 🔁 MIDI-Thru** (oder im Handpan-Menü).
+- **🪘 Handpan führt die Band ist jetzt von Anfang an an** (Kanal „alle“ außer Steuer- und Kick-Kanal, Tonart folgt, Energie folgt, Mitspielen aus). Gespeicherte Einstellungen wurden einmalig so umgestellt.
+- **Vor dem Auftritt in 2 Sekunden prüfen:** Im Handpan-Menü und unter **MENU → 🎚 Optionen** (ganz unten) stehen zwei Zeilen, die sich jede Sekunde auffrischen:
+  - „🎹 DIN-Eingang: **direkt · zuletzt: Note D3 vor 2 s**“ – einen Ton auf der Handpan anschlagen, die Zeile muss springen. „noch nichts angekommen“ = Kabel prüfen (MIDI OUT der Handpan → MIDI IN des Zynthian). „belegt“ = ein anderes Programm hat die Buchse. „über ALSA (ttymidi)“ = das MIDI-System hat sie, die Bühne hört sie dann darüber mit (MIDI-Thru macht dann die Bühne nicht).
+  - „🔁 MIDI-Thru: **an · zuletzt weitergeleitet vor 2 s**“ – dann muss der Streichfett klingen; sonst Kabel MIDI OUT des Zynthian → MIDI IN des Streichfett und dessen Empfangskanal prüfen.
+- Für Technik-Neugierige: Stand als JSON unter `http://<IP>:8790/zyn/din`. Baudrate: 38400, wenn in `/boot/firmware/config.txt` „midi-uart“ steht (das Overlay macht daraus 31250), sonst direkt 31250. Neuer Test `tests/din_test.py` (Byte-Leser, Thru, nichts doppelt oder ineinander, Buchse wird geschlossen).
+
+---
+
 ## Neu in 1.7 – 🎧 Bluetooth: Musik zusätzlich an eine Box oder Anlage
 
 - **MENU → 🛠 Einstellungen → 🎧 Bluetooth** (auch im System-Menü, BACK 3 s halten). Die Musik geht **zusätzlich** an einen Bluetooth-Lautsprecher oder eine Anlage – der Kabelausgang spielt weiter.

@@ -3,15 +3,28 @@
 MIDI für die Imres-Brücke
 * MidiEin: hört alle MIDI-Eingänge über aseqdump mit (Clock, Start/Stop, Noten, Regler, Programmwechsel)
 * MidiTakt: sendet als Master Clock/Start/Stop über den ALSA-Sequencer (eigener Port „Barden Beats Takt“)
-Beides geht über den ALSA-Sequencer und stört den Zynthian nicht.
+  und – wenn die DIN-Buchse direkt offen ist – auch dort hinaus
+* DinBuchse: liest die DIN-MIDI-Buchse des Zynthian V5 (/dev/ttyAMA0) selbst, wenn kein ALSA-Port (ttymidi) sie hat,
+  und reicht Kanal-Nachrichten an den DIN-Ausgang durch (MIDI-Thru)
 """
 import ctypes
+import errno
+import os
 import re
+import select
 import subprocess
 import threading
 import time
 
 AUSSCHLUSS = re.compile(r"through|imres|midi through|pipewire|a2j|jack|zynmidi|zynthian|zynseq|zynsmf|ttymidi|ctrlr", re.I)
+# Eingänge: wie oben, aber die DIN-Buchse über ttymidi darf mitgehört werden (bis 1.7 wurde sie übergangen)
+AUSSCHLUSS_EIN = re.compile(r"through|imres|midi through|pipewire|a2j|jack|zynmidi|zynthian|zynseq|zynsmf|ctrlr", re.I)
+NOTEN_NAMEN = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "G♯", "A", "B♭", "H"]
+
+
+def notenname(n):
+    """60 → „C4“, 50 → „D3“"""
+    return NOTEN_NAMEN[n % 12] + str(n // 12 - 1)
 
 
 def ports_namen():
@@ -44,7 +57,7 @@ def ports(richtung):
                 if not m:
                     continue
                 c = int(m.group(1))
-                if c in (0, 14) or AUSSCHLUSS.search(m.group(3) + " " + m.group(4)):
+                if c in (0, 14) or AUSSCHLUSS_EIN.search(m.group(3) + " " + m.group(4)):
                     continue
                 erg.append("%d:%s" % (c, m.group(2)))
             return erg
@@ -63,13 +76,130 @@ def ports(richtung):
         return []
 
 
-class MidiEin(threading.Thread):
-    """ruft melden(ereignis) für jedes Ereignis auf"""
+class TaktAuswerter:
+    """macht aus MIDI-Nachrichten die Ereignisse für die Seite (Puls/Tempo aus der Clock, Start/Stop, Noten, Regler,
+    Programmwechsel). Gemeinsam für aseqdump-Zeilen (ALSA) und rohe Bytes (DIN-Buchse direkt)."""
 
-    def __init__(self, melden, aktiv=None):
+    def __init__(self, melden):
+        self.melden = melden
+        self.takte, self.letzte_bpm, self.letzte_sendung, self.uhr, self.laeuft = [], 0.0, 0.0, 0, False
+
+    def clock(self):
+        t = time.monotonic()
+        self.takte.append(t)
+        if len(self.takte) > 97:
+            self.takte.pop(0)
+        self.uhr += 1
+        # jedes Viertel (24 Clocks) ein Schlag – für das Einrasten von Band und Kulisse
+        if self.uhr % 24 == 0:
+            bpm = 0.0
+            if len(self.takte) >= 25:
+                d = (self.takte[-1] - self.takte[0]) / (len(self.takte) - 1)
+                bpm = 60 / (d * 24) if d > 0 else 0.0
+            self.melden({"typ": "midi", "art": "puls", "n": self.uhr // 24 if self.laeuft else None, "bpm": round(bpm, 2)})
+            # Tempo: bei Änderung sofort, sonst alle 2 s zur Erinnerung
+            if 30 <= bpm <= 300 and (abs(bpm - self.letzte_bpm) >= 0.5 or t - self.letzte_sendung > 2):
+                self.letzte_bpm, self.letzte_sendung = bpm, t
+                self.melden({"typ": "midi", "art": "tempo", "bpm": round(bpm, 1)})
+
+    def start(self):
+        self.uhr, self.laeuft = -1, True   # die erste Clock nach Start ist Schlag 0
+        self.takte.clear()
+        self.melden({"typ": "midi", "art": "start"})
+
+    def weiter(self):
+        self.laeuft = True
+        self.melden({"typ": "midi", "art": "weiter"})
+
+    def stop(self):
+        self.laeuft = False
+        self.melden({"typ": "midi", "art": "stop"})
+
+    def songposition(self, wert):
+        self.uhr = int(wert) * 6 - 1
+
+    def zeile(self, z):
+        """eine Zeile von aseqdump auswerten; gibt bei Kanal-Nachrichten die rohen Bytes zurück (für MIDI-Thru)"""
+        z = z.strip()
+        if z.endswith("Clock") or " Clock " in z:
+            self.clock()
+            return None
+        if " Start" in z:
+            self.start()
+            return None
+        if " Continue" in z:
+            self.weiter()
+            return None
+        if " Stop" in z:
+            self.stop()
+            return None
+        if "Song position" in z:
+            m = re.search(r"value (\d+)", z)
+            if m:
+                self.songposition(int(m.group(1)))
+            return None
+        m = re.search(r"Note on\s+(\d+), note (\d+), velocity (\d+)", z)
+        if m:
+            k, n, v = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            if v > 0:
+                self.melden({"typ": "midi", "art": "note", "kanal": k + 1, "note": n, "wert": v})
+            return bytes([0x90 | (k & 15), n & 127, v & 127])
+        m = re.search(r"Note off\s+(\d+), note (\d+)(?:, velocity (\d+))?", z)
+        if m:
+            return bytes([0x80 | (int(m.group(1)) & 15), int(m.group(2)) & 127, int(m.group(3) or 0) & 127])
+        m = re.search(r"Control change\s+(\d+), controller (\d+), value (\d+)", z)
+        if m:
+            k, c, v = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            self.melden({"typ": "midi", "art": "cc", "kanal": k + 1, "cc": c, "wert": v})
+            return bytes([0xB0 | (k & 15), c & 127, v & 127])
+        m = re.search(r"Program change\s+(\d+), program (\d+)", z)
+        if m:
+            k, pr = int(m.group(1)), int(m.group(2))
+            self.melden({"typ": "midi", "art": "programm", "kanal": k + 1, "programm": pr})
+            return bytes([0xC0 | (k & 15), pr & 127])
+        m = re.search(r"Polyphonic aftertouch\s+(\d+), note (\d+), value (\d+)", z)
+        if m:
+            return bytes([0xA0 | (int(m.group(1)) & 15), int(m.group(2)) & 127, int(m.group(3)) & 127])
+        m = re.search(r"Channel aftertouch\s+(\d+), value (\d+)", z)
+        if m:
+            return bytes([0xD0 | (int(m.group(1)) & 15), int(m.group(2)) & 127])
+        m = re.search(r"Pitch bend\s+(\d+), value (-?\d+)", z)
+        if m:
+            w = max(0, min(16383, int(m.group(2)) + 8192))
+            return bytes([0xE0 | (int(m.group(1)) & 15), w & 127, w >> 7])
+        return None
+
+    def nachricht(self, b):
+        """eine vollständige MIDI-Nachricht (rohe Bytes, wie MidiLeser sie liefert) auswerten"""
+        s = b[0]
+        if s == 0xF8:
+            self.clock()
+        elif s == 0xFA:
+            self.start()
+        elif s == 0xFB:
+            self.weiter()
+        elif s == 0xFC:
+            self.stop()
+        elif s == 0xF2 and len(b) == 3:
+            self.songposition(b[1] | (b[2] << 7))
+        elif s < 0xF0:
+            art, k = s & 0xF0, (s & 15) + 1
+            if art == 0x90 and len(b) == 3 and b[2] > 0:
+                self.melden({"typ": "midi", "art": "note", "kanal": k, "note": b[1], "wert": b[2]})
+            elif art == 0xB0 and len(b) == 3:
+                self.melden({"typ": "midi", "art": "cc", "kanal": k, "cc": b[1], "wert": b[2]})
+            elif art == 0xC0 and len(b) == 2:
+                self.melden({"typ": "midi", "art": "programm", "kanal": k, "programm": b[1]})
+
+
+class MidiEin(threading.Thread):
+    """ruft melden(ereignis) für jedes Ereignis auf; weiter(bytes) bekommt jede Kanal-Nachricht (MIDI-Thru zur DIN-Buchse)"""
+
+    def __init__(self, melden, aktiv=None, weiter=None):
         super().__init__(daemon=True)
         self.melden = melden
         self.aktiv = aktiv or (lambda: True)   # False = gerade nicht mithören (die Bühne läuft nicht)
+        self.weiter = weiter
 
     def _waechter(self, proc):
         """beendet das Mithören, sobald die Bühne nicht mehr läuft"""
@@ -117,59 +247,309 @@ class MidiEin(threading.Thread):
             time.sleep(1)
 
     def lesen(self, proc, p):
-        takte, letzte_bpm, letzte_sendung, uhr, laeuft = [], 0.0, 0.0, 0, False
+        auswerter = TaktAuswerter(self.melden)
         start = time.monotonic()
         for zeile in proc.stdout:
-            z = zeile.strip()
-            if z.endswith("Clock") or " Clock " in z:
-                t = time.monotonic()
-                takte.append(t)
-                if len(takte) > 97:
-                    takte.pop(0)
-                uhr += 1
-                # jedes Viertel (24 Clocks) ein Schlag – für das Einrasten von Band und Kulisse
-                if uhr % 24 == 0:
-                    bpm = 0.0
-                    if len(takte) >= 25:
-                        d = (takte[-1] - takte[0]) / (len(takte) - 1)
-                        bpm = 60 / (d * 24) if d > 0 else 0.0
-                    self.melden({"typ": "midi", "art": "puls", "n": uhr // 24 if laeuft else None, "bpm": round(bpm, 2)})
-                    # Tempo: bei Änderung sofort, sonst alle 2 s zur Erinnerung
-                    if 30 <= bpm <= 300 and (abs(bpm - letzte_bpm) >= 0.5 or t - letzte_sendung > 2):
-                        letzte_bpm, letzte_sendung = bpm, t
-                        self.melden({"typ": "midi", "art": "tempo", "bpm": round(bpm, 1)})
-            elif " Start" in z:
-                uhr, laeuft = -1, True   # die erste Clock nach Start ist Schlag 0
-                takte.clear()
-                self.melden({"typ": "midi", "art": "start"})
-            elif " Continue" in z:
-                laeuft = True
-                self.melden({"typ": "midi", "art": "weiter"})
-            elif " Stop" in z:
-                laeuft = False
-                self.melden({"typ": "midi", "art": "stop"})
-            elif "Song position" in z:
-                m = re.search(r"value (\d+)", z)
-                if m:
-                    uhr = int(m.group(1)) * 6 - 1
-            else:
-                m = re.search(r"Note on\s+(\d+), note (\d+), velocity (\d+)", z)
-                if m and int(m.group(3)) > 0:
-                    self.melden({"typ": "midi", "art": "note", "kanal": int(m.group(1)) + 1, "note": int(m.group(2)), "wert": int(m.group(3))})
-                else:
-                    m = re.search(r"Control change\s+(\d+), controller (\d+), value (\d+)", z)
-                    if m:
-                        self.melden({"typ": "midi", "art": "cc", "kanal": int(m.group(1)) + 1, "cc": int(m.group(2)), "wert": int(m.group(3))})
-                    else:
-                        m = re.search(r"Program change\s+(\d+), program (\d+)", z)
-                        if m:
-                            self.melden({"typ": "midi", "art": "programm", "kanal": int(m.group(1)) + 1, "programm": int(m.group(2))})
+            roh = auswerter.zeile(zeile)
+            if roh is not None and self.weiter:
+                try:
+                    self.weiter(roh)
+                except Exception:
+                    pass
             # neue Geräte: die Liste ab und zu erneut prüfen
             if time.monotonic() - start > 20:
                 start = time.monotonic()
                 if set(ports("i")) != set(p):
                     proc.kill()
                     break
+
+
+# ---------------------------------------------------------------------------------------------------------
+# DIN-Buchse direkt (Zynthian V5: serielle Schnittstelle /dev/ttyAMA0)
+# Ins ALSA-System kommt sie nur über ttymidi, das zur Zynthian-Oberfläche gehört und nicht läuft, solange die
+# Bühne vorne ist. Dann öffnet die Brücke die Buchse selbst – nur solange die Bühne läuft, danach wird sie
+# wieder geschlossen (die Tekk-Maschine braucht sie).
+# ---------------------------------------------------------------------------------------------------------
+DIN_ALSA = re.compile(r"ttymidi|uart|serial|\bdin\b", re.I)
+_DATEN_KANAL = {0x80: 2, 0x90: 2, 0xA0: 2, 0xB0: 2, 0xC0: 1, 0xD0: 1, 0xE0: 2}
+_DATEN_SYSTEM = {0xF1: 1, 0xF2: 2, 0xF3: 1}
+
+
+class MidiLeser:
+    """setzt aus einem Bytestrom vollständige MIDI-Nachrichten zusammen: Running Status, Realtime-Bytes (Clock usw.)
+    auch mitten in einer Nachricht, SysEx wird übersprungen, kaputte Reste verworfen"""
+
+    def __init__(self):
+        self.status = 0
+        self.noetig = 0
+        self.daten = []
+        self.sysex = False
+
+    def futter(self, b):
+        aus = []
+        for x in bytes(b):
+            if x >= 0xF8:                 # Realtime: sofort, unterbricht nichts
+                if x != 0xFD:
+                    aus.append(bytes([x]))
+                continue
+            if x >= 0x80:
+                self.daten = []
+                if x == 0xF0:
+                    self.sysex, self.status = True, 0
+                elif x == 0xF7:
+                    self.sysex, self.status = False, 0
+                elif x >= 0xF0:           # System Common: hebt den Running Status auf
+                    self.sysex = False
+                    n = _DATEN_SYSTEM.get(x, 0)
+                    self.status, self.noetig = (x, n) if n else (0, 0)
+                    if x == 0xF6:
+                        aus.append(bytes([x]))
+                else:
+                    self.sysex = False
+                    self.status, self.noetig = x, _DATEN_KANAL[x & 0xF0]
+                continue
+            if self.sysex or not self.status:
+                continue
+            self.daten.append(x)
+            if len(self.daten) >= self.noetig:
+                aus.append(bytes([self.status] + self.daten))
+                self.daten = []
+                if self.status >= 0xF0:
+                    self.status = 0
+        return aus
+
+
+def din_in_alsa():
+    """True, wenn die DIN-Buchse schon als ALSA-Port da ist (ttymidi o. ä.) – dann hört MidiEin sie"""
+    try:
+        r = subprocess.run(["aseqdump", "-l"], capture_output=True, text=True, timeout=5)
+    except Exception:
+        return False
+    for zeile in r.stdout.splitlines()[1:]:
+        m = re.match(r"\s*(\d+):(\d+)\s+(.*)$", zeile)
+        if m and int(m.group(1)) not in (0, 14) and DIN_ALSA.search(m.group(3)):
+            return True
+    return False
+
+
+def _baud_31250(fd):
+    """31250 Baud ohne Overlay: stty kennt die Zahl nicht, darum über termios2 (BOTHER)"""
+    import fcntl
+    import struct
+    TCGETS2, TCSETS2, BOTHER, CBAUD = 0x802C542A, 0x402C542B, 0o010000, 0o010017
+    puf = bytearray(44)
+    fcntl.ioctl(fd, TCGETS2, puf)
+    iflag, oflag, cflag, lflag = struct.unpack_from("4I", puf, 0)
+    cflag = (cflag & ~CBAUD) | BOTHER
+    struct.pack_into("4I", puf, 0, iflag, oflag, cflag, lflag)
+    struct.pack_into("2I", puf, 36, 31250, 31250)
+    fcntl.ioctl(fd, TCSETS2, puf)
+
+
+class DinBuchse(threading.Thread):
+    """liest die DIN-Buchse selbst (ein Lese-Faden, nie blockierend), meldet dieselben Ereignisse wie MidiEin und
+    reicht Kanal-Nachrichten 0x80–0xEF an den DIN-Ausgang weiter (MIDI-Thru). Geschrieben wird immer unter einer
+    Sperre, damit Thru-Nachrichten, Noten von USB-Geräten und die Clock nie ineinander laufen."""
+
+    def __init__(self, melden, aktiv=None, thru=None, pfad=None, konfig=None, alsa_pruefen=None, pruef_abstand=5.0):
+        super().__init__(daemon=True)
+        self.melden = melden
+        self.aktiv = aktiv or (lambda: True)
+        self.thru = thru or (lambda: True)
+        self.pfad = pfad or os.environ.get("IMRES_DIN", "/dev/ttyAMA0")
+        self.konfig = konfig or os.environ.get("IMRES_DIN_KONFIG", "/boot/firmware/config.txt")
+        self.alsa_pruefen = alsa_pruefen or din_in_alsa
+        self.pruef_abstand = pruef_abstand
+        self.fd = None
+        self.sperre = threading.Lock()
+        self.status = "ruht"
+        self.baud = ""
+        self.auswerter = TaktAuswerter(self._melden)
+        self.leser = MidiLeser()
+        self.ende = False
+        self.zuletzt_text, self.zuletzt_zeit, self.clock_zeit = "", 0.0, 0.0
+        self.ein_n = 0
+        self.thru_zeit, self.thru_n, self.usb_n = 0.0, 0, 0
+
+    # ---- Stand für die Anzeige ----
+    def offen(self):
+        return self.fd is not None
+
+    def stand(self):
+        jetzt = time.monotonic()
+        vor = lambda t: round(jetzt - t, 1) if t else None
+        return {"status": self.status, "offen": self.offen(), "pfad": self.pfad, "baud": self.baud,
+                "zuletzt": self.zuletzt_text or None, "vor": vor(self.zuletzt_zeit), "clock_vor": vor(self.clock_zeit),
+                "ein_n": self.ein_n, "thru": bool(self.thru()), "thru_vor": vor(self.thru_zeit), "thru_n": self.thru_n,
+                "usb_n": self.usb_n}
+
+    def _melden(self, e):
+        try:
+            self.melden(e)
+        except Exception:
+            pass
+
+    # ---- Öffnen und Schließen ----
+    def oeffnen(self):
+        if not os.path.exists(self.pfad):
+            self.status = "keine Buchse"
+            return False
+        if self.alsa_pruefen():
+            self.status = "über ALSA"
+            return False
+        overlay = False
+        try:
+            with open(self.konfig, encoding="utf-8", errors="replace") as f:
+                overlay = "midi-uart" in f.read()
+        except OSError:
+            pass
+        # mit dem Overlay „midi-uart“ wird aus 38400 in Wahrheit 31250; ohne Overlay 31250 direkt einstellen
+        try:
+            subprocess.run(["stty", "-F", self.pfad, "38400", "raw", "-echo"], capture_output=True, timeout=3)
+        except Exception:
+            pass
+        try:
+            fd = os.open(self.pfad, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        except OSError as e:
+            self.status = "belegt" if e.errno == errno.EBUSY else "geht nicht"
+            return False
+        try:                     # roh, ohne Echo – auch wenn stty fehlt (Geschwindigkeit bleibt)
+            import tty
+            tty.setraw(fd)
+        except Exception:
+            pass
+        self.baud = "38400 (Overlay = 31250)" if overlay else "38400"
+        if not overlay:
+            try:
+                _baud_31250(fd)
+                self.baud = "31250"
+            except Exception:
+                pass
+        self.leser = MidiLeser()
+        with self.sperre:
+            self.fd = fd
+        self.status = "direkt"
+        print("DIN-Buchse direkt geöffnet:", self.pfad, self.baud, flush=True)
+        return True
+
+    def schliessen(self, status=None):
+        with self.sperre:
+            fd, self.fd = self.fd, None
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+            print("DIN-Buchse geschlossen", flush=True)
+        if status:
+            self.status = status
+
+    def beenden(self):
+        self.ende = True
+        self.schliessen("aus")
+
+    # ---- Schreiben (Thru, USB-Noten, Clock) ----
+    def schreiben(self, b):
+        """eine ganze Nachricht unter der Sperre schreiben – nie zwei ineinander; False, wenn die Buchse zu ist"""
+        with self.sperre:
+            if self.fd is None:
+                return False
+            rest, frist = memoryview(bytes(b)), time.monotonic() + 0.05
+            try:
+                while rest:
+                    try:
+                        n = os.write(self.fd, rest)
+                        rest = rest[n:]
+                    except BlockingIOError:
+                        if time.monotonic() > frist:
+                            return False
+                        time.sleep(0.0005)
+            except OSError:
+                return False
+            return True
+
+    def usb_weiter(self, b):
+        """Kanal-Nachricht von einem USB-Gerät (ALSA) → DIN-Ausgang (nie zurück ans selbe Gerät: das ist nicht die DIN-Buchse)"""
+        if not b or not (0x80 <= b[0] <= 0xEF) or not self.thru():
+            return False
+        if self.schreiben(b):
+            self.usb_n += 1
+            self.thru_n += 1
+            self.thru_zeit = time.monotonic()
+            return True
+        return False
+
+    def echtzeit(self, b):
+        """Clock/Start/Stop als Master (von MidiTakt)"""
+        return self.schreiben(b)
+
+    # ---- Lesen ----
+    def verarbeiten(self, daten):
+        for m in self.leser.futter(daten):
+            s = m[0]
+            jetzt = time.monotonic()
+            if s == 0xF8:
+                self.clock_zeit = jetzt
+            elif s < 0xF0:
+                self.ein_n += 1
+                art, text = s & 0xF0, None
+                if art == 0x90 and m[2] > 0:
+                    text = "Note " + notenname(m[1])
+                elif art == 0xB0:
+                    text = "CC %d" % m[1]
+                elif art == 0xC0:
+                    text = "Programm %d" % (m[1] + 1)
+                elif art == 0xE0:
+                    text = "Pitch Bend"
+                elif art in (0xA0, 0xD0):
+                    text = "Aftertouch"
+                if text:                 # Note aus zählt nicht als „zuletzt“
+                    self.zuletzt_text, self.zuletzt_zeit = text, jetzt
+                if self.thru() and self.schreiben(m):
+                    self.thru_n += 1
+                    self.thru_zeit = jetzt
+            self.auswerter.nachricht(m)
+
+    def run(self):
+        naechste = 0.0
+        while not self.ende:
+            if not self.aktiv():
+                if self.fd is not None:
+                    self.schliessen()
+                self.status = "ruht"
+                naechste = 0.0
+                time.sleep(1)
+                continue
+            fd = self.fd
+            if fd is None:
+                if time.monotonic() >= naechste:
+                    naechste = time.monotonic() + self.pruef_abstand
+                    self.oeffnen()
+                if self.fd is None:
+                    time.sleep(0.5)
+                continue
+            try:
+                bereit, _, _ = select.select([fd], [], [], 0.5)
+            except (OSError, ValueError):
+                self.schliessen("geht nicht")
+                continue
+            if not bereit:
+                continue
+            try:
+                daten = os.read(fd, 256)
+            except BlockingIOError:
+                continue
+            except OSError:
+                self.schliessen("geht nicht")
+                continue
+            if not daten:
+                time.sleep(0.05)
+                continue
+            try:
+                self.verarbeiten(daten)
+            except Exception as e:   # nie den Lese-Faden verlieren
+                print("DIN-Buchse:", e, flush=True)
+        self.schliessen()
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -184,6 +564,7 @@ class _Ereignis(ctypes.Structure):
 
 
 CLOCK, START, WEITER, STOP = 36, 30, 31, 32
+ROH = {CLOCK: b"\xf8", START: b"\xfa", WEITER: b"\xfb", STOP: b"\xfc"}   # dasselbe als Byte für die DIN-Buchse
 
 
 class MidiTakt(threading.Thread):
@@ -200,6 +581,7 @@ class MidiTakt(threading.Thread):
         self.port = 0
         self.verbunden = set()
         self.zuletzt_verbunden = 0
+        self.din = None          # DinBuchse: ist sie direkt offen, geht die Clock auch dort hinaus
         try:
             self.lib = ctypes.CDLL("libasound.so.2")
             seq = ctypes.c_void_p()
@@ -214,6 +596,11 @@ class MidiTakt(threading.Thread):
             self.seq = None
 
     def senden(self, art):
+        if self.din is not None and art in ROH:
+            try:
+                self.din.echtzeit(ROH[art])
+            except Exception:
+                pass
         if not self.seq:
             return
         e = _Ereignis()
@@ -275,7 +662,7 @@ class MidiTakt(threading.Thread):
             with self.lock:
                 aktiv = self.an and self.laeuft
                 ziel = self.naechster
-            if not aktiv or not self.seq:
+            if not aktiv or not (self.seq or (self.din is not None and self.din.offen())):
                 time.sleep(0.01)
                 continue
             self.verbinden()

@@ -21,6 +21,7 @@ Kleiner Webserver (nur Python-Standardbibliothek), der immer läuft – auch im 
 Aufruf: imres-bruecke.py [--port 8790] [--seite /pfad/zur/seite] [--zyn /pfad/zu/diesem/ordner]
 """
 import argparse
+import atexit
 import json
 import os
 import queue
@@ -62,6 +63,7 @@ OPT_STANDARD = {
     "programmWechsel": True,  # Program Change wählt Stimmung bzw. Klangwelt
     "umschaltCC": True,       # CC 119 unter 64 → von der Bühne zurück zum Mischpult
     "noten": True, "regler": True,
+    "midiThru": True,         # DIN-Eingang (und USB-Noten) → DIN-Ausgang, z. B. Handpan → Streichfett
 }
 OPT_ERLAUBT = {
     "takt": ("aus", "slave", "master"),
@@ -172,6 +174,7 @@ except Exception as e:  # pragma: no cover
     print("MIDI-Modul fehlt:", e)
     imres_midi = None
 takt = None
+din = None        # DIN-Buchse direkt (imres_midi.DinBuchse)
 umschalt_zuletzt = {"wert": None, "zeit": 0.0}
 
 
@@ -688,6 +691,12 @@ class Handler(SimpleHTTPRequestHandler):
         if p == "/zyn/midigeraete":
             # externe MIDI-Geräte, an die die Begleitung gezielt senden kann (z. B. Streichfett)
             return self.json_antwort({"geraete": [{"adr": a, "name": n} for a, n in (noten.geraete(True) if noten else [])]})
+        if p == "/zyn/din":
+            # Stand der DIN-Buchse und von MIDI-Thru – für die Zeilen im Handpan- und Optionen-Menü
+            if din:
+                return self.json_antwort(din.stand())
+            return self.json_antwort({"status": "aus", "offen": False, "zuletzt": None, "vor": None, "clock_vor": None,
+                                      "thru": bool(OPT.get("midiThru", True)), "thru_vor": None, "thru_n": 0})
         if p == "/zyn/last":
             return self.json_antwort(last_messen())
         if p == "/zyn/haenger":
@@ -1867,10 +1876,20 @@ def sicherung(d):
 def main():
     if not os.path.isdir(SEITE):
         print("Seite nicht gefunden:", SEITE)
-    global takt
+    global takt, din
     if imres_midi and not ARGS.kein_midi:
-        imres_midi.MidiEin(midi_ereignis, buehne_laeuft).start()
+        # DIN-Buchse direkt: nur solange die Bühne läuft, danach wieder zu (die Tekk-Maschine braucht sie)
+        din = imres_midi.DinBuchse(midi_ereignis, buehne_laeuft, thru=lambda: bool(OPT.get("midiThru", True)))
+        din.start()
+        atexit.register(din.beenden)
+        # beim Beenden des Dienstes (SIGTERM) sauber über atexit schließen
+        try:
+            signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+        except (ValueError, OSError):
+            pass
+        imres_midi.MidiEin(midi_ereignis, buehne_laeuft, weiter=din.usb_weiter).start()
         takt = imres_midi.MidiTakt()
+        takt.din = din
         takt.an = OPT.get("takt") == "master"
         takt.start()
         global noten

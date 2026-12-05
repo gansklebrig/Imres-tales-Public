@@ -1,7 +1,7 @@
 # Automatische Prüfungen für Barden Beats auf dem Zynthian (Ordner zynthian/) bei jedem Push auf main, der dort etwas
 # ändert. Ändert nichts im Repo, veröffentlicht nichts. Gleiche Prüfungen lokal: bash zynthian/tests/pruefen.sh
 #  Syntax (Python, Shell, zyn.js), WLAN-Wache (falsches nmcli: keine Suche bei Verbindung, Rückoff, ungültige Passwörter),
-#  Ruckler-Zählung (nur echte Ruckler für den Dauertest)
+#  Ruckler-Zählung (nur echte Ruckler für den Dauertest), DIN-Buchse direkt + MIDI-Thru (über ein Pseudo-Terminal)
 name: Barden Beats testen
 
 on:

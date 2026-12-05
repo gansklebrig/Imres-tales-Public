@@ -499,7 +499,7 @@ html.zyn-welten body { padding-bottom: 90px; }
   const tonartName = () => { const sk = SKALEN[OPT.skala] || SKALEN.kurd; return OPT.skala === "grundton" ? NOTEN[OPT.grund] + " (" + W("nur Grundton", "root only") + ")" : NOTEN[OPT.grund] + " " + String(sk[0]).replace(/\s*\(.*\)$/, ""); };
   const skalaToene = () => { const sk = SKALEN[OPT.skala] || SKALEN.kurd; return sk[2] ? W("Töne: ", "Notes: ") + sk[2].map(i => NOTEN[(OPT.grund + i) % 12]).join(" · ") : W("nur der Grundton ", "root only ") + NOTEN[OPT.grund]; };
   let OPT = { takt: "slave", kulisseImTakt: true, versatzMs: 15, tonartAn: false, grund: 2, skala: "kurd", mikro: false, mikroSpannung: true, mikroAusweichen: true, mikroEmpf: 50,
-    kickDucken: false, kickKanal: 10, kickNote: 36, duckTiefe: 40, steuerKanal: 16, programmWechsel: true, umschaltCC: true, noten: true, regler: true };
+    kickDucken: false, kickKanal: 10, kickNote: 36, duckTiefe: 40, steuerKanal: 16, programmWechsel: true, umschaltCC: true, noten: true, regler: true, midiThru: true };
   try { Object.assign(OPT, JSON.parse(sessionStorage.getItem("imres-zyn-opt") || "{}")); } catch (_) {}
   function optSetzen(neu, still) {
     Object.assign(OPT, neu); try { sessionStorage.setItem("imres-zyn-opt", JSON.stringify(OPT)); } catch (_) {}
@@ -542,6 +542,7 @@ html.zyn-welten body { padding-bottom: 90px; }
       zeile("noten", "· " + W("Noten → F1–F4", "Notes → F1–F4"), an(OPT.noten)) + zeile("regler", "· " + W("CC 20–23 → Drehregler", "CC 20–23 → knobs"), an(OPT.regler)) +
       zeile("programmWechsel", "🔢 Program Change", an(OPT.programmWechsel), W("wählt Stimmung (im Abend-Set: dessen Stimmungen) bzw. Klangwelt", "picks mood / soundscape")) +
       zeile("umschaltCC", "🔀 " + W("Umschalten per CC 119", "Switch via CC 119"), an(OPT.umschaltCC), W("Wert unter 64 → zurück zum Mischpult", "value below 64 → back to the mixing desk")) +
+      dinZeilen("o") +
       '<button type="button" data-zm="zu">✕ ' + W("Fertig", "Done") + "</button></div>";
     const zyklus = (k, l) => { const i = l.indexOf(OPT[k]); return l[(i + 1) % l.length]; };
     const a = { zu: menueZu };
@@ -555,6 +556,8 @@ html.zyn-welten body { padding-bottom: 90px; }
       a["o:" + k] = () => { optSetzen(neu[k] ? neu[k]() : { [k]: !OPT[k] }); optionenMenue(k); };
     });
     a["o:erkennen"] = () => { menueZu(); tonartErkennen(); };
+    a["o:din"] = () => { dinHolen(); optionenMenue("din"); };
+    a["o:midiThru"] = () => { optSetzen({ midiThru: !OPT.midiThru }); optionenMenue("midiThru"); };
     const m = menue(h, a); menueArt = "optionen";
     if (fokusK) { const b = m.querySelector('[data-zm="o:' + fokusK + '"]'); if (b) fokusSetzen(b); }
   }
@@ -2762,15 +2765,48 @@ html.zyn-welten body { padding-bottom: 90px; }
     return n;
   }
 
+  /* ---------- DIN-Buchse und MIDI-Thru: Stand von der Brücke (/zyn/din), damit man vor dem Auftritt in 2 s sieht, ob alles fließt ---------- */
+  let DIN = null;
+  const vorText = s => s == null ? "" : W(" vor ", " ") + (s < 60 ? Math.round(s) + " s" : Math.round(s / 60) + " min") + W("", " ago");
+  function dinEinText() {
+    const d = DIN; if (!d) return W("…frage nach", "…asking");
+    const st = { direkt: W("direkt", "direct"), "über ALSA": W("über ALSA (ttymidi)", "via ALSA (ttymidi)"), "keine Buchse": W("keine DIN-Buchse gefunden", "no DIN port found"),
+      belegt: W("belegt – ein anderes Programm hat sie", "busy – another program has it"), "geht nicht": W("geht nicht", "not working"), ruht: W("ruht (Bühne nicht vorne)", "idle"), aus: W("aus", "off") }[d.status] || d.status;
+    const z = d.zuletzt ? W("zuletzt: ", "last: ") + d.zuletzt + vorText(d.vor) : d.clock_vor != null && d.clock_vor < 3 ? W("Clock kommt an", "clock arriving") : W("noch nichts angekommen", "nothing arrived yet");
+    return st + (d.status === "direkt" ? " · " + z : "");
+  }
+  function dinThruText() {
+    const d = DIN;
+    if (!OPT.midiThru) return W("aus", "off");
+    if (!d) return W("an", "on");
+    if (d.status !== "direkt") return W("an · wartet auf die DIN-Buchse", "on · waiting for the DIN port");
+    return W("an", "on") + " · " + (d.thru_vor != null ? W("zuletzt weitergeleitet", "last forwarded") + vorText(d.thru_vor) : W("noch nichts angekommen", "nothing arrived yet"));
+  }
+  /* zwei Menüzeilen; die Werte aktualisieren sich jede Sekunde, solange das Menü offen ist */
+  function dinZeilen(vor) {
+    return '<button type="button" data-zm="' + vor + ':din"><span>🎹 ' + W("DIN-Eingang", "DIN input") + ': <b data-din-ein>' + dinEinText() + "</b></span><small>" + W("Handpan/Keytar per DIN-Kabel in den Zynthian", "handpan/keytar via DIN cable") + "</small></button>" +
+      '<button type="button" data-zm="' + vor + ':midiThru"><span>🔁 MIDI-Thru: <b data-din-thru>' + dinThruText() + "</b></span><small>" + W("DIN-Eingang → DIN-Ausgang (z. B. Streichfett), auch Noten von USB-Geräten · SEL schaltet", "DIN in → DIN out, also notes from USB devices · SEL toggles") + "</small></button>";
+  }
+  function dinHolen() {
+    return fetch("/zyn/din", { cache: "no-store" }).then(r => r.json()).then(j => {
+      DIN = j; $$("[data-din-ein]").forEach(b => { b.textContent = dinEinText(); }); $$("[data-din-thru]").forEach(b => { b.textContent = dinThruText(); });
+    }).catch(() => {});
+  }
+  setInterval(() => { if (!document.hidden && document.querySelector("[data-din-ein]")) dinHolen(); }, 1000);
+  dinHolen();
+
   /* ===================== 🪘 Handpan führt die Band (MIDI, z. B. Neotone) =====================
      Die digitale Handpan schickt jeden Ton als MIDI – genauer als jedes Mikrofon. Daraus:
      • Tonart: Grundton und Skala folgen dem, was du spielst (gleitet weich hinüber)
      • Energie: fester/dichter anschlagen = mehr los in der Band, sanft = ruhiger
      • Mitspielen: Bühneninstrumente doppeln deine Töne (wie der Mitspieler, nur ohne Fehlgriffe)
      • Antworten: machst du eine Pause, antwortet ein Instrument mit einer Abwandlung deiner letzten Phrase */
-  const NEO_STD = { an: false, kanal: 0, tonart: true, energie: true, mitspielen: false, antworten: true, lernen: false };
+  /* seit 1.8 von Anfang an an: einstecken, spielen, die Band folgt (Kanal „alle“ außer Steuer-/Kick-Kanal) */
+  const NEO_STD = { an: true, kanal: 0, tonart: true, energie: true, mitspielen: false, antworten: true, lernen: false };
   let NEO = Object.assign({}, NEO_STD); try { Object.assign(NEO, JSON.parse(lies("imres-zp-neo", "{}")) || {}); } catch (_) {} NEO.lernen = false;
   const neoMerken = () => schreib("imres-zp-neo", JSON.stringify(NEO));
+  /* einmalige Umstellung gespeicherter Einstellungen (Merker): bei der Vorführung war „Handpan führt“ aus */
+  if (lies("imres-zp-neo-18", "") !== "1") { Object.assign(NEO, { an: true, kanal: 0, tonart: true, energie: true, mitspielen: false }); neoMerken(); schreib("imres-zp-neo-18", "1"); }
   let neoNoten = [], neoTonartKand = null, neoTonartZeit = 0, neoEnergieZeit = 0, neoPhrase = [], neoAntwortBis = 0, neoGeantwortet = true, neoLetzte = 0;
   function neoKanalPasst(e) {
     if (NEO.lernen) { NEO.kanal = e.kanal; NEO.lernen = false; neoMerken(); zeige("🪘 " + W("Handpan erkannt: MIDI-Kanal ", "Handpan found: MIDI channel ") + e.kanal); if (menueArt === "neo") neoMenue("kanal"); return true; }
@@ -2849,9 +2885,12 @@ html.zyn-welten body { padding-bottom: 90px; }
     ["tonart", "energie", "mitspielen", "antworten"].forEach(k => { a["n:" + k] = () => { NEO[k] = !NEO[k]; neoMerken(); if (NEO.an) neoSchalten(true); neoMenue(k); }; });
     a["n:kanal"] = () => { NEO.lernen = true; zeige("🪘 " + W("Schlag jetzt einen Ton auf der Handpan an …", "Strike a note on the handpan now …")); neoMenue("kanal"); };
     a["n:kanal:stufe"] = st => { NEO.lernen = false; NEO.kanal = (NEO.kanal + st + 17) % 17; neoMerken(); neoMenue("kanal"); };
+    a["n:din"] = () => { dinHolen(); neoMenue("din"); };
+    a["n:midiThru"] = () => { optSetzen({ midiThru: !OPT.midiThru }); neoMenue("midiThru"); };
     const zuletzt = neoNoten.length ? NOTEN[neoNoten[neoNoten.length - 1].n % 12] + " · " + Math.round((performance.now() - neoNoten[neoNoten.length - 1].t) / 1000) + " s" : W("noch nichts gehört", "nothing heard yet");
     const h = "<h3>🪘 " + W("Handpan führt die Band (MIDI)", "Handpan leads the band (MIDI)") + '</h3><div class="reihe zyn-opt">' +
-      z("an", "🪘 " + W("Handpan führt", "Handpan leads"), an(NEO.an), W("Neotone o. ä. per USB-MIDI · zuletzt: ", "Neotone etc. via USB MIDI · last: ") + zuletzt) +
+      z("an", "🪘 " + W("Handpan führt", "Handpan leads"), an(NEO.an), W("Neotone o. ä. per DIN- oder USB-MIDI · zuletzt: ", "Neotone etc. via DIN or USB MIDI · last: ") + zuletzt) +
+      dinZeilen("n") +
       z("kanal", "· " + W("MIDI-Kanal", "MIDI channel"), NEO.lernen ? W("🎯 schlag einen Ton an …", "🎯 strike a note …") : NEO.kanal ? NEO.kanal : W("alle (außer Steuerung/Drums)", "all (except control/drums)"), W("SEL: lernen (einen Ton anschlagen) · ◀ ▶ von Hand", "SEL: learn (strike a note) · ◀ ▶ manual")) +
       z("tonart", "· 🎼 " + W("Tonart folgt", "Key follows"), an(NEO.tonart), W("Grundton und Skala aus deinem Spiel – die Band gleitet hinüber", "root and scale from your playing – the band glides over")) +
       z("energie", "· 🔥 " + W("Energie folgt", "Energy follows"), an(NEO.energie), W("fest und dicht anschlagen = mehr los, sanft = ruhiger", "hard and dense = busier, soft = calmer")) +
