@@ -45165,6 +45165,10 @@ hook('tick',()=>{try{const T=window.__hsTIER;if(!T||!T.gs||G.state!=='play'||!P|
   c.strokeStyle='#b8322a';c.lineWidth=3.2;c.beginPath();c.moveTo(8.4,-10.4);c.quadraticCurveTo(7,-5.6,9.4,-1.4);c.stroke();
   c.strokeStyle='#efe4cc';c.lineWidth=0.9;c.beginPath();c.moveTo(7.3,-7.8);c.lineTo(8.9,-7.4);c.moveTo(7.4,-4.6);c.lineTo(8.9,-4.1);c.stroke();
   c.fillStyle='#a52c25';c.beginPath();c.arc(8.9,-0.9,1.6,0,6.2832);c.fill();c.restore()}catch(e){}return r}}catch(e){console.error('rexschal',e)}})();
+/* Schneetreiben: nach einer Weile liegen Flocken auf Rex' Rücken (schüttelt er beim Laufen ab und an wieder ab) */
+(function(){try{let k0='',t0=0,sch=0;const _r=drawRex;drawRex=function(c,x,y,fl,t,moving){const r=_r.apply(this,arguments);try{if(c!==cx||G.state!=='play'||SAVE.weltLeben===false)return r;const w=WX();if(!w||w.w!=='schnee'||!OUTDOOR.has(G.themeKey)||G.room)return r;const k=G.stage+'|'+G.runId;if(k!==k0){k0=k;t0=G.time}
+  let a=Math.min(1,(G.time-t0-12)/40);if(a<=0)return r;if(moving&&Math.random()<0.002){t0=G.time-12;sch=G.time;try{G.rexBub=G.rexBub||{t:0,txt:'*schüttel*'};for(let i=0;i<8;i++)G.fxs.push({k:'fuchsSchnee',x:x+(Math.random()-0.5)*16,y:y,t:0,life:0.6,w:1})}catch(e){}return r}
+  c.save();c.translate(x,y);c.scale(fl,1);c.globalAlpha=0.85*a;c.fillStyle='#f4f2ec';for(const [px,py,pr] of [[-6,-7,2.2],[-1,-7.6,2.4],[4,-7,2],[9,-10.5,1.6],[-9,-5.5,1.6],[1,-6.2,1.4]]){c.beginPath();c.arc(px,py,pr*(0.6+0.4*a),0,6.2832);c.fill()}c.restore()}catch(e){}return r}}catch(e){console.error('rexflocken',e)}})();
 
 /* «/echo2» */
 /* «padziel» */
