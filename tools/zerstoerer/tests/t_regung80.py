@@ -64,7 +64,7 @@ with sync_playwright() as pw:
     T.check("Bewegung reduzieren (Wackeln aus): kein Atmen", all(v == 1 for v in ky2), (min(ky2), max(ky2)))
     pg.evaluate("() => { Z.settings.shake = 1; Z.setGfx('preset', '0'); }"); warte(pg, 'Z.gq && Z.gq.level === 0', 3000)
     ky3 = pg.evaluate(ATMEN)
-    T.check("Stufe 0 (Handheld): kein Atmen", all(v == 1 for v in ky3), (min(ky3), max(ky3)))
+    T.check("Stufe 0 (Handheld): kein Atmen", all(v == 1 for v in ky3), (min(ky3), max(ky3), pg.evaluate("({lvl: Z.gq && Z.gq.level, lean: Z.gq && Z.gq.lean, preset: Z.settings.gfx && Z.settings.gfx.preset, shake: Z.settings.shake})")))
     pg.evaluate("() => { Z.setGfx('preset', '2'); }")
 
     # ---------- 3) Leichen ----------

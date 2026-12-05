@@ -9753,8 +9753,8 @@
 "sha256":"3ab7b7816ddadc9aa1ef272db3236698570d927a2f28af60f6ead1f3ac0a9320"
 },
 "zerstoerer.html":{
-"groesse":91812,
-"sha256":"cfc3c0a1ce82e8d73f48b595577cebe238a4b46c6925cd4dd322424e454d668c"
+"groesse":92138,
+"sha256":"0bfe2536e7cf13aaf0835630f90f39079b88fafc6144a7d1a9d509277d00c72a"
 },
 "zerstoerer/abenteuer.js":{
 "groesse":145504,
@@ -9935,6 +9935,10 @@
 "zerstoerer/hinterhalt.js":{
 "groesse":8652,
 "sha256":"3585d8711ad280d5d15c6f2076fb870b30d7d345dcd355207a21de9be813b211"
+},
+"zerstoerer/hud83.js":{
+"groesse":7830,
+"sha256":"647cec45e6539d2fc1142bb79b007bcbfaf9cc0ba7af17ba08f0bb525b9f66d7"
 },
 "zerstoerer/kampf.js":{
 "groesse":100469,
@@ -10181,5 +10185,5 @@
 "sha256":"1437181731d4ecd8f93e72f72ee85ac181a09073b5a665fe44870f9a652104c0"
 }
 },
-"stand":230
+"stand":231
 }

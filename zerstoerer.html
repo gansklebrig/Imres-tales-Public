@@ -11,7 +11,7 @@
 <link rel="icon" href="favicon.svg">
 <link rel="stylesheet" href="schriften/schriften.css">
 <title>Glut und Asche</title>
-<script src="zerstoerer/altcss.js?v=230"></script> <!-- W39 Alt (Kopie im Spielordner, damit das PC-Programm sie per Update laden darf): CSS-Ersatz für alte Engines (Chromium 77 auf Handhelds); neue Browser unberührt -->
+<script src="zerstoerer/altcss.js?v=231"></script> <!-- W39 Alt (Kopie im Spielordner, damit das PC-Programm sie per Update laden darf): CSS-Ersatz für alte Engines (Chromium 77 auf Handhelds); neue Browser unberührt -->
 <style>
 /* ======================================================================
    Stil „Pergament & Schmiedeeisen“ – EIN Stil für das ganze Spiel.
@@ -627,109 +627,110 @@ button:disabled{opacity:.45;cursor:default}
 <div id="modal" hidden></div>
 <div id="title"></div>
 <div id="fade"></div>
-<script src="tonregler.js?v=230"></script>
-<script src="zerstoerer/kern.js?v=230"></script>
-<script src="zerstoerer/haken.js?v=230"></script> <!-- W48 Ordnung: Außenschichten (Z.haken) -->
-<script src="zerstoerer/platz.js?v=230"></script>
-<script src="zerstoerer/welt.js?v=230"></script>
-<script src="zerstoerer/daten.js?v=230"></script>
-<script src="zerstoerer/kampf.js?v=230"></script>
-<script src="zerstoerer/steuerung.js?v=230"></script>
-<script src="zerstoerer/geschosse.js?v=230"></script>
-<script src="zerstoerer/gegner.js?v=230"></script>
-<script src="zerstoerer/bosse.js?v=230"></script>
-<script src="zerstoerer/bossphasen.js?v=230"></script>
-<script src="zerstoerer/figuren.js?v=230"></script>
-<script src="zerstoerer/werkzeuge.js?v=230"></script>
-<script src="zerstoerer/bild.js?v=230"></script>
-<script src="zerstoerer/pracht.js?v=230"></script>
-<script src="zerstoerer/grafik.js?v=230"></script>
-<script src="zerstoerer/musik.js?v=230"></script>
-<script src="zerstoerer/klang.js?v=230"></script>
-<script src="zerstoerer/spiel.js?v=230"></script>
-<script src="zerstoerer/lager.js?v=230"></script>
-<script src="zerstoerer/parcours.js?v=230"></script>
-<script src="zerstoerer/fallen.js?v=230"></script>
-<script src="zerstoerer/bilanz.js?v=230"></script>
-<script src="zerstoerer/kampfkunst.js?v=230"></script>
-<script src="zerstoerer/hintergrund.js?v=230"></script>
-<script src="zerstoerer/bilderbuch.js?v=230"></script>
-<script src="zerstoerer/tageszeit.js?v=230"></script>
-<script src="zerstoerer/abenteuer.js?v=230"></script>
-<script src="zerstoerer/fluch.js?v=230"></script>
-<script src="zerstoerer/fluchkraft.js?v=230"></script>
-<script src="zerstoerer/ebenen.js?v=230"></script>
-<script src="zerstoerer/erkundung.js?v=230"></script>
-<script src="zerstoerer/spuren.js?v=230"></script>
-<script src="zerstoerer/effekte.js?v=230"></script>
-<script src="zerstoerer/hinterhalt.js?v=230"></script>
-<script src="zerstoerer/leben.js?v=230"></script>
-<script src="zerstoerer/gegnerkunst.js?v=230"></script>
-<script src="zerstoerer/demogorgon.js?v=230"></script>
-<script src="zerstoerer/nemesis.js?v=230"></script>
-<script src="zerstoerer/wetter.js?v=230"></script>
-<script src="zerstoerer/wunder.js?v=230"></script>
-<script src="zerstoerer/ausstattung.js?v=230"></script>
-<script src="zerstoerer/ausgleich.js?v=230"></script>
-<script src="zerstoerer/ui.js?v=230"></script>
-<script src="zerstoerer/praesentation.js?v=230"></script>
-<script src="zerstoerer/schmiede.js?v=230"></script>
-<script src="zerstoerer/runen.js?v=230"></script>
-<script src="zerstoerer/tagebuch.js?v=230"></script>
-<script src="zerstoerer/schilder.js?v=230"></script>
-<script src="zerstoerer/weltspuren.js?v=230"></script>
-<script src="zerstoerer/uebergang.js?v=230"></script>
-<script src="zerstoerer/rueckweg.js?v=230"></script>
-<script src="zerstoerer/haerte.js?v=230"></script> <!-- W9 Härte -->
-<script src="zerstoerer/weltkarte.js?v=230"></script> <!-- W21 -->
-<script src="zerstoerer/rueckblick.js?v=230"></script> <!-- W21 -->
-<script src="zerstoerer/bossrausch.js?v=230"></script> <!-- W21 -->
-<script src="zerstoerer/bericht.js?v=230"></script> <!-- W31 -->
-<script src="zerstoerer/sicherung.js?v=230"></script> <!-- W39 Sicherung: Spielstand sichern/übertragen -->
-<script src="zerstoerer/lerntipps.js?v=230"></script> <!-- W31 -->
-<script src="zerstoerer/zugang.js?v=230"></script> <!-- W31 -->
-<script src="zerstoerer/mutationen.js?v=230"></script> <!-- W29 Mutationen -->
-<script src="zerstoerer/koop.js?v=230"></script> <!-- W27 Koop (zuletzt laden) -->
-<script src="zerstoerer/auftraege.js?v=230"></script> <!-- W28 Lager -->
-<script src="zerstoerer/lagerwelt.js?v=230"></script> <!-- W28 Lager -->
-<script src="zerstoerer/online.js?v=230"></script> <!-- W32 Online (nach koop.js) -->
-<script src="zerstoerer/optik2.js?v=230"></script> <!-- W35 Optik -->
-<script src="zerstoerer/randblick.js?v=230"></script> <!-- W37 Randblick -->
-<script src="zerstoerer/abwechslung.js?v=230"></script> <!-- W38 Abwechslung -->
-<script src="zerstoerer/einstieg.js?v=230"></script> <!-- W38 Einstieg -->
-<script src="zerstoerer/ziele.js?v=230"></script> <!-- W38 Meta -->
-<script src="zerstoerer/optik3.js?v=230"></script> <!-- W38 Optik -->
-<script src="zerstoerer/tiefe.js?v=230"></script> <!-- W38 Endspiel -->
-<script src="zerstoerer/gegner2.js?v=230"></script> <!-- W38 Gegner -->
-<script src="zerstoerer/frei.js?v=230"></script> <!-- W38 Frei -->
-<script src="zerstoerer/waffen38.js?v=230"></script> <!-- W38 Waffen -->
-<script src="zerstoerer/begegnung38.js?v=230"></script> <!-- W38 Begegnung -->
-<script src="zerstoerer/pwa.js?v=230"></script> <!-- W39 PWA: Manifest, Offline-Helfer, App installieren -->
-<script src="zerstoerer/teilen.js?v=230"></script> <!-- W39 Teilen: Ergebniskarte, Vergleichscode -->
-<script src="zerstoerer/hilfen.js?v=230"></script> <!-- W39 Zugang: Spieltempo, Ausweich-/Zielhilfe, große Vorwarnung -->
-<script src="zerstoerer/stollen.js?v=230"></script> <!-- W49 Kapitel: Buppidos Stollen (Gegner, Wächter Buppido, Schrumpf-/Wachspilze) -->
-<script src="zerstoerer/grauen.js?v=230"></script> <!-- W53 Grauen: Bosse, Wächter, Zwischenbosse und Elite bedrohlicher (nur Darstellung) -->
-<script src="zerstoerer/welt55.js?v=230"></script> <!-- W55 Welt: Raumdetails und Leben je Gebiet (Boden, Wand, Decke; nur Darstellung) -->
-<script src="zerstoerer/fairness.js?v=230"></script> <!-- W52 Fairness: ganze Rolle geschützt, kein Umgebungs-Stapelschaden, Treffer-Quelle und „Getötet von …“, Sichtausschnitt für Fernangriffe -->
-<script src="zerstoerer/atmo56.js?v=230"></script> <!-- W56 Atmo: Barradins Chronik, Ezekiels wenige Worte, Gegnerrufe, ferne Klänge, Atem/Tropfen/Hitze -->
-<script src="zerstoerer/auftritt59.js?v=230"></script> <!-- W59 Auftritt: Ladebild-Überblendung, Titel-Auftritt, Glut-Fokus, Strichzeichen statt Emoji, Tod/Sieg-Auftritt (nur Darstellung) -->
-<script src="zerstoerer/gefuehl58.js?v=230"></script> <!-- W58 Gefühl: Trefferpause je Waffengewicht, Kamera-Impuls in Schlagrichtung, Todesschlag-Akzent, Wendestaub, Landestoß -->
-<script src="zerstoerer/vielfalt61.js?v=230"></script> <!-- W61 Vielfalt: Begegnungen der Kampagne (Rex, Barradins Lied, Duergar-Patrouille, Drow-Späher, Buppidos Gabe), Omen je Lauf -->
-<script src="zerstoerer/fluss62.js?v=230"></script> <!-- W62 Fluss: Sofort neu aufbrechen im Todesfenster (R/Y), Boss-Lebensbalken mit Nachlauf und Einblenden -->
-<script src="zerstoerer/lager65.js?v=230"></script> <!-- W65 Lager: wächst Schritt für Schritt – Gefährten im Durchgang finden, Ankunft mit Aufbau, Fortschritt im Pausenmenü -->
-<script src="zerstoerer/einstieg64.js?v=230"></script> <!-- W64 Einstieg: Führung im Lauf für Neulinge (ein Hinweis im Moment des Bedarfs mit Taste je Gerät, Schimmer an der ersten Waffe, erster Tod: was bleibt), Einstellung „Einstiegshilfen“ -->
-<script src="zerstoerer/taktik66.js?v=230"></script> <!-- W66 Taktik: Gegner kämpfen als Gruppe – Angriffs-Reigen (höchstens 1–3 Nahkämpfer je Volk zugleich, die übrigen halten Ringplätze), Flanke, Goblin-Flucht mit Hilferuf, Fernkämpfer-Sprung aus der Ecke, Volks-Eigenarten -->
-<script src="zerstoerer/erzaehlung67.js?v=230"></script> <!-- W67 Erzaehlung: erste Begegnung je Boss als kurze Szene, Nachszene nach dem ersten Sieg, Barradins Chronik (16 Seiten), Abspann nach dem ersten Ende -->
-<script src="zerstoerer/koop68.js?v=230"></script> <!-- W68 Koop: Spieler 2 am selben Gerät – eigene Hinweise am Rand mit seinen Tasten, darf Rex/Lied/Buppidos Gabe auslösen (online aus) -->
-<script src="zerstoerer/synergie69.js?v=230"></script> <!-- W69 Synergie: „Passt zu …“ auf Fundkarte/Ausrüstung/Schriftrolle/Schrein, Reaktionen Splitterbruch/Giftbrand/Aderlass, Gaben Zunder/Alchemist/Fallensteller/Hetzjagd -->
-<script src="zerstoerer/wieder71.js?v=230"></script> <!-- W71 Wiederspielwert: Glutschwüre (stapelbare Erschwernisse nach dem ersten Ende, Glutwert-Bestwert je Held, Splitter als Lohn), Lauf-Rückblick mit Glut und „Nächstes Ziel“, „Gleich wieder los“ -->
-<script src="zerstoerer/fluss73.js?v=230"></script> <!-- W73 Fluss: Arena-Vorbau in der Überblendung (kein Ruckler beim Betreten), Meldungen warten, solange der Einstiegshinweis darunter liegt -->
-<script src="zerstoerer/tempo76.js?v=230"></script> <!-- W76 Tempo: Menüs und Pause stromsparend zeichnen (Welt steht still → höchstens 20 Bilder/s statt voller Rate), Schalter in Grafik & Leistung -->
-<script src="zerstoerer/glanz75.js?v=230"></script> <!-- W75 Glanz: ab Grafikstufe Hoch warmer Schein an Lichtquellen (Bloom erst auf Ultra), Farbstimmung je Gebiet, nahe Glutflocken, Lichthof um Figuren; Stufe 0/Mittel unverändert, Schalter in Grafik & Leistung -->
-<script src="zerstoerer/steuer74.js?v=230"></script> <!-- W74 Steuerung: Eingaben vormerken (Angriff/Sprung/Rolle während Schlag, Taumel, Rollenende), Controller-Feinabfrage zwischen den Bildern und Rolle in Stick-Richtung, Nahkampf-Zielhilfe für Touch/Controller (drehen, kurzer Ausfallschritt), Schalter „Steuergefühl“ in den Einstellungen -->
-<script src="zerstoerer/schnell78.js?v=230"></script> <!-- W78 Schnell: schneller zeichnen ohne sichtbaren Unterschied (deckende Ebenen ohne Alphakanal, Leuchtflecken vorvergrößert), Schalter in Grafik & Leistung -->
-<script src="zerstoerer/wucht77.js?v=230"></script> <!-- W77 Wucht: Schlussschlag (letzter Gegner einer Gruppe/Elite: Zeitlupen-Zucken, Glutzerfall, Musik duckt), Krit-Glanzstern mit Schnitt, Zoom-Puls bei Boss-Treffern; Schalter „Kampfwucht“ in den Einstellungen -->
-<script src="zerstoerer/regung80.js?v=230"></script> <!-- W80 Regung: lebendigere Figuren – weiches Umdrehen (Ezekiel und Gegner), atmende Gegner im Stand, Gefallene sacken zusammen statt zu verschwinden, Staub bei mittleren Landungen; Schalter in Grafik & Leistung -->
-<script src="zerstoerer/schnell79.js?v=230"></script> <!-- W79 Schnell: Hintergrund zwischenspeichern (Bilderbuchseite samt Belebung höchstens 15-mal je Sekunde neu, dazwischen verschoben kopiert), Schalter gemeinsam mit „Schneller zeichnen“ -->
+<script src="tonregler.js?v=231"></script>
+<script src="zerstoerer/kern.js?v=231"></script>
+<script src="zerstoerer/haken.js?v=231"></script> <!-- W48 Ordnung: Außenschichten (Z.haken) -->
+<script src="zerstoerer/platz.js?v=231"></script>
+<script src="zerstoerer/welt.js?v=231"></script>
+<script src="zerstoerer/daten.js?v=231"></script>
+<script src="zerstoerer/kampf.js?v=231"></script>
+<script src="zerstoerer/steuerung.js?v=231"></script>
+<script src="zerstoerer/geschosse.js?v=231"></script>
+<script src="zerstoerer/gegner.js?v=231"></script>
+<script src="zerstoerer/bosse.js?v=231"></script>
+<script src="zerstoerer/bossphasen.js?v=231"></script>
+<script src="zerstoerer/figuren.js?v=231"></script>
+<script src="zerstoerer/werkzeuge.js?v=231"></script>
+<script src="zerstoerer/bild.js?v=231"></script>
+<script src="zerstoerer/pracht.js?v=231"></script>
+<script src="zerstoerer/grafik.js?v=231"></script>
+<script src="zerstoerer/musik.js?v=231"></script>
+<script src="zerstoerer/klang.js?v=231"></script>
+<script src="zerstoerer/spiel.js?v=231"></script>
+<script src="zerstoerer/lager.js?v=231"></script>
+<script src="zerstoerer/parcours.js?v=231"></script>
+<script src="zerstoerer/fallen.js?v=231"></script>
+<script src="zerstoerer/bilanz.js?v=231"></script>
+<script src="zerstoerer/kampfkunst.js?v=231"></script>
+<script src="zerstoerer/hintergrund.js?v=231"></script>
+<script src="zerstoerer/bilderbuch.js?v=231"></script>
+<script src="zerstoerer/tageszeit.js?v=231"></script>
+<script src="zerstoerer/abenteuer.js?v=231"></script>
+<script src="zerstoerer/fluch.js?v=231"></script>
+<script src="zerstoerer/fluchkraft.js?v=231"></script>
+<script src="zerstoerer/ebenen.js?v=231"></script>
+<script src="zerstoerer/erkundung.js?v=231"></script>
+<script src="zerstoerer/spuren.js?v=231"></script>
+<script src="zerstoerer/effekte.js?v=231"></script>
+<script src="zerstoerer/hinterhalt.js?v=231"></script>
+<script src="zerstoerer/leben.js?v=231"></script>
+<script src="zerstoerer/gegnerkunst.js?v=231"></script>
+<script src="zerstoerer/demogorgon.js?v=231"></script>
+<script src="zerstoerer/nemesis.js?v=231"></script>
+<script src="zerstoerer/wetter.js?v=231"></script>
+<script src="zerstoerer/wunder.js?v=231"></script>
+<script src="zerstoerer/ausstattung.js?v=231"></script>
+<script src="zerstoerer/ausgleich.js?v=231"></script>
+<script src="zerstoerer/ui.js?v=231"></script>
+<script src="zerstoerer/praesentation.js?v=231"></script>
+<script src="zerstoerer/schmiede.js?v=231"></script>
+<script src="zerstoerer/runen.js?v=231"></script>
+<script src="zerstoerer/tagebuch.js?v=231"></script>
+<script src="zerstoerer/schilder.js?v=231"></script>
+<script src="zerstoerer/weltspuren.js?v=231"></script>
+<script src="zerstoerer/uebergang.js?v=231"></script>
+<script src="zerstoerer/rueckweg.js?v=231"></script>
+<script src="zerstoerer/haerte.js?v=231"></script> <!-- W9 Härte -->
+<script src="zerstoerer/weltkarte.js?v=231"></script> <!-- W21 -->
+<script src="zerstoerer/rueckblick.js?v=231"></script> <!-- W21 -->
+<script src="zerstoerer/bossrausch.js?v=231"></script> <!-- W21 -->
+<script src="zerstoerer/bericht.js?v=231"></script> <!-- W31 -->
+<script src="zerstoerer/sicherung.js?v=231"></script> <!-- W39 Sicherung: Spielstand sichern/übertragen -->
+<script src="zerstoerer/lerntipps.js?v=231"></script> <!-- W31 -->
+<script src="zerstoerer/zugang.js?v=231"></script> <!-- W31 -->
+<script src="zerstoerer/mutationen.js?v=231"></script> <!-- W29 Mutationen -->
+<script src="zerstoerer/koop.js?v=231"></script> <!-- W27 Koop (zuletzt laden) -->
+<script src="zerstoerer/auftraege.js?v=231"></script> <!-- W28 Lager -->
+<script src="zerstoerer/lagerwelt.js?v=231"></script> <!-- W28 Lager -->
+<script src="zerstoerer/online.js?v=231"></script> <!-- W32 Online (nach koop.js) -->
+<script src="zerstoerer/optik2.js?v=231"></script> <!-- W35 Optik -->
+<script src="zerstoerer/randblick.js?v=231"></script> <!-- W37 Randblick -->
+<script src="zerstoerer/abwechslung.js?v=231"></script> <!-- W38 Abwechslung -->
+<script src="zerstoerer/einstieg.js?v=231"></script> <!-- W38 Einstieg -->
+<script src="zerstoerer/ziele.js?v=231"></script> <!-- W38 Meta -->
+<script src="zerstoerer/optik3.js?v=231"></script> <!-- W38 Optik -->
+<script src="zerstoerer/tiefe.js?v=231"></script> <!-- W38 Endspiel -->
+<script src="zerstoerer/gegner2.js?v=231"></script> <!-- W38 Gegner -->
+<script src="zerstoerer/frei.js?v=231"></script> <!-- W38 Frei -->
+<script src="zerstoerer/waffen38.js?v=231"></script> <!-- W38 Waffen -->
+<script src="zerstoerer/begegnung38.js?v=231"></script> <!-- W38 Begegnung -->
+<script src="zerstoerer/pwa.js?v=231"></script> <!-- W39 PWA: Manifest, Offline-Helfer, App installieren -->
+<script src="zerstoerer/teilen.js?v=231"></script> <!-- W39 Teilen: Ergebniskarte, Vergleichscode -->
+<script src="zerstoerer/hilfen.js?v=231"></script> <!-- W39 Zugang: Spieltempo, Ausweich-/Zielhilfe, große Vorwarnung -->
+<script src="zerstoerer/stollen.js?v=231"></script> <!-- W49 Kapitel: Buppidos Stollen (Gegner, Wächter Buppido, Schrumpf-/Wachspilze) -->
+<script src="zerstoerer/grauen.js?v=231"></script> <!-- W53 Grauen: Bosse, Wächter, Zwischenbosse und Elite bedrohlicher (nur Darstellung) -->
+<script src="zerstoerer/welt55.js?v=231"></script> <!-- W55 Welt: Raumdetails und Leben je Gebiet (Boden, Wand, Decke; nur Darstellung) -->
+<script src="zerstoerer/fairness.js?v=231"></script> <!-- W52 Fairness: ganze Rolle geschützt, kein Umgebungs-Stapelschaden, Treffer-Quelle und „Getötet von …“, Sichtausschnitt für Fernangriffe -->
+<script src="zerstoerer/atmo56.js?v=231"></script> <!-- W56 Atmo: Barradins Chronik, Ezekiels wenige Worte, Gegnerrufe, ferne Klänge, Atem/Tropfen/Hitze -->
+<script src="zerstoerer/auftritt59.js?v=231"></script> <!-- W59 Auftritt: Ladebild-Überblendung, Titel-Auftritt, Glut-Fokus, Strichzeichen statt Emoji, Tod/Sieg-Auftritt (nur Darstellung) -->
+<script src="zerstoerer/gefuehl58.js?v=231"></script> <!-- W58 Gefühl: Trefferpause je Waffengewicht, Kamera-Impuls in Schlagrichtung, Todesschlag-Akzent, Wendestaub, Landestoß -->
+<script src="zerstoerer/vielfalt61.js?v=231"></script> <!-- W61 Vielfalt: Begegnungen der Kampagne (Rex, Barradins Lied, Duergar-Patrouille, Drow-Späher, Buppidos Gabe), Omen je Lauf -->
+<script src="zerstoerer/fluss62.js?v=231"></script> <!-- W62 Fluss: Sofort neu aufbrechen im Todesfenster (R/Y), Boss-Lebensbalken mit Nachlauf und Einblenden -->
+<script src="zerstoerer/lager65.js?v=231"></script> <!-- W65 Lager: wächst Schritt für Schritt – Gefährten im Durchgang finden, Ankunft mit Aufbau, Fortschritt im Pausenmenü -->
+<script src="zerstoerer/einstieg64.js?v=231"></script> <!-- W64 Einstieg: Führung im Lauf für Neulinge (ein Hinweis im Moment des Bedarfs mit Taste je Gerät, Schimmer an der ersten Waffe, erster Tod: was bleibt), Einstellung „Einstiegshilfen“ -->
+<script src="zerstoerer/taktik66.js?v=231"></script> <!-- W66 Taktik: Gegner kämpfen als Gruppe – Angriffs-Reigen (höchstens 1–3 Nahkämpfer je Volk zugleich, die übrigen halten Ringplätze), Flanke, Goblin-Flucht mit Hilferuf, Fernkämpfer-Sprung aus der Ecke, Volks-Eigenarten -->
+<script src="zerstoerer/erzaehlung67.js?v=231"></script> <!-- W67 Erzaehlung: erste Begegnung je Boss als kurze Szene, Nachszene nach dem ersten Sieg, Barradins Chronik (16 Seiten), Abspann nach dem ersten Ende -->
+<script src="zerstoerer/koop68.js?v=231"></script> <!-- W68 Koop: Spieler 2 am selben Gerät – eigene Hinweise am Rand mit seinen Tasten, darf Rex/Lied/Buppidos Gabe auslösen (online aus) -->
+<script src="zerstoerer/synergie69.js?v=231"></script> <!-- W69 Synergie: „Passt zu …“ auf Fundkarte/Ausrüstung/Schriftrolle/Schrein, Reaktionen Splitterbruch/Giftbrand/Aderlass, Gaben Zunder/Alchemist/Fallensteller/Hetzjagd -->
+<script src="zerstoerer/wieder71.js?v=231"></script> <!-- W71 Wiederspielwert: Glutschwüre (stapelbare Erschwernisse nach dem ersten Ende, Glutwert-Bestwert je Held, Splitter als Lohn), Lauf-Rückblick mit Glut und „Nächstes Ziel“, „Gleich wieder los“ -->
+<script src="zerstoerer/fluss73.js?v=231"></script> <!-- W73 Fluss: Arena-Vorbau in der Überblendung (kein Ruckler beim Betreten), Meldungen warten, solange der Einstiegshinweis darunter liegt -->
+<script src="zerstoerer/tempo76.js?v=231"></script> <!-- W76 Tempo: Menüs und Pause stromsparend zeichnen (Welt steht still → höchstens 20 Bilder/s statt voller Rate), Schalter in Grafik & Leistung -->
+<script src="zerstoerer/glanz75.js?v=231"></script> <!-- W75 Glanz: ab Grafikstufe Hoch warmer Schein an Lichtquellen (Bloom erst auf Ultra), Farbstimmung je Gebiet, nahe Glutflocken, Lichthof um Figuren; Stufe 0/Mittel unverändert, Schalter in Grafik & Leistung -->
+<script src="zerstoerer/steuer74.js?v=231"></script> <!-- W74 Steuerung: Eingaben vormerken (Angriff/Sprung/Rolle während Schlag, Taumel, Rollenende), Controller-Feinabfrage zwischen den Bildern und Rolle in Stick-Richtung, Nahkampf-Zielhilfe für Touch/Controller (drehen, kurzer Ausfallschritt), Schalter „Steuergefühl“ in den Einstellungen -->
+<script src="zerstoerer/schnell78.js?v=231"></script> <!-- W78 Schnell: schneller zeichnen ohne sichtbaren Unterschied (deckende Ebenen ohne Alphakanal, Leuchtflecken vorvergrößert), Schalter in Grafik & Leistung -->
+<script src="zerstoerer/wucht77.js?v=231"></script> <!-- W77 Wucht: Schlussschlag (letzter Gegner einer Gruppe/Elite: Zeitlupen-Zucken, Glutzerfall, Musik duckt), Krit-Glanzstern mit Schnitt, Zoom-Puls bei Boss-Treffern; Schalter „Kampfwucht“ in den Einstellungen -->
+<script src="zerstoerer/regung80.js?v=231"></script> <!-- W80 Regung: lebendigere Figuren – weiches Umdrehen (Ezekiel und Gegner), atmende Gegner im Stand, Gefallene sacken zusammen statt zu verschwinden, Staub bei mittleren Landungen; Schalter in Grafik & Leistung -->
+<script src="zerstoerer/schnell79.js?v=231"></script> <!-- W79 Schnell: Hintergrund zwischenspeichern (Bilderbuchseite samt Belebung höchstens 15-mal je Sekunde neu, dazwischen verschoben kopiert), Schalter gemeinsam mit „Schneller zeichnen“ -->
+<script src="zerstoerer/hud83.js?v=231"></script> <!-- W83 HUD: ruhiger und klarer – Lebensbalken glüht bei wenig Leben, Nebensachen treten in Ruhe zurück, Zahlen gleich breit auf dunkler Plakette, Touch: Ton-Knöpfe nicht mehr auf ▦/⏸, kompakter bei kleiner Höhe; Schalter „Ruhiges HUD“ in den Einstellungen -->
 </body>
 </html>

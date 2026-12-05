@@ -52,7 +52,7 @@ with sync_playwright() as pw:
     d = pg.evaluate("__s79diff(0)")
     T.check("Torhof: Bild mit und ohne W79 gleich (≤ 0,1 % Pixel > 6 Stufen)", d["abw"] - d["rauschen"] <= 0.1, d)
     st = pg.evaluate("Z.schnell79.stand()")
-    T.check("Torhof: Zwischenspeicher greifen (ferne Ebene, Seite)", st["fernePuffer"] and st["seitePuffer"] and st["ferneKopie"] > 0 and st["seiteKopie"] > 0, st)
+    T.check("Torhof: Zwischenspeicher greifen (ferne Ebene, Seite)", st["fernePuffer"] and st["seitePuffer"] and st["ferneKopie"] > 0 and st["seiteKopie"] > 0, (st, pg.evaluate("({lvl: Z.gq && Z.gq.level, lean: Z.gq && Z.gq.lean, zeit: Z.zeit && Z.zeit.phase, nord: !!(Z.level && Z.level.aurora), uhr: new Date().toISOString()})")))
     d2 = pg.evaluate("__s79diff(9)")
     T.check("Kamera verschoben: verschobene Kopie gleicht dem frisch gemalten Bild (≤ 0,5 % Pixel > 6 Stufen)", d2["abw"] - d2["rauschen"] <= 0.5, d2)
     pg.evaluate("() => { window.__s79stop = false; }")
