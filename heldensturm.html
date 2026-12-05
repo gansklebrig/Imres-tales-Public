@@ -45953,7 +45953,7 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
 
 /* Eingabepuffer für Fähigkeiten: wer eine Taste kurz vor Ablauf der Abklingzeit drückt (oder mitten im Sprung/Ausweichen), dessen Fähigkeit wird gemerkt und kommt sofort, sobald sie bereit ist – keine verschluckten Tastendrücke mehr */
 (function(){try{const BUF=0.3;const us=useSkill;
- useSkill=function(i){try{if(!G.auCast&&!G.bot&&G.state==='play'&&!G.paused&&P&&!P.down&&P.actives){const n=P.actives[i];if(n){const cd=P.cds[n.id]||0;const busy=!!P.dash||(P.chan&&!P.chan.move);if((cd>0&&cd<=BUF)||(busy&&cd<=BUF)){P.skBuf={i,id:n.id,t:G.time+BUF+0.1};return}}}}catch(e){}if(P)P.skBuf=null;return us.apply(this,arguments)};
+ useSkill=function(i){try{if(!G.auCast&&!G.bot&&G.state==='play'&&!G.paused&&P&&!P.down&&P.actives){const n=P.actives[i];if(n){const cd=P.cds[n.id]||0;const busy=!!P.dash||(P.chan&&!P.chan.move);if((cd>0&&cd<=BUF)||(busy&&cd<=BUF)){P.skBuf={i,id:n.id,t:G.time+BUF+0.1};return}if(cd>BUF&&!REDUCED&&(!G.mp||P===PL[0])){/* noch nicht bereit: Knopf schüttelt kurz */const el=document.querySelector('.sk[data-sk="'+i+'"]');if(el){const A=el.classList.contains('hsNoA');el.classList.remove(A?'hsNoA':'hsNoB');el.classList.add(A?'hsNoB':'hsNoA')}}}}}catch(e){}if(P)P.skBuf=null;return us.apply(this,arguments)};
  hook('tick',()=>{try{if(G.state!=='play'||G.paused)return;for(const q of mpL()){const b=q&&q.skBuf;if(!b)continue;if(G.time>b.t||q.down){q.skBuf=null;continue}const n=q.actives&&q.actives[b.i];if(!n||n.id!==b.id){q.skBuf=null;continue}
   if((q.cds[n.id]||0)>0||q.dash||(q.chan&&!q.chan.move)||q.stunT>0||q.silT>0)continue;q.skBuf=null;const f=()=>us(b.i);q===P?f():withP(q,f)}}catch(e){}});
  window.__hsSKBUF={BUF}}catch(e){console.warn('skbuf',e)}})();
@@ -45989,6 +45989,7 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
  const hpS=spur('hpFill',()=>P.hp/P.st.maxHp),boS=spur('progFill',()=>{const b=hEl.progBar;if(!b||!b.classList.contains('boss'))return null;const x=HC.progFillw;return x==null?null:x/100});
  hook('tick',()=>{try{if(G.state!=='play'||!P||!P.st)return;hpS();boS()}catch(e){}})}catch(e){console.warn('hpspur',e)}})();
 
+(function(){try{const st=document.createElement('style');st.textContent='.sk.hsNoA{animation:hsNoA .3s ease-out}.sk.hsNoB{animation:hsNoB .3s ease-out}@keyframes hsNoA{0%,100%{translate:0 0}25%{translate:-3px 0}50%{translate:3px 0}75%{translate:-2px 0}}@keyframes hsNoB{0%,100%{translate:0 0}25%{translate:-3px 0}50%{translate:3px 0}75%{translate:-2px 0}}';document.head.appendChild(st)}catch(e){}})();
 /* Fähigkeit wieder bereit: Lichtring um den Knopf (zwei Klassen im Wechsel, damit die Animation ohne Neu-Layout neu startet) */
 (function(){try{const st=document.createElement('style');st.textContent='.sk.hsRdyA::after,.sk.hsRdyB::after{content:"";position:absolute;top:-4px;right:-4px;bottom:-4px;left:-4px;border-radius:50%;border:2px solid rgba(255,226,150,.95);pointer-events:none;opacity:0}.sk.hsRdyA::after{animation:hsRdyA .5s ease-out}.sk.hsRdyB::after{animation:hsRdyB .5s ease-out}@keyframes hsRdyA{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}@keyframes hsRdyB{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}';document.head.appendChild(st)}catch(e){}})();
 
