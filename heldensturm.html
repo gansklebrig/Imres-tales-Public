@@ -22471,7 +22471,8 @@ if(/[?&]rgprof\b/.test(RG2.q)){const P=RG2.prof={},S=[];let calls=0;
  RG2.weak=!!(mob&&(hc<=4||dm<=3)&&sp<=1400)||/[?&]rgweak\b/.test(RG2.q);RG2.weakGrund=RG2.weak?`Kerne ${hc}, RAM ${dm}, Bild ${Math.round(sp)}px`:''}
 const RGSP={p0:GFX.map(g=>g.parts),c0:GFX.map(g=>g.corpse),on:-1};
 function rgSparAn(){const L=gfxL();return SAVE.rgSpar===true||SAVE.rgSpar!==false&&RG2.weak&&L<=1}
-function rgSparSet(){const on=rgSparAn();RG2.spar=on;if(on===RGSP.on)return;RGSP.on=on;GFX.forEach((g,i)=>{g.parts=on?Math.min(RGSP.p0[i],i?90:60):RGSP.p0[i];g.corpse=on?Math.min(RGSP.c0[i],i?3:0):RGSP.c0[i]});RGDK.clear()}
+let RGDK_OK=false;/* RGDK wird erst weiter unten angelegt – vorher nicht leeren (sonst Ausnahme beim Start) */
+function rgSparSet(){const on=rgSparAn();RG2.spar=on;if(on===RGSP.on)return;RGSP.on=on;GFX.forEach((g,i)=>{g.parts=on?Math.min(RGSP.p0[i],i?90:60):RGSP.p0[i];g.corpse=on?Math.min(RGSP.c0[i],i?3:0):RGSP.c0[i]});if(RGDK_OK)RGDK.clear()}
 function rgAutoStart(){if(!RG2.weak||!(SAVE.gfx===undefined||SAVE.gfx==='auto'))return;GAUTO=0;GCEIL=1;if(!resFest())RSC=Math.min(RSC,0.6)}
 rgAutoStart();
 /* gemessene Bildzeit: ist das Gerät in den ersten Sekunden im Spiel langsam (< 40 fps), nachträglich als schwach einstufen */
@@ -22487,7 +22488,7 @@ try{resize()}catch(e){}
 /* Detail-Effekte (details_code) im Sparbetrieb auf „aus“ */
 /* (früher: dtL umhüllen – dtL ist const, die Zuweisung warf beim Start nur eine Ausnahme; Verhalten unverändert) */
 /* statische Kartendeko als vorgerenderte Kacheln: je 512×512 Welt-Einheiten, gezeichnet in der aktuellen Auflösung */
-const RGDK={m:new Map(),key:'',dyn:{},sc:0,bud:1,bau:0,fc:0,clear(){this.m.clear();this.key=''}};
+const RGDK={m:new Map(),key:'',dyn:{},sc:0,bud:1,bau:0,fc:0,clear(){this.m.clear();this.key=''}};RGDK_OK=true;
 function rgDkStatisch(d){const k=d.k;let v=RGDK.dyn[k];if(v!==undefined)return v;
  /* einmal je Art prüfen: gleiches Bild bei zwei Zeitpunkten → statisch */
  try{const C=document.createElement('canvas');C.width=C.height=160;const g=C.getContext('2d'),m=cx;RGDK.bau++;const one=t=>{g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,160,160);g.setTransform(1,0,0,1,80-d.x,100-d.y);cx=g;try{drawDeco(d,t)}finally{cx=m}return g.getImageData(0,0,160,160).data};
