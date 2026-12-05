@@ -46021,6 +46021,9 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
   if(b.dataset.act==='kb-mapdef'){KB.cap=null;KB.map={};SAVE.kbMap={};try{persist()}catch(e){}KB.bau();try{toast('Standard-Tastenbelegung wiederhergestellt.','#ffd04a')}catch(e){}auf();return}
   const v=b.dataset.k;KB.cap=KB.cap===v?null:v;clearTimeout(capT);if(KB.cap)capT=setTimeout(()=>{KB.cap=null;auf()},6000);auf()},true);
  /* Spielstand-Wechsel: Belegung neu lesen */setInterval(()=>{try{const m=SAVE.kbMap||{};if(JSON.stringify(m)!==JSON.stringify(KB.map))lad()}catch(e){}},3000);
+ /* Tastenbeschriftung an den Fähigkeitsknöpfen und in der Einführung folgt der eigenen Belegung; ebenso die Hinweise für Rolle und Heiltrank */
+ {const sk0=skKey;skKey=function(i){const r=sk0.apply(this,arguments);try{if(r===String(i+1)){const p=KB.map['Digit'+(i+1)];if(p)return nm(p)}}catch(e){}return r}}
+ {const tt0=tutText;tutText=function(){let r=tt0.apply(this,arguments);try{if(typeof r==='string'){if(KB.map.Space)r=r.replace('<b>Leertaste</b>','<b>'+nm(KB.map.Space)+'</b>');if(KB.map.KeyQ)r=r.replace('Heiltrank: <b>Q</b>','Heiltrank: <b>'+nm(KB.map.KeyQ)+'</b>')}}catch(e){}return r}}
  window.__hsKBMAP={ACT,lad}}catch(e){console.warn('kbmap',e)}})();
 
 /* Ladebild (statisch im HTML, sichtbar während das große Spielskript lädt) sanft ausblenden */
