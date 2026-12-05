@@ -37585,8 +37585,8 @@ try{if(typeof RG2!=='undefined'&&RG2&&typeof RG2.gapFix==='function'){const _gf=
 {const _ft=stFxText;stFxText=function(box){try{if(box&&typeof RG2!=='undefined'&&RG2&&RG2.gapFix&&!CTL.aus.fit)RG2.gapFix(box)}catch(e){}return _ft.apply(this,arguments)}}
 
 /* ---------- 2b) Spielwelt hinter dem Talentbaum nicht in jedem Bild neu zeichnen ---------- */
-{const RS={k:'',n:0,t:0};const _r=render;render=function(){try{if(!CTL.aus.render&&G&&G.state==='play'&&G.paused&&G.overlay==='tree'&&!G.mp&&!NET.role&&scr===SCR0&&!SCR0.hidden&&!(LM&&LM.panes&&LM.panes.length)){
-   const now=performance.now(),k='tree|'+cv.width+'x'+cv.height;if(RS.k===k&&RS.n>=2&&now-RS.t<1000){CTL.st.rSkip++;return}if(RS.k!==k){RS.k=k;RS.n=0}RS.n++;RS.t=now}else RS.k=''}catch(e){}
+{const RS={k:'',n:0,t:0};const _r=render;render=function(){try{if(!CTL.aus.render&&G&&G.state==='play'&&G.paused&&(G.overlay==='tree'||G.overlay==='inv'||G.overlay==='pause'||G.overlay==='truhe'||G.overlay==='smith')&&!G.mp&&!NET.role&&scr===SCR0&&!SCR0.hidden&&!(LM&&LM.panes&&LM.panes.length)){
+   /* auch hinter Beutel, Pause, Truhe und Schmied: die Welt steht still und ist fast verdeckt – nur selten neu zeichnen (spart Akku) */const now=performance.now(),k=G.overlay+'|'+cv.width+'x'+cv.height;if(RS.k===k&&RS.n>=2&&now-RS.t<1000){CTL.st.rSkip++;return}if(RS.k!==k){RS.k=k;RS.n=0}RS.n++;RS.t=now}else RS.k=''}catch(e){}
   return _r.apply(this,arguments)}}
 
 /* ---------- 2c) Controller-Hilfe der Sternkarte nur bei Änderungen anfassen ---------- */
