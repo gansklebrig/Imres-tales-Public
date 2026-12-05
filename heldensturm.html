@@ -45937,13 +45937,15 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
  let last=null,cd=0;hook('tick',()=>{try{if(G.state!=='play'||typeof SAVE==='undefined')return;const g=+SAVE.gold||0;if(last===null||g<last){last=g;return}if(g>last){const d=g-last;last=g;const n=performance.now();if(REDUCED||n<cd)return;cd=n+260;const el=document.getElementById('goldTxt');if(!el)return;el.classList.remove('hsGP','hsGP2');void el.offsetWidth;el.classList.add(d>=50?'hsGP2':'hsGP')}}catch(e){}})}catch(e){console.warn('goldpuls',e)}})();
 
 /* Lebensbalken: Schadensspur – verlorenes Leben bleibt kurz hell stehen und schmilzt dann nach (zeigt, wie viel ein Treffer gekostet hat) */
-(function(){try{const st=document.createElement('style');st.textContent='.bar.hp .hsHpTr{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(180deg,#ffe8b8,#e8b070);opacity:.85;pointer-events:none}';document.head.appendChild(st);
- let tr=null,w=0,halt=0,fall=false;
- hook('tick',()=>{try{if(G.state!=='play'||!P||!P.st)return;const fill=document.getElementById('hpFill');if(!fill)return;if(!tr||!tr.isConnected){tr=document.createElement('em');tr.className='hsHpTr';fill.parentNode.insertBefore(tr,fill);w=-1}
-  const v=Math.round(clamp(P.hp/P.st.maxHp,0,1)*400)/4,n=performance.now();
+(function(){try{const st=document.createElement('style');st.textContent='.bar .hsHpTr{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(180deg,#ffe8b8,#e8b070);opacity:.85;pointer-events:none}';document.head.appendChild(st);
+ /* eine Spur je Balken: Heldenleben und (wenn ein Boss da ist) der Bossbalken oben */
+ const spur=(fid,wert)=>{let tr=null,w=-1,halt=0,fall=false;return()=>{const fill=document.getElementById(fid);if(!fill)return;if(!tr||!tr.isConnected){tr=document.createElement('em');tr.className='hsHpTr';fill.parentNode.insertBefore(tr,fill);w=-1}
+  let v=wert();if(v==null){if(w!==0){tr.style.transition='none';tr.style.width='0%';w=0}halt=0;fall=false;return}v=Math.round(clamp(v,0,1)*400)/4;const n=performance.now();
   if(w<0||v>=w){if(w!==v){tr.style.transition='none';tr.style.width=v+'%';w=v}halt=0;fall=false;return}
   if(!halt){halt=n+(REDUCED?0:380);fall=false;return}
-  if(n>=halt&&!fall){fall=true;tr.style.transition=REDUCED?'none':'width .45s ease-out';tr.style.width=v+'%';w=v;halt=0}}catch(e){}})}catch(e){console.warn('hpspur',e)}})();
+  if(n>=halt&&!fall){fall=true;tr.style.transition=REDUCED?'none':'width .45s ease-out';tr.style.width=v+'%';w=v;halt=0}}};
+ const hpS=spur('hpFill',()=>P.hp/P.st.maxHp),boS=spur('progFill',()=>{const b=hEl.progBar;if(!b||!b.classList.contains('boss'))return null;const x=HC.progFillw;return x==null?null:x/100});
+ hook('tick',()=>{try{if(G.state!=='play'||!P||!P.st)return;hpS();boS()}catch(e){}})}catch(e){console.warn('hpspur',e)}})();
 
 /* interner Testzugang */
 window.__hs={get G(){return G},stil(){return{makeItem,makeSetItem,itemDelta,meist,stilProfil,stilGrund,ruheK,recalc,renderInv,SETS,AFF,LEGEND,DBMAX,REFN,KUL,kulSpec,AMBI,ambiWunsch}},rsc(v){if(v!==undefined){RSC=v;resize()}return{RSC,GAUTO,DPR,PERF}},get keys(){return keys},call(n,...a){return({useSkill,usePotion,openOverlay,closeOverlay,netAct})[n](...a)},get P(){return P},get PL(){return PL},start(id,d){startRun(id,d||0);hideScreen();hud.hidden=false;G.state='play';G.paused=false},bot(on){G.bot=on},
