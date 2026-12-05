@@ -22767,8 +22767,8 @@ for(const k of ['spT'])if(!NETW.props.includes(k))NETW.props.push(k);
 const SP={leerlauf:12,takt:40,aus:0};
 window.__hsSP=SP;
 /* zentrale Prüfung für sparsame Darstellung (auch für den Grafikmodus „Ultra leicht“: window.__hsLeicht oder GFX[..].ultra) */
-function hsSehrLeicht(){try{if(window.__hsUltra)return true;const g=GF();if(g&&g.ultra)return true;if(typeof RG2!=='undefined'&&RG2&&RG2.spar)return true;return false}catch(e){return false}}
-function spLeicht(){try{if(typeof window.__hsLeicht==='function'&&window.__hsLeicht())return true;if(window.__hsUltra)return true;const g=GF();if(g&&(g.ultra||g.lite))return true;if(gfxL()<=1)return true;if(typeof RG2!=='undefined'&&RG2&&RG2.spar)return true;return false}catch(e){return false}}
+function hsSehrLeicht(){try{const g=GF();if(g&&g.ultra)return true;if(typeof RG2!=='undefined'&&RG2&&RG2.spar)return true;return false}catch(e){return false}}
+function spLeicht(){try{if(typeof window.__hsLeicht==='function'&&window.__hsLeicht())return true;const g=GF();if(g&&(g.ultra||g.lite))return true;if(gfxL()<=1)return true;if(typeof RG2!=='undefined'&&RG2&&RG2.spar)return true;return false}catch(e){return false}}
 window.__spLeicht=spLeicht;
 const spAn=()=>!!(G.ka&&G.ka.an&&!G.room&&G.wl&&G.wl.an);
 const spPrS=s=>{const K=G.ka;return clamp((s&&s.k||0)/Math.max(1,K.nMain-1),0,1)*0.9};
