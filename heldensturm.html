@@ -452,6 +452,17 @@ details.stats .stat{padding:0 12px 12px}
 <script src="kuerzel.js?v=20261025b"></script>
 <script src="heldensturm-erzaehler.js?v=20261108"></script>
 <script>
+/* Ältere Browser (z. B. Chromium 77 in Handheld-WebViews) kennen die CSS-Kurzform „inset“ nicht – dann wären Leinwand, HUD und Fenster
+   nicht bildschirmfüllend. Nur dort: „inset“ in Stilblöcken und cssText in top/right/bottom/left umschreiben. Moderne Browser: nichts passiert. */
+(function(){try{if(!window.CSS||!CSS.supports||CSS.supports('inset','0'))return;
+ const RX=/([;{\s"'])inset\s*:\s*([^;}!"']+?)\s*(!important)?\s*(?=[;}"']|$)/g;
+ const um=t=>typeof t==='string'&&t.indexOf('inset')>=0?t.replace(RX,(m,v0,v,imp)=>{const p=v.trim().split(/\s+/),T=p[0],R=p[1]||T,B=p[2]||T,L=p[3]||R,i=imp?' !important':'';return v0+'top:'+T+i+';right:'+R+i+';bottom:'+B+i+';left:'+L+i}):t;
+ const stil=el=>{try{const t=el.textContent;if(t&&t.indexOf('inset')>=0){const u=um(t);if(u!==t)el.textContent=u}}catch(e){}};
+ document.querySelectorAll('style').forEach(stil);
+ new MutationObserver(L=>{for(const r of L)for(const n of r.addedNodes){if(n.nodeName==='STYLE')stil(n);else if(n.querySelectorAll)n.querySelectorAll('style').forEach(stil)}}).observe(document.documentElement,{childList:true,subtree:true});
+ const d=Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype,'cssText');if(d&&d.set)Object.defineProperty(CSSStyleDeclaration.prototype,'cssText',{configurable:true,enumerable:d.enumerable,get:d.get,set(v){d.set.call(this,um(' '+v).slice(1))}});
+ const sa=Element.prototype.setAttribute;Element.prototype.setAttribute=function(k,v){if(k==='style')v=um(' '+v).slice(1);return sa.call(this,k,v)};
+ window.__hsINSET=1}catch(e){}})();
 (function(){
 'use strict';
 /* ================= Grundlagen ================= */
