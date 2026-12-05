@@ -315,7 +315,9 @@
     const lean = !!(Z.gq && Z.gq.lean);
     for (let i = Z.enemies.length - 1; i >= 0; i--) {
       const e = Z.enemies[i];
-      if (e.dead) { e.deadT += dt; if (e.deadT > (e.def.boss ? 99 : 0.6)) Z.enemies.splice(i, 1); continue; }
+      /* W81: Trefferblitz auch bei Toten abklingen lassen – sonst blieb der tödliche Blitz (e.flash) stehen und der Körper
+         wurde bis zum Verblassen (mit W80-Leiche > 1 s) ganz in Blitz-Weiß gezeichnet (figuren.js drawEnemy, nicht Handheld) */
+      if (e.dead) { if (e.flash > 0) e.flash = Math.max(0, e.flash - dt); e.deadT += dt; if (e.deadT > (e.def.boss ? 99 : 0.6)) Z.enemies.splice(i, 1); continue; }
       /* Schutz: ungültige Position (NaN aus Rückstoß/Teilung durch 0) auf den letzten gültigen Stand zurücksetzen */
       if (!isFinite(e.x) || !isFinite(e.y)) {
         if (!Z._nanWarn) { Z._nanWarn = 1; console.warn("Gegner mit ungültiger Position zurückgesetzt:", e.id); }

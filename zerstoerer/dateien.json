@@ -9754,7 +9754,7 @@
 },
 "zerstoerer.html":{
 "groesse":91812,
-"sha256":"0bc8417ce334d077ae3254df3e26713fc82cf8df00a4f9b7caebe363a31aea51"
+"sha256":"cfc3c0a1ce82e8d73f48b595577cebe238a4b46c6925cd4dd322424e454d668c"
 },
 "zerstoerer/abenteuer.js":{
 "groesse":145504,
@@ -9889,8 +9889,8 @@
 "sha256":"19bab06f9c7a9145c29e7a889c8de9a6c8b80f7c90a3bc1e4737c0a95973af49"
 },
 "zerstoerer/gegner.js":{
-"groesse":115099,
-"sha256":"81907e1b935f28cf7ac8b8545cc27cd3cd4f3110ae9574b2414b1db0811028b1"
+"groesse":115411,
+"sha256":"1e64d093bbe50f8071c3197b69cc8fabc55d99ee91e791d3fa50eb5ddfb44ddf"
 },
 "zerstoerer/gegner2.js":{
 "groesse":23092,
@@ -10181,5 +10181,5 @@
 "sha256":"1437181731d4ecd8f93e72f72ee85ac181a09073b5a665fe44870f9a652104c0"
 }
 },
-"stand":229
+"stand":230
 }
