@@ -22,7 +22,7 @@ with sync_playwright() as pw:
     zum_lager(pg); lauf_starten(pg)
     pg.evaluate("() => { Z.settings.einstieg64 = false; Z.loadArea('passage', { from: 'glut', to: 'themberchaud' }); }")
     pg.wait_for_timeout(900)
-    pg.evaluate("() => { Z.ui.modalOpen && Z.ui.close(); Z.settings.gfx.preset = '2'; Z.applyGfx(); }")
+    pg.evaluate("() => { Z.ui.modalOpen && Z.ui.close(); Z.setGfx('preset', '2'); }")
     pg.evaluate(HILFE)
     pg.evaluate("""() => { Z.paused = true; Z.enemies.length = 0; const P = Z.player; P.x += 300; P.y -= 40;
       for (let i = 0; i < 400; i++) { __z.step(1); if (P.onGround && i > 5) break; } __r80.x0 = P.x; __r80.y0 = P.y; }""")
@@ -62,10 +62,10 @@ with sync_playwright() as pw:
     pg.evaluate("() => { Z.settings.shake = 0; }")
     ky2 = pg.evaluate(ATMEN)
     T.check("Bewegung reduzieren (Wackeln aus): kein Atmen", all(v == 1 for v in ky2), (min(ky2), max(ky2)))
-    pg.evaluate("() => { Z.settings.shake = 1; Z.settings.gfx.preset = '0'; Z.applyGfx(); }")
+    pg.evaluate("() => { Z.settings.shake = 1; Z.setGfx('preset', '0'); }"); warte(pg, 'Z.gq && Z.gq.level === 0', 3000)
     ky3 = pg.evaluate(ATMEN)
     T.check("Stufe 0 (Handheld): kein Atmen", all(v == 1 for v in ky3), (min(ky3), max(ky3)))
-    pg.evaluate("() => { Z.settings.gfx.preset = '2'; Z.applyGfx(); }")
+    pg.evaluate("() => { Z.setGfx('preset', '2'); }")
 
     # ---------- 3) Leichen ----------
     TOD = """() => { __r80.reset(); Z.regung80.reset(); const P = Z.player; const e = Z.spawnEnemy('goblin', P.x + 40, P.y + P.h - 20); e.y = P.y + P.h - e.h; e.intro = 0; e.spawnT = 0; e.cd = 9;
