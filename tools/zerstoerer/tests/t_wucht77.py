@@ -16,7 +16,8 @@ GRUPPE = """(a) => { const [n, elite, neu] = a; const P = Z.player; Z.enemies.le
   window.__es = []; for (let i = 0; i < n; i++) { const e = Z.spawnEnemy('goblin', px + 26 + i * 22, gy, {}); e.aware = true; e.spawnT = 0; e.sleep = false;
     e.elite = !!(elite && i === n - 1); e.cd = 99; __es.push(e); } return Z.enemies.length; }"""
 # tötet Gegner i und verfolgt 40 echte Bilder lang Trefferpause und Zeitlupe
-TOETEN = """(i) => new Promise(res => { const s0 = Z.wucht77.stand().schluss, p0 = Z.fx.parts.length; Z.hitEnemy(__es[i], 99999, { src: 'melee', wallOk: true, dir: 1 });
+TOETEN = """(i) => new Promise(res => { for (let k = Z.enemies.length - 1; k >= 0; k--) if (__es.indexOf(Z.enemies[k]) < 0) Z.enemies.splice(k, 1); /* nur die Prüfgruppe: zwischendurch aufgetauchte Gegner (Hinterhalt, Ereignis) stören sonst */
+  const s0 = Z.wucht77.stand().schluss, p0 = Z.fx.parts.length; Z.hitEnemy(__es[i], 99999, { src: 'melee', wallOk: true, dir: 1 });
   const parts = Z.fx.parts.length - p0; let n = 0, minSlow = 1, slowInStop = false;
   function r() { n++; const s = Z.fx.slow > 0 ? Z.fx.slow : 1; if (s < minSlow) minSlow = s; if (Z.fx.hitstop > 0 && Z.fx.slow > 0 && Z.fx.slow < 0.25) slowInStop = true;
     if (n < 40) requestAnimationFrame(r); else res({ schluss: Z.wucht77.stand().schluss - s0, minSlow, slowInStop, parts, st: Z.wucht77.stand() }); }
