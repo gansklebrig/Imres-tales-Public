@@ -423,6 +423,8 @@ details.stats .stat{padding:0 12px 12px}
 
 </head>
 <body>
+<div id="hsLaden" aria-hidden="true"><style>#hsLaden{position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 45%,#2a1a14 0%,#120c10 70%);color:#e5b454;font-family:"IM Fell English SC","IM Fell English",Georgia,serif;transition:opacity .45s ease;pointer-events:none}#hsLaden .e{font:700 12px/1 "Alegreya Sans",sans-serif;letter-spacing:.32em;color:#b8925a;margin-bottom:10px}#hsLaden .t{font-size:52px;font-size:clamp(34px,8vw,72px);letter-spacing:.04em;text-shadow:0 0 24px rgba(229,150,60,.35)}#hsLaden .b{width:240px;max-width:50vw;height:3px;margin-top:22px;background:rgba(229,180,84,.15);border-radius:2px;overflow:hidden}#hsLaden .b i{display:block;width:40%;height:100%;background:linear-gradient(90deg,transparent,#e5b454,transparent);animation:hsLd 1.3s ease-in-out infinite}@keyframes hsLd{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}#hsLaden .s{font:italic 14px/1.4 Georgia,serif;color:#9a8466;margin-top:12px}</style><div class="e">IMRES TALES</div><div class="t">Heldensturm</div><div class="b"><i></i></div><div class="s">Die Helden schnüren ihre Stiefel …</div></div>
+<script>setTimeout(function(){var d=document.getElementById("hsLaden");if(d&&d.parentNode)d.parentNode.removeChild(d)},25000)</script>
 <canvas id="cv" aria-label="Spielfeld"></canvas>
 <div id="hud" hidden>
   <div class="top">
@@ -46014,6 +46016,9 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
   const v=b.dataset.k;KB.cap=KB.cap===v?null:v;clearTimeout(capT);if(KB.cap)capT=setTimeout(()=>{KB.cap=null;auf()},6000);auf()},true);
  /* Spielstand-Wechsel: Belegung neu lesen */setInterval(()=>{try{const m=SAVE.kbMap||{};if(JSON.stringify(m)!==JSON.stringify(KB.map))lad()}catch(e){}},3000);
  window.__hsKBMAP={ACT,lad}}catch(e){console.warn('kbmap',e)}})();
+
+/* Ladebild (statisch im HTML, sichtbar während das große Spielskript lädt) sanft ausblenden */
+(function(){try{const d=document.getElementById('hsLaden');if(!d)return;const weg=()=>{d.style.opacity='0';setTimeout(()=>{try{d.remove()}catch(e){}},500)};requestAnimationFrame(()=>requestAnimationFrame(weg))}catch(e){}})();
 
 /* interner Testzugang */
 window.__hs={get G(){return G},stil(){return{makeItem,makeSetItem,itemDelta,meist,stilProfil,stilGrund,ruheK,recalc,renderInv,SETS,AFF,LEGEND,DBMAX,REFN,KUL,kulSpec,AMBI,ambiWunsch}},rsc(v){if(v!==undefined){RSC=v;resize()}return{RSC,GAUTO,DPR,PERF}},get keys(){return keys},call(n,...a){return({useSkill,usePotion,openOverlay,closeOverlay,netAct})[n](...a)},get P(){return P},get PL(){return PL},start(id,d){startRun(id,d||0);hideScreen();hud.hidden=false;G.state='play';G.paused=false},bot(on){G.bot=on},
