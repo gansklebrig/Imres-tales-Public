@@ -16964,7 +16964,7 @@ hook('hurtMul',raw=>{const L=TLC[P.id];if(!L)return 1;for(const c of L){if(c.tri
 hook('roll',()=>{const L=TLC[P.id];if(!L)return;for(const c of L)if(c.trig==='roll'&&rank(c.id))tlArm(c.id)},null);
 hook('kill',()=>{const L=TLC[P.id];if(!L)return;for(const c of L)if(c.trig==='kill'&&rank(c.id))tlArm(c.id)},null);
 hook('stage',()=>{P.tlA={};P.tlQ=new Set();P.tlCn={}},null);
-try{NETPBL.push('tlQ','tlA','tlCn')}catch(e){}
+/* (früher NETPBL.push – NETPBL ist ein Set, der Aufruf warf beim Start eine Ausnahme und zwang V8, das ganze Spielskript erneut zu parsen: ~0,3 s Ladezeit; Verhalten unverändert) */
 try{ST.g={}}catch(e){}
 
 /* ---------- Symbole der neuen Passive (Stil der vorhandenen Talent-Symbole, Farben der Äste) ---------- */
@@ -18353,7 +18353,7 @@ hook('draw',(t,c)=>{if(G.bot||fxQ()<1)return;const hi=vzHi(),x=P.x,y=P.y;
     c.fillStyle=VZ.rotL;for(let i=0;i<3;i++){c.rotate(TAU/3);c.beginPath();c.moveTo(R+10,0);c.lineTo(R-6,-7);c.lineTo(R-6,7);c.closePath();c.fill()}c.restore();
     c.globalCompositeOperation='lighter';glow(e.x,e.y,e.r*2+10,VZ.rot,0.12+0.3*pul+0.2*(1-k),true);c.globalCompositeOperation='source-over'}}}
  c.globalAlpha=1},'ezekiel');
-try{NETPBL.push('vzThT','vzMuT','vzTrT','vzTrV','vzStT','vzGrP','vzSsP','vzMesP','vzSgP')}catch(e){}
+/* (früher NETPBL.push für vz…-Felder – siehe oben, ohne Wirkung) */
 /* Testzugang (nur für Tests) */
 window.__vz={daggerRing:(...a)=>daggerRing(...a),hurt:(...a)=>hurt(...a),dealDmg:(...a)=>dealDmg(...a),tl:id=>tlFire(id),VZMK};
 
@@ -22485,7 +22485,7 @@ try{resize()}catch(e){}
 /* Gliedmaßen in einem Pfad (ein Strich statt einer je Teilstück) */
 {const _kl=kgLimbs;kgLimbs=function(c,col,w,L,W){if(!RG2.spar)return _kl.apply(this,arguments);c.lineCap='round';c.strokeStyle=W||col;c.lineWidth=w;c.beginPath();for(const p of L){c.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1])}c.stroke()}}
 /* Detail-Effekte (details_code) im Sparbetrieb auf „aus“ */
-try{if(typeof dtL==='function'){const _dl=dtL;dtL=function(){return RG2.spar?0:_dl.apply(this,arguments)}}}catch(e){}
+/* (früher: dtL umhüllen – dtL ist const, die Zuweisung warf beim Start nur eine Ausnahme; Verhalten unverändert) */
 /* statische Kartendeko als vorgerenderte Kacheln: je 512×512 Welt-Einheiten, gezeichnet in der aktuellen Auflösung */
 const RGDK={m:new Map(),key:'',dyn:{},sc:0,bud:1,bau:0,fc:0,clear(){this.m.clear();this.key=''}};
 function rgDkStatisch(d){const k=d.k;let v=RGDK.dyn[k];if(v!==undefined)return v;
@@ -39389,7 +39389,7 @@ const KL={arr:null,len:0,env:'',idx:0,arten:new Map(),info:[],fertig:0,gen:0,sx:
 CR.KL=KL;CR.dbau=0;
 function env(){const a=[];const p=f=>{try{a.push(f())}catch(e){a.push('?')}};
  p(()=>gfxL());p(()=>fxQ());p(()=>OA.s);p(()=>OA.ul?1:0);p(()=>G.themeKey);p(()=>G.runId);p(()=>G.stage);p(()=>G.room?(G.room.type||'r')+G.room.x0+','+G.room.y0:'');
- p(()=>{const x=WX();return x?x.w+'/'+x.z:''});p(()=>NET.role||'');p(()=>CU('nacht')?1:0);p(()=>WF.aus.farbe?1:0);p(()=>G.theme&&G.theme.rune||'');return a.join('|')}
+ p(()=>{const x=WX();return x?x.w+'/'+x.z:''});p(()=>NET.role||'');p(()=>CU('nacht')?1:0);p(()=>{const W_=window.__hsWAFF&&__hsWAFF.WF;return W_&&W_.aus&&W_.aus.farbe?1:0});p(()=>G.theme&&G.theme.rune||'');return a.join('|')}
 function sig(){const D=G.deco;KL.arr=D;KL.len=D.length;const n=D.length;KL.sx=new Float64Array(n);KL.sy=new Float64Array(n);KL.ss=new Float64Array(n);KL.sv=new Float64Array(n);KL.sk=new Array(n);
  for(let i=0;i<n;i++){const d=D[i];KL.sx[i]=+d.x;KL.sy[i]=+d.y;KL.ss[i]=+d.s;KL.sv[i]=+d.v;KL.sk[i]=d.k}}
 function sigOk(){const D=G.deco;if(D!==KL.arr||D.length!==KL.len)return false;const n=D.length,lim=Math.min(n,3000);let i0=0;if(n>lim){i0=KL.rot=((KL.rot||0)+lim)%n}const eq=Object.is;
@@ -40374,7 +40374,7 @@ window.__hsGLWELT={v:7};
  let DD=null;/* drawDeco-Kette unter diesem Paket */
  function dEnv(){const a=[];const p=f=>{try{a.push(f())}catch(e){a.push('?')}};
   p(()=>gfxL());p(()=>fxQ());p(()=>OA.s);p(()=>OA.ul?1:0);p(()=>G.themeKey);p(()=>G.runId);p(()=>G.stage);p(()=>G.room?(G.room.type||'r')+G.room.x0+','+G.room.y0:'');
-  p(()=>{const x=WX();return x?x.w+'/'+x.z:''});p(()=>NET.role||'');p(()=>CU('nacht')?1:0);p(()=>WF.aus.farbe?1:0);p(()=>G.theme&&G.theme.rune||'');return a.join('|')}
+  p(()=>{const x=WX();return x?x.w+'/'+x.z:''});p(()=>NET.role||'');p(()=>CU('nacht')?1:0);p(()=>{const W_=window.__hsWAFF&&__hsWAFF.WF;return W_&&W_.aus&&W_.aus.farbe?1:0});p(()=>G.theme&&G.theme.rune||'');return a.join('|')}
  function dSig(){const D=G.deco;DT.arr=D;DT.len=D.length;const n=D.length;DT.sx=new Float64Array(n);DT.sy=new Float64Array(n);DT.ss=new Float64Array(n);DT.sv=new Float64Array(n);DT.sk=new Array(n);
   for(let i=0;i<n;i++){const d=D[i];DT.sx[i]=+d.x;DT.sy[i]=+d.y;DT.ss[i]=+d.s;DT.sv[i]=+d.v;DT.sk[i]=d.k}}
  function dSigOk(){const D=G.deco;if(D!==DT.arr||D.length!==DT.len)return false;const n=D.length,lim=Math.min(n,3000);let i0=0;if(n>lim)i0=DT.rot=((DT.rot||0)+lim)%n;const eq=Object.is;
@@ -40589,7 +40589,7 @@ window.__hsGLWELT={v:7};
  GW.zeile=zeile;
  /* Hochladen je Sekunde (Texturen aus 2D-Leinwänden) – in Firefox teuer, wenn die Quelle auf der Grafikkarte liegt */
  const UPR={t:0,u:0,b:0,rs:0,rb:0};GW.upr=UPR;
- (function upM(){try{const n=performance.now();if(n-UPR.t>=1000){const u=(RU&&RU.st?RU.st.up:0)+(RO&&RO.st?RO.st.up:0),b=(RU&&RU.st?RU.st.upB:0)+(RO&&RO.st?RO.st.upB:0);if(UPR.t){const d=(n-UPR.t)/1000;UPR.rs=Math.round((u-UPR.u)/d);UPR.rb=(b-UPR.b)/d/1048576}UPR.t=n;UPR.u=u;UPR.b=b}}catch(e){}requestAnimationFrame(upM)})();
+ (function upM(){try{const n=performance.now();if(n-UPR.t>=1000){const RU=RS.u,RO=RS.o;const u=(RU&&RU.st?RU.st.up:0)+(RO&&RO.st?RO.st.up:0),b=(RU&&RU.st?RU.st.upB:0)+(RO&&RO.st?RO.st.upB:0);if(UPR.t){const d=(n-UPR.t)/1000;UPR.rs=Math.round((u-UPR.u)/d);UPR.rb=(b-UPR.b)/d/1048576}UPR.t=n;UPR.u=u;UPR.b=b}}catch(e){}requestAnimationFrame(upM)})();
  const z0=zeile;GW.zeile=zeile=function(){let t=z0.apply(this,arguments);try{t=t.replace(' · Umleitungen ',` · Hochladen ${UPR.rs}/s (${UPR.rb.toFixed(1)} MB/s) · Figuren auf Grafikkarte ${GW.st.voll?'ja':'nein'} · Kacheln auf Grafikkarte ${GW.st.kgx||0}${GW.st.kgxAus?' (zurück auf 2D '+GW.st.kgxAus+(GW.api&&GW.api.BT&&GW.api.BT.kgxSperre?', gesperrt':'')+')':''} · enger Live-Rest ${GW.st.eng||0} · Umleitungen `)}catch(e){}return t};
  /* Firefox: neue kleine Hilfsleinwände (Sprites, Lichtkegel, Zwischenbilder) im Arbeitsspeicher anlegen – Firefox lädt sie dann
     ohne Rücklesen von der Grafikkarte hoch. Große Ebenen (Spielfläche) bleiben unberührt. Abschaltbar: __hsGLWELT.k.fxRam=0 */
@@ -43156,7 +43156,7 @@ if(typeof showLager==='function'){const sl=showLager;showLager=function(){const 
 const FR=window.__hsFREI={v:1,aus:0,err:[]};const fErr=e=>{if(FR.err.length<20)FR.err.push(String(e&&e.stack||e).slice(0,300))};
 const RS=window.__hsRESO;const RESO_AB=10;
 function bestAlt(){let b=0;try{const H=SAVE.heroes||{};for(const k in H){const h=H[k]||{};b=Math.max(b,h.lvl|0,h.level|0,h.best|0,h.maxLv|0)}
- for(const s of (SAVE.slots||[])){if(!s)continue;const hs=s.heroes||{};for(const k in hs){const h=hs[k]||{};b=Math.max(b,h.lvl|0,h.level|0,h.maxLv|0)}if(s.run&&s.run.P)b=Math.max(b,s.run.P.level|0);if(s.lvl)b=Math.max(b,s.lvl|0)}}catch(e){}return b}
+ const SL_=SAVE.slots||[];for(const s of (Array.isArray(SL_)?SL_:Object.keys(SL_).map(k=>SL_[k]&&(SL_[k].d||SL_[k])))){if(!s)continue;const hs=s.heroes||{};for(const k in hs){const h=hs[k]||{};b=Math.max(b,h.lvl|0,h.level|0,h.maxLv|0)}if(s.run&&s.run.P)b=Math.max(b,s.run.P.level|0);if(s.lvl)b=Math.max(b,s.lvl|0)}}catch(e){}return b}
 function stand(){if(!SAVE.frei){SAVE.frei={lv:bestAlt()}}return SAVE.frei}
 FR.erf=()=>{if(FR.aus)return 99;const f=stand();const l=(typeof P!=='undefined'&&P&&P.hero&&!G.bot)?(P.level|0):0;if(l>(f.lv|0)){f.lv=l}return Math.max(f.lv|0,l)};
 FR.reso=()=>FR.erf()>=RESO_AB||(G&&G.bot);
