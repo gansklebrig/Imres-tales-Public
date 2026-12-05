@@ -9753,8 +9753,8 @@
 "sha256":"3ab7b7816ddadc9aa1ef272db3236698570d927a2f28af60f6ead1f3ac0a9320"
 },
 "zerstoerer.html":{
-"groesse":92669,
-"sha256":"1c2bbf436a67bb7e8a224f7335124773ca549c5ce41598b3ae130d855b11b1ec"
+"groesse":92972,
+"sha256":"b130d3205db67be088142860ad867234296842b43c97e47f66b1e5897968b3b8"
 },
 "zerstoerer/abenteuer.js":{
 "groesse":145504,
@@ -9861,8 +9861,8 @@
 "sha256":"2e761f3b67fc6ed08a2b3f1ecb4297c2e947eb041ecdc373515efdc3ae3dcc37"
 },
 "zerstoerer/figuren.js":{
-"groesse":349852,
-"sha256":"66f0f3026740f14e3270518ef71f98ec8015d11858fc4ec27e11aea0f5f4e184"
+"groesse":355525,
+"sha256":"8fb9cc542bb5c8ba9faf8bd7c5c3e82bd0a989097a2483a827db752fbd466dbb"
 },
 "zerstoerer/fluch.js":{
 "groesse":5267,
@@ -9913,8 +9913,8 @@
 "sha256":"5a56e51770a36eace071c1d5912ffba5b37c031d6ced9fda0bba1cc0602ef45f"
 },
 "zerstoerer/grauen.js":{
-"groesse":38727,
-"sha256":"6702f7e360a3df0d4c6d3c7f0016750b1be3932ae9055ad4ed10ad04635c571a"
+"groesse":38867,
+"sha256":"44d66065e0b14c9898768d69ce9c77792d104e7738c25aa4f315dc60d4bb4d68"
 },
 "zerstoerer/haerte.js":{
 "groesse":16550,
@@ -10088,6 +10088,10 @@
 "groesse":48744,
 "sha256":"33975df2694b0b35670381d8b569b4a5e0ba6af8980cf2a53bfde61d6e9da2ad"
 },
+"zerstoerer/sprite85.js":{
+"groesse":6858,
+"sha256":"bb787a5bc5e44433b7b02db08565a0013c265bdb3ffce576909f087efaa63d07"
+},
 "zerstoerer/spuren.js":{
 "groesse":70897,
 "sha256":"6af68bbabe49bf200c01ef1778688cb28baefbe545d659941a0cab45c915511c"
@@ -10193,5 +10197,5 @@
 "sha256":"1437181731d4ecd8f93e72f72ee85ac181a09073b5a665fe44870f9a652104c0"
 }
 },
-"stand":233
+"stand":234
 }

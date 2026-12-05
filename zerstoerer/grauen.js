@@ -437,6 +437,7 @@
       if (det && !e.dead) { c.save(); try { det(c, e, d, k, t, mv, ph, st, qOf(e), P, lv, st.dt || 0.016); } catch (err) { if (!G.fehler) G.fehler = String(err); } c.restore(); }
       return r;
     };
+    SH[name]._w85 = [f0]; // W85: Hülle → innere Gestalt (sprite85.js / figuren.js shapeDeps; gewöhnliche Gegner laufen hier nur durch)
   }
 
   /* ---------- Hülle um Z.drawEnemy ---------- */

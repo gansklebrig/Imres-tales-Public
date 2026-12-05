@@ -1590,16 +1590,21 @@
     }
   }
   /* „!“-Sprechblase beim Aufmerksam-Werden (weiß, rund – bewusst anders als die gelben Angriffs-Warnungen) */
-  function alertBubble(c, x, y, u) {
+  function alertBubble(c, x, y, u, ps) { // W85: ps (Sprite-Maßstab) neu; Form in alertBubbleForm
     const pop = u < 0.25 ? eb(u / 0.25) : 1, fade = u > 0.8 ? 1 - (u - 0.8) / 0.2 : 1;
     if (fade <= 0) return;
     c.save(); c.globalAlpha *= fade; c.translate(x, y - (u < 0.25 ? (1 - u / 0.25) * 3 : 0)); c.scale(pop, pop);
+    // W85: Blase als Sprite (Hoch/Mittel, ps = Pixel je Einheit)
+    if (ps && fade >= 0.999 && partSpr(c, "AB|" + ps, 5, 5, 9.5, 3.5, ps, g => alertBubbleForm(g))) { c.restore(); return; }
+    alertBubbleForm(c);
+    c.restore();
+  }
+  function alertBubbleForm(c) {
     c.fillStyle = "rgba(20,14,12,.85)"; c.beginPath(); c.ellipse(0, -4, 4.4, 4.8, 0, 0, TAU); c.fill();
     poly(c, [-1.6, 0, 1.2, 0, -2.4, 2.8], "rgba(20,14,12,.85)");
     c.fillStyle = "#fff4e4"; c.beginPath(); c.ellipse(0, -4, 3.6, 4, 0, 0, TAU); c.fill();
     poly(c, [-1, -0.5, 0.6, -0.5, -1.8, 1.8], "#fff4e4");
     c.fillStyle = "#c0281e"; c.fillRect(-0.7, -7, 1.4, 3.6); c.fillRect(-0.7, -2.6, 1.4, 1.3);
-    c.restore();
   }
 
   /* ---------- Sprite-Zwischenspeicher für Gegner-Gestalten (nur Stufe 0 / Handheld) ----------
@@ -1611,17 +1616,19 @@
   const SPR = new Map(), SPRBIG = new WeakMap(), DID = new WeakMap();
   let sprDid = 0, sprFrame = -1, sprMade = 0, sprScratch = null, sprSg = null;
   let rbEmpty = 0, rbFull = 0; /* W22 Geist */
+  // W85: Sprite-Weg auch auf Hoch/Mittel (sprite85.js) – sprW85: dieser Aufruf nutzt ihn; sprMode: Stufe der Seiten im Speicher
+  let sprW85 = false, sprMode = "", sprMs = 0; /* sprMs: Aufbauzeit in diesem Bild (Hoch/Mittel: Zeitbudget statt fester Zahl) */
   const SPRS = { hit: 0, miss: 0, fall: 0, evict: 0, scan: 0 };
   /* Sammelseiten (Atlas) in drei Größen: 128² für gewöhnliche Gestalten, 256²/512² für große. Kleine Seiten sind deutlich
      billiger – drawImage aus einer Leinwand und das Nachschreiben kosten in Chrome mit der Größe der Quell-Leinwand.
      Obergrenze 32 MB (minimal 20 MB); verdrängt wird die am längsten unbenutzte Seite. */
   const PAGES = [], CUR = {};
   let pgBytes = 0;
-  const sprMaxBytes = () => (Z.gq && Z.gq.mini ? 20 : 32) * 1048576;
+  const sprMaxBytes = () => (sprMode[0] === "H" && Z.sprite85 ? Z.sprite85.mb() : Z.gq && Z.gq.mini ? 20 : 32) * 1048576; // W85: eigene Obergrenze
   function defId(d) { let i = DID.get(d); if (!i) { i = ++sprDid; DID.set(d, i); } return i; }
   function pageDrop(pg) {
     for (const k of pg.keys) SPR.delete(k);
-    pg.keys.length = 0; pg.gen++; pgBytes -= pg.S * pg.S * 4; pg.cv.width = pg.cv.height = 0; SPRS.evict++;
+    pg.keys.length = 0; pg.gen++; pgBytes -= pg.B || pg.S * pg.S * 4; pg.cv.width = pg.cv.height = 0; SPRS.evict++; // W85: pg.B = eigene Leinwand
     const i = PAGES.indexOf(pg); if (i >= 0) PAGES.splice(i, 1);
     for (const k in CUR) if (CUR[k] === pg) CUR[k] = null;
   }
@@ -1632,7 +1639,20 @@
   });
   function pageAlloc(bw, bh) {
     const pw = bw + 2, ph = bh + 2; /* 1 px Rand gegen Überblenden beim Filtern */
-    const S = Math.max(pw, ph) <= 128 ? 128 : Math.max(pw, ph) <= 256 ? 256 : 512;
+    // W85: große Gestalten auf Hoch/Mittel bekommen eine eigene, passgenaue Leinwand (Sammelseiten ließen dort bis zu 70 % leer),
+    // kleinere teilen sich 256er-Seiten (wenige Leinwände: jede neue kostet spürbar)
+    if (sprW85 && Math.max(pw, ph) > 128 && pw <= 512 && ph <= 512) {
+      const w = (pw + 7) & ~7, h = (ph + 7) & ~7, B = w * h * 4;
+      while (pgBytes + B > sprMaxBytes()) {
+        let lru = null; for (const q of PAGES) if (q.used < sprFrame && (!lru || q.used < lru.used)) lru = q;
+        if (!lru) return null;
+        pageDrop(lru);
+      }
+      const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+      const pg = { cv, g: cv.getContext("2d"), S: 0, B, keys: [], used: sprFrame, gen: 0, x: 0, y: 0, rh: 0 }; PAGES.push(pg); pgBytes += B;
+      return { pg, sx: 1, sy: 1 };
+    }
+    const S = sprW85 && Math.max(pw, ph) <= 128 ? 256 : Math.max(pw, ph) <= 128 ? 128 : Math.max(pw, ph) <= 256 ? 256 : 512; // W85: 256er-Seiten
     if (pw > S || ph > S) return null;
     let pg = CUR[S];
     if (pg) { if (pg.x + pw > S) { pg.x = 0; pg.y += pg.rh; pg.rh = 0; } if (pg.y + ph > S) pg = CUR[S] = null; }
@@ -1663,11 +1683,11 @@
     try { draw(g); } catch (err) { g.restore(); return null; }
     g.restore(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
     /* benutzten Bereich suchen (Deckkraft > 2/255) */
-    let x0 = W, x1 = -1, y0 = H, y1 = -1;
+    let x0 = W, x1 = -1, y0 = H, y1 = -1, img = null; // W85: img → putImageData statt Kopie aus der Zwischenleinwand
     /* W22 Geist: verfälschtes Rücklesen (Brave-Shields & Co.) → ganzer Rahmen statt Umriss-Suche (sonst „leer“ = unsichtbar) */
     if (Z.canvasLesbar && !Z.canvasLesbar()) { x0 = 0; y0 = 0; x1 = W - 1; y1 = H - 1; }
     else {
-      const px = new Uint32Array(g.getImageData(0, 0, W, H).data.buffer);
+      img = g.getImageData(0, 0, W, H); const px = new Uint32Array(img.data.buffer);
       for (let y = 0; y < H; y++) {
         const o = y * W; let a = -1, b = -1;
         for (let x = 0; x < W; x++) if ((px[o + x] >>> 24) > 2) { a = x; break; }
@@ -1682,7 +1702,9 @@
     if (edge && (x0 === 0 || y0 === 0 || x1 === W - 1 || y1 === H - 1)) edge.hit = true;
     const bw = x1 - x0 + 1, bh = y1 - y0 + 1, slot = pageAlloc(bw, bh);
     if (!slot) return null;
-    slot.pg.g.drawImage(sprScratch, x0, y0, bw, bh, slot.sx, slot.sy, bw, bh); slot.pg.keys.push(key);
+    if (sprW85 && img) slot.pg.g.putImageData(img, slot.sx - x0, slot.sy - y0, x0, y0, bw, bh); /* W85: ohne Schnappschuss der ganzen Zwischenleinwand */
+    else slot.pg.g.drawImage(sprScratch, x0, y0, bw, bh, slot.sx, slot.sy, bw, bh);
+    slot.pg.keys.push(key);
     return { pg: slot.pg, sx: slot.sx, sy: slot.sy, sw: bw, sh: bh, x: x0 / ps - L, y: y0 / ps - U, w: bw / ps, h: bh / ps };
   }
   const EDGE = { hit: false };
@@ -1694,7 +1716,16 @@
   function sprBuild(key, cat, fn, e, d, k, t, mv, ph, ak, time, ps, hLoc) {
     const draw = g => fn(g, e, d, k, t, mv, ph, ak, time);
     const bk = defId(d) + "|" + ps + "|" + cat; let b = SBOX.get(bk);
-    if (!b || b.n < (cat[0] === "a" || cat[0] === "D" ? 1 : 3)) {
+    if (!b || b.n < (cat[0] === "a" || cat[0] === "D" ? 1 : 3) || (sprW85 && Z.sprite85.eng)) { // W85: auf Wunsch immer vermessen (knapper Rahmen, weniger Füllfläche)
+      // W85: bekannter Umriss → kleiner Messrahmen (schneller); stößt die Pose an, großer Rahmen; Abgeschnittenes nie behalten
+      const w85 = sprW85 && Z.sprite85.eng;
+      if (w85 && b && b.n >= 3) {
+        const pad = 3 + 0.3 * Math.max(b.x1 - b.x0, b.y1 - b.y0);
+        EDGE.hit = false; SPRS.scan++;
+        const r = sprMake(key, pad - b.x0, b.x1 + pad, pad - b.y0, b.y1 + pad, ps, draw, EDGE);
+        if (r && !EDGE.hit) { if (r.pg) { b.x0 = Math.min(b.x0, r.x); b.y0 = Math.min(b.y0, r.y); b.x1 = Math.max(b.x1, r.x + r.w); b.y1 = Math.max(b.y1, r.y + r.h); } return r; }
+        if (r && r.pg && r.pg.S === 0) pageDrop(r.pg);
+      }
       SPRS.scan++;
       const big = SPRBIG.get(d) || 1, s = e.size || 1;
       const R = (Math.max(hLoc * 1.6, e.w / s * 1.3, 24) + 10) * big, up = (hLoc * 1.9 + 16) * big, dn = (hLoc * 0.6 + 10) * big;
@@ -1705,6 +1736,7 @@
         if (!b) { b = { n: 0, x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h }; if (SBOX.size > 3000) SBOX.clear(); SBOX.set(bk, b); }
         b.n++; b.x0 = Math.min(b.x0, r.x); b.y0 = Math.min(b.y0, r.y); b.x1 = Math.max(b.x1, r.x + r.w); b.y1 = Math.max(b.y1, r.y + r.h);
       }
+      if (w85 && EDGE.hit && big < 2.2) { if (r && r.pg && r.pg.S === 0) pageDrop(r.pg); return null; } // W85: abgeschnitten → diesmal direkt, nächstes Mal größerer Rahmen
       return r;
     }
     const pad = 2 + 0.12 * Math.max(b.x1 - b.x0, b.y1 - b.y0);
@@ -1719,20 +1751,21 @@
   }
   /* Welche Zustände eine Gestalt überhaupt unterscheidet (aus ihrem Quelltext und aufgerufenen Gestalten);
      fremde Gestalten (Nemesis) zählen vorsichtshalber alles */
-  const SDEP = new WeakMap();
+  const SDEP = new WeakMap(), SDEP85 = new WeakMap(); // W85: eigene Ablage (Hüllen werden nur auf Hoch/Mittel verfolgt)
   function shapeDeps(fn, shape) {
-    let r = SDEP.get(fn); if (r) return r;
+    const deep = sprW85, SD = deep ? SDEP85 : SDEP; // W85
+    let r = SD.get(fn); if (r) return r;
     let src = ""; const seen = new Set();
-    const add = f => { if (typeof f !== "function" || seen.has(f)) return; seen.add(f); const t = String(f); src += t; t.replace(/SHAPES\.(\w+)/g, (m, n) => { add(SHAPES[n]); return m; }); };
+    const add = f => { if (typeof f !== "function" || seen.has(f)) return; seen.add(f); const t = String(f); src += t; t.replace(/SHAPES\.(\w+)/g, (m, n) => { add(SHAPES[n]); return m; }); if (deep && f._w85) f._w85.forEach(add); /* W85: Hüllen → innere Gestalt + Zusatz */ };
     add(fn);
     const all = /^nm_/.test(shape || "") || !src;
     const has = re => all || re.test(src);
-    r = { vy: has(/e\.vy|e\.onGround/), aware: has(/e\.aware/), hurt: has(/Q\.hurt/), stun: has(/e\.st\b|broken/), sleep: has(/e\.sleep/), rev: has(/e\.revealed/), gr: has(/e\.grounded/), wob: has(/e\.wob/), alt: has(/Q\.alt/) };
-    SDEP.set(fn, r); return r;
+    r = { fx: has(/Z\.fx|Math\.random/), /* W85: fx */ vy: has(/e\.vy|e\.onGround/), aware: has(/e\.aware/), hurt: has(/Q\.hurt/), stun: has(/e\.st\b|broken/), sleep: has(/e\.sleep/), rev: has(/e\.revealed/), gr: has(/e\.grounded/), wob: has(/e\.wob/), alt: has(/Q\.alt/) };
+    SD.set(fn, r); return r;
   }
   const NOK = col => col, FLASHK = () => "#fff6ea";
   /* Aufbau sofort beim ersten Bedarf (kleine Sammelseiten: Nachschreiben nach dem Lesen kostet kaum etwas) */
-  function sprTick() { const fr = Z.gfx ? Z.gfx.frame : 0; if (fr !== sprFrame) { sprFrame = fr; sprMade = 0; } }
+  function sprTick() { const fr = Z.gfx ? Z.gfx.frame : 0; if (fr !== sprFrame) { sprFrame = fr; sprMade = 0; sprMs = 0; } } // W85: sprMs
   /* Bauteil (Spieler) aus dem Zwischenspeicher setzen; false → selbst zeichnen */
   function partSpr(c, key, L, R, U, D, ps, draw) {
     const s = sprGet(key, () => sprMake(key, L, R, U, D, ps, draw));
@@ -1765,9 +1798,11 @@
   function sprGet(key, mk) {
     const s = SPR.get(key);
     if (s) { if (s.pg && s.pg.gen !== s.gen) SPR.delete(key); else { SPRS.hit++; if (s.pg) s.pg.used = sprFrame; return s; } }
-    if (sprMade >= (Z.gq && Z.gq.mini ? 2 : 3)) { SPRS.fall++; return null; } /* Aufbau-Budget je Bild erschöpft: diesmal direkt zeichnen */
+    if (sprMade >= (sprW85 ? Z.sprite85.bau : Z.gq && Z.gq.mini ? 2 : 3) || (sprW85 && sprMs > Z.sprite85.ms)) { SPRS.fall++; return null; } // W85: eigenes Aufbau-Budget /* Aufbau-Budget je Bild erschöpft: diesmal direkt zeichnen */
     sprMade++; SPRS.miss++;
+    const t0 = sprW85 ? performance.now() : 0; // W85
     let n = null; try { n = mk(); } catch (err) { n = null; }
+    if (sprW85) { const dt = performance.now() - t0; sprMs += dt; SPRS.ms = (SPRS.ms || 0) + dt; } // W85
     if (!n) return null;
     if (n.pg) n.gen = n.pg.gen;
     SPR.set(key, n); return n;
@@ -1779,6 +1814,15 @@
     const dp = shapeDeps(fn, d.shape);
     sprTick();
     if (e.dead) { const b = Math.min(5, (Q.deadT / 0.1) | 0); fk = "D" + b; cat = fk; Q.deadT = (b + 0.5) * 0.1; Q.dead = cl(Q.deadT / 0.3, 0, 1); qt = 0; flash = false; }
+    // W85: Hoch/Mittel – feinere Stufen (Ruhe: Z.sprite85.q.ruhe Bilder je 2π s, Lauf: q.lauf je Schritt-Zyklus, Zeit läuft im Schritt mit);
+    // Angriffe und frisches Sterben zeichnet drawEnemy direkt (sprite85.ok)
+    else if (sprW85) {
+      const W = Z.sprite85.q;
+      if (moving) { const nw = W.lauf, wb = ((((phase % TAU) + TAU) % TAU) / TAU * nw) | 0; qph = (wb + 0.5) * TAU / nw; qt = wb * TAU / nw; fk = "w" + wb; }
+      else { const ni = W.ruhe, b = ((((tA / TAU) % 1) + 1) % 1 * ni) | 0; qt = b * TAU / ni; fk = "i" + b; }
+      cat = "i";
+      if (Q.hurt > 0.4 && dp.hurt) { Q.hurt = 0.8; fk += "h"; } else Q.hurt = 0;
+    }
     else {
       let wb = -1;
       if (moving) { wb = ((((phase % TAU) + TAU) % TAU) / TAU * 8) | 0; if (Q.ph) wb &= 6; /* im Angriff 4 Schrittbilder */ qph = (wb + 0.5) * TAU / 8; }
@@ -1802,8 +1846,8 @@
     if (dp.rev && e.revealed) fk += "r";
     if (dp.gr && e.grounded) fk += "g";
     if (dp.wob && e.wob > 0) fk += "b";
-    const psq = Math.max(0.5, Math.round(ps * 4) / 4);
-    const key = defId(d) + "|" + psq + "|" + fk;
+    const psq = sprW85 ? Math.round(ps * 100) / 100 : Math.max(0.5, Math.round(ps * 4) / 4); // W85: genauer Maßstab (kein Nachskalieren)
+    const key = (sprW85 ? sprMode + "|" : "") + defId(d) + "|" + psq + "|" + fk; // W85: Stufe im Schlüssel
     const ak = legacyAk();
     /* Treffer-Blitz: eigene Variante mit weißen Körperfarben (wie k() beim direkten Zeichnen) */
     const fkey = flash ? key + "!" : key;
@@ -1812,9 +1856,11 @@
     Q.pre = q0; Q.act = q1; Q.post = q2; Q.hurt = q3; Q.deadT = q4; Q.dead = q5; Q.time = q6; Q.alt = q7;
     if (!s) return false;
     if (s.pg) c.drawImage(s.pg.cv, s.sx, s.sy, s.sw, s.sh, s.x, s.y, s.w, s.h);
+    // W85: Gestalten mit Funken/Staub (Z.fx, Zufall) laufen ungezeichnet mit – Teilchen und Zufallsfolge wie beim direkten Zeichnen
+    if (sprW85 && dp.fx) { try { Z.sprite85.mitlauf(fn, Z.sprite85.leer(), e, d, k, tA, moving, phase, ak, Q.time); } catch (err) { } }
     return true;
   }
-  Z.figSpr = { stats: () => ({ n: SPR.size, mb: +(pgBytes / 1048576).toFixed(2), pages: PAGES.length, hit: SPRS.hit, miss: SPRS.miss, scan: SPRS.scan, fall: SPRS.fall, evict: SPRS.evict }),
+  Z.figSpr = { stats: () => ({ n: SPR.size, mb: +(pgBytes / 1048576).toFixed(2), pages: PAGES.length, hit: SPRS.hit, miss: SPRS.miss, scan: SPRS.scan, fall: SPRS.fall, evict: SPRS.evict, bauMs: +(SPRS.ms || 0).toFixed(1) }), // W85: bauMs
     clear: () => { SPR.clear(); while (PAGES.length) pageDrop(PAGES[0]); }, keys: () => [...SPR.keys()] };
 
   Z.drawEnemy = function (c, e, time) {
@@ -1854,8 +1900,14 @@
     const shape = d.shape;
     /* Stufe 0: Gestalt aus dem Sprite-Zwischenspeicher (Pixelmaßstab vor der Ganzkörper-Bewegung bestimmen) */
     let sprPs = 0;
-    if (Z.gq && Z.gq.lean && !Z.sprOff) { if (!d.boss && shape !== "dummy" && c.canvas && c.canvas.id === "cv" && Z.gfx) sprPs = Z.gfx.scale * s; }
-    else if (PAGES.length && !(Z.gq && Z.gq.lean)) Z.figSpr.clear(); /* Stufe gewechselt: Speicher freigeben */
+    sprW85 = false; // W85
+    if (Z.gq && Z.gq.lean && !Z.sprOff) { if (!d.boss && shape !== "dummy" && c.canvas && c.canvas.id === "cv" && Z.gfx) { if (sprMode !== "L") { if (PAGES.length) Z.figSpr.clear(); sprMode = "L"; } sprPs = Z.gfx.scale * s; } } // W85: sprMode merkt die Stufe
+    // W85: Hoch/Mittel – gleicher Zwischenspeicher, eigene Schlüssel je Stufe; sprite85.ok entscheidet je Gegner (Angriff, Sterben, Sonderformen → direkt)
+    else if (Z.sprite85 && Z.sprite85.an() && c.canvas && c.canvas.id === "cv" && Z.gfx) {
+      const m = "H" + Z.sprite85.stufe(); if (m !== sprMode) { if (PAGES.length) Z.figSpr.clear(); sprMode = m; }
+      if (!d.boss && shape !== "dummy" && Z.sprite85.ok(e, d, shape, Q, alpha)) { sprPs = Z.gfx.scale * s; sprW85 = true; } /* durchscheinend (Erscheinen, versteckt, verblassend): direkt – sonst deckten sich überlappende Teile anders */
+    }
+    else if (PAGES.length && !(Z.gq && Z.gq.lean) && !(Z.sprite85 && Z.sprite85.an())) { Z.figSpr.clear(); sprMode = ""; } /* Stufe gewechselt: Speicher freigeben (W85: nicht bei Nebenleinwänden) */
     const hLoc = e.h / s; /* Körperhöhe in lokalen Einheiten */
     /* ---- Ganzkörper-Bewegung: Anspannen, Zuschlagen, Rückstoß ---- */
     const lf = LEANF[shape] != null ? LEANF[shape] : 1;
@@ -1938,7 +1990,7 @@
     /* Zustände: Eis, Feuer, Gift, Benommenheit */
     if (!dead && (e.frozenT > 0 || (e.st && (e.st.burn > 0 || e.st.poison > 0 || e.st.stun > 0)))) statusFx(c, e, d, time, ES, low);
     /* Aufmerksam geworden */
-    if (e.alertT > 0 && e.aware && !dead && !d.boss && !pre) alertBubble(c, cx + e.face * e.w * 0.3, e.y - 3, 1 - e.alertT / ES.am);
+    if (e.alertT > 0 && e.aware && !dead && !d.boss && !pre) alertBubble(c, cx + e.face * e.w * 0.3, e.y - 3, 1 - e.alertT / ES.am, sprW85 ? Math.round(Z.gfx.scale * 100) / 100 : 0); // W85
     /* Glyphe über dem Kopf */
     const tgA = pre && !d.boss ? (Z.enemyTg ? Z.enemyTg(act.a) : (act.a.glyph === "!!" || act.a.unblockable ? 3 : 1)) : 0;
     if (pre && !d.boss && act.t > 0.05 && tgA) {
@@ -3663,6 +3715,7 @@
       c.save(); try { if (key && BOSS13[key]) BOSS13[key](c, e, d, k, t); bossPhase(c, e, d, k, t, false); } catch (err) { } c.restore();
       return r;
     };
+    SHAPES[sh]._w85 = [f0]; // W85: Hülle → innere Gestalt (für shapeDeps; Boss-Zusätze zeichnen nur Bosse, die nie aus dem Speicher kommen)
   }
   /* ---------- Ältere Gegner (Grafik-Runde 13, ab Stufe 2, nie lean) ----------
      Gleiche Telegrafie wie die neuen Arten (Warnhof am Boden im Anlauf) und etwas Sekundärbewegung: Skelette mit
@@ -3691,6 +3744,7 @@
       if (on && OLD13X[sh]) { c.save(); try { OLD13X[sh](c, e, d, k, t, mv); } catch (err) { } c.restore(); }
       return r;
     };
+    SHAPES[sh]._w85 = [f0, OLD13X[sh]]; // W85: Hülle → innere Gestalt (für shapeDeps)
   }
   for (const sh of NEU12) {
     const f0 = SHAPES[sh]; if (!f0) continue;
@@ -3702,6 +3756,7 @@
       if (on && EXTRA12[sh]) { c.save(); try { EXTRA12[sh](c, e, d, k, t, mv, ph); } catch (err) { } c.restore(); }
       return r;
     };
+    SHAPES[sh]._w85 = [f0, EXTRA12[sh]]; // W85: Hülle → innere Gestalt (für shapeDeps)
   }
   /* Trainingspuppe im Lager */
   SHAPES.dummy = function (c, e, d, k, t) {
