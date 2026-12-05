@@ -45998,6 +45998,19 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
 (function(){try{const st=document.createElement('style');st.textContent='.sk.hsRdyA::after,.sk.hsRdyB::after{content:"";position:absolute;top:-4px;right:-4px;bottom:-4px;left:-4px;border-radius:50%;border:2px solid rgba(255,226,150,.95);pointer-events:none;opacity:0}.sk.hsRdyA::after{animation:hsRdyA .5s ease-out}.sk.hsRdyB::after{animation:hsRdyB .5s ease-out}@keyframes hsRdyA{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}@keyframes hsRdyB{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}';document.head.appendChild(st)}catch(e){}})();
 
 /* Fenster verliert den Fokus (Alt+Tab am PC, Klick außerhalb): nach kurzer Zeit Pause – wie beim Verstecken des Tabs. Nicht im Online-Spiel und nicht für Testpiloten. */
+/* Treffer von außerhalb des Bildes: rote Randmarke zeigt, woher das Geschoss kam (0,9 s). Abschaltbar: window.__hsRANDTREFFER.aus=1 */
+(function(){try{const RT=window.__hsRANDTREFFER={aus:0,L:[],n:0};
+ {const es=eShot;eShot=function(x,y){const n0=G.projs.length;const r=es.apply(this,arguments);try{for(let i=n0;i<G.projs.length;i++){const p=G.projs[i];if(p&&p.team==='e'&&p.ox==null){p.ox=x;p.oy=y}}}catch(e){}return r}}
+ {const h0=hurt;hurt=function(raw){const hp0=P&&P.hp;const r=h0.apply(this,arguments);try{if(RT.aus||!P||G.mp||!(P.hp<hp0)||!G.cam)return r;let b=null,bd=60*60;for(const p of G.projs){if(p.team!=='e'||p.ox==null)continue;const dx=p.x-P.x,dy=p.y-P.y,d=dx*dx+dy*dy;if(d<bd){bd=d;b=p}}
+   if(!b)return r;const vw=W/ZOOM,vh=H/ZOOM;if(Math.abs(b.ox-G.cam.x)<vw/2-10&&Math.abs(b.oy-G.cam.y)<vh/2-10)return r;const a=Math.atan2(b.oy-P.y,b.ox-P.x);
+   for(const m of RT.L)if(Math.abs(Math.atan2(Math.sin(m.a-a),Math.cos(m.a-a)))<0.35){m.t=0;m.a=a;return r}if(RT.L.length<4)RT.L.push({a,t:0});RT.n++}catch(e){}return r}}
+ {const rd=render;render=function(dt){const r=rd.apply(this,arguments);try{if(!RT.L.length)return r;const c=cv.getContext('2d'),w=cv.width,h=cv.height,cxm=w/2,cym=h/2;c.save();c.setTransform(1,0,0,1,0,0);
+   for(let i=RT.L.length-1;i>=0;i--){const m=RT.L[i];m.t+=Math.min(0.05,dt||0.016);if(m.t>0.9||G.state!=='play'){RT.L.splice(i,1);continue}
+    const ca=Math.cos(m.a),sa=Math.sin(m.a),k=Math.min(Math.abs(ca)>1e-6?(cxm-6)/Math.abs(ca):1e9,Math.abs(sa)>1e-6?(cym-6)/Math.abs(sa):1e9),ex=cxm+ca*k,ey=cym+sa*k,u=Math.min(w,h)/720,al=(1-m.t/0.9)*(m.t<0.08?m.t/0.08:1);
+    c.globalAlpha=al*0.85;c.translate(ex,ey);c.rotate(m.a);const g=c.createRadialGradient(0,0,0,0,0,90*u);g.addColorStop(0,'rgba(255,60,40,.55)');g.addColorStop(1,'rgba(255,60,40,0)');c.fillStyle=g;c.beginPath();c.arc(0,0,90*u,Math.PI/2,Math.PI*1.5);c.fill();
+    c.fillStyle='#ff5a3c';c.beginPath();c.moveTo(-6*u,0);c.lineTo(-22*u,-13*u);c.lineTo(-18*u,0);c.lineTo(-22*u,13*u);c.closePath();c.fill();c.setTransform(1,0,0,1,0,0)}
+   c.restore()}catch(e){RT.L.length=0}return r}}
+}catch(e){console.error('randtreffer',e)}})();
 /* Controller getrennt (Akku leer, Kabel raus): Spiel anhalten wie an der Konsole */
 addEventListener('gamepaddisconnected',ev=>{try{if(G.state!=='play'||G.paused||G.bot||NET.role||G.overlay)return;const t=performance.now();if((PADS.t||0)<t-60000)return;openOverlay('pause');toast('<b>Controller getrennt</b> – Spiel angehalten.','#ffb070')}catch(e){}});
 (function(){try{let tm=0;addEventListener('blur',()=>{try{clearTimeout(tm);tm=setTimeout(()=>{try{if(document.hasFocus&&document.hasFocus())return;if(G.state!=='play'||G.paused||G.bot||NET.role||G.overlay)return;if(SAVE.blurPause===false)return;openOverlay('pause')}catch(e){}},300)}catch(e){}});addEventListener('focus',()=>{clearTimeout(tm)})}catch(e){console.warn('blurpause',e)}})();
