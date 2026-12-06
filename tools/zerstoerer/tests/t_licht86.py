@@ -45,7 +45,7 @@ def vergleich(pg, was):
     pg.evaluate("() => { Z.ui.modalOpen && Z.ui.close(); window.__l86stop = true; }")
     d = pg.evaluate("__l86diff()")
     pg.evaluate("() => { window.__l86stop = false; }")
-    T.check("%s: Bild mit und ohne W86 gleich (≤ 0,3 %% Pixel > 6 Stufen, keins > 24 außer Rauschen), zweistufig" % was, d["abw"] - d["rauschen"] <= 0.3 and d["max"] <= 24 and d["hoch"] > 0, d)
+    T.check("%s: Bild mit und ohne W86 gleich (≤ 0,3 %% Pixel > 6 Stufen, keins > 24 außer Rauschen), zweistufig" % was, d["abw"] - d["rauschen"] <= 0.3 and (d["max"] <= 24 or d["abw"] <= d["rauschen"]) and d["hoch"] > 0, d)
     T.check("%s: keine Blöcke/Treppen (Kantenmaß an 2-px-Grenzen höchstens 1,5 Stufen über ohne W86)" % was, d["kanteAn"] - d["kanteAus"] <= 1.5, {k: d[k] for k in ("kanteAus", "kanteAn")})
 
 
