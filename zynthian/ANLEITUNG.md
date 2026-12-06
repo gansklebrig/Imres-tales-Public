@@ -6,6 +6,15 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.19 – 🖼 Eingefrorenes Bild repariert sich selbst
+
+- **Fehler (06.12.):** In den Klangwelten stand plötzlich das Bild. Musik, Tasten und Regler liefen weiter, aber nichts
+  wurde mehr neu gezeichnet. Dann rechnet die Seite noch, nur der Grafik-Teil von Chromium zeichnet nicht mehr.
+- **Jetzt:** Die Seite fragt jede Sekunde ein neues Bild an. Kommt 5 s lang keins, obwohl die Seite selbst läuft,
+  startet die Brücke nur den Grafik-Teil neu. Das Bild ist nach etwa einer Sekunde wieder da, und die Musik spielt
+  weiter. Hilft das dreimal in 10 Minuten nicht, startet der ganze Browser neu.
+- Jeder Fall steht als „bild“ im Hänger-Protokoll und kommt mit der Diagnose mit.
+
 ## Neu in 1.18 – ⏺ Aufnahme nur mit ADMIN + REC
 
 - **Eine Aufnahme startet oder stoppt nur noch, wenn ADMIN und REC zusammen 5 Sekunden gehalten werden.** ADMIN ist

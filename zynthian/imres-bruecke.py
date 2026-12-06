@@ -917,6 +917,47 @@ def _seiten_waechter():
             print("Seiten-Wächter:", e, flush=True)
 
 
+# ---- Bild-Wächter: „Das Bild ist eingefroren, aber es spielt weiter und die Tasten wirken“ (06.12.) – dann rechnet die
+# Seite noch, nur der Grafik-Teil von Chromium zeichnet nicht mehr. Die Seite merkt das selbst (requestAnimationFrame kommt
+# nicht mehr, ihre Uhr läuft aber) und meldet /zyn/bild-steht. Dann wird nur der Grafik-Prozess (--type=gpu-process)
+# beendet: Chromium startet ihn sofort neu und zeichnet wieder – die Musik läuft im Seiten-Prozess weiter. Hilft das
+# dreimal in 10 min nicht, startet der ganze Browser neu.
+BILD_GPU_ABSTAND_S = 45      # höchstens so oft den Grafik-Prozess neu starten
+BILD_ESKALATION = (3, 600)   # so viele Grafik-Neustarts in so vielen Sekunden → ganzer Browser neu
+bild_waechter = {"gpu": [], "browser": 0.0, "meldungen": 0}
+
+
+def bild_entscheiden(jetzt, gpu_zeiten, browser_zuletzt):
+    """→ "gpu" (Grafik-Prozess neu), "browser" (ganz neu) oder None (gerade erst geholfen – abwarten)."""
+    if gpu_zeiten and jetzt - gpu_zeiten[-1] < BILD_GPU_ABSTAND_S:
+        return None
+    n, fenster = BILD_ESKALATION
+    if len([t for t in gpu_zeiten if jetzt - t < fenster]) >= n and jetzt - browser_zuletzt > SEITE_NEU_ABSTAND_S:
+        return "browser"
+    return "gpu"
+
+
+def bild_steht(sekunden):
+    jetzt = time.time()
+    bild_waechter["meldungen"] += 1
+    was = bild_entscheiden(jetzt, bild_waechter["gpu"], bild_waechter["browser"])
+    if was is None:
+        return {"ok": True, "getan": "abwarten"}
+    if was == "browser":
+        haenger_merken("bild", sekunden * 1000, "Bild stand %.0f s – Grafik-Neustart half nicht, Browser neu gestartet" % sekunden)
+        bild_waechter["browser"] = jetzt
+        bild_waechter["gpu"] = []
+        if not ARGS.test:
+            subprocess.run(["pkill", "-f", "--", "--user-data-dir=" + PROFIL], timeout=5)
+    else:
+        haenger_merken("bild", sekunden * 1000, "Bild stand %.0f s, Seite lief weiter (Grafik hängt) – Grafik-Teil neu gestartet" % sekunden)
+        bild_waechter["gpu"] = [t for t in bild_waechter["gpu"] if jetzt - t < BILD_ESKALATION[1]] + [jetzt]
+        if not ARGS.test:
+            subprocess.run(["pkill", "-f", "--", "--type=gpu-process"], timeout=5)
+    print("Bild-Wächter: Bild stand %.0f s → %s" % (sekunden, "Browser neu" if was == "browser" else "Grafik-Teil neu"), flush=True)
+    return {"ok": True, "getan": was}
+
+
 def modus_jetzt():
     """imres oder zynthian – je nachdem, welcher Dienst läuft"""
     if ARGS.test:
@@ -1227,6 +1268,12 @@ class Handler(SimpleHTTPRequestHandler):
             if isinstance(d.get("fern"), dict):
                 zustand["fern"] = d["fern"]
             return self.json_antwort({"ok": True})
+        if p == "/zyn/bild-steht":
+            try:
+                sek = float((d or {}).get("s", 0)) if isinstance(d, dict) else 0.0
+            except (TypeError, ValueError):
+                sek = 0.0
+            return self.json_antwort(bild_steht(max(0.0, min(3600.0, sek))))
         if p == "/zyn/check":
             return self.json_antwort(check_befehl(d if isinstance(d, dict) else {}))
         if p == "/zyn/midiweg":

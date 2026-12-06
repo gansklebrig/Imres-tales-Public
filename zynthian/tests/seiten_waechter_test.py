@@ -24,6 +24,16 @@ faelle = [
     (B.seite_still(t, t - 100, None, 0), "Seite meldete sich nie → neu starten"),
     (not B.seite_still(t, t - 300, t - 50, t - 30), "gerade erst neu gestartet → abwarten"),
 ]
+# Bild-Wächter: erst nur der Grafik-Teil, nach 3 Versuchen in 10 min der ganze Browser, nie in Dauerschleife
+faelle += [
+    (B.bild_entscheiden(t, [], 0) == "gpu", "Bild steht → Grafik-Teil neu"),
+    (B.bild_entscheiden(t, [t - 10], 0) is None, "eben erst geholfen → abwarten"),
+    (B.bild_entscheiden(t, [t - 300, t - 200, t - 100], 0) == "browser", "dreimal in 10 min → ganzer Browser neu"),
+    (B.bild_entscheiden(t, [t - 900, t - 800, t - 100], 0) == "gpu", "alte Versuche zählen nicht"),
+    (B.bild_entscheiden(t, [t - 300, t - 200, t - 100], t - 30) == "gpu", "Browser gerade neu → nicht nochmal"),
+]
+_e = B.bild_steht(12)
+faelle.append((_e["getan"] == "gpu" and any(h["art"] == "bild" for h in B.haenger), "Meldung landet im Hänger-Protokoll"))
 B.zustand["zeit"] = 0
 alt_leer = B.seite_alter() is None
 faelle.append((alt_leer, "ohne Meldung: Alter unbekannt"))

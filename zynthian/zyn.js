@@ -1043,6 +1043,20 @@ html.zyn-welten body { padding-bottom: 90px; }
     fetch("/zyn/zustand", { method: "POST", headers: { "Content-Type": "application/json" }, body }).catch(() => {});
   }
   let fernLetzt = "", fernLetztT = 0;
+  /* Bild-Wächter (seit 1.19): Kommt requestAnimationFrame nicht mehr, obwohl diese Uhr hier weiterläuft, zeichnet der
+     Grafik-Teil von Chromium nicht mehr – das Bild steht, Musik und Tasten laufen weiter. Dann der Brücke melden: sie
+     startet nur den Grafik-Teil neu (die Musik läuft weiter). */
+  let bildWarte = 0, bildGemeldet = 0;            /* je Sekunde EIN Bild anfragen (keine Dauerschleife – kostet sonst Bilder/s) */
+  setInterval(() => {
+    const jetzt = performance.now();
+    if (document.visibilityState !== "visible") { bildWarte = 0; return; }
+    if (!bildWarte) { bildWarte = jetzt; requestAnimationFrame(() => { bildWarte = 0; }); return; }
+    const steht = (jetzt - bildWarte) / 1000;
+    if (steht > 5 && jetzt - bildGemeldet > 20000) {
+      bildGemeldet = jetzt;
+      fetch("/zyn/bild-steht", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ s: Math.round(steht) }) }).catch(() => {});
+    }
+  }, 1000);
   setInterval(fernMelden, 1500);
   /* Befehle der Fernbedienung */
   function fernBefehl(e) {
