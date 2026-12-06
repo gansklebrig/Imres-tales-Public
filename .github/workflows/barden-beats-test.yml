@@ -1,7 +1,8 @@
 # Automatische Prüfungen für Barden Beats auf dem Zynthian (Ordner zynthian/) bei jedem Push auf main, der dort etwas
 # ändert. Ändert nichts im Repo, veröffentlicht nichts. Gleiche Prüfungen lokal: bash zynthian/tests/pruefen.sh
 #  Syntax (Python, Shell, zyn.js), WLAN-Wache (falsches nmcli: keine Suche bei Verbindung, Rückoff, ungültige Passwörter),
-#  Ruckler-Zählung (nur echte Ruckler für den Dauertest), DIN-Buchse direkt + MIDI-Thru (über ein Pseudo-Terminal)
+#  Ruckler-Zählung (nur echte Ruckler für den Dauertest), DIN-Buchse direkt + MIDI-Thru (über ein Pseudo-Terminal),
+#  Budget fürs Bühnenbild (echte Seite: index.html + lautenwerk.js liegen im Sparse-Checkout im Wurzelordner mit dabei)
 name: Barden Beats testen
 
 on:
@@ -9,6 +10,8 @@ on:
     branches: [main]
     paths:
       - "zynthian/**"
+      - "lautenwerk.js"
+      - "index.html"
       - ".github/workflows/barden-beats-test.yml"
   workflow_dispatch:
 
@@ -18,7 +21,7 @@ permissions:
 jobs:
   pruefen:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:

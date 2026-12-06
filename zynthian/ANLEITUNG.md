@@ -6,6 +6,40 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.16 – 🎞 Bühnenbild rechnet deutlich weniger · Ruhebild ohne Musik nur noch 5 Bilder/s
+
+Im Bühnenbild (Ruhebild und Bild hinter dem Pult) liefen 120–170 Animationen gleichzeitig. Chrome brauchte dafür am PC
+60–90 % CPU, auf dem Pi nahm das den Ton-Programmen Rechenzeit. Was sich geändert hat – das Bild sieht gleich aus:
+- **Unsichtbares steht still.** Gut 120 der Animationen gehörten zu ausgeblendeten Kulissen (55 Sterne, 16 Glühwürmchen,
+  Funken, Wellen, Möwen …) oder verdeckten Geistern. Der Bildtakt bewegt nur noch, was man sieht; der Rest läuft weiter,
+  sobald er zu sehen ist (spätestens nach 0,4 s, bei einem Kulissenwechsel sofort). Auch das verdeckte Bühnenbild hinter dem
+  Pult steht jetzt still.
+- **Einmal Stile rechnen statt 150-mal.** Der Bildtakt las und schrieb je Animation abwechselnd – jede erzwang eine eigene
+  Stil-Neuberechnung. Jetzt wird erst alles gelesen, dann alles geschrieben.
+- **Keine leeren Bilder mehr.** Der Bildtakt fordert nur noch ein Bild an, wenn sich etwas bewegt. Neue Animationen (die
+  aufsteigenden Noten) werden schon vor ihrem ersten Bild übernommen – vorher liefen sie kurz frei, aus 15 wurden 20 Bilder/s.
+- **Langsame Schleifen** (Lichtkegel, Glut, Rauch, Sterne, Wolken, Nebel: 5-mal pro Sekunde; Geister und Publikum wiegen,
+  Bäume im Wind, Wellen: 7,5-mal) rücken mit vollem Zeitschritt vor – gleich schnell, Schritte unter 2 Pixel. Läuft keine
+  Musik, bewegen sich nur noch Glut und Rauch an Ezekiel: dann entstehen 5 statt 15 Bilder pro Sekunde.
+- **Geister-Orchester:** die Deckkraft 0,75 der ganzen Geister-Ebene steckt jetzt in ihren Farben – Chromium muss die Ebene
+  nicht mehr in jedem Bild als Zwischenbild zusammensetzen (ein Fünftel weniger Zeit fürs Zusammensetzen). Unterschied nur, wo
+  Linie und Füllung eines Geists sich decken (≤ 0,02 Deckkraft) – nicht zu sehen.
+- Die Tafel im Ruhebild (Titel, Quellen) wird nur neu geschrieben, wenn sich etwas ändert, nicht mehr jede Sekunde.
+- Sprungfreiheit aus 1.14 bleibt: nach einem Hänger rückt nichts mehr als 250 ms vor.
+- Gemessen am PC (Chrome 800 × 480, CPU aller Chrome-Prozesse, 100 % = ein Kern, je zwei Läufe abwechselnd alt/neu;
+  darin stecken ~30 % für den Ton und das Pult selbst): **Ruhebild mit Musik 80 → 47 %** (Bilder/s 21 → 15, Stil-Neuberechnung
+  178 → 21 ms/s, Skript 562 → 128 ms/s), **Bild hinter dem Pult 84 → 55 %**, **Ruhebild ohne Musik 34 → 24 %** (Bilder/s
+  16 → 5), Pult mit Musik 38 → 34 %, Menü 34 → 32 %, Klangwelten und Beat-Builder unverändert (dort lief nichts davon).
+  Der Anteil des Bühnenbilds selbst sinkt damit um rund 70 %. Mit 4-fach gebremstem Prozessor (wie ein langsamer Pi):
+  Hauptfaden im Ruhebild 1,6 s → 0,5 s je Sekunde, er kommt also wieder hinterher.
+- Wer noch mehr Luft will: MENU → Einstellungen → 🎞 Bewegung im Bild: 12 (spart im Bühnenbild noch etwa ein Fünftel).
+- Neuer Pflicht-Test `tests/bild_budget_test.py` (läuft in `pruefen.sh` und in der GitHub-Action, wenn Playwright da ist):
+  höchstens 70 bewegte Animationen je Takt im Ruhebild, Unsichtbares steht, höchstens 6 Paint-lastige (filter & Co.)
+  gleichzeitig und keine davon endlos, höchstens Bildtakt + 3 Bilder/s, Sprungfreiheit nach 1,5 s Hänger, Pult und Ruhebild
+  ohne Musik fast ohne Bewegung. Die Action läuft jetzt auch, wenn sich `lautenwerk.js` oder `index.html` ändert.
+- Messwerkzeug je Ansicht: `tests/ansichten_messen.py` (CPU, Bilder/s, Stil/Layout/Malen/Skript, Animationen, Speicher;
+  mit `DROSSEL=4` gebremst, Vorher/nachher-Vergleich über eine zweite Brücke – steht im Kopf der Datei).
+
 ## Neu in 1.15 – ☀ Das Bild bleibt für immer an
 
 Nach längerer Zeit ohne Eingabe konnte das Bild schwarz werden. Die Hauptursache lag im Mischpult (das Energiesparen des

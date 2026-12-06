@@ -89,6 +89,13 @@
   const css = document.createElement("style");
   css.textContent = `
 html.zyn { scroll-behavior: auto !important; }
+/* Geister-Orchester im Bühnenbild: die Deckkraft 0,75 der ganzen Geister-Ebene steckt hier in den Farben (Füllung 0,16 → 0,12,
+   Linie 0,55 → 0,41, Orgelpfeifen 0,4 → 0,3, Lichtschein × 0,75). Sieht gleich aus (Unterschied nur, wo Linie und Füllung sich
+   decken: ≤ 0,02 Deckkraft), aber Chromium muss die Ebene nicht mehr in jedem Bild als eigenes Zwischenbild zusammensetzen
+   (gemessen: ein Fünftel weniger Zeit fürs Zusammensetzen im Bühnenbild). */
+html.zyn .lw-buehne .lw-geister { opacity: 1; fill: rgba(190,222,255,.12); stroke: rgba(205,230,255,.4125); }
+html.zyn .lw-buehne .lw-geister .g-pfeifen { stroke: rgba(205,230,255,.3); }
+html.zyn .lw-buehne .lw-geister .g-schein { opacity: calc(var(--orch, 0) * (.25 + var(--blech, 0) * .75) * .75); }
 html.zyn body { overscroll-behavior: none; }
 html.zyn ::-webkit-scrollbar { width: 6px; height: 6px; } html.zyn ::-webkit-scrollbar-thumb { background: rgba(224,160,70,.35); border-radius: 3px; }
 /* Bühne: Kopf, Fuß und alle anderen Seiten weg */
@@ -2613,7 +2620,27 @@ html.zg-leiste-an .zgs { top: 52px; }
      bleiben unberührt, damit Tasten und Regler sofort und weich reagieren. Den Ton berührt das nicht: der läuft im Audio-Faden. */
   const BT_STUFEN = [12, 15, 24, 0];       /* 0 = voll (Browser entscheidet, meist 60 Bilder/s) */
   const bildtakt = () => { const v = +lies("imres-zp-bildtakt", "15"); return BT_STUFEN.includes(v) ? v : 15; };
-  const BT = { t: 0, letzt: 0, gesteuert: new Set(), raf: 0 };
+  const BT = { t: 0, letzt: 0, gesteuert: new Set(), raf: 0, sichtT: 0, sicht: new WeakMap(), kette: new WeakMap(), letzte: [] };
+  /* Ist ein Element zu sehen? Nicht in einem ausgeblendeten Teil (display: none, content-visibility: hidden, visibility: hidden)
+     und kein Vorfahr ganz durchsichtig. Die eigene Deckkraft zählt absichtlich nicht – die verändern viele Animationen selbst
+     (ein Glühwürmchen bei Deckkraft 0 muss weiterlaufen, sonst bliebe es für immer aus). checkVisibility() allein reicht nicht:
+     Chromium meldet Teile eines SVG in einer Gruppe mit display: none als sichtbar (die 55 Sterne der ausgeblendeten Kulissen). */
+  function btKette(el) {
+    if (!el || el === document.documentElement) return true;
+    let v = BT.kette.get(el); if (v !== undefined) return v;
+    const cs = getComputedStyle(el);
+    /* Deckkraft 0, die gerade ein- oder ausgeblendet wird (Übergang/Animation), zählt als sichtbar */
+    v = cs.display !== "none" && (cs.opacity !== "0" || (el.getAnimations ? el.getAnimations().length > 0 : true)) && btKette(el.parentElement);
+    BT.kette.set(el, v); return v;
+  }
+  function btSichtbar(el) {
+    let v = BT.sicht.get(el); if (v !== undefined) return v;
+    try {
+      v = !el.checkVisibility || el.checkVisibility();
+      if (v) { const cs = getComputedStyle(el); v = cs.display !== "none" && cs.visibility !== "hidden" && btKette(el.parentElement); }
+    } catch (_) { v = true; }
+    BT.sicht.set(el, v); return v;
+  }
   /* Auch Zeichnen per Skript (requestAnimationFrame: Figuren der Bühne, Bilder der Klangwelten) kommt in denselben Takt:
      alle Wünsche eines Takts laufen gemeinsam in einem einzigen Bild – sonst ergäben 15 + 24 Bilder/s zusammen fast 40. */
   const rafRoh = window.requestAnimationFrame.bind(window), rafWeg = window.cancelAnimationFrame.bind(window), RQ = new Map(); let rqNr = 0;
@@ -2621,40 +2648,98 @@ html.zg-leiste-an .zgs { top: 52px; }
   window.cancelAnimationFrame = n => { if (n < 0) RQ.delete(n); else rafWeg(n); };
   function btRafLeeren(t) { if (!RQ.size) return; const l = [...RQ.values()]; RQ.clear(); for (const cb of l) { try { cb(t); } catch (e) { setTimeout(() => { throw e; }); } } }
   function btFreigeben() { BT.gesteuert.forEach(a => { try { if (a.playState === "paused") a.play(); } catch (_) {} }); BT.gesteuert.clear(); if (RQ.size) rafRoh(btRafLeeren); }
+  /* Takt: die Animationen rücken direkt im Zeitgeber vor; ein Bild fordert nur an, wer per Skript zeichnen will (requestAnimationFrame).
+     Bewegt sich nichts (Musik aus, alles verdeckt), entsteht so gar kein Bild – vorher wurde 15-mal pro Sekunde ein leeres
+     Bild zusammengesetzt. Bewegt sich etwas, plant Chromium das Bild von selbst ein. */
   function btSchritt() {
     BT.t = 0; const fps = bildtakt();
     if (!fps) { btFreigeben(); return; }
     BT.t = setTimeout(btSchritt, 1000 / fps);
-    if (!BT.raf) BT.raf = rafRoh(btBild);
+    try { btTakt(); } catch (_) {}
+    if (RQ.size && !BT.raf) BT.raf = rafRoh(btBild);
   }
-  function btBild(t) {
-    BT.raf = 0;
-    if (!document.getAnimations) { btRafLeeren(t); return; }
-    const jetzt = performance.now(), dt = BT.letzt ? Math.min(250, jetzt - BT.letzt) : 0; BT.letzt = jetzt;
-    let liste; try { liste = document.getAnimations(); } catch (_) { btRafLeeren(t); return; }
-    const noch = new Set();
+  function btBild(t) { BT.raf = 0; btRafLeeren(t); }
+  /* Langsame Schleifen der Bühne (Lichtkegel, Glut, Rauch, Sterne, Geister wiegen, Wolken, Nebel …) bewegen sich je Bild um
+     weniger als 1–2 Pixel. Sie rücken nur in jedem 2. bzw. 3. Takt vor (bei 15 Bildern/s also 7,5- bzw. 5-mal pro Sekunde) – mit
+     vollem Zeitschritt: die Bewegung bleibt gleich schnell und gleich weit. Alle rücken im selben Takt vor; läuft keine Musik
+     (dann bewegen sich nur noch Glut und Rauch), entstehen so nur noch 5 statt 15 Bilder pro Sekunde – jedes Bild kostet das
+     Zusammensetzen des ganzen Bildschirms, egal wie klein die Änderung ist. Schnelles (Flammen, Regen, Noten, Möwen, Funken,
+     Publikum, Figuren) läuft weiter in jedem Takt. */
+  const BT_LANGSAM = { lwspot: 3, lwnebel: 3, lwwolken: 3, lwglut: 3, lwrauch: 3, lwkristall: 3, lwfunkeln: 3, lwgluehen: 3, lwschein: 3,
+    lwgeistwiegen: 2, lwwiegen3: 2, lwwind: 2, lwwelle: 2, lwwelle2: 2 };
+  BT.n = 0; BT.meta = new WeakMap();
+  /* Zahlen für den Budget-Test (tests/bild_budget_test.py) und die Messwerkzeuge: was der letzte Takt getan hat */
+  BT.stat = { takte: 0, bewegt: 0, unsichtbar: 0, angehalten: 0, gesteuert: 0, namen: {} };
+  function btMeta(a) {
+    let m = BT.meta.get(a); if (m) return m;
+    let ende = Infinity; try { ende = a.effect.getComputedTiming().endTime; } catch (_) {}
+    m = { endlos: !isFinite(ende), teiler: (!isFinite(ende) && BT_LANGSAM[a.animationName]) || 1, offen: 0 };
+    BT.meta.set(a, m); return m;
+  }
+  function btTakt() {
+    if (!document.getAnimations) return;
+    const jetzt = performance.now(), dt = BT.letzt ? Math.min(250, jetzt - BT.letzt) : 0; BT.letzt = jetzt; BT.n++;
+    let liste; try { liste = document.getAnimations(); } catch (_) { return; }
+    const noch = new Set(), schreiben = []; let unsichtbar = 0, angehalten = 0;
+    /* Sichtbarkeit nur alle 0,4 s neu ansehen (sie ändert sich selten; ändert sich die Bühne selbst, sofort – siehe btBuehneBeobachten) */
+    if (jetzt - BT.sichtT > 400) { BT.sichtT = jetzt; BT.sicht = new WeakMap(); BT.kette = new WeakMap(); btBuehneBeobachten(); }
+    /* 1. nur LESEN – so rechnet Chromium die Stile höchstens einmal je Bild neu. Vorher wechselten Lesen (getComputedStyle)
+       und Schreiben (currentTime) je Animation ab, und jede der 120–170 Animationen erzwang eine eigene Stil-Neuberechnung. */
     for (const a of liste) {
       if (typeof CSSTransition !== "undefined" && a instanceof CSSTransition) continue;   /* Übergänge laufen frei */
-      if (!BT.gesteuert.has(a)) { if (a.playState !== "running") continue; try { a.pause(); } catch (_) { continue; } BT.gesteuert.add(a); }
+      let neu = false;
+      if (!BT.gesteuert.has(a)) { if (a.playState !== "running") continue; neu = true; }
       else if (a.playState !== "paused") { BT.gesteuert.delete(a); continue; }           /* jemand anderes hat übernommen */
       noch.add(a);
       try {
-        /* was die Seite selbst angehalten hat (animation-play-state: paused, z. B. Bühne verdeckt), bleibt stehen */
-        const ziel = a.effect && a.effect.target, ps = ziel ? getComputedStyle(ziel, a.effect.pseudoElement || null).animationPlayState : ""; if (/paused/.test(ps) && !/running/.test(ps)) continue;
-        const tm = a.effect.getComputedTiming(), ende = tm.endTime, cur = (a.currentTime || 0) + dt * (a.playbackRate || 1);
-        if (isFinite(ende) && cur >= ende) { a.finish(); BT.gesteuert.delete(a); noch.delete(a); continue; }   /* animationend wie gewohnt */
-        a.currentTime = cur;
+        const ziel = a.effect && a.effect.target, m = btMeta(a);
+        /* Unsichtbares, das endlos kreist (Sterne und Glühwürmchen ausgeblendeter Kulissen, verdecktes Bühnenbild hinter dem Pult):
+           bleibt stehen, kostet so nichts und läuft weiter, sobald es zu sehen ist. Endliche Animationen laufen immer zu Ende. */
+        if (ziel && m.endlos && !btSichtbar(ziel)) { unsichtbar++; if (neu) schreiben.push([a, true, null, false]); continue; }
+        /* langsame Schleife: Zeit sammeln, nur jeden 2. bzw. 3. Takt vorrücken (alle gemeinsam im Takt 0, 6, 12 …) (gesammelt höchstens 250 ms – nach einem Hänger springt nichts) */
+        if (m.teiler > 1) { m.offen = Math.min(250, m.offen + dt); if (BT.n % 6 % m.teiler) { if (neu) schreiben.push([a, true, null, false]); continue; } }
+        /* was die Seite selbst angehalten hat (animation-play-state: paused, z. B. Musik aus), bleibt stehen */
+        const ps = ziel ? getComputedStyle(ziel, a.effect.pseudoElement || null).animationPlayState : ""; if (/paused/.test(ps) && !/running/.test(ps)) { angehalten++; m.offen = 0; if (neu) schreiben.push([a, true, null, false]); continue; }
+        const schritt = m.teiler > 1 ? m.offen : dt; m.offen = 0;
+        const cur = (a.currentTime || 0) + schritt * (a.playbackRate || 1);
+        schreiben.push([a, neu, cur, !m.endlos && cur >= a.effect.getComputedTiming().endTime]);
       } catch (_) {}
     }
+    /* 2. nur SCHREIBEN */
+    const st = BT.stat; st.takte++; st.bewegt = 0; st.unsichtbar = unsichtbar; st.angehalten = angehalten; st.namen = {}; BT.letzte = [];
+    for (const [a, neu, cur, fertig] of schreiben) {
+      if (cur != null) { st.bewegt++; BT.letzte.push(a); const nm = a.animationName || "skript"; st.namen[nm] = (st.namen[nm] || 0) + 1; }
+      try {
+        if (neu) { a.pause(); BT.gesteuert.add(a); }
+        if (fertig) { a.finish(); BT.gesteuert.delete(a); noch.delete(a); continue; }   /* animationend wie gewohnt */
+        if (cur != null) a.currentTime = cur;
+      } catch (_) { noch.delete(a); }
+    }
     BT.gesteuert.forEach(a => { if (!noch.has(a)) BT.gesteuert.delete(a); });   /* entfernte Elemente vergessen */
-    btRafLeeren(t);
+    st.gesteuert = BT.gesteuert.size;
+  }
+  /* Ändert die Bühne Kulisse, Instrument, Publikum oder „spielt“, die Sichtbarkeit sofort neu ansehen statt bis zu 0,4 s später */
+  const btBuehneMO = window.MutationObserver ? new MutationObserver(() => { BT.sichtT = 0; }) : null;
+  function btBuehneBeobachten() {
+    const b = document.querySelector(".lw-buehne"); if (!btBuehneMO || b === BT.buehne) return;
+    btBuehneMO.disconnect(); BT.buehne = b; if (b) btBuehneMO.observe(b, { attributes: true });
   }
   /* Neue Animationen sofort übernehmen, nicht erst beim nächsten Takt – sonst liefen z. B. die Noten, die im Bühnenbild
      aufsteigen, bis zu 1/15 s frei mit 60 Bildern/s (gemessen: aus 15 wurden so 35 Bilder/s) */
   function btNeu(a) {
     if (!BT.t || !a || BT.gesteuert.has(a) || (typeof CSSTransition !== "undefined" && a instanceof CSSTransition)) return;
-    try { if (a.playState === "running" || a.pending) { a.pause(); BT.gesteuert.add(a); if (!BT.raf) BT.raf = rafRoh(btBild); } } catch (_) {}
+    /* kein Extra-Bild anfordern: die neue Animation rückt beim nächsten Takt mit allen anderen vor (sonst wurden aus 15 Bildern/s gut 20) */
+    try { if (a.playState === "running" || a.pending) { a.pause(); BT.gesteuert.add(a); } } catch (_) {}
   }
+  /* Neue Elemente im Bühnenbild (aufsteigende Noten …): ihre CSS-Animationen schon vor dem ersten Bild anhalten. „animationstart“
+     kommt erst nach dem ersten Bild – bis dahin liefen sie frei mit 60 Bildern/s (gemessen: aus 15 wurden so 20 Bilder/s). */
+  if (window.MutationObserver) new MutationObserver(l => {
+    if (!BT.t) return;
+    for (const m of l) for (const n of m.addedNodes) {
+      if (n.nodeType !== 1 || !n.getAnimations || !(n.closest && n.closest(".lw-buehne"))) continue;
+      try { for (const a of n.getAnimations({ subtree: true })) btNeu(a); } catch (_) {}
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener("animationstart", e => { try { const ziel = e.target, l = ziel.getAnimations ? ziel.getAnimations() : [];
     for (const a of l) if (a.animationName === e.animationName) btNeu(a); } catch (_) {} }, true);
   if (window.Element && Element.prototype.animate) { const roh = Element.prototype.animate;
@@ -3935,7 +4020,7 @@ html.zg-leiste-an .zgs { top: 52px; }
     return false;
   }
   /* ----- Bühnenbild: als Hintergrund des Pults und als Ruhebild nach ein paar Sekunden ohne Eingabe ----- */
-  let zpLetzte = Date.now(), zpRuhe = false, zpRuheEl = null, zpWeck = null;
+  let zpLetzte = Date.now(), zpRuhe = false, zpRuheEl = null, zpWeck = null, zpRuheHtml = "";
   const RUHE_STUFEN = [10, 30, 60, 0];
   const ruheSek = () => { const v = +lies("imres-zp-ruhe", "10"); return RUHE_STUFEN.includes(v) ? v : 10; };
   const bildHinten = () => lies("imres-zp-bild", "0") === "1";
@@ -4333,9 +4418,9 @@ html.zg-leiste-an .zgs { top: 52px; }
   }
   function zpRuheAn() {
     if (TOUR.an) return;
-    if (zpRuhe || $(".zyn-menue")) return; zpRuhe = true; document.documentElement.classList.add("zyn-ruhe"); zpRuheZeichnen(); ledsMelden(); if (SEITE === "welten") wbStart();
+    if (zpRuhe || $(".zyn-menue")) return; zpRuhe = true; BT.sichtT = 0; document.documentElement.classList.add("zyn-ruhe"); zpRuheZeichnen(); ledsMelden(); if (SEITE === "welten") wbStart();
   }
-  function zpRuheAus() { zpRuhe = false; wbStop(); document.documentElement.classList.remove("zyn-ruhe"); if (zpRuheEl) zpRuheEl.innerHTML = ""; zpZeichnen(true); ledsMelden(); }
+  function zpRuheAus() { zpRuhe = false; BT.sichtT = 0; wbStop(); document.documentElement.classList.remove("zyn-ruhe"); if (zpRuheEl) zpRuheEl.innerHTML = ""; zpZeichnen(true); ledsMelden(); }
   function zpRuheZeichnen() {
     if (!zpRuheEl || !zpRuhe) return;
     const z = pz() || {}, L = window.ImresPult && window.ImresPult.listen ? window.ImresPult.listen() : null;
@@ -4350,8 +4435,10 @@ html.zg-leiste-an .zgs { top: 52px; }
       const gesehen = new Set();
       quellen = $$("#lautenwerk .lw-karte .lw-kquelle").map(el => { const n = (el.getAttribute("title") || "").split(" – ")[0].trim(); if (!n || gesehen.has(n)) return ""; gesehen.add(n); const sv = el.querySelector("svg"); return '<span class="q">' + (sv ? sv.outerHTML : "") + esc2(n) + "</span>"; }).join("");
     }
-    zpRuheEl.innerHTML = '<div class="zr-kopf"><div class="zr-titel">' + esc2(titel) + '</div><div class="zr-unter">' + esc2(unter) + (z.laeuft ? " · ♩ " + Math.round(z.tempoJetzt || z.tempo || 0) : "") + "</div></div>" + '<div class="zr-uhr">' + zrUhr() + "</div>" +
+    /* nur neu schreiben, wenn sich etwas geändert hat – vorher wurde die Tafel jede Sekunde neu aufgebaut (Layout + Malen) */
+    const html = '<div class="zr-kopf"><div class="zr-titel">' + esc2(titel) + '</div><div class="zr-unter">' + esc2(unter) + (z.laeuft ? " · ♩ " + Math.round(z.tempoJetzt || z.tempo || 0) : "") + "</div></div>" + '<div class="zr-uhr">' + zrUhr() + "</div>" +
       (quellen ? '<div class="zr-quellen">' + quellen + "</div>" : "") + '<div class="zr-tipp">' + W("Taste, Regler oder Bildschirm – weiter geht’s", "Any button, knob or touch to continue") + "</div>";
+    if (html !== zpRuheHtml || !zpRuheEl.firstChild) { zpRuheHtml = html; zpRuheEl.innerHTML = html; }
   }
   /* Tasten als 4 Spalten à 5 (unten → oben), so wie sie auf dem V5 liegen */
   const SPALTEN = [["LEFT", "BACK", "REC", "ALT", "MENU"], ["DOWN", "UP", "STOP", "TEMPO", "MIXER"], ["RIGHT", "SEL", "PLAY", "PAD", "CTRL"], ["F4", "F3", "F2", "F1", "ZS3"]];
@@ -4740,5 +4827,10 @@ html.zyn-ruhe .zp-ruhe { display: block; }
   /* Sperre gilt auch für die Brücke (Handy-Fernbedienung, System-Befehle); Abend-Ablauf-Stand holen, Liste der Stimmungen/Orte fürs Handy */
   ablaufHolen(); setTimeout(katalogMelden, 6000); setTimeout(katalogMelden, 30000);
   leisteZeichnen(); ledsMelden();
-  window.ImresZyn = { _test: { ruhe: () => zpRuheAn(), gruppen: () => zpInhalt().map(g => ({ titel: g.titel, items: g.l.map(x => ({ key: x.key, sym: x.sym, name: x.name })) })), tonhoehe, tonartErkennen, stimmgeraet, get opt() { return OPT; }, autoSofort(art) { if (art === "mom") autoMom = 1; else if (art === "sp") autoSp = 1; else autoSt = 1; }, autoSetzen: m => autoSetzen(m), aufnahme, get spur() { return { an: SPUR.an, n: SPUR.liste.length, wahl: spurenWahl }; }, get neo() { return NEO; }, get begl() { return BEGL; } }, messer: MESSER, taste, dreh, midi, modusSetzen, optSetzen, get modus() { return modus; }, get opt() { return Object.assign({}, OPT); } };
+  window.ImresZyn = { _test: { ruhe: () => zpRuheAn(), bildtakt: () => Object.assign({ fps: bildtakt() }, BT.stat, { namen: Object.assign({}, BT.stat.namen) }),
+    /* die zuletzt bewegten Animationen: Name, animierte Eigenschaften, Ziel – für den Budget-Test (Paint-lastige Eigenschaften) */
+    bildtaktListe: () => (BT.letzte || []).map(a => { const p = new Set(); try { a.effect.getKeyframes().forEach(k => Object.keys(k).forEach(x => { if (!["offset", "computedOffset", "easing", "composite"].includes(x)) p.add(x); })); } catch (_) {}
+      const z = a.effect && a.effect.target; let ende = Infinity; try { ende = a.effect.getComputedTiming().endTime; } catch (_) {}
+      return { name: a.animationName || "skript", props: [...p], endlos: !isFinite(ende), buehne: !!(z && z.closest && z.closest(".lw-buehne")), ziel: z ? String((z.className && z.className.baseVal != null ? z.className.baseVal : z.className) || z.tagName).slice(0, 40) : "" }; }),
+    bildtaktAnim: i => (BT.letzte || [])[i] || null, gruppen: () => zpInhalt().map(g => ({ titel: g.titel, items: g.l.map(x => ({ key: x.key, sym: x.sym, name: x.name })) })), tonhoehe, tonartErkennen, stimmgeraet, get opt() { return OPT; }, autoSofort(art) { if (art === "mom") autoMom = 1; else if (art === "sp") autoSp = 1; else autoSt = 1; }, autoSetzen: m => autoSetzen(m), aufnahme, get spur() { return { an: SPUR.an, n: SPUR.liste.length, wahl: spurenWahl }; }, get neo() { return NEO; }, get begl() { return BEGL; } }, messer: MESSER, taste, dreh, midi, modusSetzen, optSetzen, get modus() { return modus; }, get opt() { return Object.assign({}, OPT); } };
 })();
