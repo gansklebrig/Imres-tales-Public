@@ -132,6 +132,13 @@ html.zyn-welten body { padding-bottom: 90px; }
   background: rgba(18,14,24,.94); border: 1px solid rgba(224,160,70,.6); color: #ebe2cc; font: 600 17px/1.3 system-ui, sans-serif; text-align: center; pointer-events: none;
   opacity: 0; transition: opacity .18s; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
 .zyn-osd.an { opacity: 1; }
+/* Tasten-Echo über einem offenen Menü: was die Taste auf der Seite darunter ausgelöst hat (Farbe der Taste) */
+.zyn-echo { position: fixed; left: 50%; top: 8px; transform: translate(-50%, -6px); z-index: 2147483200; display: flex; align-items: center; gap: 8px; max-width: 84vw; padding: 5px 12px 5px 6px; border-radius: 10px;
+  background: rgba(24,19,15,.96); border: 2px solid var(--f, #e8b04a); color: #f3e9d8; font: 600 14px/1.2 system-ui, sans-serif; box-shadow: 0 0 14px color-mix(in srgb, var(--f, #e8b04a) 40%, transparent);
+  opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zyn-echo.an { opacity: 1; transform: translate(-50%, 0); }
+.zyn-echo b { font: 800 12px/1 system-ui; color: #140e06; background: var(--f, #e8b04a); border-radius: 6px; padding: 4px 7px; flex: none; }
+.zyn-echo span { overflow: hidden; text-overflow: ellipsis; }
 .zyn-osd i { display: block; height: 8px; margin-top: 7px; border-radius: 4px; background: rgba(235,226,204,.15); overflow: hidden; }
 .zyn-osd i b { display: block; height: 100%; background: linear-gradient(90deg, #a8701e, #f2cf6a); }
 .zyn-osd small { display: block; font-weight: 400; font-size: 13px; color: #a89f8f; margin-top: 3px; }
@@ -192,6 +199,7 @@ html.zyn-welten body { padding-bottom: 90px; }
   function zeige(text, anteil, unter) {
     osd.innerHTML = '<div>' + text + "</div>" + (anteil != null ? '<i><b style="width:' + Math.round(Math.max(0, Math.min(1, anteil)) * 100) + '%"></b></i>' : "") + (unter ? "<small>" + unter + "</small>" : "");
     osd.classList.add("an"); clearTimeout(osdT); osdT = setTimeout(() => osd.classList.remove("an"), 1400);
+    if (typeof echoMelden === "function" && $(".zyn-menue")) echoMelden(text);
   }
   const leiste = document.createElement("div"); leiste.className = "zyn-leiste"; document.body.appendChild(leiste);
   let bank = 0, alt = false, tempoMidi = null;
@@ -292,6 +300,7 @@ html.zyn-welten body { padding-bottom: 90px; }
   }
   function fokusSetzen(el) {
     if (fokus) fokus.classList.remove("zyn-fokus");
+    if (fokusRegler && el !== fokusRegler) fokusRegler = null;
     fokus = el; if (!el) return;
     el.classList.add("zyn-fokus");
     try { el.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (_) {}
@@ -314,7 +323,7 @@ html.zyn-welten body { padding-bottom: 90px; }
   }
   function auswaehlen() {
     if (!fokus || !document.contains(fokus)) { bewegen("DOWN"); return; }
-    if (fokus.tagName === "INPUT" && fokus.type === "range") { zeige("⇆ " + W("Mit Drehregler 4 einstellen", "Adjust with knob 4")); fokusRegler = fokus; return; }
+    if (fokus.tagName === "INPUT" && fokus.type === "range") { const imM = !!fokus.closest(".zyn-menue"); if (fokusRegler === fokus && imM) { fokusRegler = null; zeige("✓ " + kurzName(fokus.closest("label") || fokus)); return; } zeige("⇆ " + (imM ? W("Mit Regler 1 einstellen · SEL: fertig", "Adjust with knob 1 · SEL: done") : W("Mit Drehregler 4 einstellen", "Adjust with knob 4"))); fokusRegler = fokus; return; }
     if (fokus.tagName === "SELECT") { const s = fokus; s.selectedIndex = (s.selectedIndex + 1) % s.options.length; s.dispatchEvent(new Event("change", { bubbles: true })); zeige(s.options[s.selectedIndex].text); return; }
     klick(fokus);
   }
@@ -329,7 +338,57 @@ html.zyn-welten body { padding-bottom: 90px; }
   }
 
   /* ---------- Menüs ---------- */
-  function menueZu() { $$(".zyn-menue").forEach(m => m.remove()); ledsMelden(); }
+  function menueZu() { $$(".zyn-menue").forEach(m => m.remove()); echoZu(); ledsMelden(); }
+
+  /* ---------- Hotkeys gelten auch in Menüs (seit 1.13 – gleiche Regel wie zyngemeinsam.tasten „menue_durchreichen“) ----------
+     Ist ein Menü, eine Liste, eine Optionsseite oder das System-Menü offen, gehören dem Menü NUR:
+       Pfeile · SEL · BACK (kurz zurück, 3 s System-Menü, 10 s Notausgang) · MENU (kurz schließt, lang wie bisher) · Regler 1 (drehen = blättern, drücken = SEL)
+     Alles andere wirkt wie auf der zuletzt benutzten Seite bzw. im Modus darunter (Bühnen-Pult, Klangwelten, Beat-Builder):
+       F1–F4 und ALT + F1–F4 (Kacheln), PLAY, STOP, TEMPO, PAD, REC (5-s-Regel), MIXER (Reglerbänke), Regler 2–4 (drehen, drücken, halten+drehen).
+     Ausnahme: Tasten, die nur das Fenster oder die Seite wechseln würden (nächste/vorige Seite, Mischpult, Spuren, Drumpad,
+     MIDI-Weg, Bühnen-Check; in den Klangwelten ohne Pult TEMPO = Modus) tun im Menü nichts – das Menü bleibt offen. */
+  const MENUE_TASTEN = ["UP", "DOWN", "LEFT", "RIGHT", "SEL", "BACK", "MENU", "DREH1"];
+  const MENUE_REGLER = 0;                       /* Regler 1 (Zählung ab 0) blättert im Menü */
+  const FENSTER_AKT = { seite_vor: 1, seite_zurueck: 1, beats: 1, mischer: 1, spurmix: 1, midiweg: 1, takt: 1, check: 1 };
+  function fensterTaste(name) {
+    if (PULT) { if (!/^(PLAY|STOP|PAD|REC|TEMPO|ZS3|CTRL)$/.test(name)) return false; if (zpSeite === "beats" && (name === "CTRL" || name === "ZS3") && BC.modBenutzt) return false; return !!FENSTER_AKT[ZB.tasten[(alt ? "ALT+" : "") + name]]; }
+    return SEITE === "welten" && name === "TEMPO";
+  }
+  const MENUE_HINWEIS = () => W("Pfeile / Regler 1 + SEL · BACK zurück · MENU schließt – F1–F4, PLAY, STOP, TEMPO, REC, MIXER und Regler 2–4 wirken weiter auf der Seite", "arrows / knob 1 + SEL · BACK back · MENU closes – F1–F4, PLAY, STOP, TEMPO, REC, MIXER and knobs 2–4 keep working on the page");
+  const menueDurchreichen = name => name !== "ALT" && !MENUE_TASTEN.includes(name) && !fensterTaste(name);
+  /* Tasten-Echo im Menü: oben ein kleines Feld in der Farbe der Taste mit dem, was sie gerade auslöst (das OSD liegt unter dem Menü) */
+  const echoEl = document.createElement("div"); echoEl.className = "zyn-echo"; document.body.appendChild(echoEl);
+  let echoT = 0, echoBis = 0;
+  function echoZeigen(taste, text, farbe) {
+    if (lies("imres-zp-echo", "1") === "0" || !text) return;
+    echoEl.style.setProperty("--f", farbe || "#e8b04a");
+    const k = echoEl.querySelector("b"), t = echoEl.querySelector("span");
+    if (k && t) { k.textContent = taste; t.textContent = text; } else echoEl.innerHTML = "<b>" + esc2(taste) + "</b><span>" + esc2(text) + "</span>";
+    echoEl.classList.add("an"); echoBis = performance.now() + 1300; clearTimeout(echoT); echoT = setTimeout(echoZu, 1300);
+  }
+  function echoZu() { clearTimeout(echoT); echoBis = 0; echoEl.classList.remove("an"); }
+  /* zeige() während eines Menüs: was die durchgereichte Taste selbst meldet, landet im Echo (Text ohne Zeichen-Auszeichnung) */
+  function echoMelden(text) { if (/^➤ /.test(text)) return; const rec = !!(recHalt && recHalt.laeuft); if (!rec && performance.now() > echoBis) return; const d = document.createElement("div"); d.innerHTML = text; const tx = d.textContent.trim(), t = echoEl.querySelector("span");
+    if (rec || !t) { echoZeigen("REC", tx, "#ff2020"); return; } t.textContent = tx; echoEl.classList.add("an"); echoBis = performance.now() + 1300; clearTimeout(echoT); echoT = setTimeout(echoZu, 1300); }
+  const TASTE_WORT = { DREH2: W("Regler 2", "Knob 2"), DREH3: W("Regler 3", "Knob 3"), DREH4: W("Regler 4", "Knob 4") };
+  /* was löst die Taste auf der Seite darunter aus? zeigt das Echo und sagt, ob sie dort etwas tut */
+  function durchEcho(name) {
+    const wort = (alt && name !== "MIXER" ? "ALT + " : "") + (TASTE_WORT[name] || name);
+    const fm = /^F([1-4])$/.exec(name);
+    if (fm && PULT && zpSeite !== "beats") { const it = zpBlattJetzt()[(alt ? 4 : 0) + +fm[1] - 1]; if (!it) return false; echoZeigen(wort, ((it.sym || "") + " " + (it.name || "")).trim(), zpDef(zpSeite).led); return true; }
+    if (fm && PULT) { echoZeigen(wort, "🥁 " + W("Beat-Schritt", "Beat step"), zpDef("beats").led); return true; }
+    if (fm) { const el = SEITE === "welten" ? platz(alt ? "einschlag" : "welt", +fm[1] - 1) : null; echoZeigen(wort, el ? kurzName(el) : W("Kachel ", "Tile ") + fm[1], "#ffc830"); return true; }
+    if (name === "MIXER") { echoZeigen(wort, "⟲ " + W("Reglerbank", "Knob bank"), "#c88a20"); return true; }
+    const dm = /^DREH([2-4])$/.exec(name);
+    if (dm) { const r = REGLER()[+dm[1] - 1]; echoZeigen(wort, r ? r.name + " · " + (alt ? W("Loop", "loop") : W("Grundwert", "default")) : "", "#e8b04a"); return true; }
+    if (PULT && zpSeite === "beats" && name === "REC" && !alt) { echoZeigen(wort, "⏺ " + W("Live-Aufnahme an/aus", "Live record on/off"), "#ff2020"); return true; }
+    if (PULT) { const id = ZB.tasten[(alt ? "ALT+" : "") + name]; if (!id || id === "nichts") return false; echoZeigen(wort, (ZP_AKT[id] || [id])[0], aktFarbe(id)); return true; }
+    const T = { PLAY: W("▶ Musik an/aus", "▶ Music on/off"), STOP: W("■ Alles aus", "■ All off"), PAD: W("⚡ Etwas passiert", "⚡ Something happens"), TEMPO: W("🎲 Neu besetzen", "🎲 Re-cast"), ZS3: W("⏭ nächste", "⏭ next"), CTRL: W("⏮ vorige", "⏮ previous"), REC: W("🤫 Stille", "🤫 Silence") };
+    if (!T[name] || (name === "REC" && !alt)) return false;
+    echoZeigen(wort, T[name], { PLAY: "#30d050", STOP: "#ff2020" }[name] || "#ffc830"); return true;
+  }
+  /* Regler 2–4 im Menü: das Echo zeigt Name und Wert */
+  function drehEcho(nr) { const r = REGLER()[nr]; if (!r || !r.lies) return; let t = ""; try { t = PULT ? zpWert(r).text : (r.text ? r.text(r.lies()) : Math.round(proz(r.lies(), r.lo, r.hi) * 100) + " %"); } catch (_) {} echoZeigen(W("Regler ", "Knob ") + (nr + 1), r.name + (t ? " · " + t : ""), "#e8b04a"); }
   let menueAkt = {};
   /* Wert der markierten Zeile ändern (◀ ▶ oder Regler 4) – true, wenn die Zeile einen einstellbaren Wert hat */
   function menueStufe(st) { const f = fokus && fokus.dataset && fokus.dataset.zm && menueAkt[fokus.dataset.zm + ":stufe"]; if (!f) return false; f(st); return true; }
@@ -347,12 +406,12 @@ html.zyn-welten body { padding-bottom: 90px; }
   }
   function modusMenue() {
     if (gesperrt()) return;
-    const knopf = (k, i) => '<button type="button" data-zm="' + k + '" class="' + (k === modus ? "an" : "") + '" style="--f:' + MODI[k].farbe + '"><span><span class="kbd">F' + (i + 1) + "</span>" + MODI[k].sym + " " + MODI[k].name + "</span><small>" + MODI[k].sub + "</small></button>";
+    const knopf = k => '<button type="button" data-zm="' + k + '" class="' + (k === modus ? "an" : "") + '" style="--f:' + MODI[k].farbe + '"><span>' + MODI[k].sym + " " + MODI[k].name + "</span><small>" + MODI[k].sub + "</small></button>";
     const a = {}; MODUS_REIHE.forEach(k => { a[k] = () => modusSetzen(k); });
     a.system = systemMenue; a.hilfe = hilfe; a.optionen = () => optionenMenue(); a.pult = () => { schreib("imres-zyn-pult", "1"); schreib("imres-lw-modus", "einfach"); schreib("imres-zyn-modus", "buehne"); seiteLaden("buehne"); };
     menue("<h3>" + W("Was soll klingen?", "What should play?") + '</h3><div class="reihe">' + MODUS_REIHE.map(knopf).join("") + "</div>" +
       '<div class="reihe drei"><button type="button" data-zm="optionen">🎚 ' + W("Optionen", "Options") + "<small>" + W("MIDI-Takt, Tonart, Mikrofon …", "MIDI clock, key, mic …") + '</small></button><button type="button" data-zm="hilfe">❔ ' + W("Tastenbelegung", "Button map") + '</button><button type="button" data-zm="system">⚙ ' + W("System", "System") + "<small>" + W("Mischpult, DJ-Pult, Updates, Aus", "Mixing desk, DJ, updates, off") + '</small></button><button type="button" data-zm="pult">🎻 ' + W("Zurück zum Pult", "Back to console") + '</button><button type="button" data-zm="zu">✕ ' + W("Schließen", "Close") + "</button></div>" +
-      '<p class="hinweis">' + W("F1–F4 wählen direkt · Pfeile + SEL · BACK schließt · BACK 3 s: System", "F1–F4 pick directly · arrows + SEL · BACK closes · hold BACK 3 s: system") + "</p>", Object.assign(a, { zu: menueZu }));
+      '<p class="hinweis">' + MENUE_HINWEIS() + "</p>", Object.assign(a, { zu: menueZu }));
     menueArt = "modus";
   }
   let menueArt = null;
@@ -458,7 +517,7 @@ html.zyn-welten body { padding-bottom: 90px; }
       ["PAD", W("Etwas passiert (ALT: 🎙 Sprechen)", "Something happens (ALT: 🎙 speak)")], ["REC", W("⏺ Aufnahme an / aus – 5 s halten", "⏺ Record – hold 5 s")], ["ALT + REC", W("🤫 Stille (alle halten den Atem an)", "🤫 Silence")], ["TEMPO", W("🎲 Neu besetzen", "🎲 Re-cast")]
     ];
     const allg = [["MENU", W("Modus wählen", "Choose mode")], ["BACK 3 s", W("System-Menü · 10 s: Notausgang ins Mischpult", "System menu · 10 s: emergency exit")], ["MIXER", W("Reglerbank A ↔ B", "Knob bank A ↔ B")], ["ALT", W("gedrückt halten = zweite Belegung", "hold = second layer")],
-      ["◀ ▲ ▼ ▶", W("Fokus über den Bildschirm", "Move focus on screen")], ["SEL", W("Antippen", "Tap")], ["BACK", W("Zurück / schließen", "Back / close")],
+      ["◀ ▲ ▼ ▶", W("Fokus über den Bildschirm", "Move focus on screen")], ["SEL", W("Antippen", "Tap")], ["BACK", W("Zurück / schließen", "Back / close")], ["☰ " + W("im Menü", "in menus"), W("Pfeile, SEL, BACK, MENU, Regler 1 = Menü · F1–F4, PLAY, STOP, ZS3, CTRL, REC, MIXER, Regler 2–4 wirken weiter", "arrows, SEL, BACK, MENU, knob 1 = menu · the rest keeps working")],
       [W("Regler 1–4", "Knobs 1–4"), REGLER().map(r => r.name).join(" · ")], [W("Regler drücken", "Push knob"), W("1: stumm/an · 2: Kulisse/Szenen · 3/4: Mitte", "1: mute · 2: backdrop · 3/4: centre")],
       [W("Takt-Quelle", "Clock source"), W("nur im 🔀 MIDI-Weg (MENU) – liegt auf keiner Taste", "only in the 🔀 MIDI route (MENU) – on no button")], ["ALT + MENU", W("🎚 Optionen", "🎚 Options")],
       ["MIDI", W("Clock → Tempo und Schlag · Start/Stop · Noten 36–43 → F1–F4 (40–43 mit ALT) · CC 20–23 → Regler · Program Change → Stimmung · CC 119 → umschalten", "Clock → tempo and beat · Start/Stop · notes 36–43 → F1–F4 · CC 20–23 → knobs · Program Change → mood · CC 119 → switch")]];
@@ -773,21 +832,20 @@ html.zyn-welten body { padding-bottom: 90px; }
     if (name === "ERKENNEN") { tonartErkennen(); return; }
     if (zgTaste(name, art)) { ledsMelden(); return; }
     if (name === "ALT") { if (art === "druck") alt = true; else if (art === "los") alt = false; leisteZeichnen(); ledsMelden(); if (PULT && typeof panelAktiv === "function" && panelAktiv()) zpZeichnen(true); return; }
-    if (art === "druck" || art === "los") { if (PULT && (!$(".zyn-menue") || art === "los")) zpDruckLos(name, art); return; }
-    const lang = art === "lang";
     const m = $(".zyn-menue");
+    /* Drücken/Loslassen („solange gedrückt“, Regler gedrückt drehen): im Menü auch für alles, was durchgereicht wird */
+    if (art === "druck" || art === "los") { if (PULT && (!m || art === "los" || menueDurchreichen(name))) zpDruckLos(name, art, !!m); return; }
+    const lang = art === "lang";
     if (m) {
+      /* dem Menü gehören nur Pfeile, SEL, BACK, MENU und Regler 1 – alles andere wirkt wie auf der Seite darunter */
       if (name === "BACK" || (name === "MENU" && !lang)) { menueZu(); return; }
-      if (/^F[1-4]$/.test(name) && menueArt === "modus") { modusSetzen(MODUS_REIHE[+name[1] - 1]); return; }
-      if (/^F[1-3]$/.test(name) && menueArt === "zpmodus") { zpModus(["buehne", "welten", "beat"][+name[1] - 1]); return; }
-      if (/^F[1-4]$/.test(name) && menueArt === "zp") { if (name === "F2" && !m.querySelector('[data-zm="abend"]')) return; const b = m.querySelector('[data-zm="' + ZP_MENUE_F[+name[1] - 1] + '"]'); if (b) klick(b); return; }
       if ((name === "LEFT" || name === "RIGHT") && menueArt === "beleg" && fokus && fokus.dataset && /^b:/.test(fokus.dataset.zm || "")) { belegZyklus(fokus.dataset.zm.slice(2), name === "LEFT" ? -1 : 1); return; }
       if ((name === "LEFT" || name === "RIGHT") && menueStufe(name === "LEFT" ? -1 : 1)) { return; }
       if ((name === "LEFT" || name === "RIGHT") && (menueArt === "audio" || menueArt === "eingang") && fokus && fokus.dataset && audioAktionen && audioAktionen[fokus.dataset.zm + ":stufe"]) { audioAktionen[fokus.dataset.zm + ":stufe"](name === "LEFT" ? -1 : 1); return; }
       if (["UP", "DOWN", "LEFT", "RIGHT"].includes(name)) { bewegen(name); return; }
-      if (name === "SEL") { auswaehlen(); return; }
-      if (name !== "MENU" && name !== "MIXER") return;
-    }
+      if (name === "SEL" || name === "DREH1") { auswaehlen(); return; }
+      if (name !== "MENU") { if (!menueDurchreichen(name)) return; if (!durchEcho(name)) return; }   /* Fenster-/Seiten-Tasten tun im Menü nichts */
+    } else if ((MW.offen || CKS.offen) && fensterTaste(name)) return;   /* MIDI-Weg / Bühnen-Check: auch dort wechselt keine Taste das Fenster */
     if (PULT && zpTaste(name, lang)) { ledsMelden(); return; }
     /* REC = Aufnahme (nur 5 s halten, siehe zgTaste) · ALT + REC = Stille · ALT + TEMPO schaltet die Takt-Quelle NIE (nur im MIDI-Weg) */
     if (alt && name === "MENU") { optionenMenue(); return; }
@@ -840,18 +898,21 @@ html.zyn-welten body { padding-bottom: 90px; }
     if (PULT && zpAktiv()) return;
     if (recHalt && recHalt.laeuft) recHaltAbbruch();
     if (MW.offen && mwDreh(nr, d)) return;
-    if (CKS.offen) return;
     /* nach dem Aufwecken per Drehregler: das restliche Weiterdrehen derselben Bewegung schlucken, bis kurz Pause ist */
     if (PULT && performance.now() < zpWachBis) { zpWachBis = performance.now() + 300; return; }
-    if (PULT && !$(".zyn-menue")) tourMelde("dreh" + nr);
-    if (fokusRegler && nr === 3 && document.contains(fokusRegler)) {
+    const m = $(".zyn-menue");
+    if (PULT && !m) tourMelde("dreh" + nr);
+    /* Schieberegler, der mit SEL angewählt wurde: im Menü stellt ihn Regler 1, auf der Webseite Regler 4 */
+    if (fokusRegler && document.contains(fokusRegler) && (m ? nr === MENUE_REGLER && m.contains(fokusRegler) : nr === 3)) {
       const el = fokusRegler, st = +(el.step || 1) || 1, lo = +el.min || 0, hi = +(el.max || 100);
       el.value = String(Math.max(lo, Math.min(hi, +el.value + d * st))); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true }));
       zeige(kurzName(el.closest("label") || el) + " · " + el.value, proz(+el.value, lo, hi)); return;
     }
-    if ($(".zyn-menue")) { if (nr === 3 && menueStufe(d > 0 ? 1 : -1)) return; bewegen(d > 0 ? "DOWN" : "UP"); return; }
-    if (PULT) { zpDreh(nr, d); return; }
+    /* Menü: nur Regler 1 blättert – Regler 2–4 wirken wie auf der Seite darunter (Werte im Menü: ◀ ▶) */
+    if (m && nr === MENUE_REGLER) { bewegen(d > 0 ? "DOWN" : "UP"); return; }
+    if (PULT) { zpDreh(nr, d); if (m) drehEcho(nr); return; }
     const r = REGLER()[nr]; if (r) stellRegler(r, d);
+    if (m) drehEcho(nr);
   }
 
   /* ---------- MIDI ---------- */
@@ -908,16 +969,9 @@ html.zyn-welten body { padding-bottom: 90px; }
     ["MENU", "MIXER", "CTRL", "ZS3", "ALT", "TEMPO", "PAD", "F1", "F2", "F3", "F4", "REC", "STOP", "PLAY", "BACK", "SEL", "UP", "DOWN", "LEFT", "RIGHT"].forEach(n => { f[n] = aus; });
     f.MENU = MODI[modus].farbe; f.MIXER = bank ? "#f0dca0" : "#c88a20"; f.ALT = alt ? "#c040c0" : "#301030";
     ["UP", "DOWN", "LEFT", "RIGHT", "SEL", "BACK"].forEach(n => { f[n] = "#303030"; });
-    const z = pz();
-    if ($(".zyn-menue")) {
-      /* Menü: Gold für die Wahltasten, Kupfer für zurück, warmes Weiß für die Pfeile, Glut für den Rest */
-      const m = $(".zyn-menue"), fs = new Set($$(".kbd", m).map(e => e.textContent.trim()));
-      ["F1", "F2", "F3", "F4"].forEach(n => { f[n] = fs.has(n) || menueArt === "modus" ? "#ffc830" : "#2a1606"; });
-      f.SEL = "#fff0c0"; f.BACK = "#ff5a18"; f.MENU = "#c88a20"; ["UP", "DOWN", "LEFT", "RIGHT"].forEach(n => { f[n] = "#6a5030"; });
-      if (menueArt === "beleg") { f.LEFT = f.RIGHT = "#ffc830"; }
-      ["MIXER", "CTRL", "ZS3", "ALT", "TEMPO", "PAD", "REC", "STOP", "PLAY"].forEach(n => { f[n] = "#1e0f04"; });
-    }
-    else if (PULT) { /* Pult: zpLeds setzt alles */ }
+    const z = pz(), menueOffen = !!$(".zyn-menue");
+    /* Menü offen: zuerst leuchtet alles wie auf der Seite darunter (die Hotkeys wirken dort weiter), danach bekommen die Menü-Tasten ihr Licht */
+    if (PULT) { /* Pult: zpLeds setzt alles */ }
     else if (SEITE === "welten") {
       const l = $$("[data-welt]"); ["F1", "F2", "F3", "F4"].forEach((n, i) => { const el = alt ? $$("[data-aus]")[i] : l[i]; f[n] = el ? (el.classList.contains("an") ? hell : alt ? "#6a2a10" : schwach) : aus; });
       const spielt = !!$(".welt.an"); f.PLAY = spielt ? "#30d050" : "#0c3010"; f.STOP = "#501010"; f.PAD = "#603010"; f.REC = "#504030"; f.ZS3 = schwach; f.CTRL = schwach; f.TEMPO = "#403010";
@@ -929,15 +983,25 @@ html.zyn-welten body { padding-bottom: 90px; }
       });
       f.PLAY = z && (modus === "klang" ? z.kulLaeuft : z.laeuft) ? "#30d050" : "#0c3010"; f.STOP = "#501010"; f.PAD = "#c06010"; f.REC = "#504030"; f.TEMPO = z && z.neuBesetzen ? hell : gold; f.ZS3 = gold; f.CTRL = "#106030";
     }
-    if (PULT && !$(".zyn-menue")) zpLeds(f);
+    if (PULT) zpLeds(f);
+    if (menueOffen) menueLeds(f);
     zgLeds(f);
     if (!(PULT && zpRuhe)) recLed(f);
     /* nichts bleibt ganz dunkel (außer leeren Kacheln im Pult und den Balken im Ruhebild): warme Glut */
-    if (!(PULT && !$(".zyn-menue"))) Object.keys(f).forEach(k => { if (f[k] === "#000000") f[k] = "#1a0c03"; });
+    if (!PULT) Object.keys(f).forEach(k => { if (f[k] === "#000000") f[k] = "#1a0c03"; });
     const hl = ledHell(); if (hl < .999) Object.keys(f).forEach(k => { f[k] = dimmHex(f[k], hl); });
     const s = JSON.stringify(f); if (s === ledMerk) return; ledMerk = s;
     fetch("/zyn/leds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ farben: f }) }).catch(() => {});
   }
+  /* Licht im Menü: Pfeile gold, SEL warmweiß, BACK kupfer, MENU gold – Kacheln, PLAY, STOP, TEMPO, REC, MIXER, ALT behalten das Licht der Seite;
+     Tasten, die im Menü nichts tun (Fenster-/Seitenwechsel), glimmen nur wie Glut */
+  function menueLeds(f) {
+    ["UP", "DOWN", "LEFT", "RIGHT"].forEach(n => { f[n] = "#c88a20"; });
+    if (menueArt === "beleg") { f.LEFT = f.RIGHT = "#ffc830"; }
+    f.SEL = "#fff0c0"; f.BACK = "#ff5a18"; f.MENU = "#c88a20";
+    fensterLeds(f);
+  }
+  function fensterLeds(f) { ["PLAY", "STOP", "PAD", "REC", "TEMPO", "ZS3", "CTRL"].forEach(n => { if (fensterTaste(n)) f[n] = "#1e0f04"; }); }
   setInterval(() => { try { ledsMelden(); } catch (_) {} }, 700);
   /* was gerade läuft – für die Fernbedienung am Handy (mit allen Reglern, Kacheln und Tasten) */
   function fernBericht() {
@@ -1562,22 +1626,22 @@ html.zg-leiste-an .zgs { top: 52px; }
     teileSetzen(MW.svg, teile, true);
     const em = MW.el.querySelector(".zgs-kopf em"), vorne = W("vorne: ", "front: ") + b.vorne; if (em.textContent !== vorne) em.textContent = vorne;
     const ft2 = extra.map(z => ({ k: z.schluessel, h: '<button type="button" data-mw="' + esc2(z.schluessel) + '" class="' + (z.schluessel === sel ? "sel" : "") + '">' + esc2(z.text) + ": <b>" + esc2(z.wert) + "</b></button>" }));
-    ft2.push({ k: "tipp", h: '<span class="tipp">' + W("Regler 1 ▲▼ wählen · Regler 2 ◀▶ ändern · SEL · BACK", "knob 1 ▲▼ select · knob 2 ◀▶ change · SEL · BACK") + "</span>" });
+    ft2.push({ k: "tipp", h: '<span class="tipp">' + W("Regler 1 / ▲▼ wählen · ◀▶ ändern · SEL weiter · BACK", "knob 1 / ▲▼ select · ◀▶ change · SEL next · BACK") + "</span>" });
     teileSetzen(MW.fuss, ft2);
   }
   function mwWahl(s) { if (!MW.keys.length) return; MW.wahl = (MW.wahl + s + MW.keys.length) % MW.keys.length; mwZeichnen(); const k = MW.keys[MW.wahl], z = (MW.d.zeilen || []).find(x => x.schluessel === k); zeige("➤ " + (z ? z.text + ": " + z.wert : k)); }
   /* Tasten auf der Seite MIDI-Weg – alles andere (PLAY, STOP, F1–F4, ALT …) wirkt weiter wie immer */
   function mwTaste(name, art) {
-    if (art === "druck" || art === "los") return ["UP", "DOWN", "LEFT", "RIGHT", "SEL", "BACK", "MENU", "DREH1", "DREH2"].includes(name);
+    if (art === "druck" || art === "los") return MENUE_TASTEN.includes(name);   /* wie jedes Menü: nur Pfeile, SEL, BACK, MENU, Regler 1 */
     const lang = art === "lang";
     if (name === "BACK") { if (lang) return false; mwZu(); return true; }
     if (name === "MENU") { mwZu(); if (PULT) zpMenue(); else modusMenue(); return true; }
     if (name === "UP" || name === "DOWN") { mwWahl(name === "UP" ? -1 : 1); return true; }
     if (name === "LEFT" || name === "RIGHT") { mwWeiter(MW.keys[MW.wahl], name === "LEFT" ? -1 : 1); return true; }
-    if (name === "SEL" || name === "DREH1" || name === "DREH2") { mwWeiter(MW.keys[MW.wahl], 1); return true; }
+    if (name === "SEL" || name === "DREH1") { mwWeiter(MW.keys[MW.wahl], 1); return true; }
     return false;
   }
-  function mwDreh(nr, d) { if (nr === 0) { mwWahl(d > 0 ? 1 : -1); return true; } if (nr === 1) { mwWeiter(MW.keys[MW.wahl], d > 0 ? 1 : -1); return true; } return false; }
+  function mwDreh(nr, d) { if (nr === MENUE_REGLER) { mwWahl(d > 0 ? 1 : -1); return true; } return false; }   /* Regler 2–4 wirken wie auf der Seite darunter */
 
   /* ---------- ✅ Bühnen-Check: ein Tipp prüft die ganze Kette, Urteil groß, ein Satz „Was tun“ ---------- */
   const CKS = { el: null, d: null, uhr: 0, offen: false };
@@ -1626,6 +1690,7 @@ html.zg-leiste-an .zgs { top: 52px; }
     return false;
   }
   function zgLeds(f) {
+    if (MW.offen || CKS.offen) fensterLeds(f);
     if (MW.offen) { ["UP", "DOWN", "LEFT", "RIGHT"].forEach(n => { f[n] = "#c88a20"; }); f.SEL = "#fff0c0"; f.BACK = "#ff5a18"; f.MENU = "#c88a20"; }
     if (CKS.offen) { const w = CKS.d && CKS.d.wartet; f.PLAY = "#30d050"; f.F1 = w ? "#30ff70" : "#0a3014"; f.F2 = w ? "#ff2020" : "#300808"; f.F3 = f.F4 = "#000000"; f.BACK = "#ff5a18"; f.MENU = "#c88a20"; }
   }
@@ -2330,13 +2395,13 @@ html.zg-leiste-an .zgs { top: 52px; }
   }
   function zpModusMenue() {
     if (gesperrt()) return;
-    const k = (f, t, u, id, an) => '<button type="button" data-zm="' + id + '" class="' + (an ? "an" : "") + '"><span><span class="kbd">' + f + "</span>" + t + "</span><small>" + u + "</small></button>";
+    const k = (f, t, u, id, an) => '<button type="button" data-zm="' + id + '" class="' + (an ? "an" : "") + '"><span>' + t + "</span><small>" + u + "</small></button>";
     menue("<h3>🎭 " + W("Modus", "Mode") + '</h3><div class="reihe">' +
       k("F1", "🎻 " + W("Bühnen-Pult", "Stage console"), W("Stimmungen, Orte, Momente, Effekte – für den Spielabend", "moods, places, moments, effects"), "buehne", SEITE === "buehne") +
       k("F2", "🌿 " + W("Klangwelten", "Soundscapes"), W("reine Geräuschkulissen, Szenen, Geräusche nach Ort", "pure ambience, scenes, sounds by place"), "welten", SEITE === "welten") +
       k("F3", "🥁 Beat-Builder", W("alle Regler und Spuren (Webseite, mit Pfeilen + SEL)", "all controls and tracks (web page)"), "beat", false) +
       '<button type="button" data-zm="zu">✕ ' + W("Schließen", "Close") + "</button></div>" +
-      '<p class="hinweis">' + W("Ein Wechsel beendet, was gerade im anderen Modus spielt.", "Switching stops what plays in the other mode.") + "</p>",
+      '<p class="hinweis">' + W("Ein Wechsel beendet, was gerade im anderen Modus spielt.", "Switching stops what plays in the other mode.") + " " + MENUE_HINWEIS() + "</p>",
       { buehne: () => zpModus("buehne"), welten: () => zpModus("welten"), beat: () => zpModus("beat"), zu: menueZu });
     menueArt = "zpmodus";
   }
@@ -2404,7 +2469,7 @@ html.zg-leiste-an .zgs { top: 52px; }
   }
   /* Drücken / Loslassen für „solange gedrückt“-Aktionen */
   const gehalten = {}, favTimer = {}, favVerbraucht = {}, mxHalt = {};
-  function zpDruckLos(name, art) {
+  function zpDruckLos(name, art, imMenue) {
     if (zpSeite === "beats" && name === "PAD" && !alt) { if (art === "druck") beatPad(); return; }
     if (zpSeite === "beats" && (name === "CTRL" || name === "ZS3")) { if (art === "druck") { BC.mod = name; BC.modBenutzt = false; } else BC.mod = null; ledsMelden(); return; }
     if (zpSeite === "beats" && /^F[1-4]$/.test(name)) { if (BC.pads && art === "druck" && !BC.mod && !alt) beatPad(+name[1] - 1); return; } /* keine Favoriten auf der Beats-Seite */
@@ -2415,7 +2480,7 @@ html.zg-leiste-an .zgs { top: 52px; }
         if (mischAktiv()) { const k = mixKeys()[panelReihe() * 4 + nr]; mxHalt[nr] = setTimeout(() => { if (drehGedrueckt[nr] && !drehGedreht[nr]) { drehGedreht[nr] = true; mxSolo(k); } }, 1000); } }
       else { drehGedrueckt[nr] = false; setTimeout(() => { drehGedreht[nr] = false; }, 400); } return; }
     if (/^F[1-4]$/.test(name)) {
-      if (art === "druck") { const i = (alt ? 4 : 0) + +name[1] - 1; clearTimeout(favTimer[name]); favTimer[name] = setTimeout(() => { favVerbraucht[name] = true; zpFavUmschalten(i); }, 1500); }
+      if (art === "druck" && !imMenue) { const i = (alt ? 4 : 0) + +name[1] - 1; clearTimeout(favTimer[name]); favTimer[name] = setTimeout(() => { favVerbraucht[name] = true; zpFavUmschalten(i); }, 1500); }   /* im Menü: kein Favorit (öffnet sonst ein anderes Fenster) */
       else clearTimeout(favTimer[name]);
       return;
     }
@@ -2430,7 +2495,7 @@ html.zg-leiste-an .zgs { top: 52px; }
     if (ZG_DA == null) fetch("/zyn/midiweg").then(r => r.json()).then(d => { ZG_DA = !!d.da; }).catch(() => {});
     const sets = SEITE === "buehne" && P && P.abendSets ? P.abendSets() : [];
     const akt = sets.find(s => s.k === z.abendSet);
-    const k = (f, t, u, id) => '<button type="button" data-zm="' + id + '"><span><span class="kbd">' + f + "</span>" + t + "</span>" + (u ? "<small>" + u + "</small>" : "") + "</button>";
+    const k = (f, t, u, id) => '<button type="button" data-zm="' + id + '"><span>' + t + "</span>" + (u ? "<small>" + u + "</small>" : "") + "</button>";
     const zz = (id, t, u) => '<button type="button" data-zm="' + id + '">' + t + (u ? "<small>" + u + "</small>" : "") + "</button>";
     menue("<h3>☰ " + W("Menü", "Menu") + '</h3><div class="reihe zyn-opt">' +
       k("F1", "🎭 " + W("Modus", "Mode"), (SEITE === "welten" ? "🌿 " + W("Klangwelten", "Soundscapes") : "🎻 " + W("Bühnen-Pult", "Stage console")) + " · " + W("wechseln", "switch"), "modus") +
@@ -2453,14 +2518,13 @@ html.zg-leiste-an .zgs { top: 52px; }
       zz("audio", "🎚 " + W("Audio: Ausgänge & Pegel", "Audio: outputs & levels"), W("welche Buchsen, Lautstärke der Soundkarte", "which jacks, sound-card levels")) +
       zz("einst", "🛠 " + W("Einstellungen", "Settings"), W("Leistung, Licht, Bühnenbild, Belegung …", "performance, light, stage view, mapping …")) +
       '<button type="button" data-zm="zu">✕ ' + W("Schließen", "Close") + "</button></div>" +
-      '<p class="hinweis">' + W("F1–F4 wählen · Pfeile/Drehregler + SEL · BACK schließt", "F1–F4 pick · arrows/knob + SEL · BACK closes") + "</p>",
+      '<p class="hinweis">' + MENUE_HINWEIS() + "</p>",
       { check: () => checkOeffnen(), midiweg: () => mwOeffnen(), sperre: () => sperreSetzen(true), ablauf: () => ablaufMenue(), live: () => { menueZu(); mischAn = false; zpSeiteSetzen("live"); }, spieler: () => spielerMenue(), schlaf: () => schlafMenue(), modus: zpModusMenue, abend: zpAbendMenue, optionen: () => optionenMenue(), system: systemMenue, zu: menueZu, einst: () => zpEinstellungen(), begl: () => beglMenue(), eingang: () => eingangMenue(), audio: () => audioMenue(), beats: () => { menueZu(); zpAktion("beats"); },
         autoueb: () => { schreib("imres-zp-autoueb", AUTO_UEB[(AUTO_UEB.indexOf(autoUeb()) + 1) % AUTO_UEB.length]); zpMenue(); const b = $('.zyn-menue [data-zm="autoueb"]'); if (b) fokusSetzen(b); },
         autowahl: () => { schreib("imres-zp-autowahl", AUTO_WAHL[(AUTO_WAHL.indexOf(autoWahl()) + 1) % AUTO_WAHL.length]); zpMenue(); const b = $('.zyn-menue [data-zm="autowahl"]'); if (b) fokusSetzen(b); },
         auto: () => { autoSetzen(AUTO_STUFEN[(AUTO_STUFEN.indexOf(autoModus) + 1) % AUTO_STUFEN.length]); zpMenue(); const b = $('.zyn-menue [data-zm="auto"]'); if (b) fokusSetzen(b); } });
     menueArt = "zp";
   }
-  const ZP_MENUE_F = ["modus", "abend", "optionen", "system"];
   /* Belegung ändern: Regler und Tasten */
   const SEITEN_NAME = { stimmung: "🎵 " + W("Stimmung", "Mood"), ort: "🌲 " + W("Ort", "Place"), momente: "⚡ " + W("Momente", "Moments") };
   function belegSlots() {
@@ -2535,7 +2599,7 @@ html.zg-leiste-an .zgs { top: 52px; }
     const z = (kk, t) => "<div><b>" + kk + "</b><span>" + t + "</span></div>";
     const l = [["F1–F4", W("obere Kachelreihe", "top row of tiles")], ["ALT + F1–F4", W("untere Kachelreihe", "bottom row")], ["◀ ▶", W("Kachel wählen, am Rand weiterblättern", "move, page at the edge")],
       ["ALT + ◀ ▶", W("vorige / nächste Seite", "previous / next page")], ["ALT + ▲ ▼", W("andere Gruppe (Favoriten, Wetter, Effekte …)", "other group")], ["▲ ▼ / SEL", W("Reihe wechseln / auslösen", "switch row / trigger")], ["F 1,5 s halten", W("★ Favorit an/aus – Favoriten stehen vorne", "★ favourite on/off")],
-      ["ALT + PAD", W("🥁 Drumpad (Beats) auf/zu – oder oben der Reiter „Beats“", "🥁 drum pad open/close")], ["🎻 " + W("Mitspieler", "Ensemble"), W("MENU → Eingänge → Mitspieler: Bühneninstrumente spielen die Töne deiner Handpan mit · MIXER → Bank MIT: Ensemble (0 = niemand … 8 = Harfe, Gitarre, Streicher, Celli, Chor, Flöte, Glockenspiel, Kontrabass), Lautstärke, Hall, Oktave", "MENU → inputs → ensemble")], ["ZS3", W("🎛 Spuren der Stimmung: jedes Instrument einzeln, Kulisse, Orchester/Kapelle/Gäste · ALT + drehen: untere Reihe · ◀ ▶ weitere · wird je Stimmung gemerkt", "🎛 tracks of the mood")], ["STOP " + W("lang", "hold"), W("🚨 Panik: Musik, Kulisse, alle Effekte, Loops, Autopilot und MIDI-Noten aus", "🚨 panic: everything off")], ["CTRL", W("🎚 Mischpult: 4 Regler für Musik, Hintergrund, Instrument, Effekte (drücken+drehen: andere Spur)", "🎚 Mixer: 4 knobs for music, backdrop, instrument, effects")], ["MIXER", W("Reglerbank A → B → FX (→ IN1/IN2) · lang: eine Bank zurück", "Knob bank A → B → FX (→ IN1/IN2) · hold: one bank back")], [W("Regler drücken + drehen", "Push + turn knob"), W("anderen Effekt / Wert auf diesen Regler legen", "put another effect on this knob")], ["ALT + " + W("Regler drücken", "push knob"), W("⟳ Reglerbewegung aufnehmen und im Takt loopen · nochmal: Loop aus", "⟳ record knob moves and loop in time · again: off")], ["MENU", W("Menü (lang: System)", "Menu (hold: system)")], ["ALT + MENU", W("🎚 Optionen", "🎚 Options")], ["BACK", W("zurück · 3 s halten: System-Menü (Mischpult, DJ-Pult, Updates, Aus)", "back · hold 3 s: system menu")], ["🎤 " + W("Eingänge", "Inputs"), W("MENU → Eingänge: Eingang 1/2 an, Gain, Lautstärke · dann MIXER → Bank IN1/IN2: Lautstärke, Filter, Delay, Hall (drücken+drehen: Gain, Rückkopplung, Drive, Panorama)", "MENU → inputs · then MIXER → bank IN1/IN2")], ["🥁 Beats", W("◀▶ Schritt · ▲▼ Spur · SEL/F1–F4 setzen · Regler 3 Tonhöhe · PAD live spielen · REC live aufnehmen · ALT+◀▶ verschieben · ALT+▲/▼ Spur kopieren/einfügen · ALT+SEL leeren · ALT+F1–F4 Variation 1–4 · CTRL halten+F1–F4 Pattern in Variation kopieren · ZS3 halten+F1–F4 nur die Spur kopieren", "◀▶ step · ▲▼ track · SEL/F1–F4 set · knob 3 pitch · PAD play live · REC live record · ALT+◀▶ shift · ALT+▲/▼ copy/paste · ALT+SEL clear")], ["🎬 Set", W("Kachel = Song laden · ➕ speichert den jetzigen Klang · 1,5 s halten: ändern/verschieben/löschen", "tile = load song · ➕ saves · hold 1.5 s: edit")]]
+      ["ALT + PAD", W("🥁 Drumpad (Beats) auf/zu – oder oben der Reiter „Beats“", "🥁 drum pad open/close")], ["🎻 " + W("Mitspieler", "Ensemble"), W("MENU → Eingänge → Mitspieler: Bühneninstrumente spielen die Töne deiner Handpan mit · MIXER → Bank MIT: Ensemble (0 = niemand … 8 = Harfe, Gitarre, Streicher, Celli, Chor, Flöte, Glockenspiel, Kontrabass), Lautstärke, Hall, Oktave", "MENU → inputs → ensemble")], ["ZS3", W("🎛 Spuren der Stimmung: jedes Instrument einzeln, Kulisse, Orchester/Kapelle/Gäste · ALT + drehen: untere Reihe · ◀ ▶ weitere · wird je Stimmung gemerkt", "🎛 tracks of the mood")], ["STOP " + W("lang", "hold"), W("🚨 Panik: Musik, Kulisse, alle Effekte, Loops, Autopilot und MIDI-Noten aus", "🚨 panic: everything off")], ["CTRL", W("🎚 Mischpult: 4 Regler für Musik, Hintergrund, Instrument, Effekte (drücken+drehen: andere Spur)", "🎚 Mixer: 4 knobs for music, backdrop, instrument, effects")], ["MIXER", W("Reglerbank A → B → FX (→ IN1/IN2) · lang: eine Bank zurück", "Knob bank A → B → FX (→ IN1/IN2) · hold: one bank back")], [W("Regler drücken + drehen", "Push + turn knob"), W("anderen Effekt / Wert auf diesen Regler legen", "put another effect on this knob")], ["ALT + " + W("Regler drücken", "push knob"), W("⟳ Reglerbewegung aufnehmen und im Takt loopen · nochmal: Loop aus", "⟳ record knob moves and loop in time · again: off")], ["MENU", W("Menü (lang: System)", "Menu (hold: system)")], ["☰ " + W("im Menü", "in menus"), W("Pfeile, SEL, BACK, MENU und Regler 1 bedienen das Menü · F1–F4, ALT + F1–F4, PLAY, STOP, TEMPO, REC, MIXER und Regler 2–4 wirken weiter wie auf der Seite · Tasten, die nur Fenster wechseln, tun dort nichts", "arrows, SEL, BACK, MENU and knob 1 run the menu · F1–F4, PLAY, STOP, TEMPO, REC, MIXER and knobs 2–4 keep working on the page")], ["ALT + MENU", W("🎚 Optionen", "🎚 Options")], ["BACK", W("zurück · 3 s halten: System-Menü (Mischpult, DJ-Pult, Updates, Aus)", "back · hold 3 s: system menu")], ["🎤 " + W("Eingänge", "Inputs"), W("MENU → Eingänge: Eingang 1/2 an, Gain, Lautstärke · dann MIXER → Bank IN1/IN2: Lautstärke, Filter, Delay, Hall (drücken+drehen: Gain, Rückkopplung, Drive, Panorama)", "MENU → inputs · then MIXER → bank IN1/IN2")], ["🥁 Beats", W("◀▶ Schritt · ▲▼ Spur · SEL/F1–F4 setzen · Regler 3 Tonhöhe · PAD live spielen · REC live aufnehmen · ALT+◀▶ verschieben · ALT+▲/▼ Spur kopieren/einfügen · ALT+SEL leeren · ALT+F1–F4 Variation 1–4 · CTRL halten+F1–F4 Pattern in Variation kopieren · ZS3 halten+F1–F4 nur die Spur kopieren", "◀▶ step · ▲▼ track · SEL/F1–F4 set · knob 3 pitch · PAD play live · REC live record · ALT+◀▶ shift · ALT+▲/▼ copy/paste · ALT+SEL clear")], ["🎬 Set", W("Kachel = Song laden · ➕ speichert den jetzigen Klang · 1,5 s halten: ändern/verschieben/löschen", "tile = load song · ➕ saves · hold 1.5 s: edit")]]
       .concat(ZP_TASTEN.map(t => [t.replace("ALT+", "ALT + "), (ZP_AKT[ZB.tasten[t]] || ZP_AKT.nichts)[0]]));
     menue("<h3>❔ " + W("Tastenbelegung", "Button map") + '</h3><div class="zyn-hilfe">' + l.map(([x, y]) => z(x, y)).join("") + '</div><div class="reihe drei"><button type="button" data-zm="beleg">🎛 ' + W("Ändern", "Change") + '</button><button type="button" data-zm="tausch">⌨ ' + W("Tasten tauschen", "Swap buttons") + '</button><button type="button" data-zm="zu">✕ ' + W("Schließen", "Close") + "</button></div>", { zu: menueZu, beleg: () => belegMenue(), tausch: () => tastenTausch() });
     menueArt = "hilfe";
@@ -3618,6 +3682,7 @@ html.zg-leiste-an .zgs { top: 52px; }
       ruhe: () => { const v = RUHE_STUFEN[(RUHE_STUFEN.indexOf(ruheSek()) + 1) % RUHE_STUFEN.length]; schreib("imres-zp-ruhe", String(v)); neu("ruhe")(); },
       bild: () => { schreib("imres-zp-bild", bildHinten() ? "0" : "1"); document.documentElement.classList.toggle("zyn-bb", bildHinten() && SEITE === "buehne"); neu("bild")(); },
       bildtakt: () => { const v = BT_STUFEN[(BT_STUFEN.indexOf(bildtakt()) + 1) % BT_STUFEN.length]; schreib("imres-zp-bildtakt", String(v)); if (!v) btFreigeben(); else btStart(); neu("bildtakt")(); },
+      echo: () => { schreib("imres-zp-echo", lies("imres-zp-echo", "1") === "0" ? "1" : "0"); neu("echo")(); },
       zgleiste: () => { ZL.an = !ZL.an; schreib("imres-zg-leiste", ZL.an ? "1" : "0"); leisteKlasse(); if (ZL.an) leisteHolen(); neu("zgleiste")(); } };
     const m = menue("<h3>🛠 " + W("Einstellungen", "Settings") + '</h3><div class="reihe zyn-opt">' +
       zz("btzs", "🎧 Bluetooth", null, W("Musik zusätzlich an eine Box oder Anlage – der Kabelausgang spielt weiter", "music also to a speaker – the cable output keeps playing")) +
@@ -3625,6 +3690,7 @@ html.zg-leiste-an .zgs { top: 52px; }
       zz("leistung", "⚡ " + W("Leistung: ", "Performance: "), LEISTUNG_NAME[leistung()], W("bei Rucklern sparsamer stellen – lädt neu", "go lighter if it stutters – reloads")) +
       (SEITE === "buehne" && window.ImresPult && window.ImresPult.uebergang ? zz("ueb", "🌊 " + W("Stimmungswechsel: ", "Mood change: "), uebName(window.ImresPult.uebergang()), W("wie lange eine neue Stimmung hinüberblendet", "how long a new mood takes to blend in")) : "") +
       zz("hell", "💡 " + W("Tastenlicht: ", "Button light: "), Math.round(ledHell() * 100) + " %") +
+      zz("echo", "💬 " + W("Tasten-Echo im Menü: ", "Button echo in menus: "), lies("imres-zp-echo", "1") === "0" ? W("aus", "off") : W("an", "on"), W("oben kurz, was eine Taste auf der Seite darunter auslöst", "briefly at the top: what a button triggers on the page below")) +
       zz("zgleiste", "📊 " + W("„Was spielt gerade“-Leiste: ", "“Now playing” bar: "), ZL.an ? W("an", "on") : W("aus", "off"), W("oben: Takt, Handpan → Streichfett, Ton, Last, Auftritts-Modus – wie in jeder App", "top: clock, handpan → Streichfett, sound, load, performance mode")) +
       zz("ruhe", "💤 " + W("Bühnenbild nach: ", "Stage view after: "), ruheSek() ? ruheSek() + " s" : W("nie", "never"), W("ohne Eingabe spielt die Band im Bild", "with no input the band plays on screen")) +
       zz("bild", "🖼 " + W("Bühnenbild hinter dem Pult: ", "Stage behind the console: "), bildHinten() ? W("an", "on") : W("aus", "off"), W("kostet Rechenzeit", "costs processing time")) +
@@ -4332,10 +4398,10 @@ html.zg-leiste-an .zgs { top: 52px; }
     st.textContent = `
 html.zyn-pult, html.zyn-pult body { overflow: hidden !important; }
 /* Rechenzeit sparen: alles, was unter dem Pult liegt, bewegt sich nicht und wird nicht gemalt */
-html.zyn-pult body *:not(.lw-buehne, .lw-buehne *, .zp, .zp *, .zp-ruhe, .zp-ruhe *, .zyn-osd, .zyn-osd *, .zyn-menue, .zyn-menue *) { animation: none !important; transition: none !important; }
+html.zyn-pult body *:not(.lw-buehne, .lw-buehne *, .zp, .zp *, .zp-ruhe, .zp-ruhe *, .zyn-osd, .zyn-osd *, .zyn-echo, .zyn-echo *, .zyn-menue, .zyn-menue *) { animation: none !important; transition: none !important; }
 html.zyn-pult body canvas:not(.lw-buehne canvas), html.zyn-pult body video { display: none !important; }
 html.zyn-pult body .zr-raum canvas#zr-c { display: block !important; }
-html.zyn-pult body > *:not(.zp, .zp-ruhe, .zp-weltbild, .zyn-osd, .zyn-menue, .zyn-update, .zp-tour, #imres-logo, script, style) { content-visibility: hidden; }
+html.zyn-pult body > *:not(.zp, .zp-ruhe, .zp-weltbild, .zyn-osd, .zyn-echo, .zyn-menue, .zyn-update, .zp-tour, #imres-logo, script, style) { content-visibility: hidden; }
 html.zyn-pult.zyn-bb body > *:has(.lw-buehne), html.zyn-pult.zyn-ruhe body > *:has(.lw-buehne) { content-visibility: visible !important; } /* !important: die Regel darüber ist durch #imres-logo in :not() spezifischer */
 html.zyn-pult .zyn-leiste { display: none !important; }
 /* Bühnenbild: hinter dem Pult (gedimmt) und als Ruhebild */
@@ -4343,7 +4409,7 @@ html.zyn-pult .zyn-leiste { display: none !important; }
 html.zyn-pult.zyn-bb body *, html.zyn-pult.zyn-ruhe body * { visibility: hidden !important; }
 html.zyn-pult.zyn-pult body .lw-buehne, html.zyn-pult.zyn-pult body .lw-buehne *,
 html.zyn-pult.zyn-pult body .zp, html.zyn-pult.zyn-pult body .zp *, html.zyn-pult.zyn-pult body .zp-ruhe, html.zyn-pult.zyn-pult body .zp-ruhe *,
-html.zyn-pult.zyn-pult body .zp-weltbild, html.zyn-pult.zyn-pult body .zyn-osd, html.zyn-pult.zyn-pult body .zyn-osd *, html.zyn-pult.zyn-pult body .zyn-menue, html.zyn-pult.zyn-pult body .zyn-menue *, html.zyn-pult.zyn-pult body .zyn-update, html.zyn-pult.zyn-pult body .zyn-update *, html.zyn-pult.zyn-pult body .zp-tour, html.zyn-pult.zyn-pult body .zp-tour * { visibility: visible !important; }
+html.zyn-pult.zyn-pult body .zp-weltbild, html.zyn-pult.zyn-pult body .zyn-osd, html.zyn-pult.zyn-pult body .zyn-osd *, html.zyn-pult.zyn-pult body .zyn-echo, html.zyn-pult.zyn-pult body .zyn-echo *, html.zyn-pult.zyn-pult body .zyn-menue, html.zyn-pult.zyn-pult body .zyn-menue *, html.zyn-pult.zyn-pult body .zyn-update, html.zyn-pult.zyn-pult body .zyn-update *, html.zyn-pult.zyn-pult body .zp-tour, html.zyn-pult.zyn-pult body .zp-tour * { visibility: visible !important; }
 html.zyn-pult.zyn-bb body::before, html.zyn-pult.zyn-bb body::after, html.zyn-pult.zyn-ruhe body::before, html.zyn-pult.zyn-ruhe body::after { display: none !important; }
 html.zyn-pult.zyn-ruhe body, html.zyn-pult.zyn-bb body { background: #0d0a10 !important; }
 html.zyn-pult.zyn-pult.zyn-bb #lautenwerk .lw-buehne.lw-buehne, html.zyn-pult.zyn-pult.zyn-ruhe #lautenwerk .lw-buehne.lw-buehne {

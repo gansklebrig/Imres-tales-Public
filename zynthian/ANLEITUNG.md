@@ -6,6 +6,33 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.13 – ☰ Hotkeys gelten auch in Menüs
+
+Ist ein Menü offen – das Menü (MENU), eine Unterliste (Modus, Optionen, Einstellungen, Belegung …), das System-Menü (BACK 3 s), der MIDI-Weg oder der Bühnen-Check –, bleibt der Beat in der Hand: **Alles, was nicht dem Menü gehört, wirkt wie auf der zuletzt benutzten Seite bzw. im Modus darunter** (Bühnen-Pult, Klangwelten, Beat-Builder). Das Menü bleibt dabei offen.
+
+| Im Menü | gehört … | was es tut |
+|---|---|---|
+| ▲ ▼ ◀ ▶ | dem Menü | Auswahl bewegen; ◀ ▶ ändern den Wert einer Zeile |
+| SEL | dem Menü | antippen |
+| **Regler 1** | dem Menü | drehen = blättern, drücken = SEL (ein Schieberegler: SEL, dann Regler 1 stellt ihn, SEL = fertig) |
+| BACK | dem Menü | kurz = zurück/schließen · 3 s = System-Menü · 10 s = Notausgang (unverändert) |
+| MENU | dem Menü | kurz = schließen · lang = Menü (wie bisher) |
+| F1–F4, ALT + F1–F4 | der Seite | Kacheln wie im letzten Modus (im Menü kein Favorit per 1,5 s halten) |
+| PLAY, STOP (lang: Panik), TEMPO, PAD | der Seite | wie im letzten Modus |
+| REC | der Seite | Aufnahme nur nach **5 s halten** (Fortschritt steht oben im Tasten-Echo) |
+| MIXER | der Seite | Reglerbänke A → B → FX … |
+| Regler 2–4 | der Seite | drehen, drücken (Grundwert), gedrückt drehen (umbelegen), ALT + drücken (Regler-Loop) |
+| ALT | der Seite | zweite Belegung wie immer |
+
+- **Fenster- und Seiten-Tasten tun im Menü nichts**, damit nichts versehentlich wechselt: alles, was auf CTRL/ZS3/PAD … als nächste/vorige Seite, Mischpult, Spuren, Drumpad, MIDI-Weg oder Bühnen-Check liegt (Grundbelegung: CTRL = Mischpult, ZS3 = Spuren, ALT + PAD = Drumpad). In den Klangwelten ohne Pult ist das TEMPO (Modus). Ihre LEDs glimmen im Menü nur wie Glut.
+- **Bühnen-Check:** dort bleiben PLAY (= nochmal prüfen) und F1/F2 (= Testnote klingt/klingt nicht) Antworten der Prüfung; alles andere wirkt auch dort auf der Seite.
+- **F1–F4 wählen im Menü keine Einträge mehr** (die kleinen F-Schilder sind weg) – auch nicht in „Modus“ und im Modus-Menü: dort spielen sie jetzt die Kacheln. Den Modus wählt man mit Pfeilen/Regler 1 + SEL.
+- **Licht im Menü:** Pfeile und MENU gold, SEL warmweiß, BACK kupfer; Kacheln, PLAY, STOP, TEMPO, REC, MIXER und ALT leuchten wie auf der Seite darunter (leere Kacheln aus), Fenster-Tasten glimmen.
+- **Tasten-Echo:** Oben über dem Menü erscheint gut 1 s ein kleines Feld in der Farbe der Taste mit dem, was sie ausgelöst hat („F1 · 🎵 Eins“, „PLAY · ▶ Musik an/aus“, „Regler 3 · 🌲 Hintergrund · −7,6 dB“). Tasten ohne Wirkung zeigen nichts. Abschaltbar: MENU → 🛠 Einstellungen → „Tasten-Echo im Menü“.
+- **Regler im Menü:** Bisher blätterte jeder Regler und Regler 4 änderte Werte; jetzt blättert nur Regler 1, Werte ändern ◀ ▶. **MIDI-Weg:** Regler 1 / ▲ ▼ wählt, ◀ ▶ ändert, SEL oder Regler 1 drücken schaltet weiter (Regler 2 gehört jetzt wieder der Seite).
+- Dieselbe Regel baut ZynSimple als `menue_durchreichen` in `zyngemeinsam.tasten`; Barden Beats wertet seine Tasten in `zyn.js` aus und hat sie dort mit gleicher Bedeutung (`MENUE_TASTEN`, `menueDurchreichen()`, `fensterTaste()`).
+- Test: `tests/menue_test.py` (echter Chrome, kleine nachgestellte Bühne): F1, PLAY und Regler 3 im Menü, Pfeile/Regler 1/SEL/BACK, MENU kurz und lang, Fenster-Tasten, LEDs, Zufallstest mit je 3000 Eingaben im Pult und im Beat-Builder. In der GitHub-Action holt `tests/pruefen.sh` dafür Playwright (Chrome ist dort schon da), sodass auch `bild_test.py` dort läuft.
+
 ## Neu in 1.12 – 🩺 Seiten-Wächter: kein Hängenbleiben bei „Da ist etwas schiefgelaufen“
 
 Stürzt in Chromium nur der Teil ab, der die Seite zeichnet, bleibt der Browser offen und zeigt „Da ist etwas schiefgelaufen“ – bisher blieb die Bühne dann einfach so stehen. Jetzt passt die Brücke auf: Die Seite meldet sich alle paar Sekunden bei ihr. Schweigt sie länger als 40 s, obwohl die Bühne vorne ist, beendet die Brücke Chromium, und die Kiosk-Schleife startet es sofort neu (nach dem Start der Bühne hat die Seite 60 s Zeit zum Laden, höchstens alle 90 s ein Neustart). Jeder Neustart steht im Hänger-Protokoll. `/zyn/status` nennt dazu `seite_alter` (seit wann die Seite schweigt) und `seite_neustarts` – darauf schaut auch der Dauertest von ZynSimple.

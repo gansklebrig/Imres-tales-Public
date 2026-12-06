@@ -12,5 +12,12 @@ echo "== Seiten-Wächter (Chromium zeigt „Da ist etwas schiefgelaufen“)"; py
 echo "== Bluetooth (Attrappe für ZynSimples bluetooth.py)"; python3 tests/bluetooth_test.py
 echo "== DIN-Buchse direkt und MIDI-Thru"; python3 tests/din_test.py
 echo "== Gemeinsame Bibliothek (MIDI-Weg, Leiste, Bühnen-Check, Auftritt, REC halten, Rückfall)"; python3 tests/gemeinsam_test.py
-echo "== Oberfläche ohne Bildschirm (nur wenn Playwright da ist)"; python3 tests/bild_test.py
+PY_BILD=python3
+if [ -n "$CI" ] && ! python3 -c "import playwright" 2>/dev/null; then
+  # nur in der GitHub-Action: Playwright in eine eigene Umgebung holen, Chrome ist dort schon installiert
+  echo "== Playwright für die Bild-Tests holen (nur CI)"
+  if python3 -m venv /tmp/imres-pw >/dev/null 2>&1 && /tmp/imres-pw/bin/pip install -q playwright >/dev/null 2>&1; then PY_BILD=/tmp/imres-pw/bin/python; else echo "(Playwright nicht installierbar – Bild-Tests werden übersprungen)"; fi
+fi
+echo "== Oberfläche ohne Bildschirm (nur wenn Playwright da ist)"; $PY_BILD tests/bild_test.py
+echo "== Hotkeys im Menü + Zufallstest (nur wenn Playwright da ist)"; $PY_BILD tests/menue_test.py
 echo "Alles grün."
