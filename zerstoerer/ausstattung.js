@@ -2543,7 +2543,7 @@
       if (d.swing) { c.translate(x + w / 2, y); c.rotate(Math.sin(t * 0.6 + i * 1.7) * d.swing); c.translate(-w / 2, 0); } else c.translate(x, y);
       if (mir) { c.translate(w, 0); c.scale(-1, 1); }
       if (d.spin) { const [px, py] = d.pivot; c.translate(px * sc, py * sc); c.rotate(t * d.spin * (i % 2 ? 1 : -1)); c.translate(-px * sc, -py * sc); }
-      c.drawImage(spr.cv, 0, 0, w, h);
+      if (d.swing || d.spin || !(Z.schnell87 && Z.schnell87.vorne(c, spr.cv, w, h, kind + "|" + ((hash(i, 1.3) * 3) | 0) + "|" + B0.bg))) c.drawImage(spr.cv, 0, 0, w, h); /* W87: unbewegte Stücke in Bildschirmgröße vorgerechnet (schnell87.js) */
       if (d.lights) { c.globalCompositeOperation = "lighter"; for (const [lx, ly, lr] of d.lights) { const fk = 0.75 + 0.25 * Math.sin(t * 9 + i) * Math.sin(t * 5.3 + i * 2); c.globalAlpha = 0.34 * fk; const rr = lr * sc; c.drawImage(glowSpr(kind === "esse" || kind === "schlot" || kind === "kran" ? "e" : "w"), lx * sc - rr, ly * sc - rr, rr * 2, rr * 2); } }
       c.restore();
     }

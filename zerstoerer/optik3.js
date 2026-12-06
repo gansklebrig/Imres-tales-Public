@@ -180,7 +180,10 @@
       c.setTransform(1, 0, 0, 1, 0, 0);
       const gr = c.createLinearGradient(0, Hd, 0, Hd * 0.55), k = cfg.haze * (0.85 + 0.15 * Math.sin(now * 0.7));
       gr.addColorStop(0, "rgba(" + col[0] + "," + (col[1] - 40) + "," + col[2] + "," + k.toFixed(3) + ")"); gr.addColorStop(1, "rgba(" + col[0] + "," + col[1] + "," + col[2] + ",0)");
+      /* W87: gleicher Verlauf als einfarbige Streifen (schnell87.js) */
+      if (!(Z.schnell87 && Z.schnell87.schleier(c, Wd, Hd, [col[0], col[1] - 40, col[2]], col, k))) { /* W87 */
       c.globalCompositeOperation = "lighter"; c.fillStyle = gr; c.fillRect(0, Hd * 0.55, Wd, Hd * 0.45);
+      } /* W87: Ende */
     }
     c.setTransform(S, 0, 0, S, -cam.x * S, -cam.y * S);
     c.globalCompositeOperation = L1 >= 2 ? "lighter" : "source-over";

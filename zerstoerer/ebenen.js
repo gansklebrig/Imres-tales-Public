@@ -293,13 +293,19 @@
   }
   /* Sichtnebel als kleines Bild (eine Kachel = ein Pixel) aktualisieren; liefert die Lage in Kacheln */
   let fA = null, fB = null;
+  let fogLast87 = null; /* W87 */
   function fogImage(lv, cam) {
+    /* W87: höchstens 20-mal je Sekunde neu rechnen, dazwischen das letzte Nebelbild (Ausschnitt mit Rand) weiterverwenden;
+       Nachgleiten mit der Zahl der übersprungenen Bilder ausgeglichen (schnell87.js) */
+    const S87 = Z.schnell87;
+    if (fogLast87 && S87 && S87.nebelAlt(lv, cam, fogLast87, T)) return fogLast87;
+    const n87 = S87 ? S87.nebelNeu(lv) : 1, r87 = S87 ? S87.nebelRand() : 1, k87 = n87 > 1 ? 1 - Math.pow(0.82, n87) : 0.18; /* W87: Ende */
     const now = performance.now();
     if (now - visT > (Z.gq && Z.gq.lean ? 110 : 70) || visLv !== lv) { visT = now; computeVis(lv, cam); } /* W13 R3: Handheld seltener (Nebel gleitet weiter je Bild) */
-    const x0 = Math.max(0, Math.floor(cam.x / T) - 1), x1 = Math.min(lv.W - 1, Math.ceil((cam.x + cam.w) / T) + 1);
+    const x0 = Math.max(0, Math.floor(cam.x / T) - r87), x1 = Math.min(lv.W - 1, Math.ceil((cam.x + cam.w) / T) + r87); /* W87: Rand r87 (sonst 1) */
     /* Außengebiete: über dem Kartenrand (Himmel) läuft der Nebel über 4 Kacheln aus statt an der obersten Reihe abzubrechen */
     const top = lv.out ? -5 : 0;
-    const y0 = Math.max(top, Math.floor(cam.y / T) - 1), y1 = Math.min(lv.H - 1, Math.ceil((cam.y + cam.h) / T) + 1);
+    const y0 = Math.max(top, Math.floor(cam.y / T) - r87), y1 = Math.min(lv.H - 1, Math.ceil((cam.y + cam.h) / T) + r87); /* W87: Rand r87 (sonst 1) */
     const w = x1 - x0 + 1, h = y1 - y0 + 1;
     if (!(w > 0 && h > 0) || !isFinite(w + h)) return null; /* ungültige Kamera (NaN) nicht weiterreichen */
     if (!ofs) { ofs = document.createElement("canvas"); ofc = ofs.getContext("2d"); }
@@ -314,7 +320,7 @@
       const fade = ty < 0 ? Math.max(0, 1 + ty / 4) : 1, o0 = (0 - y0) * w;
       for (let tx = x0; tx <= x1; tx++, i++, o++) {
         if (ty < 0) { fA[o] = y1 >= 0 ? fA[o0 + tx - x0] * fade : 0; continue; }
-        const v = vis[i] += (tvis[i] - vis[i]) * 0.18;
+        const v = vis[i] += (tvis[i] - vis[i]) * k87; /* W87: k87 = 0,18 je Bild, beim Überspringen ausgeglichen */
         fA[o] = (mem[i] ? memA : unA) * (1 - v);
       }
     }
@@ -325,7 +331,7 @@
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s2 = 0, n = 0; for (let k = -2; k <= 2; k++) { const xx = x + k; if (xx < 0 || xx >= w) continue; s2 += fA[y * w + xx] * K[k + 2]; n += K[k + 2]; } fB[y * w + x] = s2 / n; }
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s2 = 0, n = 0; for (let k = -2; k <= 2; k++) { const yy = y + k; if (yy < 0 || yy >= h) continue; s2 += fB[yy * w + x] * K[k + 2]; n += K[k + 2]; } const o = (y * w + x) * 4; D[o] = NF ? NF[0] : 22; D[o + 1] = NF ? NF[1] : 14; D[o + 2] = NF ? NF[2] : 10; /* warmes Sepia-Dunkel statt Kaltschwarz (R41: Farbe aus dem Haken) */ D[o + 3] = (s2 / n * 255 + 0.5) | 0; }
     ofc.putImageData(ofImg, 0, 0);
-    return { x0, y0, w, h };
+    return (fogLast87 = { x0, y0, w, h }); /* W87: gemerkt */
   }
 
   const fogOn = lv => lv && !lv.hub && !lv.arena && !lv.passage && lv.cells;

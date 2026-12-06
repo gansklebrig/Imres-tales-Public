@@ -64,7 +64,7 @@
     b.globalAlpha = 1; b.globalCompositeOperation = "lighter"; b.drawImage(C3, 0, 0, B2.width, B2.height); b.drawImage(C3, 0, 0, B2.width, B2.height);
     b.globalCompositeOperation = "source-over";
     c.globalCompositeOperation = "lighter"; c.imageSmoothingEnabled = true;
-    c.globalAlpha = Math.min(1, 0.6 * k); c.drawImage(B2, 0, 0, W, H);
+    c.globalAlpha = Math.min(1, 0.6 * k); if (!(Z.schnell87 && Z.schnell87.leuchten(c, B2, W, H))) c.drawImage(B2, 0, 0, W, H); /* W87: halbe Stufe, pixelgenau ×2, nur Felder mit Beitrag (schnell87.js) */
     c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
   }
 
