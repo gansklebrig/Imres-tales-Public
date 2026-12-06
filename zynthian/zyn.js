@@ -516,12 +516,12 @@ html.zyn-welten body { padding-bottom: 90px; }
     const z = (k, t) => "<div><b>" + k + "</b><span>" + t + "</span></div>";
     const b = SEITE === "welten" ? [
       ["F1–F4", W("Klangwelt 1–4", "Soundscape 1–4")], ["ALT + F1–F4", W("Einschlag 1–4", "Impact 1–4")], ["ZS3 / CTRL", W("nächste / vorige Klangwelt", "next / previous soundscape")],
-      ["PLAY", W("Abspielen / Pause", "Play / pause")], ["STOP", W("Alles aus", "Everything off")], ["PAD", W("zufälliges Geräusch", "random sound")], ["REC", W("⏺ Aufnahme an / aus – 5 s halten", "⏺ Record – hold 5 s")], ["ALT + REC", W("zufällige Szene", "random scene")], ["TEMPO", W("Ruhig ↔ Episch", "Calm ↔ Epic")]
+      ["PLAY", W("Abspielen / Pause", "Play / pause")], ["STOP", W("Alles aus", "Everything off")], ["PAD", W("zufälliges Geräusch", "random sound")], ["REC", W("⏺ Aufnahme an / aus – mit ADMIN 5 s halten", "⏺ Record – hold with ADMIN 5 s")], ["ALT + REC", W("zufällige Szene", "random scene")], ["TEMPO", W("Ruhig ↔ Episch", "Calm ↔ Epic")]
     ] : [
       ["F1–F4", modus === "klang" ? W("Ort 1–4", "Place 1–4") : W("Stimmung 1–4", "Mood 1–4")], ["ALT + F1–F4", modus === "klang" ? W("Moment 1–4", "Moment 1–4") : modus === "musik" ? W("Stimmung 5–8", "Mood 5–8") : W("Ort 1–4", "Place 1–4")],
       ["ZS3", W("nächste Stimmung (ALT: vorige)", "next mood (ALT: previous)")], ["CTRL", W("nächster Ort (ALT: voriger)", "next place (ALT: previous)")],
       ["PLAY", modus === "klang" ? W("Kulisse an / aus", "Backdrop on / off") : W("Musik ▶ / ■", "Music ▶ / ■")], ["STOP", W("Alles anhalten", "Stop everything")],
-      ["PAD", W("Etwas passiert (ALT: 🎙 Sprechen)", "Something happens (ALT: 🎙 speak)")], ["REC", W("⏺ Aufnahme an / aus – 5 s halten", "⏺ Record – hold 5 s")], ["ALT + REC", W("🤫 Stille (alle halten den Atem an)", "🤫 Silence")], ["TEMPO", W("🎲 Neu besetzen", "🎲 Re-cast")]
+      ["PAD", W("Etwas passiert (ALT: 🎙 Sprechen)", "Something happens (ALT: 🎙 speak)")], ["REC", W("⏺ Aufnahme an / aus – mit ADMIN 5 s halten", "⏺ Record – hold with ADMIN 5 s")], ["ALT + REC", W("🤫 Stille (alle halten den Atem an)", "🤫 Silence")], ["TEMPO", W("🎲 Neu besetzen", "🎲 Re-cast")]
     ];
     const allg = [["MENU", W("Modus wählen", "Choose mode")], ["BACK 3 s", W("System-Menü · 10 s: Notausgang ins Mischpult", "System menu · 10 s: emergency exit")], ["MIXER", W("Reglerbank A ↔ B", "Knob bank A ↔ B")], ["ALT", W("gedrückt halten = zweite Belegung", "hold = second layer")],
       ["◀ ▲ ▼ ▶", W("Fokus über den Bildschirm", "Move focus on screen")], ["SEL", W("Antippen", "Tap")], ["BACK", W("Zurück / schließen", "Back / close")], ["☰ " + W("im Menü", "in menus"), W("Pfeile, SEL, BACK, MENU, Regler 1 = Menü · F1–F4, PLAY, STOP, ZS3, CTRL, REC, MIXER, Regler 2–4 wirken weiter", "arrows, SEL, BACK, MENU, knob 1 = menu · the rest keeps working")],
@@ -1211,7 +1211,7 @@ html.zyn-welten body { padding-bottom: 90px; }
       Object.assign({ key: "live:drop", name: "Drop", farbe: "#ff9a40", los: liveDrop }, dropIt),
       { key: "live:rec", sym: aufnahmeAn ? "⏺" : "💾", name: aufnahmeAn ? W("Aufnahme läuft", "Recording") : W("Session aufnehmen", "Record session"), farbe: REC_FARBE, an: aufnahmeAn,
         info: (aufnahmeAn ? recZeit + (aufZiel === "USB-Stick" ? " · USB" : "") : aufStick ? W("auf USB-Stick", "to USB stick") : W("in den Zynthian", "into the Zynthian")) + W(" · 5 s halten", " · hold 5 s"), halten: "aufnahme",
-        los: () => zeige("⏺ " + W("Aufnahme: Kachel 5 s gedrückt halten oder REC 5 s halten", "Recording: hold the tile or REC for 5 s")) });
+        los: () => zeige("⏺ " + W("Aufnahme: Kachel 5 s gedrückt halten oder ADMIN + REC 5 s halten", "Recording: hold the tile or ADMIN + REC for 5 s")) });
     const g = [{ titel: "🔁 " + W("Looper · Drop · Aufnahme", "Looper · drop · recording"), l }];
     const hat = Z.s.some(Boolean), spielt = Z.s.some(s => s && s.zustand === "spielt"), pause = Z.s.some(s => s && s.zustand === "pause");
     const ziel = liveZiel(Z), zs = ziel >= 0 ? Z.s[ziel] : null;
@@ -1465,7 +1465,7 @@ html.zg-leiste-an .zgs { top: 52px; }
   function recHaltAbbruch(still) {
     if (!recHalt) return;
     const war = recHalt.abbrechen(); recHalt = null; zgHaltAnzeige(0); ledsMelden();
-    if (war && !still) zeige("⏺ " + W("abgebrochen – nichts passiert", "cancelled – nothing happened"), null, W("Aufnahme: REC 5 s halten", "recording: hold REC 5 s"));
+    if (war && !still) zeige("⏺ " + W("abgebrochen – nichts passiert", "cancelled – nothing happened"), null, W("Aufnahme: ADMIN + REC 5 s halten", "recording: hold ADMIN + REC 5 s"));
   }
   const zgHaltAnzeige = p => $$("[data-halten]").forEach(el => { el.classList.toggle("zg-halten", p > 0); el.style.setProperty("--h", p); });
   /* Welche Funktion liegt gerade auf der Taste? (aufnahme → nur halten) */
@@ -1704,10 +1704,24 @@ html.zg-leiste-an .zgs { top: 52px; }
     if (CKS.offen) { const w = CKS.d && CKS.d.wartet; f.PLAY = "#30d050"; f.F1 = w ? "#30ff70" : "#0a3014"; f.F2 = w ? "#ff2020" : "#300808"; f.F3 = f.F4 = "#000000"; f.BACK = "#ff5a18"; f.MENU = "#c88a20"; }
   }
   /* zentral vor jeder anderen Tastenwirkung: Seiten MIDI-Weg/Check und REC halten */
+  /* ADMIN + REC (seit 1.18, globale Regel aller Apps): Aufnahme nur, wenn ADMIN (Taste oben links, „OPT / ADMIN“ = MENU)
+     und REC zusammen 5 s gehalten werden – Reihenfolge egal. ADMIN öffnet danach kein Menü. */
+  let adminUnten = false, adminBenutzt = false, recUnten = false;
+  const recHinweis = () => zeige("⏺ " + W("Aufnahme: ADMIN + REC 5 s halten", "Recording: hold ADMIN + REC for 5 s"), null, W("ADMIN = Taste oben links · REC allein nimmt nie auf", "ADMIN = top-left key · REC alone never records"));
   function zgTaste(name, art) {
+    if (name === "MENU") {
+      if (art === "druck") {
+        adminUnten = true; adminBenutzt = false;
+        if (recUnten && !(recHalt && recHalt.laeuft)) { adminBenutzt = true; recHaltStart(); return true; }
+      } else if (art === "los") {
+        adminUnten = false;
+        if (recHalt && recHalt.laeuft) recHaltAbbruch();
+        if (adminBenutzt) return true;
+      } else if (adminBenutzt) { adminBenutzt = false; return true; }     /* kurz/lang nach ADMIN + REC: kein Menü */
+    }
     if (recFunktion(name)) {
-      if (art === "druck") recHaltStart(); else if (art === "los") recHaltAbbruch();
-      else if (art === "kurz" && !(recHalt && recHalt.laeuft)) zeige("⏺ " + W("Aufnahme: REC 5 s halten", "Recording: hold REC 5 s"), null, W("ein kurzer Druck startet oder stoppt nie eine Aufnahme", "a short press never starts or stops a recording"));
+      if (art === "druck") { recUnten = true; if (adminUnten) { adminBenutzt = true; recHaltStart(); } }
+      else if (art === "los") { recUnten = false; if (recHalt && recHalt.laeuft) recHaltAbbruch(); else if (!adminBenutzt) recHinweis(); }
       return true;
     }
     if (art === "druck" && recHalt && recHalt.laeuft) recHaltAbbruch();       /* eine andere Taste bricht ab */

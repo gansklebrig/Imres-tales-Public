@@ -6,6 +6,14 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.18 – ⏺ Aufnahme nur mit ADMIN + REC
+
+- **Eine Aufnahme startet oder stoppt nur noch, wenn ADMIN und REC zusammen 5 Sekunden gehalten werden.** ADMIN ist
+  die Taste oben links (Aufdruck „OPT / ADMIN“, sonst MENU). Das gilt in allen Programmen gleich.
+  - Die Reihenfolge ist egal. ADMIN öffnet danach kein Menü.
+  - REC allein nimmt nie auf. Beim Loslassen steht dann „Aufnahme: ADMIN + REC 5 s halten“.
+- Der Aufnahme-Knopf im Bild (Pult-Leiste, System-Menü) bleibt wie bisher: 5 s gedrückt halten.
+
 ## Neu in 1.17 – 🔤 Texte überlappen nicht mehr
 
 - **Menü (MENU, Optionen, System):** der Grund ist jetzt fast undurchsichtig und die Kacheln haben eine feste Farbe –

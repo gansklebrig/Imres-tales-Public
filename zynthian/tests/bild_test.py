@@ -153,12 +153,15 @@ with sync_playwright() as pw:
     hw("REC", "los")
     s.wait_for_timeout(5500)
     pruefe(not auf, "REC 1 s gehalten: keine Aufnahme")
+    hw("MENU", "druck")                       # ADMIN halten, dann REC (seit 1.18 nur zusammen)
     hw("REC", "druck")
     time.sleep(5.4)
     hw("REC", "lang")
     hw("REC", "los")
+    hw("MENU", "los")
     s.wait_for_timeout(800)
-    pruefe(len(auf) == 1 and '"an": true' in (auf[0] or "").replace('"an":true', '"an": true'), "REC 5 s gehalten: genau eine Aufnahme gestartet")
+    pruefe(len(auf) == 1 and '"an": true' in (auf[0] or "").replace('"an":true', '"an": true'), "ADMIN + REC 5 s gehalten: genau eine Aufnahme gestartet")
+    pruefe(s.locator(".zyn-menue").count() == 0, "ADMIN öffnet nach ADMIN + REC kein Menü")
 
     # Auftritts-Modus
     B.auftritt_setzen(True)

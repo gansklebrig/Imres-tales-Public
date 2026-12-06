@@ -171,22 +171,30 @@ with sync_playwright() as pw:
     s.wait_for_timeout(300)
     pruefe(menue_offen(), "CTRL (Mischpult) und ZS3 (Spuren) lassen das Menü offen")
 
-    # ---- REC im Menü: 5-s-Regel wie überall, Fortschritt im Echo ----
+    # ---- REC im Menü: ADMIN + REC 5 s wie überall, Fortschritt im Echo ----
     auf = []
     s.on("request", lambda r: auf.append(r.post_data) if r.url.endswith("/zyn/aufnahme") and r.method == "POST" else None)
     tippen("REC")
     s.wait_for_timeout(300)
     pruefe(not auf and menue_offen(), "Menü offen: REC kurz startet keine Aufnahme")
+    hw("REC", "druck")                        # REC allein 5,5 s: nie eine Aufnahme
+    time.sleep(5.5)
+    hw("REC", "lang")
+    hw("REC", "los")
+    s.wait_for_timeout(500)
+    pruefe(not auf and menue_offen(), "REC allein 5,5 s gehalten: keine Aufnahme (nur ADMIN + REC)")
     hw("REC", "druck")
+    hw("MENU", "druck")                       # ADMIN dazu (seit 1.18: Aufnahme nur mit ADMIN + REC)
     time.sleep(2.0)
     echo = s.evaluate("() => { const e = document.querySelector('.zyn-echo'); return e && e.classList.contains('an') ? e.textContent : ''; }")
     s.screenshot(path=os.path.join(BILDER, "14-menue-rec-halten.png"))
     pruefe(echo.startswith("REC") and "halten" in echo, "REC halten im Menü: Fortschritt im Echo („%s“)" % echo)
     time.sleep(3.4)
     hw("REC", "lang")
+    hw("MENU", "los")
     hw("REC", "los")
     s.wait_for_timeout(800)
-    pruefe(len(auf) == 1 and menue_offen(), "REC 5 s gehalten im Menü: genau eine Aufnahme, Menü bleibt offen")
+    pruefe(len(auf) == 1 and menue_offen(), "ADMIN + REC 5 s gehalten im Menü: genau eine Aufnahme, Menü bleibt offen")
 
     # ---- LEDs im Menü ----
     s.wait_for_timeout(900)
