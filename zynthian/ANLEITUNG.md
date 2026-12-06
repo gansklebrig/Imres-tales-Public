@@ -6,6 +6,18 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.14 – 🌄 Ruhebild ohne Sprünge geprüft · Klangwelten-Bänder springen nach Hängern nicht mehr
+
+Im Mischpult (ZynSimple 11.02) sprang die Ente im Ruhebild zentimeterweit: sie lief streng nach der Uhr, und der X-Server
+stand immer wieder 2 s. Hier wurde dasselbe gemessen (Chrome 800 × 480, zwei künstliche Hänger von je 2 s):
+- **Bühnenbild (nach 10 s):** nicht betroffen. ~15 Bilder/s, je Bild bewegt sich ein Element im Mittel 1,4 px, p95 1,3 px –
+  auch direkt nach den Hängern (der Bildtakt rückt danach höchstens 250 ms vor). Einzige „Sprünge“: die Rauchwolke, die
+  unsichtbar (Deckkraft 0) von vorn anfängt.
+- **Klangwelten-Ruhebild:** die Lichtbänder liefen nach der Uhr – nach einem Hänger hätte ein lautes Band bis zu ~70 px
+  gesprungen. Jetzt läuft ihre Zeit mit dem gedeckelten Bildschritt (≤ 0,1 s je Bild) wie schon die Teilchen. Gemessen:
+  Pixeländerung je Bild p95 0,64 → 0,30, direkt nach einem Hänger 0,66 → 0,30 (also keine Spitze mehr).
+- Messwerkzeug: `zynthian/tests/ruhebild_messen.py` (kein Pflicht-Test, wie `leistung_messen.py`).
+
 ## Neu in 1.13 – ☰ Hotkeys gelten auch in Menüs
 
 Ist ein Menü offen – das Menü (MENU), eine Unterliste (Modus, Optionen, Einstellungen, Belegung …), das System-Menü (BACK 3 s), der MIDI-Weg oder der Bühnen-Check –, bleibt der Beat in der Hand: **Alles, was nicht dem Menü gehört, wirkt wie auf der zuletzt benutzten Seite bzw. im Modus darunter** (Bühnen-Pult, Klangwelten, Beat-Builder). Das Menü bleibt dabei offen.

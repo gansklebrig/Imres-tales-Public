@@ -4265,7 +4265,10 @@ html.zg-leiste-an .zgs { top: 52px; }
     WB.raf = requestAnimationFrame(wbBild);
     if (jetzt - WB.letzt < 48) return; const dt = Math.min(.1, WB.letzt ? (jetzt - WB.letzt) / 1000 : .033); WB.letzt = jetzt;
     const c = WB.c, x = WB.x, w = window.innerWidth, h = window.innerHeight; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; WB.bgKey = ""; }
-    const m = wMix() || {}, id = m.welt ? m.welt.id : "_still", th = WB_TH[WB_WELT[id]] || (m.welt && m.welt.episch ? WB_TH.kampf : WB_TH.berge), t = jetzt / 1000;
+    const m = wMix() || {}, id = m.welt ? m.welt.id : "_still", th = WB_TH[WB_WELT[id]] || (m.welt && m.welt.episch ? WB_TH.kampf : WB_TH.berge);
+    /* Animationszeit statt Uhrzeit: rückt je Bild höchstens dt (≤ 0,1 s) vor – nach einem Hänger springen die Lichtbänder
+       nicht (früher t = Uhrzeit: nach 2 s Stillstand sprang ein lautes Band bis zu ~70 px) */
+    const t = WB.ta = (WB.ta || jetzt / 1000) + dt;
     if (WB.bgKey !== id + w + "x" + h) { WB.bg = wbHintergrund(th, id, w, h); WB.bgKey = id + w + "x" + h; WB.teile = []; WB.th = th; }
     let p = null; try { const a = WA(); p = a && a.pegel ? a.pegel() : null; } catch (_) {}
     const lv = v => Math.max(0, Math.min(1, ((v > 1e-5 ? 20 * Math.log10(v) : -90) + 54) / 48));
