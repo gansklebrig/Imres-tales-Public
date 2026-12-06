@@ -6,6 +6,10 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.12 – 🩺 Seiten-Wächter: kein Hängenbleiben bei „Da ist etwas schiefgelaufen“
+
+Stürzt in Chromium nur der Teil ab, der die Seite zeichnet, bleibt der Browser offen und zeigt „Da ist etwas schiefgelaufen“ – bisher blieb die Bühne dann einfach so stehen. Jetzt passt die Brücke auf: Die Seite meldet sich alle paar Sekunden bei ihr. Schweigt sie länger als 40 s, obwohl die Bühne vorne ist, beendet die Brücke Chromium, und die Kiosk-Schleife startet es sofort neu (nach dem Start der Bühne hat die Seite 60 s Zeit zum Laden, höchstens alle 90 s ein Neustart). Jeder Neustart steht im Hänger-Protokoll. `/zyn/status` nennt dazu `seite_alter` (seit wann die Seite schweigt) und `seite_neustarts` – darauf schaut auch der Dauertest von ZynSimple.
+
 ## Neu in 1.11 – 🔗 gemeinsame Bibliothek: MIDI-Weg · „Was spielt gerade“-Leiste · Bühnen-Check · Auftritts-Modus · REC 5 s halten
 
 Barden Beats nutzt jetzt **zyngemeinsam** (API 2), die gemeinsame Bibliothek aller Zynthian-Apps (kommt mit ZynSimple ab 10.88). Was dort repariert wird, wirkt sofort auch hier. Eine **Ersatzkopie** liegt im Ordner `zynthian/zyngemeinsam_ersatz/` (mit `VERSION`); geladen wird immer die neuere der beiden (`zg_laden.laden(mindest_api=2, …)`). Fehlt beides oder ist es zu alt, läuft alles wie in 1.10 weiter (Rückfall) – im Protokoll der Brücke steht beim Start, welcher Weg gilt.

@@ -878,6 +878,45 @@ def buehne_laeuft():
     return bool(ARGS.test) or os.path.exists(BUEHNE_MARKE)
 
 
+# ---- Seiten-Wächter: stürzt der Teil von Chromium ab, der die Seite zeichnet, bleibt der Browser offen und zeigt nur
+# „Da ist etwas schiefgelaufen“ – die Kiosk-Schleife merkt davon nichts. Die Seite meldet sich alle 1,5 s (/zyn/zustand);
+# schweigt sie länger als SEITE_STILL_S, obwohl die Bühne vorne ist, wird Chromium beendet und startet sofort neu.
+SEITE_STILL_S = 40          # die Seite meldet sich spätestens alle 10 s – 40 s Stille ist kein Laden mehr
+SEITE_ANLAUF_S = 60          # nach dem Start der Bühne so lange Zeit zum Laden lassen
+SEITE_NEU_ABSTAND_S = 90     # höchstens so oft neu starten
+PROFIL = os.environ.get("IMRES_PROFIL", "/zynthian/zynthian-my-data/imres/profil")
+seiten_waechter = {"neustarts": 0, "zuletzt": 0.0}
+
+
+def seite_still(jetzt, buehne_seit, seite_zeit, zuletzt_neu):
+    """Soll Chromium neu starten? buehne_seit = seit wann die Bühne vorne ist (None = nicht vorne)."""
+    if buehne_seit is None or jetzt - buehne_seit < SEITE_ANLAUF_S or jetzt - zuletzt_neu < SEITE_NEU_ABSTAND_S:
+        return False
+    return jetzt - max(seite_zeit or 0, buehne_seit) > SEITE_STILL_S
+
+
+def seite_alter():
+    """Sekunden seit der letzten Meldung der Seite (None = noch nie)."""
+    return round(time.time() - zustand["zeit"], 1) if zustand.get("zeit") else None
+
+
+def _seiten_waechter():
+    while True:
+        time.sleep(5)
+        try:
+            seit = os.path.getmtime(BUEHNE_MARKE) if os.path.exists(BUEHNE_MARKE) else None
+            jetzt = time.time()
+            if seite_still(jetzt, seit, zustand.get("zeit"), seiten_waechter["zuletzt"]):
+                alt = seite_alter()
+                haenger_merken("ui", None, f"Seite schwieg {alt or '?'} s (Chromium-Absturz der Seite?) – Browser neu gestartet")
+                print("Seiten-Wächter: die Seite schweigt – Chromium wird neu gestartet", flush=True)
+                subprocess.run(["pkill", "-f", "--", "--user-data-dir=" + PROFIL], timeout=5)
+                seiten_waechter["zuletzt"] = jetzt
+                seiten_waechter["neustarts"] += 1
+        except Exception as e:
+            print("Seiten-Wächter:", e, flush=True)
+
+
 def modus_jetzt():
     """imres oder zynthian – je nachdem, welcher Dienst läuft"""
     if ARGS.test:
@@ -993,7 +1032,7 @@ class Handler(SimpleHTTPRequestHandler):
         if p in ("/zyn/start", "/zyn/start.html"):
             return self.datei_antwort(os.path.join(ZYN, "start.html"), "text/html; charset=utf-8")
         if p == "/zyn/status":
-            return self.json_antwort({"kennt_dauertest": True, "auftritt": auftritt_an(), "modus": modus_jetzt(), "seite": zustand["seite"], "seitenModus": zustand["modus"], "aufnahme": aufnahme_laeuft(),
+            return self.json_antwort({"kennt_dauertest": True, "auftritt": auftritt_an(), "modus": modus_jetzt(), "seite": zustand["seite"], "seite_alter": seite_alter(), "seite_neustarts": seiten_waechter["neustarts"], "seitenModus": zustand["modus"], "aufnahme": aufnahme_laeuft(),
                                       "master": bool(takt and takt.seq), "optionen": dict(OPT),
                                       "text": zustand["text"], "vor": round(time.time() - zustand["zeit"], 1) if zustand["zeit"] else None,
                                       "fern": zustand.get("fern"), "last": last_messen(), "sperre": auftritt_an(), "zg": zg.version() if zg else ""})
@@ -2318,6 +2357,7 @@ def main():
         threading.Thread(target=_ausgang_schleife, daemon=True).start()
         threading.Thread(target=_wlan_wache, daemon=True).start()
         threading.Thread(target=_hg_xruns, daemon=True).start()
+        threading.Thread(target=_seiten_waechter, daemon=True, name="seiten-waechter").start()
     _hg_laden()
     threading.Thread(target=_hg_system, daemon=True).start()
     threading.Thread(target=_mw_wache, daemon=True, name="midiweg").start()
