@@ -352,7 +352,7 @@ html.zyn-welten body { padding-bottom: 90px; }
     a.system = systemMenue; a.hilfe = hilfe; a.optionen = () => optionenMenue(); a.pult = () => { schreib("imres-zyn-pult", "1"); schreib("imres-lw-modus", "einfach"); schreib("imres-zyn-modus", "buehne"); seiteLaden("buehne"); };
     menue("<h3>" + W("Was soll klingen?", "What should play?") + '</h3><div class="reihe">' + MODUS_REIHE.map(knopf).join("") + "</div>" +
       '<div class="reihe drei"><button type="button" data-zm="optionen">🎚 ' + W("Optionen", "Options") + "<small>" + W("MIDI-Takt, Tonart, Mikrofon …", "MIDI clock, key, mic …") + '</small></button><button type="button" data-zm="hilfe">❔ ' + W("Tastenbelegung", "Button map") + '</button><button type="button" data-zm="system">⚙ ' + W("System", "System") + "<small>" + W("Mischpult, DJ-Pult, Updates, Aus", "Mixing desk, DJ, updates, off") + '</small></button><button type="button" data-zm="pult">🎻 ' + W("Zurück zum Pult", "Back to console") + '</button><button type="button" data-zm="zu">✕ ' + W("Schließen", "Close") + "</button></div>" +
-      '<p class="hinweis">' + W("F1–F4 wählen direkt · Pfeile + SEL · BACK schließt · MENU lang: System", "F1–F4 pick directly · arrows + SEL · BACK closes · hold MENU: system") + "</p>", Object.assign(a, { zu: menueZu }));
+      '<p class="hinweis">' + W("F1–F4 wählen direkt · Pfeile + SEL · BACK schließt · BACK 3 s: System", "F1–F4 pick directly · arrows + SEL · BACK closes · hold BACK 3 s: system") + "</p>", Object.assign(a, { zu: menueZu }));
     menueArt = "modus";
   }
   let menueArt = null;
@@ -398,7 +398,7 @@ html.zyn-welten body { padding-bottom: 90px; }
   function startWahlHolen() { if (Date.now() - startWahlZeit < 5000) return; fetch("/zyn/startmodus").then(r => r.json()).then(j => { if (j && j.wahl && j.wahl !== startWahl) { startWahl = j.wahl; if (menueArt === "system") systemMenue(); } }).catch(() => {}); }
   function systemMenue() {
     startWahlHolen();
-    if (gesperrt()) return;
+    if (SPERRE) { sperrMenue(); return; }     /* Auftritts-Modus: ganz oben steht „ausschalten“ */
     const post = aktion => fetch("/zyn/system", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ aktion }) }).catch(() => {});
     menue("<h3>⚙ " + W("System", "System") + '</h3><div class="reihe">' +
       '<button type="button" data-zm="zyn">🎛 ' + W("Zum Mischpult", "To the mixing desk") + "<small>" + W("Instrumente: Handpan, Mikro, Synths, Looper (ZynSimple)", "Instruments: handpan, mic, synths, looper (ZynSimple)") + "</small></button>" +
@@ -407,7 +407,7 @@ html.zyn-welten body { padding-bottom: 90px; }
       '<button type="button" data-zm="tekk">♬ ' + W("Tekk-Maschine", "Tekk machine") + "<small>" + W("Groovebox: Tekk, Techno, Psy · beim ersten Mal geladen", "groovebox · loaded the first time") + "</small></button>" +
       '<button type="button" data-zm="zsupd">⬇ ' + W("ZynSimple aktualisieren", "Update ZynSimple") + "<small>" + W("Mischpult und DJ-Pult – wechselt dafür ins Mischpult", "mixing desk and DJ deck – switches to the mixing desk") + "</small></button>" +
       '<button type="button" data-zm="upd">⬇ ' + W("Barden Beats aktualisieren", "Update Barden Beats") + "<small>" + W("holt die neueste Version (Internet nötig) und startet neu", "fetches the latest version (needs internet) and restarts") + "</small></button>" +
-      '<button type="button" data-zm="auf">' + (aufnahmeAn ? "⏹ " + W("Aufnahme beenden", "Stop recording") : "⏺ " + W("Aufnahme starten", "Start recording")) + "<small>" + (aufnahmeAn && aufSeit ? "⏺ " + zeitText((Date.now() - aufSeit) / 1000) + " · " : "") + W("alles, was rauskommt – als WAV ", "everything you hear – as WAV ") + (aufStick ? W("auf den USB-Stick (Ordner BardenBeats)", "to the USB stick (folder BardenBeats)") : W("in den Zynthian-Ordner „capture“ · USB-Stick stecken = dorthin", "to the Zynthian capture folder · plug a USB stick to record there")) + "</small></button>" +
+      '<button type="button" data-zm="auf" data-halten="aufnahme">' + (aufnahmeAn ? "⏹ " + W("Aufnahme beenden", "Stop recording") : "⏺ " + W("Aufnahme starten", "Start recording")) + "<small>" + (aufnahmeAn && aufSeit ? "⏺ " + zeitText((Date.now() - aufSeit) / 1000) + " · " : "") + W("5 s gedrückt halten · alles, was rauskommt – als WAV ", "hold 5 s · everything you hear – as WAV ") + (aufStick ? W("auf den USB-Stick (Ordner BardenBeats)", "to the USB stick (folder BardenBeats)") : W("in den Zynthian-Ordner „capture“ · USB-Stick stecken = dorthin", "to the Zynthian capture folder · plug a USB stick to record there")) + "</small></button>" +
       '<button type="button" data-zm="aufart">🎚 ' + W("Aufnahme als: ", "Record as: ") + "<b>" + (spurenWahl ? W("Einzelspuren", "separate tracks") : W("kompletter Mix", "full mix")) + "</b><small>" + (spurenWahl ? W("eigener Ordner: Gesamt + Band, Kulisse, Live, Effekte je als WAV", "own folder: full mix + band, ambience, live, effects as WAVs") : W("eine WAV-Datei mit allem · SEL = Einzelspuren", "one WAV with everything · SEL = separate tracks")) + "</small></button>" +
       '<button type="button" data-zm="start">🔌 ' + W("Beim Einschalten: ", "At power-on: ") + "<b>" + startWahlName() + "</b><small>" + W("SEL = umschalten · Notausgang: BACK 10 s halten = Mischpult", "SEL = change · emergency exit: hold BACK 10 s = mixer") + "</small></button>" +
       '<button type="button" data-zm="btzs">🎧 Bluetooth<small>' + W("Musik zusätzlich an eine Box oder Anlage – der Kabelausgang spielt weiter", "music also to a speaker – the cable output keeps playing") + "</small></button>" +
@@ -432,7 +432,7 @@ html.zyn-welten body { padding-bottom: 90px; }
       diag: () => { menue('<h3>🩺 Diagnose</h3><pre style="font-size:11px;line-height:1.25;white-space:pre-wrap;max-height:330px;overflow:auto;margin:0">⏳</pre><div class="reihe"><button type="button" data-zm="zu">✕ ' + W("Schließen", "Close") + "</button></div>", { zu: menueZu });
         fetch("/zyn/diagnose").then(r => r.json()).then(j => { const pre = $(".zyn-menue pre"); if (pre) pre.textContent = j.text || "–"; }).catch(() => { const pre = $(".zyn-menue pre"); if (pre) pre.textContent = W("Brücke nicht erreichbar", "bridge unreachable"); }); },
       zurueck: () => { menueZu(); zeige("↺ " + W("Vorige Version wird geholt …", "Restoring previous version …")); post("zurueck"); updateVerfolgen(); },
-      auf: () => { menueZu(); aufnahme(); },
+      auf: () => zeige("⏺ " + W("5 s gedrückt halten", "hold 5 s")),     /* starten/stoppen nur über das Halten (data-halten) */
       aufart: () => { if (aufnahmeAn) { zeige("⏺ " + W("Erst Aufnahme beenden", "Stop recording first")); return; } spurenWahl = !spurenWahl; schreib("imres-zp-spuren", spurenWahl ? "1" : "0"); systemMenue(); },
       start: () => { const l = ["letztes", "imres", "zynthian"]; startWahl = l[(l.indexOf(startWahl) + 1) % l.length]; startWahlZeit = Date.now(); post("start-" + startWahl); zeige("🔌 " + W("Beim Einschalten: ", "At power-on: ") + startWahlName()); systemMenue(); },
       auftrittaus: () => { post("auftritt-aus"); zeige("🎤 " + W("Auftritts-Modus aus – Updates sind wieder möglich", "Performance mode off – updates possible again")); menueZu(); },
@@ -450,17 +450,17 @@ html.zyn-welten body { padding-bottom: 90px; }
     const z = (k, t) => "<div><b>" + k + "</b><span>" + t + "</span></div>";
     const b = SEITE === "welten" ? [
       ["F1–F4", W("Klangwelt 1–4", "Soundscape 1–4")], ["ALT + F1–F4", W("Einschlag 1–4", "Impact 1–4")], ["ZS3 / CTRL", W("nächste / vorige Klangwelt", "next / previous soundscape")],
-      ["PLAY", W("Abspielen / Pause", "Play / pause")], ["STOP", W("Alles aus", "Everything off")], ["PAD", W("zufälliges Geräusch", "random sound")], ["REC", W("zufällige Szene", "random scene")], ["TEMPO", W("Ruhig ↔ Episch", "Calm ↔ Epic")]
+      ["PLAY", W("Abspielen / Pause", "Play / pause")], ["STOP", W("Alles aus", "Everything off")], ["PAD", W("zufälliges Geräusch", "random sound")], ["REC", W("⏺ Aufnahme an / aus – 5 s halten", "⏺ Record – hold 5 s")], ["ALT + REC", W("zufällige Szene", "random scene")], ["TEMPO", W("Ruhig ↔ Episch", "Calm ↔ Epic")]
     ] : [
       ["F1–F4", modus === "klang" ? W("Ort 1–4", "Place 1–4") : W("Stimmung 1–4", "Mood 1–4")], ["ALT + F1–F4", modus === "klang" ? W("Moment 1–4", "Moment 1–4") : modus === "musik" ? W("Stimmung 5–8", "Mood 5–8") : W("Ort 1–4", "Place 1–4")],
       ["ZS3", W("nächste Stimmung (ALT: vorige)", "next mood (ALT: previous)")], ["CTRL", W("nächster Ort (ALT: voriger)", "next place (ALT: previous)")],
       ["PLAY", modus === "klang" ? W("Kulisse an / aus", "Backdrop on / off") : W("Musik ▶ / ■", "Music ▶ / ■")], ["STOP", W("Alles anhalten", "Stop everything")],
-      ["PAD", W("Etwas passiert (ALT: 🎙 Sprechen)", "Something happens (ALT: 🎙 speak)")], ["REC", W("Stille (alle halten den Atem an)", "Silence")], ["TEMPO", W("🎲 Neu besetzen", "🎲 Re-cast")]
+      ["PAD", W("Etwas passiert (ALT: 🎙 Sprechen)", "Something happens (ALT: 🎙 speak)")], ["REC", W("⏺ Aufnahme an / aus – 5 s halten", "⏺ Record – hold 5 s")], ["ALT + REC", W("🤫 Stille (alle halten den Atem an)", "🤫 Silence")], ["TEMPO", W("🎲 Neu besetzen", "🎲 Re-cast")]
     ];
-    const allg = [["MENU", W("Modus wählen (lang: System)", "Choose mode (hold: system)")], ["MIXER", W("Reglerbank A ↔ B", "Knob bank A ↔ B")], ["ALT", W("gedrückt halten = zweite Belegung", "hold = second layer")],
+    const allg = [["MENU", W("Modus wählen", "Choose mode")], ["BACK 3 s", W("System-Menü · 10 s: Notausgang ins Mischpult", "System menu · 10 s: emergency exit")], ["MIXER", W("Reglerbank A ↔ B", "Knob bank A ↔ B")], ["ALT", W("gedrückt halten = zweite Belegung", "hold = second layer")],
       ["◀ ▲ ▼ ▶", W("Fokus über den Bildschirm", "Move focus on screen")], ["SEL", W("Antippen", "Tap")], ["BACK", W("Zurück / schließen", "Back / close")],
       [W("Regler 1–4", "Knobs 1–4"), REGLER().map(r => r.name).join(" · ")], [W("Regler drücken", "Push knob"), W("1: stumm/an · 2: Kulisse/Szenen · 3/4: Mitte", "1: mute · 2: backdrop · 3/4: centre")],
-      ["ALT + REC", W("⏺ Aufnahme an / aus", "⏺ Record on / off")], ["ALT + TEMPO", W("MIDI-Takt: aus → Slave → Master", "MIDI clock: off → slave → master")], ["ALT + MENU", W("🎚 Optionen", "🎚 Options")],
+      [W("Takt-Quelle", "Clock source"), W("nur im 🔀 MIDI-Weg (MENU) – liegt auf keiner Taste", "only in the 🔀 MIDI route (MENU) – on no button")], ["ALT + MENU", W("🎚 Optionen", "🎚 Options")],
       ["MIDI", W("Clock → Tempo und Schlag · Start/Stop · Noten 36–43 → F1–F4 (40–43 mit ALT) · CC 20–23 → Regler · Program Change → Stimmung · CC 119 → umschalten", "Clock → tempo and beat · Start/Stop · notes 36–43 → F1–F4 · CC 20–23 → knobs · Program Change → mood · CC 119 → switch")]];
     menue("<h3>❔ " + W("Tastenbelegung", "Button map") + " – " + MODI[modus].sym + " " + MODI[modus].name + '</h3><div class="zyn-hilfe">' + b.concat(allg).map(([k, t]) => z(k, t)).join("") + '</div><div class="reihe drei"><button type="button" data-zm="tausch">⌨ ' + W("Tasten tauschen", "Swap buttons") + '</button><button type="button" data-zm="zu">✕ ' + W("Schließen", "Close") + "</button></div>", { zu: menueZu, tausch: () => tastenTausch() });
     menueArt = "hilfe";
@@ -527,7 +527,8 @@ html.zyn-welten body { padding-bottom: 90px; }
     const zeile = (k, titel, wert, unter) => '<button type="button" data-zm="o:' + k + '"><span>' + titel + ": <b>" + wert + "</b></span>" + (unter ? "<small>" + unter + "</small>" : "") + "</button>";
     const sk = SKALEN[OPT.skala] || SKALEN.kurd;
     const h = "<h3>🎚 " + W("Optionen", "Options") + '</h3><div class="reihe zyn-opt">' +
-      zeile("takt", "⏱ MIDI-Takt", TAKT_NAME[OPT.takt], W("Slave: Band und Kulisse folgen der TR-8S · Master: die Bühne gibt Clock aus · ALT+TEMPO schaltet um", "Slave: band and backdrop follow the clock · Master: the stage sends clock")) +
+      (ZG_DA !== false ? zeile("takt", "⏱ MIDI-Takt", TAKT_NAME[OPT.takt], W("umstellen nur im 🔀 MIDI-Weg (antippen) – gilt in jedem Programm, nie per Taste", "change only in the 🔀 MIDI route (tap) – applies in every app, never by button"))
+        : zeile("takt", "⏱ MIDI-Takt", TAKT_NAME[OPT.takt], W("Slave: Band und Kulisse folgen der TR-8S · Master: die Bühne gibt Clock aus · nur hier umstellbar, nie per Taste", "Slave: band and backdrop follow the clock · Master: the stage sends clock"))) +
       zeile("kulisseImTakt", "🎯 " + W("Kulisse im Takt", "Backdrop on the beat"), an(OPT.kulisseImTakt), W("Einzelgeräusche fallen auf den Schlag", "Single sounds land on the beat")) +
       zeile("versatzMs", "⌛ " + W("Versatz", "Offset"), OPT.versatzMs + " ms", W("Ausgleich, falls Band und Drum-Machine leicht auseinander liegen", "Compensates small timing gaps")) +
       zeile("tonartAn", "🎼 " + W("Tonart der Handpan", "Handpan key"), an(OPT.tonartAn) + " – " + tonartName(), W("Alle Stimmungen spielen in dieser Tonart", "Every mood plays in this key")) +
@@ -556,6 +557,7 @@ html.zyn-welten body { padding-bottom: 90px; }
     ["takt", "kulisseImTakt", "versatzMs", "tonartAn", "grund", "skala", "mikro", "mikroSpannung", "mikroAusweichen", "mikroEmpf", "kickDucken", "duckTiefe", "noten", "regler", "programmWechsel", "umschaltCC"].forEach(k => {
       a["o:" + k] = () => { optSetzen(neu[k] ? neu[k]() : { [k]: !OPT[k] }); optionenMenue(k); };
     });
+    if (ZG_DA !== false) a["o:takt"] = () => mwOeffnen();       /* Takt-Quelle: nur im MIDI-Weg (eine Einstellung für alle Programme) */
     a["o:erkennen"] = () => { menueZu(); tonartErkennen(); };
     a["o:din"] = () => { dinHolen(); optionenMenue("din"); };
     a["o:midiThru"] = () => { optSetzen({ midiThru: !OPT.midiThru }); optionenMenue("midiThru"); };
@@ -769,11 +771,9 @@ html.zyn-welten body { padding-bottom: 90px; }
       if (zpAktiv()) { if (art === "druck") zpWeck = name; return; }
     }
     if (name === "ERKENNEN") { tonartErkennen(); return; }
+    if (zgTaste(name, art)) { ledsMelden(); return; }
     if (name === "ALT") { if (art === "druck") alt = true; else if (art === "los") alt = false; leisteZeichnen(); ledsMelden(); if (PULT && typeof panelAktiv === "function" && panelAktiv()) zpZeichnen(true); return; }
-    if (name === "MENU" && SPERRE && (art === "druck" || art === "los")) sperrTaste(art);
     if (art === "druck" || art === "los") { if (PULT && (!$(".zyn-menue") || art === "los")) zpDruckLos(name, art); return; }
-    if (name === "MENU" && sperrSchlucken && Date.now() - sperrSchlucken < 1500) { sperrSchlucken = 0; return; }  /* das Halten zum Entsperren öffnet kein Menü */
-    if (name === "MENU" && SPERRE && art === "lang") return;
     const lang = art === "lang";
     const m = $(".zyn-menue");
     if (m) {
@@ -789,17 +789,15 @@ html.zyn-welten body { padding-bottom: 90px; }
       if (name !== "MENU" && name !== "MIXER") return;
     }
     if (PULT && zpTaste(name, lang)) { ledsMelden(); return; }
-    if (alt && name === "REC") { aufnahme(); return; }
-    if (alt && name === "TEMPO" && gesperrt()) return;
-    if (alt && name === "TEMPO") { const l = ["aus", "slave", "master"], n = l[(l.indexOf(OPT.takt) + 1) % 3]; optSetzen({ takt: n }); zeige("⏱ MIDI-Takt: " + TAKT_NAME[n]); return; }
+    /* REC = Aufnahme (nur 5 s halten, siehe zgTaste) · ALT + REC = Stille · ALT + TEMPO schaltet die Takt-Quelle NIE (nur im MIDI-Weg) */
     if (alt && name === "MENU") { optionenMenue(); return; }
     if (alt && name === "PAD" && SEITE === "buehne") { pultKlick("data-aktion", "sprechen"); zeige("🎙 " + W("Sprich jetzt …", "Speak now …")); return; }
     switch (name) {
-      case "MENU": lang ? systemMenue() : modusMenue(); return;
+      case "MENU": modusMenue(); return;      /* System-Menü: BACK 3 s (wie in jeder App) */
       case "MIXER": bankWechsel(); return; /* zwei Bänke: vor = zurück */
       case "UP": case "DOWN": case "LEFT": case "RIGHT": bewegen(name); return;
       case "SEL": auswaehlen(); return;
-      case "BACK": zurueck(); return;
+      case "BACK": if (lang) systemMenue(); else zurueck(); return;
     }
     if (SEITE === "welten") {
       if (/^F[1-4]$/.test(name)) { waehle(alt ? "einschlag" : "welt", +name[1] - 1); return; }
@@ -808,7 +806,7 @@ html.zyn-welten body { padding-bottom: 90px; }
       if (name === "ZS3") { weiter("welt", alt ? -1 : 1); return; }
       if (name === "CTRL") { weiter("welt", -1); return; }
       if (name === "PAD") { const l = sichtbare("[data-ger]").concat(sichtbare("[data-moment]")); const el = l[Math.floor(Math.random() * l.length)] || $$("[data-ger]")[0]; if (el) { klick(el); zeige("🎭 " + kurzName(el)); } return; }
-      if (name === "REC") { const l = $$("[data-szene]"); const el = l[Math.floor(Math.random() * l.length)]; if (el) { klick(el); zeige("⏳ " + kurzName(el)); } return; }
+      if (name === "REC") { if (!alt) return; const l = $$("[data-szene]"); const el = l[Math.floor(Math.random() * l.length)]; if (el) { klick(el); zeige("⏳ " + kurzName(el)); } return; }   /* ALT + REC: zufällige Szene */
       if (name === "TEMPO") { const b = $$('#modus button, [data-modus], .modus button').find(x => !x.classList.contains("an")); if (b) { klick(b); zeige(kurzName(b)); } return; }
       return;
     }
@@ -823,7 +821,7 @@ html.zyn-welten body { padding-bottom: 90px; }
       case "PLAY": if (modus === "klang") { pultKlick("data-aktion", "kulumschalt"); zeige("🌲 " + W("Kulisse", "Backdrop")); } else { musikSpielen(); } return;
       case "STOP": allesStopp(); return;
       case "PAD": pultKlick("data-aktion", "passiert"); zeige("⚡ " + W("Etwas passiert", "Something happens")); return;
-      case "REC": pultKlick("data-aktion", "stille"); zeige("🤫 " + W("Stille", "Silence")); return;
+      case "REC": if (alt) { pultKlick("data-aktion", "stille"); zeige("🤫 " + W("Stille", "Silence")); } return;   /* ALT + REC: Stille */
       case "TEMPO": if (modus === "klang") { weiter("kulisse", 1); return; } pultKlick("data-aktion", "neubesetzen"); zeige("🎲 " + W("Neu besetzen – beim nächsten Teil", "Re-cast – at the next part")); return;
       case "ZS3": if (modus === "klang") { weiter("kulisse", alt ? -1 : 1); return; } weiter("stimmung", alt ? -1 : 1); return;
       case "CTRL": if (modus === "musik") { weiter("stimmung", -1); return; } weiter("kulisse", alt ? -1 : 1); return;
@@ -840,6 +838,9 @@ html.zyn-welten body { padding-bottom: 90px; }
   }
   function dreh(nr, d) {
     if (PULT && zpAktiv()) return;
+    if (recHalt && recHalt.laeuft) recHaltAbbruch();
+    if (MW.offen && mwDreh(nr, d)) return;
+    if (CKS.offen) return;
     /* nach dem Aufwecken per Drehregler: das restliche Weiterdrehen derselben Bewegung schlucken, bis kurz Pause ist */
     if (PULT && performance.now() < zpWachBis) { zpWachBis = performance.now() + 300; return; }
     if (PULT && !$(".zyn-menue")) tourMelde("dreh" + nr);
@@ -929,7 +930,8 @@ html.zyn-welten body { padding-bottom: 90px; }
       f.PLAY = z && (modus === "klang" ? z.kulLaeuft : z.laeuft) ? "#30d050" : "#0c3010"; f.STOP = "#501010"; f.PAD = "#c06010"; f.REC = "#504030"; f.TEMPO = z && z.neuBesetzen ? hell : gold; f.ZS3 = gold; f.CTRL = "#106030";
     }
     if (PULT && !$(".zyn-menue")) zpLeds(f);
-    if (aufnahmeAn && !(PULT && zpRuhe)) f.REC = "#ff2020";
+    zgLeds(f);
+    if (!(PULT && zpRuhe)) recLed(f);
     /* nichts bleibt ganz dunkel (außer leeren Kacheln im Pult und den Balken im Ruhebild): warme Glut */
     if (!(PULT && !$(".zyn-menue"))) Object.keys(f).forEach(k => { if (f[k] === "#000000") f[k] = "#1a0c03"; });
     const hl = ledHell(); if (hl < .999) Object.keys(f).forEach(k => { f[k] = dimmHex(f[k], hl); });
@@ -992,6 +994,7 @@ html.zyn-welten body { padding-bottom: 90px; }
      und schickt {typ:"kombi", id, an} bzw. {typ:"kombi-dreh", id:"d:<Regler>", d}. Liste: tasten-aktionen.json */
   function kombiAktion(id, an) {
     if (!id) return;
+    if (id === "aufnahme") { if (an) recHaltStart(); else recHaltAbbruch(); return; }   /* auch als eigener Hotkey: 5 s halten */
     if (!HALTEN[id] && !an) return;
     fernBefehl({ typ: "aktion", id: id, art: an ? "druck" : "los" });
   }
@@ -1136,7 +1139,8 @@ html.zyn-welten body { padding-bottom: 90px; }
         los: () => { if (!ein) { eingangMenue(); return; } const n = (Z.quelle + 1) % 3; LP().loop("einstellen", null, { quelle: n }); zeige("🎤 " + QUELLE_NAME[n], null, W("was der Looper aufnimmt", "what the looper records")); } },
       Object.assign({ key: "live:drop", name: "Drop", farbe: "#ff9a40", los: liveDrop }, dropIt),
       { key: "live:rec", sym: aufnahmeAn ? "⏺" : "💾", name: aufnahmeAn ? W("Aufnahme läuft", "Recording") : W("Session aufnehmen", "Record session"), farbe: REC_FARBE, an: aufnahmeAn,
-        info: aufnahmeAn ? recZeit + (aufZiel === "USB-Stick" ? " · USB" : "") : aufStick ? W("auf USB-Stick", "to USB stick") : W("in den Zynthian", "into the Zynthian"), los: aufnahme });
+        info: (aufnahmeAn ? recZeit + (aufZiel === "USB-Stick" ? " · USB" : "") : aufStick ? W("auf USB-Stick", "to USB stick") : W("in den Zynthian", "into the Zynthian")) + W(" · 5 s halten", " · hold 5 s"), halten: "aufnahme",
+        los: () => zeige("⏺ " + W("Aufnahme: Kachel 5 s gedrückt halten oder REC 5 s halten", "Recording: hold the tile or REC for 5 s")) });
     const g = [{ titel: "🔁 " + W("Looper · Drop · Aufnahme", "Looper · drop · recording"), l }];
     const hat = Z.s.some(Boolean), spielt = Z.s.some(s => s && s.zustand === "spielt"), pause = Z.s.some(s => s && s.zustand === "pause");
     const ziel = liveZiel(Z), zs = ziel >= 0 ? Z.s[ziel] : null;
@@ -1277,41 +1281,393 @@ html.zyn-welten body { padding-bottom: 90px; }
     if (zpRuheEl && zpRuhe) { const u = zpRuheEl.querySelector(".zr-uhr"), h = zrUhr(); if (u && u.innerHTML !== h) u.innerHTML = h; }
   }, 500);
   const zrUhr = () => (SPERRE ? "<span>🔒</span>" : "") + (aufnahmeAn ? '<span class="rec">⏺ ' + (aufSeit ? zeitText((Date.now() - aufSeit) / 1000) : "REC") + "</span>" : "") + (SCHLAF.bis ? "<span>" + schlafText() + "</span>" : "");
+  /* ===================== 🔗 Gemeinsame Bibliothek (zyngemeinsam API 2): Leiste · MIDI-Weg · Bühnen-Check · REC halten =====================
+     Die Daten kommen von der Brücke (/zyn/zustand, /zyn/midiweg, /zyn/check), gezeichnet wird hier – wie in der Zentrale.
+     Flüssig: jedes Feld, jede Karte und jede Linie ist ein eigenes Teil; neu gezeichnet wird nur, was sich geändert hat. */
+  const ZG_FARBE = { gruen: "#3dd68c", gelb: "#f5d90a", rot: "#e5484d", gold: "#e8b04a", glut: "#f2a33a", violett: "#b04ad0", matt: "#a69a8a",
+    aus: "#3a2e24", orange: "#ff9000", text: "#f3e9d8", wartet: "#f5d90a", laeuft: "#e8b04a", offen: "#a69a8a" };
+  const zgRgb = (c, name) => Array.isArray(c) && c.length >= 3 ? "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")" : (ZG_FARBE[name] || ZG_FARBE.matt);
+  const zgPost = (u, d) => fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d || {}) }).then(r => r.json());
+  const SVGNS = "http://www.w3.org/2000/svg";
+  /* Teile setzen: [{k, h}] – nur geänderte Teile werden ersetzt, die Reihenfolge bleibt; h hat genau ein äußeres Element */
+  function teileSetzen(box, teile, svg) {
+    const alt = box._teile || new Map(), neu = new Map(); let vor = null;
+    for (const t of teile) {
+      let e = alt.get(t.k);
+      if (!e || e.h !== t.h) {
+        const tmp = svg ? document.createElementNS(SVGNS, "svg") : document.createElement("div"); tmp.innerHTML = t.h;
+        const el = tmp.firstElementChild || document.createElement("i");
+        if (e && e.el.parentNode === box) e.el.replaceWith(el);
+        e = { h: t.h, el };
+      }
+      const soll = vor ? vor.nextSibling : box.firstChild;
+      if (soll !== e.el) box.insertBefore(e.el, soll);
+      neu.set(t.k, e); vor = e.el;
+    }
+    alt.forEach((e, k) => { if (!neu.has(k) && e.el.parentNode === box) e.el.remove(); });
+    box._teile = neu;
+  }
+  const zgCss = document.createElement("style");
+  zgCss.textContent = `
+.zgl { position: fixed; left: 0; right: 0; top: 0; height: 52px; z-index: 2147481400; display: none; align-items: stretch; gap: 6px; padding: 5px 8px; box-sizing: border-box;
+  background: #0b0908; border-bottom: 1px solid #3a2e24; font: 700 15px/1.1 system-ui, sans-serif; color: #f3e9d8; user-select: none; }
+html.zg-leiste-an .zgl { display: flex; }
+html.zyn-ruhe .zgl { display: none !important; }
+html.zyn-pult.zyn-pult.zyn-pult body .zgl, html.zyn-pult.zyn-pult.zyn-pult body .zgl *, html.zyn-pult.zyn-pult.zyn-pult body .zgs, html.zyn-pult.zyn-pult.zyn-pult body .zgs * { visibility: visible !important; }
+html.zyn-pult body > .zgl, html.zyn-pult body > .zgs { content-visibility: visible !important; }
+html.zg-leiste-an .zp { inset: 52px 0 0 0; grid-template-rows: 40px minmax(0, 1fr) 42px; }
+html.zg-leiste-an .zp-tab { padding: 4px 8px !important; font-size: 14px !important; }
+.zgl button { font: inherit; color: inherit; background: #18130f; border: 1px solid #3a2e24; border-radius: 9px; padding: 0 8px; display: flex; align-items: center; gap: 6px; cursor: pointer; min-width: 0; white-space: nowrap; }
+.zgl .zgl-start { width: 50px; justify-content: center; font-size: 22px; color: #a69a8a; }
+.zgl .zgl-start.an { color: #3dd68c; border-color: #3dd68c; background: #12301f; }
+.zgl .zgl-tempo { border: 0; background: none; font-size: 26px; color: #ffd98a; padding: 0 2px; font-variant-numeric: tabular-nums; }
+.zgl .zgl-takt { flex-direction: column; justify-content: center; gap: 1px; padding: 0 9px; border-width: 2px; border-color: var(--f); color: var(--f); background: color-mix(in srgb, var(--f) 12%, #0b0908); }
+.zgl .zgl-takt b { font-size: 15px; } .zgl .zgl-takt small { font-size: 11px; font-weight: 600; color: #f3e9d8; opacity: .85; }
+.zgl .zgl-takt.w3 { background: #4a1416; }
+.zgl .zgl-midi { font-size: 14px; } .zgl .zgl-midi i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; } .zgl .zgl-midi em { font-style: normal; color: #f2a33a; }
+.zgl .zgl-midi.w3 { border-color: #e5484d; color: #e5484d; }
+.zgl .zgl-tonart { border: 0; background: none; font-size: 17px; }
+.zgl .zgl-ton { gap: 5px; } .zgl .zgl-ton span { display: flex; align-items: flex-end; gap: 2px; height: 24px; }
+.zgl .zgl-ton span i { width: 5px; background: #3a2e24; border-radius: 1px; } .zgl .zgl-ton span i.a { background: #3dd68c; } .zgl .zgl-ton span i.g { background: #f5d90a; }
+.zgl .zgl-ton.w3 { background: #e5484d; border: 2px solid #ffd98a; color: #fff; font-size: 20px; padding: 0 18px; letter-spacing: .04em; }
+.zgl .zgl-last { flex-direction: column; justify-content: center; gap: 1px; border: 0; background: none; font-variant-numeric: tabular-nums; }
+.zgl .zgl-last small { font-size: 11px; color: #a69a8a; } .zgl .zgl-last.w2 { color: #f5d90a; } .zgl .zgl-last.w3 { color: #e5484d; }
+.zgl .zgl-schloss { width: 44px; justify-content: center; font-size: 20px; opacity: .45; } .zgl .zgl-schloss.an { opacity: 1; border: 2px solid #b04ad0; background: #2a1433; }
+.zgl .zgl-meldung { border: 0; background: none; color: #e8b04a; font-size: 13px; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+.zgl .zgl-mehr { margin-left: auto; border: 0; background: none; color: #ffd98a; font-size: 22px; letter-spacing: 2px; }
+.zgl .zgl-echo { box-shadow: 0 0 0 2px #e8b04a; }
+/* Seiten MIDI-Weg und Bühnen-Check: eigenes Fenster unter der Leiste */
+.zgs { position: fixed; left: 0; right: 0; bottom: 0; top: 0; z-index: 2147481500; display: none; flex-direction: column; box-sizing: border-box; padding: 8px 10px 6px;
+  background: #0b0908; color: #f3e9d8; font: 600 14px/1.25 system-ui, sans-serif; user-select: none; }
+html.zg-leiste-an .zgs { top: 52px; }
+.zgs.an { display: flex; }
+.zgs-kopf { display: flex; align-items: baseline; gap: 12px; } .zgs-kopf b { font-size: 21px; color: #f3e9d8; } .zgs-kopf span { color: #a69a8a; font-size: 13px; }
+.zgs-kopf em { margin-left: auto; font-style: normal; color: #e8b04a; font-size: 13px; }
+.zgs-svg { flex: 1; min-height: 0; width: 100%; }
+.zgs-svg text { font-family: system-ui, sans-serif; font-weight: 700; }
+.zgs-fuss { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; overflow: hidden; min-height: 30px; font-size: 12px; color: #a69a8a; }
+.zgs-fuss button { font: inherit; font-size: 12px; color: #f3e9d8; background: #18130f; border: 1px solid #3a2e24; border-radius: 8px; padding: 4px 8px; cursor: pointer; white-space: nowrap; }
+.zgs-fuss button.sel { border: 2px solid #e8b04a; color: #ffd98a; }
+.zgs-fuss .tipp { margin-left: auto; white-space: nowrap; color: #e8b04a; }
+.ck-urteil { display: flex; align-items: center; gap: 14px; border: 3px solid var(--f); border-radius: 14px; padding: 6px 14px; background: color-mix(in srgb, var(--f) 16%, #0b0908); }
+.ck-urteil .ck-zeichen { width: 46px; height: 46px; border-radius: 50%; background: var(--f); color: #fff; display: grid; place-items: center; font-size: 28px; flex: none; }
+.ck-urteil b { display: block; font-size: 28px; } .ck-urteil small { display: block; color: #f3e9d8; opacity: .85; font-size: 13px; font-weight: 600; }
+.ck-urteil .ck-play { margin-left: auto; color: #e8b04a; font-size: 14px; white-space: nowrap; text-align: right; } .ck-urteil .ck-play small { color: #a69a8a; }
+.ck-punkte { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 6px 0; }
+.ck-p { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 0 9px; border: 2px solid var(--f); border-radius: 11px; padding: 4px 9px; background: color-mix(in srgb, var(--f) 9%, #0b0908); min-height: 0; overflow: hidden; }
+.ck-p .ck-zeichen { width: 32px; height: 32px; border-radius: 50%; background: var(--f); color: #0b0908; display: grid; place-items: center; font-size: 18px; grid-row: span 2; }
+.ck-p b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ck-p small { font-size: 11.5px; color: #c9bba6; font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ck-p .ck-ja { grid-column: 2; display: flex; gap: 6px; margin-top: 2px; } .ck-p .ck-ja button { font: inherit; font-size: 12px; border-radius: 7px; padding: 2px 8px; cursor: pointer; }
+.ck-p .ck-ja .ja { background: #12301f; color: #3dd68c; border: 1px solid #3dd68c; } .ck-p .ck-ja .nein { background: #3a1214; color: #e5484d; border: 1px solid #e5484d; }
+.ck-was { border: 2px solid #e8b04a; border-radius: 12px; padding: 5px 12px; background: #1b150f; min-height: 46px; }
+.ck-was small { display: block; color: #e8b04a; font-size: 11px; letter-spacing: .08em; } .ck-was div { font-size: 15px; }
+.zg-halten { position: relative; } .zg-halten::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: calc(var(--h, 0) * 100%); background: #e5484d; border-radius: 2px; }
+`;
+  document.head.appendChild(zgCss);
+
+  /* ---------- ⏺ REC halten: eine Aufnahme startet oder stoppt NUR nach 5 s Halten (Taste, Touch, Handy) ----------
+     Gleiche Namen wie in der Bibliothek (tasten.REC_HALTEN_S, tasten.HalteTaste). Loslassen oder eine andere Taste bricht ab. */
+  const REC_HALTEN_S = 5.0;
+  class HalteTaste {
+    constructor(name, sekunden, beiFertig, beiFortschritt) { this.name = name; this.ms = sekunden * 1000; this.beiFertig = beiFertig; this.beiFortschritt = beiFortschritt; this.t0 = null; this.fertig = false; this.fortschritt = 0; this.uhr = 0; }
+    get laeuft() { return this.t0 != null && !this.fertig; }
+    start(jetzt) { if (this.t0 != null) return; this.t0 = jetzt != null ? jetzt : performance.now(); this.fertig = false; this.fortschritt = 0;
+      if (jetzt == null) this.uhr = setInterval(() => this.schritt(performance.now()), 100); this.schritt(this.t0); }
+    /* → Fortschritt 0…1; bei ≥ 1 genau einmal beiFertig() */
+    schritt(jetzt) {
+      if (this.t0 == null || this.fertig) return this.fortschritt;
+      this.fortschritt = Math.max(0, Math.min(1, (jetzt - this.t0) / this.ms));
+      if (jetzt - this.t0 >= this.ms) { this.fertig = true; clearInterval(this.uhr); try { this.beiFertig && this.beiFertig(); } catch (_) {} }
+      else if (this.beiFortschritt) { try { this.beiFortschritt(this.fortschritt, (this.ms - (jetzt - this.t0)) / 1000); } catch (_) {} }
+      return this.fortschritt;
+    }
+    abbrechen() { const war = this.laeuft; clearInterval(this.uhr); this.t0 = null; this.fortschritt = 0; return war; }
+  }
+  let recHalt = null;
+  function recHaltStart() {
+    if (recHalt && recHalt.laeuft) return;
+    const an = aufnahmeAn, was = an ? W("stoppen", "stop") : W("starten", "start");
+    recHalt = new HalteTaste("REC", REC_HALTEN_S, () => { recHalt = null; zgHaltAnzeige(0); aufnahme(); ledsMelden(); },
+      (p, rest) => { zeige("⏺ " + W("weiter halten → Aufnahme ", "keep holding → recording ") + was + " (" + Math.ceil(rest) + " s)", p, W("loslassen = abbrechen", "release = cancel")); zgHaltAnzeige(p); ledsMelden(); });
+    recHalt.start();
+  }
+  function recHaltAbbruch(still) {
+    if (!recHalt) return;
+    const war = recHalt.abbrechen(); recHalt = null; zgHaltAnzeige(0); ledsMelden();
+    if (war && !still) zeige("⏺ " + W("abgebrochen – nichts passiert", "cancelled – nothing happened"), null, W("Aufnahme: REC 5 s halten", "recording: hold REC 5 s"));
+  }
+  const zgHaltAnzeige = p => $$("[data-halten]").forEach(el => { el.classList.toggle("zg-halten", p > 0); el.style.setProperty("--h", p); });
+  /* Welche Funktion liegt gerade auf der Taste? (aufnahme → nur halten) */
+  function recFunktion(name) {
+    if (PULT) { if (zpSeite === "beats" && name === "REC" && !alt) return false; return ZB.tasten[(alt ? "ALT+" : "") + name] === "aufnahme"; }
+    return name === "REC" && !alt;
+  }
+  function recLed(f) {
+    const tn = PULT ? ["PLAY", "STOP", "PAD", "REC", "TEMPO", "ZS3", "CTRL"].find(k => ZB.tasten[(alt ? "ALT+" : "") + k] === "aufnahme") : (alt ? null : "REC");
+    if (!tn) return;
+    const mix = (a, b, p) => "#" + [0, 2, 4].map(i => Math.round(parseInt(a.substr(1 + i, 2), 16) * (1 - p) + parseInt(b.substr(1 + i, 2), 16) * p).toString(16).padStart(2, "0")).join("");
+    if (recHalt && recHalt.laeuft) f[tn] = mix("#140404", "#ff1a1a", recHalt.fortschritt);      /* füllt sich von matt zu hellem Rot */
+    else if (aufnahmeAn) f[tn] = Math.floor(Date.now() / 500) % 2 ? "#ff2020" : "#501010";       /* läuft: pulsiert rot */
+  }
+  setInterval(() => { if ((recHalt && recHalt.laeuft) || aufnahmeAn) try { ledsMelden(); } catch (_) {} }, 250);
+  /* Touch: Knöpfe mit data-halten="aufnahme" (Pult-Leiste, System-Menü) – 5 s drücken, mit Fortschritt */
+  document.addEventListener("pointerdown", e => { const b = e.target.closest && e.target.closest('[data-halten="aufnahme"]'); if (b) { e.preventDefault(); recHaltStart(); } }, true);
+  ["pointerup", "pointercancel"].forEach(t => document.addEventListener(t, () => { if (recHalt && recHalt.laeuft) recHaltAbbruch(); }, true));
+  document.addEventListener("pointerout", e => { if (recHalt && recHalt.laeuft && e.target.closest && e.target.closest("[data-halten]") && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("[data-halten]"))) recHaltAbbruch(); }, true);
+  document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-halten]")) { e.stopPropagation(); e.preventDefault(); } }, true);
+
+  /* ---------- 🎤 Auftritts-Modus (ein Begriff für alle Programme; früher „Bühnen-Sperre“) ---------- */
+  let ZG_DA = null;          /* gemeinsame Bibliothek da? (aus /zyn/zustand bzw. /zyn/midiweg) */
+  function auftrittZeile() {
+    return '<button type="button" data-zm="auftrittaus" class="zg-auftritt">🎤 ' + W("Auftritts-Modus ist an – ausschalten", "Performance mode is on – switch off") + "<small>" + W("keine Updates, nichts im Hintergrund · antippen = aus", "no updates, nothing in the background · tap = off") + "</small></button>";
+  }
+
+  /* ---------- „Was spielt gerade“-Leiste (52 px, gleiche Felder in jeder App) ---------- */
+  const zgl = document.createElement("div"); zgl.className = "zgl"; document.body.appendChild(zgl);
+  const ZL = { an: lies("imres-zg-leiste", "1") === "1", gemeldet: "", gemeldetZeit: 0, laeuft: false, felder: [] };
+  const leisteAn = () => PULT && ZL.an;
+  function leisteKlasse() { document.documentElement.classList.toggle("zg-leiste-an", leisteAn()); }
+  function zglFeld(f) {
+    const w = " w" + (f.wichtig || 1), farbe = ZG_FARBE[f.farbe] || zgRgb(f.rgb, "text");
+    switch (f.feld) {
+      case "start": return '<button type="button" data-zgl="start" class="zgl-start' + (f.wert ? " an" : "") + '">' + (f.wert ? "▶" : "■") + "</button>";
+      case "tempo": return '<button type="button" data-zgl="tempo" class="zgl-tempo">' + esc2(f.text) + "</button>";
+      case "takt": return '<button type="button" data-zgl="takt" class="zgl-takt' + w + '" style="--f:' + farbe + '"><b>' + esc2(f.text) + "</b>" + (f.unter ? "<small>" + esc2(f.unter) + "</small>" : "") + "</button>";
+      case "midi": { const v = f.wert || {}, q = v.quelle || [], z = v.ziel || [];
+        return '<button type="button" data-zgl="midi" class="zgl-midi' + w + '"><i style="background:' + (ZG_FARBE[q[1]] || zgRgb(q[2], "aus")) + '"></i>' + esc2(q[0] || "") + " <em>→</em> " + '<i style="background:' + (ZG_FARBE[z[1]] || zgRgb(z[2], "aus")) + '"></i>' + esc2(z[0] || "") + "</button>"; }
+      case "tonart": return '<button type="button" data-zgl="tonart" class="zgl-tonart">' + esc2(f.text) + "</button>";
+      case "ton": { if ((f.wichtig || 1) >= 3) return '<button type="button" data-zgl="ton" class="zgl-ton w3">' + esc2(f.text) + "</button>";
+        const p = typeof f.wert === "number" ? f.wert : null, n = p == null ? 0 : Math.round(p * 10);
+        return '<button type="button" data-zgl="ton" class="zgl-ton' + w + '"><span>' + Array.from({ length: 10 }, (_, i) => '<i class="' + (i < n ? (i >= 8 ? "g" : "a") : "") + '" style="height:' + (8 + i * 1.6) + 'px"></i>').join("") + "</span>" + esc2(f.text) + "</button>"; }
+      case "last": return '<button type="button" data-zgl="last" class="zgl-last' + w + '">' + esc2(f.text) + (f.unter ? "<small>" + esc2(f.unter) + "</small>" : "") + "</button>";
+      case "schloss": return '<button type="button" data-zgl="schloss" class="zgl-schloss' + (f.wert ? " an" : "") + '" title="' + W("Auftritts-Modus", "Performance mode") + '">' + (f.wert ? "🔒" : "🔓") + "</button>";
+      case "meldung": return '<button type="button" data-zgl="meldung" class="zgl-meldung">' + esc2(f.text) + "</button>";
+    }
+    return "<i></i>";
+  }
+  function leisteSetzen(felder) {
+    ZL.felder = felder || [];
+    const teile = ZL.felder.map(f => ({ k: f.feld, h: zglFeld(f) }));
+    teile.push({ k: "mehr", h: '<button type="button" data-zgl="mehr" class="zgl-mehr" title="MENU">•••</button>' });
+    teileSetzen(zgl, teile);
+    const s = ZL.felder.find(f => f.feld === "schloss");
+    if (s && !!s.wert !== SPERRE) { SPERRE = !!s.wert; if (PULT) zpZeichnen(true); }
+  }
+  /* die Seite meldet, was nur sie weiß (spielt, Tempo, Tonart, Pegel) – nur Änderungen, sonst alle 4 s */
+  function leisteMelden() {
+    const z = pz() || {}, P = SEITE === "welten" ? (typeof WA === "function" ? WA() : null) : window.ImresPult;
+    let pg = null; try { const x = P && P.pegel ? P.pegel() : null; pg = x && typeof x.gesamt === "number" ? Math.round(Math.min(1, Math.sqrt(x.gesamt) * 1.6) * 20) / 20 : null; } catch (_) {}
+    const werte = { spielt: SEITE === "welten" ? !!$(".welt.an") : !!z.laeuft, tempo: SEITE === "welten" ? null : (Math.round(z.tempoJetzt || z.tempo || 0) || null),
+      tonart: OPT.tonartAn ? tonartName() : null, pegel: pg };
+    const s = JSON.stringify(werte), jetzt = Date.now();
+    if (s === ZL.gemeldet && jetzt - ZL.gemeldetZeit < 4000) return Promise.resolve();
+    ZL.gemeldet = s; ZL.gemeldetZeit = jetzt;
+    return zgPost("/zyn/melden", { werte }).catch(() => {});
+  }
+  function leisteHolen() {
+    if (ZL.laeuft || document.hidden || !leisteAn() || (PULT && zpRuhe)) return;
+    ZL.laeuft = true;
+    leisteMelden().then(() => fetch("/zyn/zustand", { cache: "no-store" })).then(r => r.json()).then(j => { ZG_DA = !!j.da; leisteSetzen(j.felder); })
+      .catch(() => {}).finally(() => { ZL.laeuft = false; });
+  }
+  setInterval(leisteHolen, 1000);
+  leisteKlasse();
+  zgl.addEventListener("click", e => {
+    const b = e.target.closest("[data-zgl]"); if (!b) return;
+    const was = b.dataset.zgl;
+    if (was === "takt" || was === "midi") mwOeffnen();
+    else if (was === "schloss" || was === "ton" || was === "last") checkOeffnen();
+    else if (was === "start") { if (PULT) zpAktion("play"); }
+    else if (was === "mehr") { if (PULT) zpMenue(); else modusMenue(); }
+    b.classList.add("zgl-echo"); setTimeout(() => b.classList.remove("zgl-echo"), 300);
+  });
+
+  /* ---------- 🔀 MIDI-Weg: ein Bild für alle Programme (Vorlage: mwSvg der Zentrale) ---------- */
+  const MW = { el: null, svg: null, fuss: null, d: null, wahl: 0, keys: [], uhr: 0, offen: false };
+  function zgSeiteBauen(klasse, html) { const el = document.createElement("div"); el.className = "zgs " + klasse; el.innerHTML = html; document.body.appendChild(el); return el; }
+  function mwOeffnen() {
+    if (!MW.el) {
+      MW.el = zgSeiteBauen("zgs-mw", '<div class="zgs-kopf"><b>🔀 MIDI-Weg</b><span>' + W("gilt in jedem Programm · eine Einstellung für alle", "applies in every app · one setting for all") + '</span><em></em></div><svg class="zgs-svg" viewBox="0 0 800 372" preserveAspectRatio="xMidYMid meet"></svg><div class="zgs-fuss"></div>');
+      MW.svg = MW.el.querySelector("svg"); MW.fuss = MW.el.querySelector(".zgs-fuss");
+      MW.el.addEventListener("click", e => { const z = e.target.closest("[data-mw]"); if (!z) return; const i = MW.keys.indexOf(z.dataset.mw); if (i >= 0) MW.wahl = i; mwWeiter(z.dataset.mw, 1); });
+    }
+    menueZu(); ckZu(); MW.offen = true; MW.el.classList.add("an"); mwLaden(); ledsMelden();
+  }
+  function mwZu() { if (!MW.offen) return; MW.offen = false; clearTimeout(MW.uhr); if (MW.el) MW.el.classList.remove("an"); ledsMelden(); }
+  function mwLaden() {
+    clearTimeout(MW.uhr);
+    if (!MW.offen) return;
+    fetch("/zyn/midiweg", { cache: "no-store" }).then(r => r.json()).then(d => { MW.d = d; ZG_DA = !!d.da; mwZeichnen(); }).catch(() => {})
+      .finally(() => { if (MW.offen) MW.uhr = setTimeout(mwLaden, 1000); });
+  }
+  function mwWeiter(schl, richtung) {
+    if (!schl) return;
+    zgPost("/zyn/midiweg", { was: "weiter", schluessel: schl, zurueck: richtung < 0 }).then(j => {
+      if (!j.ok) { zeige("⚠ " + (j.fehler || W("ging nicht", "failed"))); return; }
+      const z = (MW.d && MW.d.zeilen || []).find(x => x.schluessel === schl);
+      zeige("🔀 " + (z ? z.text : schl) + ": " + j.text);
+      if (j.stand) { MW.d = j.stand; mwZeichnen(); }
+    }).catch(() => zeige("⚠ " + W("Brücke nicht erreichbar", "bridge unreachable")));
+  }
+  function mwZeichnen() {
+    const d = MW.d || {};
+    if (!d.da) {
+      MW.keys = [];
+      teileSetzen(MW.svg, [{ k: "leer", h: '<text x="400" y="170" fill="#a69a8a" font-size="18" text-anchor="middle">' + esc2(d.grund || W("lädt …", "loading …")) + "</text>" },
+        { k: "leer2", h: '<text x="400" y="200" fill="#e8b04a" font-size="14" text-anchor="middle">' + W("Bis dahin: MENU → 🎚 Optionen (MIDI-Takt, MIDI-Thru, Kanäle)", "Until then: MENU → Options") + "</text>" }], true);
+      teileSetzen(MW.fuss, [{ k: "tipp", h: '<span class="tipp">BACK ' + W("zurück", "back") + "</span>" }]);
+      return;
+    }
+    const b = d.bild, W0 = 800, H = 372, top = 6, unten = H - 40, lx1 = W0 * 0.31, mx0 = W0 * 0.39, mx1 = W0 * 0.62, rx0 = W0 * 0.69, rx1 = W0 - 8;
+    /* wählbar: Geräte, Linien, Ziele, Takt, dazu Zeilen ohne eigenes Bild (Takt-Gerät, Kanal rein) als Knöpfe unten */
+    const imBild = new Set(b.links.map(e => e.schluessel).concat(b.linien.map(l => l.schluessel), b.rechts.map(e => e.schluessel), ["takt"]));
+    const extra = (d.zeilen || []).filter(z => z.schluessel && z.art !== "titel" && !imBild.has(z.schluessel) && (z.schluessel === "takt_geraet" || /kanal_rein$/.test(z.schluessel)));
+    const keys = []; b.links.forEach(e => keys.push(e.schluessel)); b.linien.forEach(l => { if (!keys.includes(l.schluessel)) keys.push(l.schluessel); }); b.rechts.forEach(e => keys.push(e.schluessel)); keys.push("takt"); extra.forEach(z => keys.push(z.schluessel));
+    MW.keys = keys; if (MW.wahl >= keys.length) MW.wahl = 0;
+    const sel = keys[MW.wahl], teile = [], pos = {};
+    const n = Math.max(1, b.links.length), kh = Math.min(76, (unten - top - 6 * (n - 1)) / n);
+    const karte = (x0, y0, x1, h, e) => {
+      const s = e.schluessel === sel, gruen = e.lampe === "gruen";
+      teile.push({ k: "k:" + e.id, h: '<g data-mw="' + esc2(e.schluessel) + '" style="cursor:pointer"><rect x="' + x0 + '" y="' + y0 + '" width="' + (x1 - x0) + '" height="' + h + '" rx="12" fill="#16120f" stroke="' + (s ? "#ffd98a" : gruen ? "#e8b04a" : "#2e261f") + '" stroke-width="' + (s ? 3 : 1.5) + '"/>' +
+        '<circle cx="' + (x0 + 16) + '" cy="' + (y0 + 15) + '" r="7" fill="' + (e.lampe === "aus" ? "#3a2e24" : zgRgb(e.rgb, e.lampe)) + '"/>' +
+        '<text x="' + (x0 + 30) + '" y="' + (y0 + 21) + '" fill="#f3e9d8" font-size="17">' + esc2(e.name) + "</text>" +
+        (h > 52 ? '<text x="' + (x0 + 12) + '" y="' + (y0 + h * 0.58) + '" fill="#a69a8a" font-size="11">' + esc2(e.sub) + "</text>" : "") +
+        '<text x="' + (x0 + 12) + '" y="' + (y0 + h - 9) + '" fill="#ffd98a" font-size="13">' + esc2(e.kanal_text) + "</text>" +
+        '<text x="' + (x1 - 9) + '" y="' + (y0 + h - 9) + '" fill="' + (gruen ? "#3dd68c" : "#a69a8a") + '" font-size="11" text-anchor="end">' + esc2(e.aktiv) + "</text></g>" });
+    };
+    b.links.forEach((e, i) => { const y0 = top + i * (kh + 6); karte(8, y0, lx1, kh, e); pos[e.id] = [lx1, y0 + kh / 2]; });
+    const nr = Math.max(1, b.rechts.length), rh = Math.min(84, (unten - top - 20 * (nr - 1)) / nr), ry = top + Math.max(0, (unten - top - nr * rh - 20 * (nr - 1)) / 2);
+    b.rechts.forEach((e, i) => { const y0 = ry + i * (rh + 20); karte(rx0, y0, rx1, rh, e); pos[e.id] = [rx0, y0 + rh / 2]; });
+    const my0 = top + (unten - top) * 0.32, my1 = top + (unten - top) * 0.74;
+    let nApp = 0;
+    b.linien.forEach((li, i) => {
+      if (!pos[li.von] || (li.nach !== "app" && !pos[li.nach])) return;
+      const [x0, y0] = pos[li.von], f = li.an ? zgRgb(li.rgb, li.farbe) : "#3a2e24", s = li.schluessel === sel, w = (li.an ? 3 : 1.5) + (s ? 2 : 0), da = li.an ? "" : ' stroke-dasharray="5,5"';
+      let pts, txt = "";
+      if (li.nach === "app") { const ya = Math.min(my1 - 10, my0 + 18 + nApp * 14), xm = lx1 + (mx0 - lx1) * 0.35 + nApp * 7; nApp++; pts = [[x0, y0], [xm, y0], [xm, ya], [mx0, ya]]; }
+      else { const [x1, y1] = pos[li.nach], xm = rx0 - 18; pts = [[x0, y0], [xm, y0], [xm, y1], [x1, y1]];
+        txt = '<text x="' + ((mx0 + mx1) / 2) + '" y="' + (y0 - 8) + '" fill="' + (li.an ? f : "#a69a8a") + '" font-size="13" text-anchor="middle">' + esc2(li.text) + "</text>"; }
+      const p = pts.map(q => q.map(v => Math.round(v * 10) / 10).join(",")).join(" ");
+      teile.push({ k: "l:" + i, h: '<g data-mw="' + esc2(li.schluessel) + '" style="cursor:pointer">' + txt + '<polyline points="' + p + '" fill="none" stroke="' + f + '" stroke-width="' + (w + 10) + '" stroke-opacity="0.01"/>' +
+        (s ? '<polyline points="' + p + '" fill="none" stroke="#ffd98a" stroke-width="' + (w + 4) + '" stroke-opacity="0.35" pointer-events="none"/>' : "") +
+        '<polyline points="' + p + '" fill="none" stroke="' + f + '" stroke-width="' + w + '"' + da + ' pointer-events="none"/></g>' });
+    });
+    teile.push({ k: "mitte", h: '<g><rect x="' + mx0 + '" y="' + my0 + '" width="' + (mx1 - mx0) + '" height="' + (my1 - my0) + '" rx="16" fill="#2a2014" stroke="#e8b04a" stroke-width="2"/>' +
+      '<text x="' + ((mx0 + mx1) / 2) + '" y="' + (my0 + 26) + '" fill="#f3e9d8" font-size="17" text-anchor="middle">' + esc2(b.mitte.name) + "</text>" +
+      b.mitte.zeilen.map((z, k) => '<text x="' + ((mx0 + mx1) / 2) + '" y="' + (my0 + 52 + k * 17) + '" fill="' + (k === 1 ? "#e8b04a" : "#a69a8a") + '" font-size="12" text-anchor="middle">' + esc2(z) + "</text>").join("") + "</g>" });
+    const tk = b.takt, ft = ZG_FARBE[tk.farbe] || "#a69a8a", ts = sel === "takt";
+    teile.push({ k: "takt", h: '<g data-mw="takt" style="cursor:pointer"><rect x="8" y="' + (unten + 4) + '" width="' + (W0 * 0.3 - 8) + '" height="' + (H - unten - 8) + '" rx="12" fill="#1f1915" stroke="' + (ts ? "#ffd98a" : ft) + '" stroke-width="' + (ts ? 3 : 2) + '"/>' +
+      '<text x="' + (W0 * 0.155) + '" y="' + (unten + 25) + '" fill="' + ft + '" font-size="14" text-anchor="middle">' + W("Takt: ", "Clock: ") + esc2(tk.wort) + (tk.unter ? " · " + esc2(tk.unter) : "") + "</text></g>" });
+    teile.push({ k: "legende", h: "<g>" + b.legende.map((e, i) => { const x = W0 * 0.34 + i * 122; return '<line x1="' + x + '" y1="' + (unten + 21) + '" x2="' + (x + 22) + '" y2="' + (unten + 21) + '" stroke="' + zgRgb(e.rgb) + '" stroke-width="3"/><text x="' + (x + 27) + '" y="' + (unten + 25) + '" fill="#a69a8a" font-size="12">' + esc2(e.text) + "</text>"; }).join("") + "</g>" });
+    teileSetzen(MW.svg, teile, true);
+    const em = MW.el.querySelector(".zgs-kopf em"), vorne = W("vorne: ", "front: ") + b.vorne; if (em.textContent !== vorne) em.textContent = vorne;
+    const ft2 = extra.map(z => ({ k: z.schluessel, h: '<button type="button" data-mw="' + esc2(z.schluessel) + '" class="' + (z.schluessel === sel ? "sel" : "") + '">' + esc2(z.text) + ": <b>" + esc2(z.wert) + "</b></button>" }));
+    ft2.push({ k: "tipp", h: '<span class="tipp">' + W("Regler 1 ▲▼ wählen · Regler 2 ◀▶ ändern · SEL · BACK", "knob 1 ▲▼ select · knob 2 ◀▶ change · SEL · BACK") + "</span>" });
+    teileSetzen(MW.fuss, ft2);
+  }
+  function mwWahl(s) { if (!MW.keys.length) return; MW.wahl = (MW.wahl + s + MW.keys.length) % MW.keys.length; mwZeichnen(); const k = MW.keys[MW.wahl], z = (MW.d.zeilen || []).find(x => x.schluessel === k); zeige("➤ " + (z ? z.text + ": " + z.wert : k)); }
+  /* Tasten auf der Seite MIDI-Weg – alles andere (PLAY, STOP, F1–F4, ALT …) wirkt weiter wie immer */
+  function mwTaste(name, art) {
+    if (art === "druck" || art === "los") return ["UP", "DOWN", "LEFT", "RIGHT", "SEL", "BACK", "MENU", "DREH1", "DREH2"].includes(name);
+    const lang = art === "lang";
+    if (name === "BACK") { if (lang) return false; mwZu(); return true; }
+    if (name === "MENU") { mwZu(); if (PULT) zpMenue(); else modusMenue(); return true; }
+    if (name === "UP" || name === "DOWN") { mwWahl(name === "UP" ? -1 : 1); return true; }
+    if (name === "LEFT" || name === "RIGHT") { mwWeiter(MW.keys[MW.wahl], name === "LEFT" ? -1 : 1); return true; }
+    if (name === "SEL" || name === "DREH1" || name === "DREH2") { mwWeiter(MW.keys[MW.wahl], 1); return true; }
+    return false;
+  }
+  function mwDreh(nr, d) { if (nr === 0) { mwWahl(d > 0 ? 1 : -1); return true; } if (nr === 1) { mwWeiter(MW.keys[MW.wahl], d > 0 ? 1 : -1); return true; } return false; }
+
+  /* ---------- ✅ Bühnen-Check: ein Tipp prüft die ganze Kette, Urteil groß, ein Satz „Was tun“ ---------- */
+  const CKS = { el: null, d: null, uhr: 0, offen: false };
+  function checkOeffnen() {
+    if (ZG_DA === false) { checkMenue(); return; }        /* ohne Bibliothek: der bisherige Auftritts-Check */
+    if (!CKS.el) {
+      CKS.el = zgSeiteBauen("zgs-ck", '<div class="ck-urteil" style="--f:#a69a8a"></div><div class="ck-punkte"></div><div class="ck-was"></div><div class="zgs-fuss"><span class="tipp">' +
+        W("PLAY = nochmal · F1 = klingt · F2 = nicht · BACK = zurück", "PLAY = again · F1 = sounds · F2 = silent · BACK = back") + "</span></div>");
+      CKS.el.addEventListener("click", e => { const b = e.target.closest("[data-ck]"); if (!b) return; const w = b.dataset.ck; if (w === "start") ckStart(); else ckAntwort(w === "ja"); });
+    }
+    menueZu(); mwZu(); CKS.offen = true; CKS.el.classList.add("an"); ledsMelden();
+    ckLaden(true);
+  }
+  function ckZu() { if (!CKS.offen) return; CKS.offen = false; clearTimeout(CKS.uhr); if (CKS.el) CKS.el.classList.remove("an"); ledsMelden(); }
+  function ckStart() { zgPost("/zyn/check", { was: "start" }).then(j => { if (!j.ok) { zeige("⚠ " + (j.fehler || "")); if (/Bibliothek/.test(j.fehler || "")) { ckZu(); checkMenue(); } return; } if (j.check) { CKS.d = j.check; ckZeichnen(); } ckLaden(); }).catch(() => {}); }
+  function ckAntwort(klingt) { zgPost("/zyn/check", { was: "antwort", klingt }).then(j => { zeige(klingt ? "✓ " + W("klingt", "sounds") : "✗ " + W("klingt nicht", "silent"), null, j.text); if (j.check) { CKS.d = j.check; ckZeichnen(); } }).catch(() => {}); }
+  function ckLaden(starten) {
+    clearTimeout(CKS.uhr);
+    if (!CKS.offen) return;
+    fetch("/zyn/check", { cache: "no-store" }).then(r => r.json()).then(j => {
+      if (!j.buehne) { ZG_DA = false; ckZu(); checkMenue(); return; }
+      CKS.d = j.buehne; ckZeichnen();
+      if (starten && !CKS.d.laeuft) ckStart();
+    }).catch(() => {}).finally(() => { if (CKS.offen) CKS.uhr = setTimeout(ckLaden, CKS.d && CKS.d.laeuft ? 700 : 2000); });
+  }
+  function ckZeichnen() {
+    const c = CKS.d; if (!c || !CKS.el) return;
+    const u = c.urteil || {}, f = ZG_FARBE[u.stufe] || "#a69a8a", zeichen = { gruen: "✓", rot: "✗", laeuft: "…", offen: "·" }[u.stufe] || "?";
+    const ue = CKS.el.querySelector(".ck-urteil");
+    ue.style.setProperty("--f", f);
+    teileSetzen(ue, [{ k: "z", h: '<span class="ck-zeichen">' + zeichen + "</span>" },
+      { k: "t", h: "<div><b>" + esc2(u.titel || "") + "</b><small>" + esc2(u.satz || "") + "</small></div>" },
+      { k: "p", h: '<div class="ck-play" data-ck="start">PLAY = ' + W("nochmal", "again") + "<small>" + W("geprüft für: Barden Beats", "checked for: Barden Beats") + (c.zeit ? " · " + esc2(c.zeit) : "") + "</small></div>" }]);
+    teileSetzen(CKS.el.querySelector(".ck-punkte"), (c.punkte || []).map(p => { const pf = ZG_FARBE[p.stufe] || "#a69a8a";
+      return { k: p.id, h: '<div class="ck-p" style="--f:' + pf + '"><span class="ck-zeichen">' + esc2(p.zeichen || "·") + "</span><b>" + esc2(p.titel) + "</b><small>" + esc2(p.satz || "") + "</small>" +
+        (p.id === "testnote" && p.stufe === "wartet" ? '<span class="ck-ja"><button type="button" data-ck="ja" class="ja">F1 ' + W("klingt", "sounds") + '</button><button type="button" data-ck="nein" class="nein">F2 ' + W("nicht", "silent") + "</button></span>" : "") + "</div>" }; }));
+    const was = u.was_tun || (u.stufe === "gruen" ? W("Alles bereit – viel Spaß!", "All set – have fun!") : u.stufe === "laeuft" ? W("Läuft – schlag die Handpan an, wenn es gelb wird.", "Running – strike the handpan when it turns yellow.") : W("PLAY drücken: prüfen", "press PLAY to check"));
+    teileSetzen(CKS.el.querySelector(".ck-was"), [{ k: "w", h: "<div><small>" + W("WAS TUN", "WHAT TO DO") + "</small><div>" + esc2(was) + "</div></div>" }]);
+  }
+  function ckTaste(name, art) {
+    if (art === "druck" || art === "los") return ["PLAY", "F1", "F2", "BACK", "MENU"].includes(name);
+    if (name === "BACK") { if (art === "lang") return false; ckZu(); return true; }
+    if (name === "MENU") { ckZu(); if (PULT) zpMenue(); else modusMenue(); return true; }
+    if (name === "PLAY") { ckStart(); zeige("✅ " + W("Bühnen-Check läuft …", "Stage check running …")); return true; }
+    if (name === "F1" || name === "F2") { if (CKS.d && CKS.d.wartet) ckAntwort(name === "F1"); return true; }
+    return false;
+  }
+  function zgLeds(f) {
+    if (MW.offen) { ["UP", "DOWN", "LEFT", "RIGHT"].forEach(n => { f[n] = "#c88a20"; }); f.SEL = "#fff0c0"; f.BACK = "#ff5a18"; f.MENU = "#c88a20"; }
+    if (CKS.offen) { const w = CKS.d && CKS.d.wartet; f.PLAY = "#30d050"; f.F1 = w ? "#30ff70" : "#0a3014"; f.F2 = w ? "#ff2020" : "#300808"; f.F3 = f.F4 = "#000000"; f.BACK = "#ff5a18"; f.MENU = "#c88a20"; }
+  }
+  /* zentral vor jeder anderen Tastenwirkung: Seiten MIDI-Weg/Check und REC halten */
+  function zgTaste(name, art) {
+    if (recFunktion(name)) {
+      if (art === "druck") recHaltStart(); else if (art === "los") recHaltAbbruch();
+      else if (art === "kurz" && !(recHalt && recHalt.laeuft)) zeige("⏺ " + W("Aufnahme: REC 5 s halten", "Recording: hold REC 5 s"), null, W("ein kurzer Druck startet oder stoppt nie eine Aufnahme", "a short press never starts or stops a recording"));
+      return true;
+    }
+    if (art === "druck" && recHalt && recHalt.laeuft) recHaltAbbruch();       /* eine andere Taste bricht ab */
+    if (MW.offen && mwTaste(name, art)) return true;
+    if (CKS.offen && ckTaste(name, art)) return true;
+    return false;
+  }
+
   /* ===================== ✅ Auftritts-Check · 🔒 Bühnen-Sperre · 📜 Abend-Ablauf ===================== */
   let midiPulsZeit = 0, midiPulsBpm = 0;
-  /* ----- 🔒 Bühnen-Sperre: nur noch Musik-Funktionen – kein System-Menü, kein Update, kein Moduswechsel ----- */
-  let SPERRE = lies("imres-zp-sperre", "0") === "1", sperrHalt = 0, sperrT = 0, sperrSchlucken = 0;
-  const sperreMelden = () => fetch("/zyn/sperre", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ an: SPERRE }) }).catch(() => {});
+  /* ----- 🎤 Auftritts-Modus (seit 1.11 statt der „Bühnen-Sperre“ – ein Begriff für alle Programme, Datei auftritt-modus):
+     keine Updates, nichts im Hintergrund, kein Moduswechsel, kein Ausschalten aus Versehen. Ausschalten: MENU, ganz oben. ----- */
+  let SPERRE = false;
+  fetch("/zyn/auftritt").then(r => r.json()).then(j => { if (!!j.an !== SPERRE) { SPERRE = !!j.an; if (PULT) zpZeichnen(true); } }).catch(() => {});
   function sperreSetzen(an) {
-    SPERRE = !!an; schreib("imres-zp-sperre", SPERRE ? "1" : "0"); sperreMelden(); menueZu();
-    zeige(SPERRE ? "🔒 " + W("Bühnen-Sperre an", "Stage lock on") : "🔓 " + W("Entsperrt", "Unlocked"), null, SPERRE ? W("System, Update, Modus und Optionen sind zu · entsperren: MENU 3 s halten", "system, update, mode and options locked · unlock: hold MENU 3 s") : W("alles wieder erreichbar", "everything available again"));
+    SPERRE = !!an; zgPost("/zyn/auftritt", { an: SPERRE }).catch(() => {}); menueZu();
+    zeige(SPERRE ? "🎤 " + W("Auftritts-Modus an", "Performance mode on") : "🎤 " + W("Auftritts-Modus aus", "Performance mode off"), null, SPERRE ? W("keine Updates, nichts im Hintergrund · ausschalten: MENU, ganz oben", "no updates, nothing in the background · switch off: MENU, at the top") : W("Updates und alles andere wieder möglich", "updates and everything else possible again"));
     if (PULT) zpZeichnen(true); leisteZeichnen();
   }
-  function gesperrt() { if (!SPERRE) return false; zeige("🔒 " + W("Bühnen-Sperre ist an", "Stage lock is on"), null, W("entsperren: MENU 3 Sekunden halten", "unlock: hold MENU for 3 seconds")); return true; }
-  /* MENU 3 s halten = entsperren (der Balken läuft mit) */
-  function sperrTaste(art) {
-    if (art === "druck") {
-      sperrHalt = Date.now(); clearInterval(sperrT);
-      sperrT = setInterval(() => { const t = (Date.now() - sperrHalt) / 3000;
-        if (t >= 1) { clearInterval(sperrT); sperrT = 0; sperrSchlucken = Date.now(); sperreSetzen(false); }
-        else if (t > .2) zeige("🔓 " + W("Entsperren …", "Unlocking …"), t, W("MENU weiter gedrückt halten", "keep holding MENU")); }, 100);
-    } else if (art === "los") { clearInterval(sperrT); sperrT = 0; }
-  }
-  let sperrTipps = [];
+  function gesperrt() { if (!SPERRE) return false; zeige("🎤 " + W("Auftritts-Modus ist an", "Performance mode is on"), null, W("ausschalten: MENU, ganz oben", "switch off: MENU, at the top")); return true; }
   function sperrMenue() {
     const zz = (id, t, u) => '<button type="button" data-zm="' + id + '">' + t + (u ? "<small>" + u + "</small>" : "") + "</button>";
-    const a = { zu: menueZu, live: () => liveMenue(), spieler: () => spielerMenue(), schlaf: () => schlafMenue(), check: () => checkMenue(), ab: () => { menueZu(); mxAB(); }, ablauf: () => ablaufMenue(),
-      auf: () => { const j = Date.now(); sperrTipps = sperrTipps.filter(x => j - x < 2000); sperrTipps.push(j); if (sperrTipps.length >= 3) { sperrTipps = []; sperreSetzen(false); } else zeige("🔓 " + W("noch ", "") + (3 - sperrTipps.length) + W("× tippen", " more taps"), null, W("oder MENU 3 s halten", "or hold MENU 3 s")); } };
-    menue("<h3>🔒 " + W("Bühnen-Sperre", "Stage lock") + '</h3><div class="reihe zyn-opt">' +
+    const a = { zu: menueZu, live: () => liveMenue(), spieler: () => spielerMenue(), schlaf: () => schlafMenue(), check: () => checkOeffnen(), midiweg: () => mwOeffnen(), ab: () => { menueZu(); mxAB(); }, ablauf: () => ablaufMenue(),
+      auftrittaus: () => sperreSetzen(false) };
+    menue("<h3>🎤 " + W("Auftritts-Modus", "Performance mode") + '</h3><div class="reihe zyn-opt">' + auftrittZeile() +
+      zz("midiweg", "🔀 MIDI-Weg", W("wer wohin spielt, Takt-Quelle, Kanäle – gilt in jedem Programm", "who plays where, clock source, channels")) +
       (SEITE === "buehne" ? zz("live", "🔁 " + W("Looper & Drop", "Looper & drop"), W("Loop-Länge, Quelle, Versatz, Drop-Anlauf", "loop length, source, offset, drop")) : "") +
       zz("ab", "🎚 " + W("Mischung A/B umschalten", "Switch mix A/B"), W("jetzt: ", "now: ") + MX_AB_NAME[mxAbAkt()]) +
-      zz("check", "✅ " + W("Auftritts-Check", "Gig check"), W("Ton, Eingänge, Takt, Prozessor …", "sound, inputs, clock, CPU …")) +
+      zz("check", "✅ " + W("Bühnen-Check", "Stage check"), W("ein Tipp prüft die ganze Kette: Handpan, Streichfett, Takt, Ton …", "one tap checks the whole chain")) +
       (SEITE === "buehne" ? zz("spieler", "📱 " + W("Spieler-Klänge", "Player sounds"), spielerAn() ? W("an", "on") : W("aus", "off")) : "") +
       (SEITE === "buehne" ? zz("ablauf", "📜 " + W("Abend-Ablauf", "Session flow"), ablaufStand.an ? W("an", "on") + (ablaufStand.n ? " · " + (ablaufStand.jetzt + 1) + "/" + ablaufStand.n : "") : W("aus", "off")) : "") +
       zz("schlaf", "💤 " + W("Einschlaf-Timer", "Sleep timer"), SCHLAF.bis ? schlafText() : W("aus", "off")) +
-      zz("auf", "🔓 " + W("Entsperren", "Unlock"), W("3× schnell tippen oder MENU 3 s halten", "tap 3× quickly or hold MENU 3 s")) +
       '<button type="button" data-zm="zu">✕ ' + W("Schließen", "Close") + "</button></div>" +
-      '<p class="hinweis">' + W("Gesperrt: System-Menü, Update, Moduswechsel, Optionen und Einstellungen. Musik, Looper, Mischer und alle Kacheln gehen normal.", "Locked: system menu, update, mode switch, options and settings. Music, looper, mixer and all tiles work normally.") + "</p>", a);
+      '<p class="hinweis">' + W("Im Auftritts-Modus zu: Updates, System-Menü, Moduswechsel, Optionen und Einstellungen. Musik, Looper, Mischer und alle Kacheln gehen normal.", "Closed in performance mode: updates, system menu, mode switch, options and settings. Music, looper, mixer and all tiles work normally.") + "</p>", a);
     menueArt = "sperre";
   }
   /* ----- ✅ Auftritts-Check ----- */
@@ -1352,7 +1708,7 @@ html.zyn-welten body { padding-bottom: 90px; }
     /* WLAN, Aufnahme, Sperre */
     if (j.wlan) add(j.wlan.ssid ? (j.wlan.signal != null && j.wlan.signal < 35 ? "warn" : "ok") : "warn", "📶", "WLAN", j.wlan.ssid ? "„" + esc2(j.wlan.ssid) + "“" + (j.wlan.signal != null ? " · " + j.wlan.signal + " %" : "") + (j.ip ? " · " + j.ip : "") : W("nicht verbunden – nur für Handys nötig", "not connected – only needed for phones"));
     if (j.aufnahme) { const a = j.aufnahme, gb = a.frei_gb; add(gb != null && gb < 1 ? "fehl" : a.stick ? "ok" : "warn", "💾", W("Aufnahme", "Recording"), (a.stick ? W("USB-Stick", "USB stick") : W("kein USB-Stick – landet im Zynthian", "no USB stick – goes into the Zynthian")) + (gb != null ? " · " + gb + W(" GB frei", " GB free") + " (≈ " + Math.floor(gb * 1e9 / (48000 * 2 * 3 * 3600)) + " h)" : "")); }
-    add(SPERRE ? "ok" : "warn", SPERRE ? "🔒" : "🔓", W("Bühnen-Sperre", "Stage lock"), SPERRE ? W("an – nichts Wichtiges aus Versehen", "on – nothing important by accident") : W("aus – antippen zum Einschalten", "off – tap to switch on"), "sperre");
+    add(SPERRE ? "ok" : "warn", SPERRE ? "🔒" : "🔓", W("Auftritts-Modus", "Performance mode"), SPERRE ? W("an – keine Updates, nichts Wichtiges aus Versehen", "on – no updates, nothing important by accident") : W("aus – antippen zum Einschalten", "off – tap to switch on"), "sperre");
     return l;
   }
   function checkMenue() {
@@ -1543,12 +1899,12 @@ html.zyn-welten body { padding-bottom: 90px; }
   const ZP_AKT = {
     play: [W("▶ Musik an/aus", "▶ Music on/off"), W("Musik", "music")], stop: [W("■ Alles aus", "■ All off"), W("aus", "off")],
     passiert: [W("⚡ Etwas passiert", "⚡ Something happens"), "⚡"], stille: [W("🤫 Stille", "🤫 Silence"), "🤫"], neubesetzen: [W("🎲 Neu besetzen", "🎲 Re-cast"), "🎲"],
-    sprechen: [W("🎙 Sprechen", "🎙 Speak"), "🎙"], aufnahme: [W("⏺ Aufnahme an/aus", "⏺ Record on/off"), "⏺"], takt: [W("⏱ MIDI-Takt umschalten", "⏱ Switch MIDI clock"), "⏱"],
+    sprechen: [W("🎙 Sprechen", "🎙 Speak"), "🎙"], aufnahme: [W("⏺ Aufnahme an/aus (5 s halten)", "⏺ Record on/off (hold 5 s)"), "⏺ 5 s"],
     seite_vor: [W("➡ nächste Seite", "➡ next page"), W("Seite", "page")], seite_zurueck: [W("⬅ vorige Seite", "⬅ previous page"), W("◀ Seite", "◀ page")],
     bank: [W("⟲ Reglerbank wechseln", "⟲ Next knob bank"), W("Bank", "bank")], hg: [W("🌲 Hintergrund an/aus", "🌲 Backdrop on/off"), "🌲"],
     fx_aus: [W("✨ Effekte zurücksetzen", "✨ Reset effects"), W("FX aus", "FX off")],
     loop: [W("🔁 Looper: nächste Schicht aufnehmen", "🔁 Looper: record next layer"), "🔁"], overdub: [W("⏺ Overdub auf die letzte Schicht", "⏺ Overdub onto the last layer"), "⏺ OD"],
-    szene_weiter: [W("📜 Nächste Szene (Abend-Ablauf)", "📜 Next scene (session flow)"), "📜 ▶"], szene_zurueck: [W("📜 Vorige Szene (Abend-Ablauf)", "📜 Previous scene"), "📜 ◀"], check: [W("✅ Auftritts-Check", "✅ Gig check"), "✅"], drop: [W("⚡ Drop auslösen", "⚡ Trigger drop"), "⚡ Drop"],
+    szene_weiter: [W("📜 Nächste Szene (Abend-Ablauf)", "📜 Next scene (session flow)"), "📜 ▶"], szene_zurueck: [W("📜 Vorige Szene (Abend-Ablauf)", "📜 Previous scene"), "📜 ◀"], check: [W("✅ Bühnen-Check", "✅ Stage check"), "✅"], midiweg: [W("🔀 MIDI-Weg öffnen", "🔀 Open MIDI route"), "MIDI"], drop: [W("⚡ Drop auslösen", "⚡ Trigger drop"), "⚡ Drop"],
     filterzu: [W("🎛 Filter zu – solange gedrückt", "🎛 Filter close – while held"), W("Filter", "filter")],
     filterhoch: [W("🎛 Hochpass – solange gedrückt", "🎛 High-pass – while held"), W("Hochpass", "high-pass")],
     echowurf: [W("🔁 Echo-Wurf – solange gedrückt", "🔁 Echo throw – while held"), W("Echo-Wurf", "echo throw")],
@@ -1566,15 +1922,24 @@ html.zyn-welten body { padding-bottom: 90px; }
   const ZP_STANDARD = {
     regler: { "A:stimmung": ["musik", "spannung", "hg", "los"], "A:ort": ["hg", "wetter", "los", "hall"], "A:momente": ["fxlaut", "spannung", "hall", "tempo"],
       B: ["tempo", "hall", "fxlaut", "echohall"], FX: ["filter", "delay", "crush", "gate"] },
-    tasten: { PLAY: "play", STOP: "stop", PAD: "passiert", REC: "stille", TEMPO: "tap", ZS3: "spurmix", CTRL: "mischer",
-      "ALT+PLAY": "fx_aus", "ALT+STOP": "filterzu", "ALT+PAD": "beats", "ALT+REC": "aufnahme", "ALT+TEMPO": "neubesetzen", "ALT+ZS3": "echowurf", "ALT+CTRL": "stotter" }
+    /* Grund-Karte der gemeinsamen Bibliothek (tasten-grund.json): PLAY Start/Stop · STOP alles still · REC Aufnahme · TEMPO Tap */
+    tasten: { PLAY: "play", STOP: "stop", PAD: "passiert", REC: "aufnahme", TEMPO: "tap", ZS3: "spurmix", CTRL: "mischer",
+      "ALT+PLAY": "fx_aus", "ALT+STOP": "filterzu", "ALT+PAD": "beats", "ALT+REC": "stille", "ALT+TEMPO": "neubesetzen", "ALT+ZS3": "echowurf", "ALT+CTRL": "stotter" }
   };
   let ZB = JSON.parse(JSON.stringify(ZP_STANDARD));
-  try { const g = JSON.parse(lies("imres-zyn-beleg", "null")); if (g && g.regler && g.tasten) { Object.assign(ZB.regler, g.regler); Object.assign(ZB.tasten, g.tasten); } } catch (_) {}
+  try { const g = JSON.parse(lies("imres-zyn-beleg", "null")); if (g && g.regler && g.tasten) { Object.assign(ZB.regler, g.regler); Object.assign(ZB.tasten, g.tasten); ZB.v = g.v || 0; } else ZB.v = 111; } catch (_) { ZB.v = 111; }
   const belegMerken = () => schreib("imres-zyn-beleg", JSON.stringify(ZB));
   /* einmalig: CTRL wird zum Mischpult-Knopf (vorher: nächste Seite – geht auch mit ALT + ▶) */
   if (lies("imres-zyn-misch1", "") !== "1") { if (ZB.tasten.CTRL === "seite_vor") ZB.tasten.CTRL = "mischer"; schreib("imres-zyn-misch1", "1"); belegMerken(); }
   if (lies("imres-zyn-beats1", "") !== "1") { if (ZB.tasten["ALT+PAD"] === "sprechen") ZB.tasten["ALT+PAD"] = "beats"; schreib("imres-zyn-beats1", "1"); belegMerken(); }
+  /* 1.11: REC = Aufnahme (5 s halten), Stille auf ALT + REC (Grund-Karte); die Takt-Quelle liegt auf keiner Taste mehr */
+  /* Merker steckt in der Belegung selbst (v): auch eine zurückgespielte Sicherung von vorher wird so umgestellt */
+  if (!(ZB.v >= 111)) {
+    if (ZB.tasten.REC === "stille" && ZB.tasten["ALT+REC"] === "aufnahme") { ZB.tasten.REC = "aufnahme"; ZB.tasten["ALT+REC"] = "stille"; }
+    Object.keys(ZB.tasten).forEach(k => { if (ZB.tasten[k] === "takt") ZB.tasten[k] = k === "ALT+TEMPO" ? "neubesetzen" : "nichts"; });
+    ZB.v = 111; schreib("imres-zyn-rec111", "1"); belegMerken();
+  }
+  Object.keys(ZB.tasten).forEach(k => { if (ZB.tasten[k] === "takt") ZB.tasten[k] = "nichts"; });   /* auch später nie */
   if (lies("imres-zyn-spur1", "") !== "1") { if (ZB.tasten.ZS3 === "seite_zurueck") ZB.tasten.ZS3 = "spurmix"; schreib("imres-zyn-spur1", "1"); belegMerken(); }
   if (lies("imres-zyn-wetter1", "") !== "1") { const o = ZB.regler["A:ort"]; if (!o || o.join() === "hg,los,spannung,hall") { ZB.regler["A:ort"] = ["hg", "wetter", "los", "hall"]; belegMerken(); } schreib("imres-zyn-wetter1", "1"); }
   let vorBeats = "stimmung";
@@ -1922,8 +2287,9 @@ html.zyn-welten body { padding-bottom: 90px; }
       case "stille": if (SEITE === "welten") { const l = $$("[data-szene]"); const el = l[Math.floor(Math.random() * l.length)]; if (el) { klick(el); zeige("⏳ " + kurzName(el)); } } else { pultKlick("data-aktion", "stille"); zeige("🤫 " + W("Stille", "Silence")); } return true;
       case "neubesetzen": if (SEITE === "welten") return false; pultKlick("data-aktion", "neubesetzen"); zeige("🎲 " + W("Neu besetzen – beim nächsten Teil", "Re-cast – at the next part")); return true;
       case "sprechen": if (SEITE === "welten") return false; pultKlick("data-aktion", "sprechen"); zeige("🎙 " + W("Sprich jetzt …", "Speak now …")); return true;
-      case "aufnahme": aufnahme(); return true;
-      case "takt": { const l = ["aus", "slave", "master"], n = l[(l.indexOf(OPT.takt) + 1) % 3]; optSetzen({ takt: n }); zeige("⏱ MIDI-Takt: " + TAKT_NAME[n]); return true; }
+      case "aufnahme": zeige("⏺ " + W("Aufnahme: Taste 5 s halten", "Recording: hold the button 5 s")); return true;   /* nur über recHaltStart */
+      case "takt": mwOeffnen(); return true;   /* die Takt-Quelle liegt nie auf einer Taste – nur im MIDI-Weg */
+      case "midiweg": mwOeffnen(); return true;
       case "seite_vor": zpSeiteSchritt(1); return true;
       case "seite_zurueck": zpSeiteSchritt(-1); return true;
       case "bank": bankWeiter(); return true;
@@ -1941,7 +2307,7 @@ html.zyn-welten body { padding-bottom: 90px; }
       case "overdub": if (SEITE !== "buehne") return false; liveOverdub(liveZiel()); return true;
       case "szene_weiter": if (SEITE !== "buehne") return false; ablaufGehe(1); return true;
       case "szene_zurueck": if (SEITE !== "buehne") return false; ablaufGehe(-1); return true;
-      case "check": checkMenue(); return true;
+      case "check": checkOeffnen(); return true;
       case "set_zurueck": if (SEITE === "welten" || !SET.length) return true; setLaden(Math.max(0, setIndex - 1)); return true;
       case "nichts": return true;
     }
@@ -2006,7 +2372,7 @@ html.zyn-welten body { padding-bottom: 90px; }
     const dm = /^DREH([1-4])$/.exec(name);
     if (dm) { const nr = +dm[1] - 1; if (drehGedreht[nr]) { drehGedreht[nr] = false; return true; } if (alt) loopUmschalten(nr); else zpDruck(nr); return true; }
     switch (name) {
-      case "MENU": if (alt) return false; lang ? systemMenue() : zpMenue(); return true;
+      case "MENU": if (alt) return false; zpMenue(); return true;   /* System-Menü nur noch BACK 3 s */
       case "MIXER": if (mischAktiv()) { mischer(false); return true; } if (spurAktiv()) { spurFenster(false); return true; } lang ? bankWeiter(-1) : bankWeiter(); return true;
       case "LEFT": case "RIGHT": if (mischAktiv() && !alt) { mxAB(name === "LEFT" ? "A" : "B"); return true; } if (spurAktiv() && !alt) { const n = spurSeiten(); spurSeite = (spurSeite + (name === "LEFT" ? -1 : 1) + n) % n; zpZeichnen(true); zeige("🎛 " + W("Spuren ", "Tracks ") + (spurSeite + 1) + " / " + n); return true; } if (alt) { zpSeiteSchritt(name === "LEFT" ? -1 : 1); return true; } zpCursorBewegen(name); return true;
       case "UP": case "DOWN": if (alt) { zpGruppeSchritt(name === "UP" ? -1 : 1); return true; } zpCursorBewegen(name); return true;
@@ -2061,6 +2427,7 @@ html.zyn-welten body { padding-bottom: 90px; }
   function zpMenue() {
     if (SPERRE) { sperrMenue(); return; }
     const P = window.ImresPult, z = pz() || {};
+    if (ZG_DA == null) fetch("/zyn/midiweg").then(r => r.json()).then(d => { ZG_DA = !!d.da; }).catch(() => {});
     const sets = SEITE === "buehne" && P && P.abendSets ? P.abendSets() : [];
     const akt = sets.find(s => s.k === z.abendSet);
     const k = (f, t, u, id) => '<button type="button" data-zm="' + id + '"><span><span class="kbd">' + f + "</span>" + t + "</span>" + (u ? "<small>" + u + "</small>" : "") + "</button>";
@@ -2078,15 +2445,16 @@ html.zyn-welten body { padding-bottom: 90px; }
       (SEITE === "buehne" ? zz("eingang", "🎤 " + W("Eingänge (Handpan, Didgeridoo …)", "Inputs (handpan, didgeridoo …)"), W("Instrumente anstecken, Gain, Lautstärke, eigene Effekte", "plug in instruments, gain, level, own effects")) : "") +
       (SEITE === "buehne" ? zz("live", "🔁 " + W("Live: Looper, Drop, Aufnahme", "Live: looper, drop, recording"), W("Handpan in Schichten loopen, Drop auf die 1, Session als WAV · auch Reiter „Live“", "loop the handpan in layers, drop on the 1, record the session · also the Live tab")) : "") +
       (SEITE === "buehne" ? zz("spieler", "📱 " + W("Spieler-Klänge: ", "Player sounds: ") + "<b>" + (spielerAn() ? W("an", "on") : W("aus", "off")) + "</b>", W("QR-Code fürs Handy – jeder Held löst eigene Klänge aus", "QR code for phones – every hero triggers their own sounds")) : "") +
-      zz("check", "✅ " + W("Auftritts-Check", "Gig check"), W("Ton, Eingänge, MIDI-Takt, Prozessor, Strom, WLAN, Aufnahme – alles auf einen Blick", "sound, inputs, MIDI clock, CPU, power, Wi-Fi, recording at a glance")) +
-      zz("sperre", "🔒 " + W("Bühnen-Sperre: ", "Stage lock: ") + "<b>" + W("aus", "off") + "</b>", W("beim Auftritt: kein System-Menü, Update oder Moduswechsel aus Versehen", "for gigs: no system menu, update or mode switch by accident")) +
+      zz("check", "✅ " + W("Bühnen-Check", "Stage check"), W("ein Tipp prüft die ganze Kette: Handpan → Thru → Streichfett, Takt der TR-8S, Ton, Rechner, Speicher", "one tap checks the whole chain: handpan → thru → Streichfett, clock, sound, CPU, storage")) +
+      zz("midiweg", "🔀 MIDI-Weg", W("wer wohin spielt, Takt-Quelle, Thru und Kanäle – ein Bild, gilt in jedem Programm", "who plays where, clock source, thru and channels – one picture for every app")) +
+      zz("sperre", "🎤 " + W("Auftritts-Modus: ", "Performance mode: ") + "<b>" + W("aus", "off") + "</b>", W("für den Abend: keine Updates, nichts im Hintergrund, kein Moduswechsel aus Versehen – gilt für alle Programme", "for the gig: no updates, nothing in the background, no accidental mode switch")) +
       (SEITE === "buehne" ? zz("ablauf", "📜 " + W("Abend-Ablauf: ", "Session flow: ") + "<b>" + (ablaufStand.an ? W("an", "on") : W("aus", "off")) + "</b>", W("Spielleitung bereitet Szenen am Handy vor, am Tisch nur „weiter“ (wahlweise)", "game master prepares scenes on the phone (optional)")) : "") +
       zz("schlaf", "💤 " + W("Einschlaf-Timer: ", "Sleep timer: ") + "<b>" + (SCHLAF.bis ? schlafText().slice(3) : W("aus", "off")) + "</b>", W("nach einer Weile langsam leiser und aus – für Gute-Nacht-Geschichten", "fades out after a while – for bedtime stories")) +
       zz("audio", "🎚 " + W("Audio: Ausgänge & Pegel", "Audio: outputs & levels"), W("welche Buchsen, Lautstärke der Soundkarte", "which jacks, sound-card levels")) +
       zz("einst", "🛠 " + W("Einstellungen", "Settings"), W("Leistung, Licht, Bühnenbild, Belegung …", "performance, light, stage view, mapping …")) +
       '<button type="button" data-zm="zu">✕ ' + W("Schließen", "Close") + "</button></div>" +
       '<p class="hinweis">' + W("F1–F4 wählen · Pfeile/Drehregler + SEL · BACK schließt", "F1–F4 pick · arrows/knob + SEL · BACK closes") + "</p>",
-      { check: () => checkMenue(), sperre: () => sperreSetzen(true), ablauf: () => ablaufMenue(), live: () => { menueZu(); mischAn = false; zpSeiteSetzen("live"); }, spieler: () => spielerMenue(), schlaf: () => schlafMenue(), modus: zpModusMenue, abend: zpAbendMenue, optionen: () => optionenMenue(), system: systemMenue, zu: menueZu, einst: () => zpEinstellungen(), begl: () => beglMenue(), eingang: () => eingangMenue(), audio: () => audioMenue(), beats: () => { menueZu(); zpAktion("beats"); },
+      { check: () => checkOeffnen(), midiweg: () => mwOeffnen(), sperre: () => sperreSetzen(true), ablauf: () => ablaufMenue(), live: () => { menueZu(); mischAn = false; zpSeiteSetzen("live"); }, spieler: () => spielerMenue(), schlaf: () => schlafMenue(), modus: zpModusMenue, abend: zpAbendMenue, optionen: () => optionenMenue(), system: systemMenue, zu: menueZu, einst: () => zpEinstellungen(), begl: () => beglMenue(), eingang: () => eingangMenue(), audio: () => audioMenue(), beats: () => { menueZu(); zpAktion("beats"); },
         autoueb: () => { schreib("imres-zp-autoueb", AUTO_UEB[(AUTO_UEB.indexOf(autoUeb()) + 1) % AUTO_UEB.length]); zpMenue(); const b = $('.zyn-menue [data-zm="autoueb"]'); if (b) fokusSetzen(b); },
         autowahl: () => { schreib("imres-zp-autowahl", AUTO_WAHL[(AUTO_WAHL.indexOf(autoWahl()) + 1) % AUTO_WAHL.length]); zpMenue(); const b = $('.zyn-menue [data-zm="autowahl"]'); if (b) fokusSetzen(b); },
         auto: () => { autoSetzen(AUTO_STUFEN[(AUTO_STUFEN.indexOf(autoModus) + 1) % AUTO_STUFEN.length]); zpMenue(); const b = $('.zyn-menue [data-zm="auto"]'); if (b) fokusSetzen(b); } });
@@ -2142,7 +2510,7 @@ html.zyn-welten body { padding-bottom: 90px; }
   }
   function belegMenue(fokusId) {
     let h = "<h3>🎛 " + W("Belegung ändern", "Change mapping") + '</h3><div class="reihe zyn-opt">', gr = "";
-    const a = { zu: menueZu, std: () => { ZB = JSON.parse(JSON.stringify(ZP_STANDARD)); belegMerken(); belegMenue(); zpZeichnen(true); zeige("↺ " + W("Standard-Belegung", "Default mapping")); } };
+    const a = { zu: menueZu, std: () => { ZB = JSON.parse(JSON.stringify(ZP_STANDARD)); ZB.v = 111; belegMerken(); belegMenue(); zpZeichnen(true); zeige("↺ " + W("Standard-Belegung", "Default mapping")); } };
     belegSlots().forEach(sl => {
       if (sl.gruppe !== gr) { gr = sl.gruppe; h += '<p class="hinweis" style="grid-column:1/-1;margin:6px 0 0;text-align:left">' + gr + "</p>"; }
       h += '<button type="button" data-zm="b:' + sl.id + '"><span>' + sl.titel + ": <b>" + esc2(belegName(sl.id)) + "</b></span></button>";
@@ -3249,13 +3617,15 @@ html.zyn-welten body { padding-bottom: 90px; }
       looplen: () => { const l = [1, 2, 4, 8], v = l[(l.indexOf(loopTakte()) + 1) % l.length]; schreib("imres-zp-looplen", String(v)); neu("looplen")(); },
       ruhe: () => { const v = RUHE_STUFEN[(RUHE_STUFEN.indexOf(ruheSek()) + 1) % RUHE_STUFEN.length]; schreib("imres-zp-ruhe", String(v)); neu("ruhe")(); },
       bild: () => { schreib("imres-zp-bild", bildHinten() ? "0" : "1"); document.documentElement.classList.toggle("zyn-bb", bildHinten() && SEITE === "buehne"); neu("bild")(); },
-      bildtakt: () => { const v = BT_STUFEN[(BT_STUFEN.indexOf(bildtakt()) + 1) % BT_STUFEN.length]; schreib("imres-zp-bildtakt", String(v)); if (!v) btFreigeben(); else btStart(); neu("bildtakt")(); } };
+      bildtakt: () => { const v = BT_STUFEN[(BT_STUFEN.indexOf(bildtakt()) + 1) % BT_STUFEN.length]; schreib("imres-zp-bildtakt", String(v)); if (!v) btFreigeben(); else btStart(); neu("bildtakt")(); },
+      zgleiste: () => { ZL.an = !ZL.an; schreib("imres-zg-leiste", ZL.an ? "1" : "0"); leisteKlasse(); if (ZL.an) leisteHolen(); neu("zgleiste")(); } };
     const m = menue("<h3>🛠 " + W("Einstellungen", "Settings") + '</h3><div class="reihe zyn-opt">' +
       zz("btzs", "🎧 Bluetooth", null, W("Musik zusätzlich an eine Box oder Anlage – der Kabelausgang spielt weiter", "music also to a speaker – the cable output keeps playing")) +
       zz("wlan", "📶 WLAN", null, W("Netz wählen und verbinden (für Updates und die Handy-Fernbedienung)", "pick and join a network (updates, phone remote)")) +
       zz("leistung", "⚡ " + W("Leistung: ", "Performance: "), LEISTUNG_NAME[leistung()], W("bei Rucklern sparsamer stellen – lädt neu", "go lighter if it stutters – reloads")) +
       (SEITE === "buehne" && window.ImresPult && window.ImresPult.uebergang ? zz("ueb", "🌊 " + W("Stimmungswechsel: ", "Mood change: "), uebName(window.ImresPult.uebergang()), W("wie lange eine neue Stimmung hinüberblendet", "how long a new mood takes to blend in")) : "") +
       zz("hell", "💡 " + W("Tastenlicht: ", "Button light: "), Math.round(ledHell() * 100) + " %") +
+      zz("zgleiste", "📊 " + W("„Was spielt gerade“-Leiste: ", "“Now playing” bar: "), ZL.an ? W("an", "on") : W("aus", "off"), W("oben: Takt, Handpan → Streichfett, Ton, Last, Auftritts-Modus – wie in jeder App", "top: clock, handpan → Streichfett, sound, load, performance mode")) +
       zz("ruhe", "💤 " + W("Bühnenbild nach: ", "Stage view after: "), ruheSek() ? ruheSek() + " s" : W("nie", "never"), W("ohne Eingabe spielt die Band im Bild", "with no input the band plays on screen")) +
       zz("bild", "🖼 " + W("Bühnenbild hinter dem Pult: ", "Stage behind the console: "), bildHinten() ? W("an", "on") : W("aus", "off"), W("kostet Rechenzeit", "costs processing time")) +
       zz("bildtakt", "🎞 " + W("Bewegung im Bild: ", "Motion on screen: "), bildtakt() ? bildtakt() + W(" Bilder/s", " fps") : W("voll (60 Bilder/s)", "full (60 fps)"), W("weniger Bilder = mehr Luft für den Ton (15 empfohlen)", "fewer frames = more room for the sound (15 recommended)")) +
@@ -3430,14 +3800,14 @@ html.zyn-welten body { padding-bottom: 90px; }
     const kach = Array.from({ length: 8 }, (_, i) => { const it = blatt[i];
       const f = '<span class="zp-f' + (i < 4 ? "" : " alt") + '">' + (i < 4 ? "" : "ALT ") + "F" + (i % 4 + 1) + "</span>";
       if (!it) return '<div class="zp-k leer">' + f + "</div>";
-      return '<button type="button" class="zp-k' + (it.an ? " an" : "") + (it.vor ? " vor" : "") + (it.fav ? " fav" : "") + (i === zpCursor ? " cur" : "") + (it.p != null ? " lauf" : "") + '" data-zp-k="' + i + '" style="--k:' + kachelFarbe(it) + (it.p != null ? ";--p:" + it.p + "%" : "") + '">' + f + (it.fav ? '<span class="zp-stern">★</span>' : "") + (it.still ? '<span class="zp-still" title="' + W("mit Stille", "brings a hush") + '">🤫</span>' : "") + kachelBild(it, it.sym || d.sym) + (it.an && SEITE === "buehne" && z.laeuft ? '<span class="zp-eq"><i></i><i></i><i></i></span>' : "") + '<span class="zp-n">' + esc2(it.name) + "</span>" + (it.vor && !it.info ? '<span class="zp-v">' + W("am Taktende", "at bar end") + "</span>" : "") + (it.info ? '<span class="zp-v zp-dauer">' + esc2(it.info) + "</span>" : "") + "</button>"; }).join("");
+      return '<button type="button"' + (it.halten ? ' data-halten="' + it.halten + '"' : "") + ' class="zp-k' + (it.an ? " an" : "") + (it.vor ? " vor" : "") + (it.fav ? " fav" : "") + (i === zpCursor ? " cur" : "") + (it.p != null ? " lauf" : "") + '" data-zp-k="' + i + '" style="--k:' + kachelFarbe(it) + (it.p != null ? ";--p:" + it.p + "%" : "") + '">' + f + (it.fav ? '<span class="zp-stern">★</span>' : "") + (it.still ? '<span class="zp-still" title="' + W("mit Stille", "brings a hush") + '">🤫</span>' : "") + kachelBild(it, it.sym || d.sym) + (it.an && SEITE === "buehne" && z.laeuft ? '<span class="zp-eq"><i></i><i></i><i></i></span>' : "") + '<span class="zp-n">' + esc2(it.name) + "</span>" + (it.vor && !it.info ? '<span class="zp-v">' + W("am Taktende", "at bar end") + "</span>" : "") + (it.info ? '<span class="zp-v zp-dauer">' + esc2(it.info) + "</span>" : "") + "</button>"; }).join("");
     const gr = blatt[0] ? blatt[0].gruppe : (SEITE === "buehne" && !(window.ImresPult && window.ImresPult.listen) ? "⏳ " + W("Bühne lädt …", "Stage loading …") + " " + Math.round(performance.now() / 1000) + " s" : "");
     const kopf = '<div class="zp-gruppe"><span data-zp-gruppe="1">' + esc2(gr || d.name) + (zpGruppen.length > 1 ? ' <small>▸ ' + W("ALT + ▲ ▼: andere Gruppe", "ALT + ▲ ▼: other group") + "</small>" : "") + "</span>" + (n > 1 ? '<span class="zp-blatt"><button type="button" data-zp-blatt="-1">◀</button>' + (n <= 9 ? Array.from({ length: n }, (_, i) => "<i" + (i === bi ? ' class="an"' : "") + "></i>").join("") : "<em>" + (bi + 1) + " / " + n + "</em>") + '<button type="button" data-zp-blatt="1">▶</button></span>' : "") + "</div>";
     const bk = mischAktiv() ? "MIX" : spurAktiv() ? "SPUR" : SEITE === "welten" ? (bank ? "B" : "A") : bankName(), bf = BANK_FARBE[bk] || BANK_FARBE.A;
     const regler = zpRegler().map((r, i) => { const w = zpWert(r);
       const L = LOOPS[loopSchluessel(r)], lz = L ? (L.phase === "spielt" ? ' <em class="lp">⟳</em>' : ' <em class="rec">●</em>') : "";
       return '<div class="zp-r" data-zp-r="' + i + '"><span class="zp-rn">' + esc2(r.name) + lz + '</span><i><b style="width:' + Math.round(w.anteil * 100) + '%"></b></i><span class="zp-rv"><span>' + esc2(w.text) + "</span><small>" + mxDruckText(i, r) + "</small></span></div>"; }).join("");
-    const t = (k, txt, farbe) => '<button type="button" data-zp-taste="' + k + '" style="--c:' + (farbe || "#e0a046") + '"><i></i><b>' + k + "</b> " + txt + "</button>";
+    const t = (k, txt, farbe) => '<button type="button" data-zp-taste="' + k + '"' + (ZB.tasten[(alt ? "ALT+" : "") + k] === "aufnahme" && !(zpSeite === "beats" && k === "REC") ? ' data-halten="aufnahme"' : "") + ' style="--c:' + (farbe || "#e0a046") + '"><i></i><b>' + k + "</b> " + txt + "</button>";
     const kurz = k => { const id = ZB.tasten[k]; if (!id || id === "nichts") return ""; if (SEITE === "welten" && { play: "▶/❚❚", passiert: "🎭", stille: "⏳" }[id]) return t(k, { play: "▶/❚❚", passiert: "🎭", stille: "⏳" }[id], aktFarbe(id)); return t(k, (ZP_AKT[id] || ZP_AKT.nichts)[1], aktFarbe(id)); };
     const fuss = ["PLAY", "STOP", "PAD", "REC", "TEMPO", "CTRL"].map(k => zpSeite === "beats" && k === "PAD" ? t("PAD", "live", "#ff9a40") : zpSeite === "beats" && k === "REC" ? t("REC", BC.liveRec ? "⏺ LIVE" : "⏺", "#ff1a30") : zpSeite === "beats" && k === "CTRL" ? t("CTRL", W("halten: kopieren", "hold: copy"), "#ffe0a0") : kurz(k)).join("") + t("MIXER", bk, bf) + t("MENU", "☰", "#ffcf50");
     const html = '<div class="zp-kopf">' + tabs + '<span class="zp-status">' + status + "</span></div>" +
@@ -4299,7 +4669,7 @@ html.zyn-ruhe .zp-ruhe { display: block; }
   if (SEITE === "buehne") setTimeout(() => { const r = $("#lautenwerk"); if (r) r.scrollIntoView({ block: "start" }); }, 600);
   fetch("/zyn/status").then(r => r.json()).then(j => { aufnahmeAn = !!j.aufnahme; leisteZeichnen(); aufnahmeHolen(); }).catch(() => {});
   /* Sperre gilt auch für die Brücke (Handy-Fernbedienung, System-Befehle); Abend-Ablauf-Stand holen, Liste der Stimmungen/Orte fürs Handy */
-  sperreMelden(); ablaufHolen(); setTimeout(katalogMelden, 6000); setTimeout(katalogMelden, 30000);
+  ablaufHolen(); setTimeout(katalogMelden, 6000); setTimeout(katalogMelden, 30000);
   leisteZeichnen(); ledsMelden();
   window.ImresZyn = { _test: { ruhe: () => zpRuheAn(), gruppen: () => zpInhalt().map(g => ({ titel: g.titel, items: g.l.map(x => ({ key: x.key, sym: x.sym, name: x.name })) })), tonhoehe, tonartErkennen, stimmgeraet, get opt() { return OPT; }, autoSofort(art) { if (art === "mom") autoMom = 1; else if (art === "sp") autoSp = 1; else autoSt = 1; }, autoSetzen: m => autoSetzen(m), aufnahme, get spur() { return { an: SPUR.an, n: SPUR.liste.length, wahl: spurenWahl }; }, get neo() { return NEO; }, get begl() { return BEGL; } }, messer: MESSER, taste, dreh, midi, modusSetzen, optSetzen, get modus() { return modus; }, get opt() { return Object.assign({}, OPT); } };
 })();

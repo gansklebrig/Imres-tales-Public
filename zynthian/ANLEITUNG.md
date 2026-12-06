@@ -6,6 +6,52 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.11 – 🔗 gemeinsame Bibliothek: MIDI-Weg · „Was spielt gerade“-Leiste · Bühnen-Check · Auftritts-Modus · REC 5 s halten
+
+Barden Beats nutzt jetzt **zyngemeinsam** (API 2), die gemeinsame Bibliothek aller Zynthian-Apps (kommt mit ZynSimple ab 10.88). Was dort repariert wird, wirkt sofort auch hier. Eine **Ersatzkopie** liegt im Ordner `zynthian/zyngemeinsam_ersatz/` (mit `VERSION`); geladen wird immer die neuere der beiden (`zg_laden.laden(mindest_api=2, …)`). Fehlt beides oder ist es zu alt, läuft alles wie in 1.10 weiter (Rückfall) – im Protokoll der Brücke steht beim Start, welcher Weg gilt.
+
+**🔀 MIDI-Weg – ein Bild, eine Einstellung für alle Programme** (MENU → 🔀 MIDI-Weg, oder oben in der Leiste auf „Takt“ bzw. „Handpan → Streichfett“ tippen)
+- Geräte links (Handpan, Keytar, BeatStep Pro, TR-8S), Ziele rechts (Streichfett am DIN-Ausgang, Zynthian), Barden Beats in der Mitte. Linien: **Glut = geht weiter (Thru)**, **Violett = spielt mit**, **Gelb = Takt**; gestrichelt = aus. Jedes Gerät hat ein Lämpchen (grün = eben gespielt, gold = vor Kurzem, dunkel = still) mit der letzten Note.
+- **Regler 1 / ▲ ▼** wählt (goldener Rahmen), **Regler 2 / ◀ ▶** ändert, **SEL oder Antippen** schaltet weiter, **BACK** zurück. Unten zusätzlich „Takt-Gerät“ und „Thru: Kanal rein“.
+- Gespeichert wird sofort in `/zynthian/zynthian-my-data/midi-weg.json` – dieselbe Datei lesen Mischpult, DJ-Pult, Tekk-Maschine, Bard Hero und die Zentrale. Die alten Werte aus `optionen.json` (`thruKanalEin/Aus`) hat die Bibliothek beim ersten Start übernommen.
+- **MIDI-Thru und seine Kanäle** kommen jetzt aus `midiweg.thru("din","din")`, **der MIDI-Takt** aus `midiweg.takt()` (extern = Slave · App führt = Master · aus). Die Zeilen unter MENU → 🎚 Optionen zeigen dieselben Werte; Thru-Kanäle dort umgestellt landen ebenfalls im MIDI-Weg.
+- **Die Takt-Quelle wird nur noch im MIDI-Weg umgestellt** (oder in der Zentrale) – **ALT + TEMPO schaltet sie nicht mehr um** (live lief sonst die Band auseinander). ALT + TEMPO ist jetzt 🎲 Neu besetzen. Auch keine eigene Taste, kein Hotkey und nicht die Handy-Fernbedienung stellen sie um (dort nur Anzeige). Ohne Bibliothek: nur MENU → 🎚 Optionen → „MIDI-Takt“.
+
+**📊 „Was spielt gerade“-Leiste** (oben, 52 px – dieselbe in jeder App): ▶/■ · Tempo · Takt-Quelle als Wort und Farbe („TR-8S · Takt kommt“ grün, „TR-8S? · kein Takt!“ rot, „App führt“ gold) · Handpan → Streichfett mit zwei Lämpchen · Tonart · Ton-Pegel („KEIN TON“ groß und rot, wenn er fehlt) · CPU/°C · 🔒 Auftritts-Modus · ••• = Menü. Antippen: Takt/MIDI → MIDI-Weg, Schloss/Ton/Last → Bühnen-Check. Abschaltbar: MENU → 🛠 Einstellungen → „Was spielt gerade“-Leiste. Im Ruhebild ist sie aus. Nur geänderte Felder werden neu gezeichnet.
+
+**✅ Bühnen-Check – ein Tipp prüft die ganze Kette** (MENU → ✅ Bühnen-Check, oder Schloss in der Leiste antippen; startet sofort)
+- Neun Karten: Handpan kommt an (schlag sie an – ihr Kanal wird dabei erkannt) · Testnote C3 an den Streichfett-Kanal (**F1 = klingt, F2 = nicht**) · Takt der TR-8S 3 s gezählt · Ton raus · Eingang · USB-Geräte · Rechner (CPU, °C, Strom) · Speicher (Stunden Mitschnitt) · Updates gesperrt.
+- Oben das **Urteil groß** (grün „Bereit“ / rot „Noch nicht bereit“), unten **ein Satz „Was tun“**. **PLAY = nochmal**, BACK = zurück. Nicht beantwortet nach 20 s = gelb, sperrt nichts. Die Testnote geht nur raus, wenn die DIN-Buchse offen ist (nie ins Leere). Ergebnis im Protokoll der Brücke und in `buehnen-check.log`. Am Ende schaltet er den Auftritts-Modus ein.
+- Ohne Bibliothek gibt es weiter den bisherigen Auftritts-Check.
+
+**🎤 Auftritts-Modus statt „Bühnen-Sperre“** – ein Begriff für alle Programme (Datei `/zynthian/zynthian-my-data/auftritt-modus`, übersteht Neustarts)
+- Einschalten: MENU → „🎤 Auftritts-Modus“, im Mischpult (⇄ Apps) oder am Ende des Bühnen-Checks. Dann: keine Updates, kein Neustart/Ausschalten, kein Moduswechsel, keine Optionen und Einstellungen aus Versehen – Musik, Looper, Mischer und alle Kacheln gehen normal.
+- **Ausschalten: MENU → ganz oben „Auftritts-Modus ist an – ausschalten“** (ein Tipp). **MENU 3 s halten tut nichts mehr** (früher entsperren).
+
+**Tasten nach der Grund-Karte der Bibliothek** (`tasten-grund.json`)
+
+| Taste | neu | vorher |
+|---|---|---|
+| **REC** | ⏺ **Aufnahme an/aus – nur 5 s halten** | 🤫 Stille |
+| ALT + REC | 🤫 **Stille** (Klangwelten: zufällige Szene) | ⏺ Aufnahme |
+| **BACK 3 s** | ⚙ System-Menü (10 s: Notausgang ins Mischpult) | MENU lang |
+| MENU lang | Menü (wie kurz) | System bzw. Sperre |
+| ALT + TEMPO | 🎲 Neu besetzen | MIDI-Takt umschalten |
+
+- **REC startet oder stoppt eine Aufnahme nur, wenn die Taste 5 s gehalten wird** – ein einfacher Druck nie. Beim Halten steht unten „weiter halten → Aufnahme starten/stoppen (3 s)“ mit Balken, die REC-LED füllt sich von matt zu hellem Rot. Loslassen oder eine andere Taste bricht ab, ohne dass etwas passiert. Während der Aufnahme pulsiert REC rot.
+- Dasselbe für Touch und Handy: der REC-Knopf unten im Pult, die Kachel „💾 Session aufnehmen“ (Reiter 🔁 Live), „⏺ Aufnahme starten“ im System-Menü und der Aufnahme-Knopf der Fernbedienung brauchen **5 s gedrückt halten** (mit Fortschrittsbalken). Ein eigener Hotkey „Aufnahme“ (Zentrale → Tasten) ebenso.
+- Eigene Belegungen wurden einmalig umgestellt (REC ↔ ALT + REC getauscht, falls noch wie früher); eine Taste mit „MIDI-Takt umschalten“ ist jetzt frei. STOP bleibt „alles aus“ (STOP lang = Panik), PAD/CTRL/ZS3/MIXER und F1–F4 behalten ihre Barden-Beats-Bedeutung (Kacheln, Mischer, Spuren, Reglerbank) – das sind die bewussten Ausnahmen von der Grund-Karte.
+
+**Unter der Haube**
+- **DIN-Buchse:** gelesen von `zyngemeinsam.midi.DinLeser` (ein Leser für alle Programme: richtige Geschwindigkeit, wartet, solange ttymidi die Buchse hat, Running Status, Thru mit Kanal-Umschreiben, „Note aus“ folgt „Note an“, Wiederöffnen). Die Lämpchen im MIDI-Weg kommen über `midiweg.aktivitaet` / `gesendet` – so sehen auch Zentrale und andere Programme, was ankommt. Ohne Bibliothek liest die Brücke wie bisher selbst (`imres_midi.DinBuchse`).
+- **Tasten:** `imres-tasten.py` startet den Tasten-Helfer der Bibliothek (`python3 -m zyngemeinsam.tasten --name imres --dienst imres-buehne`, er setzt auch die LEDs und kennt den Notausgang) und übersetzt seine Meldungen mit Tastenbelegung und Hotkeys wie bisher. Rückfall: eigene Abfrage über libzyncore.
+- **Update:** `imres-modus aktualisieren` nimmt den Git-Weg der Bibliothek (`update.GitWeg(seite, "gansklebrig/Imres-tales-Public", "main")`, Helfer `imres_update.py`): neue Fassung daneben, erst vollständig tauschen, alte als `seite.alt-<Datum>` (die letzten 5), halber Tausch repariert sich, Platz wird geprüft, **im Auftritts-Modus kein Update**. Rückfall: der bisherige Weg.
+- **Bluetooth:** über `python3 -m zyngemeinsam.bluetooth` (gleiche Befehle und Antworten wie ZynSimples `bluetooth.py`, das ohne Bibliothek weiter benutzt wird).
+- Neue Endpunkte der Brücke (Port 8790): `GET /zyn/midiweg` (bild_daten + zeilen) · `POST /zyn/midiweg {was: "weiter", schluessel, zurueck}` · `GET /zyn/check` (mit `buehne`) · `POST /zyn/check {was: "start" | "antwort", klingt}` · `GET /zyn/zustand` (Felder der Leiste) · `POST /zyn/melden {werte: {spielt, tempo, tonart, pegel}}` · `GET/POST /zyn/auftritt`. Während des Dauertests ändern die POSTs nichts.
+- Tests: `tests/gemeinsam_test.py` (Endpunkte, Rückfall ohne Bibliothek, ALT + TEMPO, REC 4,9 s / 5 s, Tasten-Helfer, DinLeser, Git-Update) und `tests/bild_test.py` (Oberfläche im echten Chrome, wenn Playwright da ist).
+
+---
+
 ## Neu in 1.10 – 🎹 MIDI-Kanäle frei wählbar
 
 Alle MIDI-Kanäle stehen jetzt in **einer** Liste: **MENU → 🎚 Optionen → 🎹 MIDI-Kanäle** (ganz unten, unter den DIN-Zeilen). Jede Zeile: **SEL / Antippen = nächster Kanal, ◀ ▶ oder Drehregler = vor und zurück**. Gespeichert wird sofort.
@@ -116,7 +162,7 @@ Der Bildschirm zeigt ein eigenes Pult für 800 × 480 – nichts scrollt, alles 
 - **Kacheln:** Jede Stimmung hat ihr eigenes Bild, alle anderen Kacheln ein Medaillon in ihrer Farbwelt. Die laufende Stimmung leuchtet im Takt (mit kleinen Balken), rechts neben „Bank“ blinkt ein Punkt im Schlag; eine laufende Klangwelt atmet langsam.
 - **👋 Begrüßung:** Beim ersten Start zeigt eine kurze Einführung zum Mitmachen die wichtigsten Griffe (Regler, Kachel, CTRL, Wischen). Noch einmal: MENU → Einstellungen → „Begrüßung noch einmal“.
 - **Rechts:** was die vier Drehregler gerade tun – direkt neben dem echten Knopf. Drücken: siehe kleine Schrift. **MIXER** schaltet auf Reglerbank B (Tempo, Hall, Effekte, Echos Hall).
-- **Unten:** PLAY Musik · STOP alles aus · PAD ⚡ Etwas passiert · REC 🤫 Stille · TEMPO 🎲 Neu besetzen.
+- **Unten:** PLAY Musik · STOP alles aus · PAD ⚡ Etwas passiert · REC ⏺ Aufnahme (5 s halten; ALT + REC 🤫 Stille) · TEMPO Tap-Tempo (ALT: 🎲 Neu besetzen).
 - **MENU:** Spielabend, Optionen, Tastenbelegung, System (dort auch **⬇ Bühne aktualisieren** – ohne Terminal).
 - **Effekte (Bank FX, MIXER zweimal):** 🎛 Filter (links Tiefpass, rechts Hochpass, Mitte offen) · 〰 Resonanz · 🔁 Delay (im Tempo) · 🔥 Drive. Weitere: ↻ Rückkopplung, ⏱ Delay-Länge. Sie liegen hinter allem – Musik, Kulisse und Effekte. Regler drücken = neutral.
 - **Effekt wechseln:** einen Regler **gedrückt halten und drehen** legt einen anderen Effekt darauf – auf der FX-Bank alle: Filter, Resonanz, Delay, Rückkopplung, Delay-Länge, Drive, 👾 Bitcrusher, 📉 Sample-Rate, ✂ Trance-Gate, 🔔 Ringmodulator, 🌀 Flanger, 〽 Wobble. Bleibt gespeichert.
@@ -186,12 +232,13 @@ Der zuletzt gewählte Modus bleibt beim nächsten Start erhalten.
 
 | Taste | Wirkung |
 |---|---|
-| MENU | Modus wählen · **lang halten:** System (zurück zum Zynthian, Neustart, Ausschalten) |
+| MENU | Menü / Modus wählen |
+| BACK 3 s | System (zurück zum Zynthian, Neustart, Ausschalten) · **10 s:** Notausgang ins Mischpult |
 | MIXER | Drehregler-Bank **A ↔ B** umschalten |
 | ALT | gedrückt halten = zweite Belegung der anderen Tasten |
 | ALT + MENU | 🎚 Optionen |
-| ALT + REC | ⏺ Aufnahme an / aus |
-| ALT + TEMPO | MIDI-Takt: aus → Slave → Master |
+| REC **5 s halten** | ⏺ Aufnahme an / aus (ein kurzer Druck startet oder stoppt nie eine Aufnahme) |
+| Takt-Quelle | liegt auf keiner Taste – nur im 🔀 MIDI-Weg (MENU) |
 | ◀ ▲ ▼ ▶ | gelber Rahmen wandert über den Bildschirm |
 | SEL | das Umrahmte antippen (bei einem Schieberegler: dann mit Drehregler 4 einstellen) |
 | BACK | zurück / Menü schließen |
@@ -205,7 +252,7 @@ Der zuletzt gewählte Modus bleibt beim nächsten Start erhalten.
 | PLAY | Musik ▶/■ (nur Kulisse: Hintergrund an/aus) |
 | STOP | alles anhalten |
 | PAD | ⚡ Etwas passiert · mit ALT: 🎙 Sprechen (Sprachsteuerung, braucht das Mikrofon) |
-| REC | 🤫 Stille – alle halten den Atem an |
+| ALT + REC | 🤫 Stille – alle halten den Atem an |
 | TEMPO | 🎲 Neu besetzen – an der nächsten passenden Stelle |
 | ZS3 | nächste Stimmung (mit ALT: vorige) |
 | CTRL | nächster Ort (mit ALT: voriger) |
@@ -221,7 +268,7 @@ Stimmungen wechseln wie im Pult weich an der nächsten passenden Stelle im Takt.
 | PLAY | Abspielen / Pause |
 | STOP | alles aus |
 | PAD | zufälliges Geräusch |
-| REC | zufällige Szene |
+| ALT + REC | zufällige Szene |
 
 Die Tasten leuchten: hell = läuft gerade, gedimmt = belegt, aus = frei.
 
@@ -246,7 +293,7 @@ Einfach per USB-MIDI anschließen – wird automatisch erkannt (auch Geräte, di
 
 ### Master oder Slave – der Schalter
 
-**MENU → 🎚 Optionen → „MIDI-Takt“** oder schnell **ALT + TEMPO** (schaltet aus → Slave → Master):
+**MENU → 🔀 MIDI-Weg → „Takt“** (seit 1.11 nur dort – gilt in jedem Programm; ohne gemeinsame Bibliothek: MENU → 🎚 Optionen → „MIDI-Takt“). Extern = Slave, App führt = Master:
 
 | Einstellung | Was passiert |
 |---|---|
@@ -340,13 +387,13 @@ Oben der Reiter **🔁 Live** (oder MENU → 🔁 Live). Dafür muss ein Eingang
 
 **➕ Jetzt speichern** merkt sich alles, was gerade klingt: Stimmung, Tempo, Ort, Effekte, die **Mischung**, die **Tonart**, selbst gebaute **Beats** und die **Loops** (die Aufnahmen selbst). Antippen ruft den Song ab: Musik und Ort wechseln am Taktende, die Mischung blendet in 1,5 s herüber, die Loops starten auf der nächsten 1. Die Reihenfolge ist deine Setliste (halten: überschreiben, verschieben, löschen); auf eine Taste legbar: „Nächster Song“. Auf der Kachel steht, was drin ist (♩ Tempo · 🔁 Loops · 🥁 eigene Beats · 🎼 Tonart · 🎚 Mischung).
 
-### ✅ Auftritts-Check
+### ✅ Bühnen-Check (seit 1.11) und Auftritts-Check
 
-**MENU → ✅ Auftritts-Check** prüft auf einen Blick, grün / gelb / rot: kommt Ton raus, haben die Eingänge Signal (übersteuert?), kommt der MIDI-Takt der TR-8S an, Prozessor und Temperatur, **Unterspannung** (zu schwaches Netzteil), Aussetzer der letzten 10 Minuten, WLAN, Platz für die Aufnahme (USB-Stick?) und ob die Bühnen-Sperre an ist. Antippen einer Zeile hilft weiter (Testton, Eingänge einrichten, Sperre an).
+**MENU → ✅ Bühnen-Check** prüft die ganze Kette mit einem Tipp (siehe „Neu in 1.11“). Ohne gemeinsame Bibliothek öffnet sich der bisherige **Auftritts-Check**: er prüft auf einen Blick, grün / gelb / rot: kommt Ton raus, haben die Eingänge Signal (übersteuert?), kommt der MIDI-Takt der TR-8S an, Prozessor und Temperatur, **Unterspannung** (zu schwaches Netzteil), Aussetzer der letzten 10 Minuten, WLAN, Platz für die Aufnahme (USB-Stick?) und ob die Bühnen-Sperre an ist. Antippen einer Zeile hilft weiter (Testton, Eingänge einrichten, Sperre an).
 
-### 🔒 Bühnen-Sperre
+### 🎤 Auftritts-Modus (früher „Bühnen-Sperre“)
 
-**MENU → 🔒 Bühnen-Sperre** für den Auftritt: System-Menü, Update, Moduswechsel, Optionen und Einstellungen sind dann zu – auch über die Handy-Fernbedienung. Musik, Looper, Mischer und alle Kacheln gehen normal; MENU zeigt nur noch die Live-Sachen. **Entsperren: MENU 3 Sekunden halten** (oder im Menü 3× schnell auf 🔓 tippen). Oben in der Statuszeile steht 🔒.
+**MENU → 🎤 Auftritts-Modus** für den Auftritt – gilt für alle Programme: Updates, Neustart/Ausschalten, System-Menü, Moduswechsel, Optionen und Einstellungen sind dann zu – auch über die Handy-Fernbedienung. Musik, Looper, Mischer und alle Kacheln gehen normal; MENU zeigt nur noch die Live-Sachen. **Ausschalten: MENU → ganz oben „Auftritts-Modus ist an – ausschalten“.** Oben in der Leiste steht 🔒.
 
 ### 📜 Abend-Ablauf für die Spielleitung (wahlweise)
 
@@ -414,12 +461,12 @@ Die Bühne läuft im Vollbild **statt** des Mischpults, nie daneben. (Die frühe
 
 ## 9. Aufnahme
 
-**ALT + REC**, Reiter **🔁 Live → 💾 Session aufnehmen** (oder System-Menü, oder Handy): nimmt alles auf, was aus den Ausgängen kommt – die Bühne, deine Instrumente und Zynthian-Synths zusammen, als WAV (24 bit).
+**REC 5 s halten**, Reiter **🔁 Live → 💾 Session aufnehmen** (Kachel 5 s halten, oder System-Menü, oder Handy – überall 5 s gedrückt halten): nimmt alles auf, was aus den Ausgängen kommt – die Bühne, deine Instrumente und Zynthian-Synths zusammen, als WAV (24 bit).
 
 - **USB-Stick eingesteckt?** Dann landet die Aufnahme direkt auf dem Stick im Ordner **BardenBeats** (z. B. `BardenBeats_2026-11-12_20-15-03.wav`). Nach dem Stoppen ist alles geschrieben – der Stick kann gleich raus.
 - **Ohne Stick** liegt sie im Zynthian-Ordner **capture** (Zynthian-Weboberfläche → „Audio/Captures“).
 
-Die Laufzeit steht oben in der Statuszeile (⏺ 12:34) und im Ruhebild, die REC-Taste leuchtet rot. Beim Stoppen zeigt das Pult Länge und Speicherort.
+Die Laufzeit steht oben in der Statuszeile (⏺ 12:34) und im Ruhebild, die REC-Taste pulsiert rot. Beenden genauso: REC 5 s halten. Beim Stoppen zeigt das Pult Länge und Speicherort.
 
 **🎚 Aufnahme als: kompletter Mix / Einzelspuren** (System-Menü, direkt unter „Aufnahme starten“; nur umschaltbar, solange nichts aufgenommen wird):
 
@@ -441,7 +488,7 @@ Dort gibt es alle Tasten, die Drehregler (+/−), **alle Optionen** (Master/Slav
 ## 11. Zwischen Zynthian und die Bühne wechseln
 
 - **Barden Beats (Vollbild):** Handy → „Barden Beats starten“ · per SSH `imres-modus imres`
-- **Nur Zynthian:** MENU lang → System → „Zurück zum Zynthian“ · CC 119 unter 64 · `imres-modus zynthian`
+- **Nur Zynthian:** BACK 3 s → System → „Zum Mischpult“ · CC 119 unter 64 · `imres-modus zynthian`
 - **Was beim Einschalten startet:** Standard ist das **zuletzt offene Programm** (Barden Beats, Mischpult, DJ-Pult, Bard Hero oder Tekk-Maschine – was zuletzt mindestens 20 s lief). Ändern: System-Menü → „🔌 Beim Einschalten“ (SEL schaltet um: zuletzt offen · Barden Beats · Mischpult) oder im Mischpult unter Einstellungen → Spielen → ⏻ · per SSH `imres-modus start-letztes` / `start-imres` / `start-zynthian`. Mit ZynSimple entscheidet ZynSimple, Barden Beats stellt nur dort um.
 
 ## 12. Aktualisieren

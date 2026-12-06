@@ -94,7 +94,107 @@ def opt_laden():
 OPT = opt_laden()
 
 
+# ---------- Gemeinsame Bibliothek zyngemeinsam (API 2) – mit Rückfall auf den bisherigen eigenen Weg ----------
+# Die installierte Bibliothek (kommt mit ZynSimple, /usr/local/lib/zyngemeinsam) oder die Ersatzkopie neben diesem Skript
+# (zyngemeinsam_ersatz/) – immer die neuere. Fehlt beides oder ist es zu alt: zg = None, alles läuft wie bis 1.10.
+ERSATZ = os.path.join(HIER, "zyngemeinsam_ersatz")
+if ARGS.test:
+    # Testlauf am Rechner: die Bibliothek nie in echte Geräte-Dateien schreiben lassen
+    _zg_test = os.path.join(os.path.dirname(os.path.abspath(OPT_DATEI)), "zg-test")
+    for _k, _v in (("ZG_DATEN", _zg_test), ("ZS_JSON", os.path.join(_zg_test, "zynsimple.json")),
+                   ("ZG_ALT_TEKK", os.path.join(_zg_test, "tekk.json")), ("ZG_ALT_BH", os.path.join(_zg_test, "bardhero.json")),
+                   ("ZG_ALT_BB", OPT_DATEI), ("ZS_AUFTRITT", os.path.join(_zg_test, "auftritt-modus")),
+                   ("ZG_MIDI_AKTIV", os.path.join(_zg_test, "aktiv.json")), ("ZG_UPDATESPERRE", os.path.join(_zg_test, "updatesperre")),
+                   ("ZG_CHECK_LOG", os.path.join(_zg_test, "buehnen-check.log")), ("ZS_DT_MARKE", os.path.join(_zg_test, "dauertest")),
+                   ("ZS_SPIELT", os.path.join(_zg_test, "spielt")), ("ZG_AUSSETZER_LOG", os.path.join(_zg_test, "aussetzer.log"))):
+        os.environ.setdefault(_k, _v)
+    os.makedirs(os.environ["ZG_DATEN"], exist_ok=True)
+
+
+def _zg_laden(mindest_api):
+    """→ das Paket zyngemeinsam (neuere Fassung: installiert oder Ersatzkopie) oder None (= Rückfall)."""
+    if os.environ.get("IMRES_OHNE_ZG"):
+        return None
+    for p in (os.path.join(os.environ.get("ZG_ZIEL", "/usr/local/lib/zyngemeinsam"), "zyngemeinsam", "zg_laden.py"),
+              os.path.join(ERSATZ, "zyngemeinsam", "zg_laden.py")):
+        try:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("zg_laden", p)
+            m = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+            return m.laden(mindest_api, ERSATZ)
+        except Exception:
+            continue
+    return None
+
+
+zg = _zg_laden(2)
+zg_mw = zg_zu = zg_au = zg_bu = zg_midi = None
+if zg is not None:
+    try:
+        from zyngemeinsam import midiweg as zg_mw, zustand as zg_zu, auftritt as zg_au, buehne as zg_bu, midi as zg_midi
+    except Exception as e:  # pragma: no cover – kaputte Bibliothek: lieber der alte Weg
+        print("zyngemeinsam unvollständig – bisheriger Weg:", e)
+        zg = zg_mw = zg_zu = zg_au = zg_bu = zg_midi = None
+print("Gemeinsame Bibliothek:", ("zyngemeinsam %s (API %s) aus %s" % (zg.version(), zg.API_VERSION, os.path.dirname(os.path.dirname(zg.__file__))))
+      if zg else "keine – bisheriger eigener Weg", flush=True)
+
+# MIDI-Takt: Barden-Beats-Wörter ↔ MIDI-Weg
+TAKT_VON_MW = {"extern": "slave", "app": "master", "aus": "aus"}
+MW_ABGLEICH = {"nr": None}
+
+
+def mw_abgleich(melden=True):
+    """Thru und MIDI-Takt kommen mit der Bibliothek aus dem MIDI-Weg (midiweg.thru("din","din"), midiweg.takt()) –
+    hier nur in den Speicher übernommen, damit der übrige Code (Seite, Fernbedienung, Begleitung) wie gewohnt OPT liest.
+    → True, wenn sich etwas geändert hat."""
+    if zg_mw is None:
+        return False
+    try:
+        nr = zg_mw.stand_nr()
+        if nr == MW_ABGLEICH["nr"] and nr:
+            return False
+        d = zg_mw.lesen()
+        t, tk = zg_mw.thru("din", "din", d), zg_mw.takt(d)
+        MW_ABGLEICH["nr"] = nr
+    except Exception as e:
+        print("MIDI-Weg nicht lesbar:", e, flush=True)
+        return False
+    neu = {"midiThru": bool(t["an"]), "thruKanalEin": int(t["kanal_rein"] or 0), "thruKanalAus": int(t["kanal_raus"] or 0),
+           "takt": TAKT_VON_MW.get(tk["modus"], "slave")}
+    with opt_lock:
+        geaendert = any(OPT.get(k) != v for k, v in neu.items())
+        OPT.update(neu)
+    if geaendert:
+        if takt is not None:
+            takt.an = neu["takt"] == "master"
+        if melden:
+            senden({"typ": "optionen", "optionen": dict(OPT)})
+    return geaendert
+
+
 def opt_setzen(neu):
+    if zg_mw is not None and isinstance(neu, dict):
+        # Thru geht mit der Bibliothek in den MIDI-Weg (gilt dann in jedem Programm). Die Takt-Quelle wird NUR im
+        # MIDI-Weg umgestellt (/zyn/midiweg) – über Optionen, Tasten oder das Handy nicht mehr.
+        alt = {}
+        if "midiThru" in neu:
+            alt["din_thru"] = bool(neu["midiThru"])
+        for k, ak in (("thruKanalEin", "thru_kanal_ein"), ("thruKanalAus", "thru_kanal_aus")):
+            if k in neu:
+                try:
+                    v = int(neu[k])
+                except (TypeError, ValueError):
+                    continue
+                if 0 <= v <= 16:
+                    alt[ak] = v
+        if alt:
+            try:
+                zg_mw.alt_setzen(**alt)
+                mw_abgleich(melden=False)
+            except Exception as e:
+                print("MIDI-Weg nicht schreibbar – Optionen allein:", e, flush=True)
+        neu = {k: v for k, v in neu.items() if k != "takt"}
     with opt_lock:
         for k, v in (neu or {}).items():
             if k not in OPT_STANDARD:
@@ -261,7 +361,7 @@ def update_stand():
     meldungen = [z for z in zeilen if not z.startswith("SCHRITT") and not re.search(r"objects|Objekte|deltas|Unterschiede|remote:|From |->|branch", z) and not z.startswith("Start:")]
     ende = ""
     for z in meldungen[::-1]:
-        if re.search(r"neuesten Stand|Kein Update|Zu wenig|unvollständig|nicht entpackt|läuft schon|läuft gerade|nicht gefunden|Keine ältere|wiederhergestellt", z):
+        if re.search(r"neuesten Stand|Kein Update|Auftritts-Modus ist an|Zu wenig|unvollständig|nicht entpackt|läuft schon|läuft gerade|nicht gefunden|Keine ältere|wiederhergestellt", z):
             ende = z
             break
     return {"ok": True, "zeilen": zeilen[-8:], "alter": round(time.time() - st.st_mtime), "schritt": schritt, "von": von, "titel": titel,
@@ -385,12 +485,180 @@ def check_stand():
     except Exception:
         erg["midi_ports"] = []
     erg["master"] = bool(takt and takt.seq)
-    erg["sperre"] = SPERRE["an"]
+    erg["sperre"] = erg["auftritt"] = auftritt_an()
     return erg
 
 
-# ---------- Bühnen-Sperre: beim Auftritt nichts Wichtiges aus Versehen ----------
-SPERRE = {"an": False}
+# Die frühere „Bühnen-Sperre“ (MENU 3 s) ist seit 1.11 der Auftritts-Modus (auftritt_an) – ein Begriff für alle Apps.
+
+
+# ---------- MIDI-Weg, Bühnen-Check und „Was spielt gerade“-Leiste (zyngemeinsam API 2, Vorlage: Zentrale) ----------
+APP_NAME = "Barden Beats"
+SEITEN_WERTE = {}                 # was nur die Seite weiß: pegel / eingang (0…1), für den Bühnen-Check
+MELDEN_FELDER = ("spielt", "tempo", "tonart", "pegel", "ton", "meldung", "eingang")
+_check = {"c": None}
+
+
+def _db(v):
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return None
+    import math
+    return 20 * math.log10(v) if v > 1e-6 else -90.0
+
+
+def _seiten_wert(k, alter=3.0):
+    w = SEITEN_WERTE.get(k)
+    return w[0] if w and time.monotonic() - w[1] < alter else None
+
+
+def _check_senden(ziel, b):
+    """Testnote des Bühnen-Checks: nur an den DIN-Ausgang und nur, wenn die Buchse offen ist (nie ins Leere)."""
+    if ziel != "din" or din is None or not din.offen():
+        return None
+    return bool(din.schreiben(bytes(b)))
+
+
+def check_obj():
+    if zg_bu is None or not hasattr(zg_bu, "BuehnenCheck"):
+        return None
+    if _check["c"] is None:
+        _check["c"] = zg_bu.BuehnenCheck(APP_NAME, senden=_check_senden,
+                                         ton_pegel=lambda: _db(_seiten_wert("pegel")),
+                                         eingang_pegel=lambda: _db(_seiten_wert("eingang")),
+                                         protokoll=lambda t: print("Bühnen-Check:", t, flush=True))
+    return _check["c"]
+
+
+def check_buehne():
+    c = check_obj()
+    if c is None:
+        return None
+    return {"punkte": c.punkte(), "urteil": c.urteil(), "laeuft": bool(c.laeuft), "zeit": c.zeit, "wartet": c.wartet_auf_antwort()}
+
+
+def check_befehl(d):
+    """POST /zyn/check {was: start | antwort, klingt}"""
+    c = check_obj()
+    if c is None:
+        return {"ok": False, "fehler": "Bühnen-Check braucht die gemeinsame Bibliothek (ZynSimple 10.88)"}
+    was = str(d.get("was", ""))
+    if was in ("start", "check", "nochmal"):
+        return {"ok": True, "text": "Bühnen-Check läuft" if c.starten() else "Bühnen-Check läuft schon", "check": check_buehne()}
+    if was == "antwort":
+        ok = c.antwort(bool(d.get("klingt")))
+        return {"ok": ok, "text": "danke" if ok else "keine Testnote wartet auf Antwort", "check": check_buehne()}
+    return {"ok": False, "fehler": "unbekannter Befehl"}
+
+
+def midiweg_stand():
+    """GET /zyn/midiweg – dieselben Daten wie in der Zentrale (Bild + Menüzeilen + Takt)."""
+    if zg_mw is None:
+        return {"da": False, "grund": "gemeinsame Bibliothek (API 2) fehlt – ZynSimple aktualisieren",
+                "takt": OPT.get("takt"), "thru": [bool(OPT.get("midiThru", True)), OPT.get("thruKanalEin", 0), OPT.get("thruKanalAus", 0)]}
+    try:
+        zg_mw.aktivitaet_schreiben("barden")
+    except Exception:
+        pass
+    return {"da": True, "bild": zg_mw.bild_daten(APP_NAME), "zeilen": zg_mw.zeilen(), "takt": zg_mw.takt()}
+
+
+def midiweg_befehl(d):
+    """POST /zyn/midiweg {was: weiter, schluessel, zurueck} – eine Einstellung umstellen (antippen/SEL = +1, Regler ±1)."""
+    if zg_mw is None:
+        return {"ok": False, "fehler": "gemeinsame Bibliothek (API 2) fehlt"}
+    if str(d.get("was", "weiter")) != "weiter":
+        return {"ok": False, "fehler": "unbekannter Befehl"}
+    schl = str(d.get("schluessel", ""))[:40]
+    b = zg_mw.bild_daten(APP_NAME)
+    erlaubt = {z["schluessel"] for z in zg_mw.zeilen() if z["schluessel"]} | {e["schluessel"] for e in b["links"] + b["rechts"] + b["linien"]} | {"takt"}
+    if schl not in erlaubt:
+        return {"ok": False, "fehler": "unbekannte Einstellung"}
+    vorher = zg_mw.thru("din", "din")
+    try:
+        wert = zg_mw.weiter(schl, -1 if d.get("zurueck") else 1)
+    except Exception as e:
+        return {"ok": False, "fehler": "ging nicht: %s" % e}
+    mw_abgleich()
+    if din is not None and zg_mw.thru("din", "din") != vorher:
+        threading.Thread(target=din.alle_noten_aus, daemon=True).start()   # nichts bleibt am Streichfett hängen
+    return {"ok": True, "text": wert, "stand": midiweg_stand()}
+
+
+def zustand_felder():
+    """GET /zyn/zustand – die Felder der „Was spielt gerade“-Leiste (52 px). Ohne Bibliothek: dieselben Felder aus dem
+    eigenen Stand (einfacher)."""
+    if zg_zu is not None:
+        try:
+            return {"da": True, "hoehe": zg_zu.HOEHE, "felder": zg_zu.zustand(APP_NAME)}
+        except Exception as e:
+            print("Leiste:", e, flush=True)
+    f = lambda feld, text, farbe, wichtig=1, unter="", wert=None: {"feld": feld, "text": text, "unter": unter, "farbe": farbe, "wichtig": wichtig, "wert": wert}
+    sp, tp = _seiten_wert("spielt", 10), _seiten_wert("tempo", 10)
+    erg = [f("start", "▶" if sp else "■", "gruen" if sp else "matt", wert=bool(sp)),
+           f("tempo", "%.0f" % tp if isinstance(tp, (int, float)) and tp else "–", "gold", wert=tp)]
+    tk = OPT.get("takt")
+    clock_vor = din.stand().get("clock_vor") if din is not None else None
+    kommt = (clock_vor is not None and clock_vor < 2) or (time.monotonic() - MIDI_CLOCK["zeit"] < 2)
+    if tk == "master":
+        erg.append(f("takt", "App führt", "gold", unter="schickt Takt"))
+    elif tk == "aus":
+        erg.append(f("takt", "Takt aus", "matt"))
+    else:
+        erg.append(f("takt", "Takt" if kommt else "Takt?", "gruen" if kommt else "rot", 1 if kommt else 3, "Takt kommt" if kommt else "kein Takt!"))
+    st = din.stand() if din is not None else {}
+    qf = "gruen" if st.get("vor") is not None and st["vor"] < 10 else "aus"
+    zf = ("gruen" if st.get("thru_vor") is not None and st["thru_vor"] < 10 else "aus") if OPT.get("midiThru", True) else "aus"
+    erg.append(f("midi", "Handpan → Streichfett", "text", wert={"quelle": ["Handpan", qf], "ziel": ["Streichfett", zf]}))
+    ta = _seiten_wert("tonart", 30)
+    if ta:
+        erg.append(f("tonart", str(ta), "text", wert=ta))
+    ton = _seiten_wert("ton", 10)
+    erg.append(f("ton", "KEIN TON", "rot", 3, wert=0.0) if ton is False else f("ton", "Ton", "gruen", wert=_seiten_wert("pegel")))
+    ls = last_messen()
+    c, w = ls.get("cpu"), ls.get("temp")
+    wi = 3 if (c or 0) >= 85 or (w or 0) >= 80 else 2 if (c or 0) >= 70 or (w or 0) >= 70 else 1
+    erg.append(f("last", "%s %%" % c if c is not None else "– %", {1: "text", 2: "gelb", 3: "rot"}[wi], wi, "%d °C" % round(w) if w is not None else "", [c, w]))
+    au = auftritt_an()
+    erg.append(f("schloss", "🔒" if au else "🔓", "violett" if au else "matt", unter="Auftritts-Modus" if au else "", wert=au))
+    m = _seiten_wert("meldung", 4)
+    if m:
+        erg.append(f("meldung", str(m), "gold", wert=m))
+    return {"da": False, "hoehe": 52, "felder": erg}
+
+
+def melden(d):
+    """POST /zyn/melden {feld, wert, dauer} oder {werte: {feld: wert}} – was nur die Seite weiß (spielt, Tempo, Tonart …)."""
+    werte = d.get("werte") if isinstance(d.get("werte"), dict) else {d.get("feld"): d.get("wert")}
+    dauer = d.get("dauer")
+    n = 0
+    for k, v in werte.items():
+        if k not in MELDEN_FELDER:
+            continue
+        if isinstance(v, str):
+            v = v[:60]
+        elif v is not None and not isinstance(v, (bool, int, float)):
+            continue
+        SEITEN_WERTE[k] = (v, time.monotonic())
+        if zg_zu is not None and k != "eingang":
+            try:
+                if v is None:
+                    zg_zu.vergessen(k)
+                else:
+                    zg_zu.melden(k, v, dauer=float(dauer) if isinstance(dauer, (int, float)) and 0 < dauer < 60 else (3 if k == "meldung" else None))
+            except Exception:
+                pass
+        n += 1
+    if zg_au is not None and _seiten_wert("spielt", 10):
+        try:
+            zg_au.spielt_melden()        # Analyse/Stems der anderen Programme ruhen, solange gespielt wird
+        except Exception:
+            pass
+    return {"ok": n > 0, "n": n}
+
+
+MIDI_CLOCK = {"zeit": 0.0}
 
 
 # ---------- Abend-Ablauf der Spielleitung (Handy) ----------
@@ -543,7 +811,8 @@ zustand = {"seite": None, "modus": None, "text": "", "zeit": 0, "fern": None}
 # Dauertest von ZynSimple (dj/dauertest.py): solange seine Marke frisch ist (alle 10 s erneuert, zählt 90 s),
 # drückt er wahllos Tasten. Dann darf nichts passieren, was über die Bühne hinausgeht.
 DAUERTEST_GESPERRT = ("/zyn/system", "/zyn/audio", "/zyn/netz", "/zyn/bluetooth", "/zyn/grafik", "/zyn/aufnahme", "/zyn/tasten",
-                      "/zyn/optionen", "/zyn/sicherung", "/zyn/sperre")
+                      "/zyn/optionen", "/zyn/sicherung", "/zyn/sperre",
+                      "/zyn/midiweg", "/zyn/check", "/zyn/auftritt")
 
 
 def dauertest_laeuft():
@@ -555,11 +824,49 @@ def dauertest_laeuft():
 
 # Auftritts-Modus (schaltet ZynSimple im Mischpult ein, gilt für alle Programme): solange die Datei da ist,
 # gibt es keine Updates. Ausschalten kann ihn jedes Programm – hier über das System-Menü.
-AUFTRITT_DATEI = "/zynthian/zynthian-my-data/auftritt-modus"
+AUFTRITT_DATEI = os.environ.get("ZS_AUFTRITT", "/zynthian/zynthian-my-data/auftritt-modus")
 
 
 def auftritt_an():
+    """Auftritts-Modus – EIN Begriff für alle Programme (ersetzt die frühere „Bühnen-Sperre“ von Barden Beats)."""
+    if zg_au is not None:
+        try:
+            if os.path.abspath(AUFTRITT_DATEI) == os.path.abspath(getattr(zg_au, "DATEI", "")):
+                return bool(zg_au.an())          # kennt auch einen eben umgeschalteten Stand
+            return bool(zg_au.an()) or os.path.exists(AUFTRITT_DATEI)
+        except Exception:
+            pass
     return os.path.exists(AUFTRITT_DATEI)
+
+
+def auftritt_setzen(an):
+    """Ein-/Ausschalten (kehrt sofort zurück). Mit der Bibliothek schreibt sie im eigenen Faden."""
+    if zg_au is not None:
+        try:
+            zg_au.setzen(bool(an), von="barden-beats")
+            return True
+        except Exception:
+            pass
+    try:
+        if an:
+            os.makedirs(os.path.dirname(AUFTRITT_DATEI), exist_ok=True)
+            with open(AUFTRITT_DATEI, "w", encoding="utf-8") as f:
+                f.write(json.dumps({"seit": time.strftime("%Y-%m-%d %H:%M:%S"), "von": "barden-beats"}))
+        elif os.path.exists(AUFTRITT_DATEI):
+            os.remove(AUFTRITT_DATEI)
+        return True
+    except OSError:
+        return False
+
+
+def auftritt_info():
+    if zg_au is not None:
+        try:
+            i = zg_au.info()
+            return {"an": bool(i.get("an")), "seit": i.get("seit", ""), "von": i.get("von", "")}
+        except Exception:
+            pass
+    return {"an": auftritt_an(), "seit": "", "von": ""}
 
 
 BUEHNE_MARKE = "/run/imres-buehne.laeuft"     # legt kiosk.sh an, solange die Bühne im Vollbild läuft
@@ -648,11 +955,21 @@ class Handler(SimpleHTTPRequestHandler):
         if p == "/zyn/aufnahme":
             return self.json_antwort(aufnahme_stand())
         if p == "/zyn/check":
-            return self.json_antwort(check_stand())
+            erg = check_stand()
+            erg["buehne"] = check_buehne()       # Bühnen-Check der Bibliothek (None = Rückfall auf den alten Check)
+            return self.json_antwort(erg)
+        if p == "/zyn/midiweg":
+            mw_abgleich()
+            return self.json_antwort(midiweg_stand())
+        if p == "/zyn/zustand":
+            mw_abgleich()
+            return self.json_antwort(zustand_felder())
+        if p == "/zyn/auftritt":
+            return self.json_antwort(dict(auftritt_info(), ok=True))
         if p == "/zyn/bluetooth":
             return self.json_antwort(bluetooth_stand())
         if p == "/zyn/sperre":
-            return self.json_antwort({"ok": True, "an": SPERRE["an"]})
+            return self.json_antwort({"ok": True, "an": auftritt_an()})
         if p == "/zyn/tasten":
             tb = _tasten()
             return self.json_antwort({"liste": tb.liste("barden"), "layout": tb.LAYOUT, "anzeige": tb.ANZEIGE,
@@ -679,8 +996,9 @@ class Handler(SimpleHTTPRequestHandler):
             return self.json_antwort({"kennt_dauertest": True, "auftritt": auftritt_an(), "modus": modus_jetzt(), "seite": zustand["seite"], "seitenModus": zustand["modus"], "aufnahme": aufnahme_laeuft(),
                                       "master": bool(takt and takt.seq), "optionen": dict(OPT),
                                       "text": zustand["text"], "vor": round(time.time() - zustand["zeit"], 1) if zustand["zeit"] else None,
-                                      "fern": zustand.get("fern"), "last": last_messen(), "sperre": SPERRE["an"]})
+                                      "fern": zustand.get("fern"), "last": last_messen(), "sperre": auftritt_an(), "zg": zg.version() if zg else ""})
         if p == "/zyn/optionen":
+            mw_abgleich()
             return self.json_antwort(dict(OPT))
         if p == "/zyn/startmodus":
             # womit das Gerät nach dem Einschalten startet (ZynSimple entscheidet, falls installiert)
@@ -701,6 +1019,7 @@ class Handler(SimpleHTTPRequestHandler):
             # externe MIDI-Geräte, an die die Begleitung gezielt senden kann (z. B. Streichfett)
             return self.json_antwort({"geraete": [{"adr": a, "name": n} for a, n in (noten.geraete(True) if noten else [])]})
         if p == "/zyn/din":
+            mw_abgleich()
             # Stand der DIN-Buchse und von MIDI-Thru – für die Zeilen im Handpan- und Optionen-Menü
             if din:
                 return self.json_antwort(din.stand())
@@ -869,6 +1188,17 @@ class Handler(SimpleHTTPRequestHandler):
             if isinstance(d.get("fern"), dict):
                 zustand["fern"] = d["fern"]
             return self.json_antwort({"ok": True})
+        if p == "/zyn/check":
+            return self.json_antwort(check_befehl(d if isinstance(d, dict) else {}))
+        if p == "/zyn/midiweg":
+            return self.json_antwort(midiweg_befehl(d if isinstance(d, dict) else {}))
+        if p == "/zyn/melden":
+            return self.json_antwort(melden(d if isinstance(d, dict) else {}))
+        if p == "/zyn/auftritt":
+            an = bool(d.get("an")) if isinstance(d, dict) and "an" in d else not auftritt_an()
+            auftritt_setzen(an)
+            senden({"typ": "sperre", "an": an})
+            return self.json_antwort({"ok": True, "an": an})
         if p == "/zyn/fern":
             # Fernbedienung: Regler setzen, Aktionen, Kacheln, Seiten
             typ = str(d.get("typ", ""))
@@ -918,9 +1248,11 @@ class Handler(SimpleHTTPRequestHandler):
                     pass
             return self.json_antwort({"ok": True})
         if p == "/zyn/sperre":
-            SPERRE["an"] = bool(d.get("an"))
-            senden({"typ": "sperre", "an": SPERRE["an"]})
-            return self.json_antwort({"ok": True, "an": SPERRE["an"]})
+            # alter Name: die Seite (bis 1.10) und die Fernbedienung schalten hier den Auftritts-Modus
+            if "an" in d:
+                auftritt_setzen(bool(d.get("an")))
+                senden({"typ": "sperre", "an": bool(d.get("an"))})
+            return self.json_antwort({"ok": True, "an": auftritt_an() if "an" not in d else bool(d.get("an"))})
         if p == "/zyn/katalog":
             for k in ("stimmungen", "orte"):
                 l = d.get(k)
@@ -1004,15 +1336,11 @@ class Handler(SimpleHTTPRequestHandler):
                 senden({"typ": "neu-laden"})
                 return self.json_antwort({"ok": True})
             if aktion == "auftritt-aus":            # Auftritts-Modus (für alle Programme) wieder ausschalten
-                try:
-                    os.remove(AUFTRITT_DATEI)
-                except OSError:
-                    pass
+                auftritt_setzen(False)
+                senden({"typ": "sperre", "an": False})
                 return self.json_antwort({"ok": True})
-            if auftritt_an() and aktion in ("aktualisieren", "zurueck", "zynsimple-update", "zynthian-update"):
-                return self.json_antwort({"ok": False, "fehler": "Auftritts-Modus ist an – erst ausschalten (System-Menü)"})
-            if SPERRE["an"]:
-                return self.json_antwort({"ok": False, "fehler": "Bühnen-Sperre ist an – erst am Pult entsperren (MENU 3 s halten)"})
+            if auftritt_an() and aktion in ("aktualisieren", "zurueck", "zynsimple-update", "zynthian-update", "neustart", "aus"):
+                return self.json_antwort({"ok": False, "fehler": "Auftritts-Modus ist an – erst ausschalten (MENU, ganz oben)"})
             system_befehl(aktion)
             return self.json_antwort({"ok": True, "test": ARGS.test})
         self.send_error(404)
@@ -1061,9 +1389,9 @@ AUSGANG_DATEI = os.path.normpath(os.path.join(ZYN, "..", "..", "ausgang"))  # �
 bt_install = {"laeuft": False, "meldung": ""}
 
 
-def _lauf(befehl, zeit=15, eingabe=None):
+def _lauf(befehl, zeit=15, eingabe=None, umgebung=None):
     try:
-        r = subprocess.run(befehl, capture_output=True, text=True, timeout=zeit, input=eingabe)
+        r = subprocess.run(befehl, capture_output=True, text=True, timeout=zeit, input=eingabe, env=umgebung)
         return r.returncode, (r.stdout or "") + (r.stderr or "")
     except FileNotFoundError:
         return 127, "fehlt: " + befehl[0]
@@ -1616,7 +1944,25 @@ def netz(d):
 # Die Arbeit macht ZynSimple (dj/bluetooth.py, ab 10.0): sein Dienst spiegelt alles, was an system:playback_1/2 hängt,
 # auf bluetooth:playback_1/2. Barden Beats spielt über das ALSA-Gerät „imres“ in genau diese JACK-Anschlüsse (ton.sh),
 # also kommt die Bühne von selbst mit. Jeder Aufruf antwortet mit EINER Zeile JSON; Aktionen laufen im Hintergrund-Faden.
+# Seit 1.11 zuerst die gemeinsame Bibliothek (python3 -m zyngemeinsam.bluetooth – gleiche Befehle, gleiche Antworten);
+# nur ohne sie (oder mit IMRES_BLUETOOTH, z. B. im Test) das Skript von ZynSimple wie bisher.
 BT_SKRIPT = os.environ.get("IMRES_BLUETOOTH", "/zynthian/zynthian-my-data/zynsimple/dj/bluetooth.py")
+BT_GEMEINSAM = zg is not None and not os.environ.get("IMRES_BLUETOOTH") and \
+    os.path.isfile(os.path.join(os.path.dirname(zg.__file__), "bluetooth.py"))
+
+
+def _bt_befehl():
+    """→ (Befehl als Liste, Umgebung) oder (None, None), wenn es nichts gibt"""
+    if BT_GEMEINSAM:
+        wurzel = os.path.dirname(os.path.dirname(os.path.abspath(zg.__file__)))
+        return [sys.executable or "python3", "-m", "zyngemeinsam.bluetooth"], dict(os.environ, PYTHONPATH=wurzel)
+    if os.path.isfile(BT_SKRIPT):
+        return [sys.executable or "python3", BT_SKRIPT], None
+    return None, None
+
+
+def _bt_da():
+    return _bt_befehl()[0] is not None
 BT_FEHLT = "Bluetooth: braucht ZynSimple 10.0"
 BT_AKTIONEN = ("suchen", "verbinden", "trennen", "vergessen", "an", "aus", "einrichten")
 BT_ZEIT = {"suchen": 45, "verbinden": 90, "einrichten": 1300}
@@ -1626,9 +1972,10 @@ bt_sperre = threading.Lock()
 
 def _bt_aufruf(args, zeit=30):
     """bluetooth.py von ZynSimple aufrufen → dict (Fehler stehen in „fehler“)"""
-    if not os.path.isfile(BT_SKRIPT):
+    befehl, umgebung = _bt_befehl()
+    if befehl is None:
         return {"fehler": BT_FEHLT, "fehlt": True}
-    c, t = _lauf([sys.executable or "python3", BT_SKRIPT] + [str(a) for a in args], zeit)
+    c, t = _lauf(befehl + [str(a) for a in args], zeit, umgebung=umgebung)
     for z in reversed((t or "").strip().splitlines()):
         z = z.strip()
         if z.startswith("{"):
@@ -1671,7 +2018,8 @@ def bluetooth_stand():
     with bt_sperre:
         erg["aufgabe"] = {"laeuft": bt_lage["laeuft"], "seit": round(time.time() - bt_lage["seit"]) if bt_lage["laeuft"] else 0,
                           "ergebnis": bt_lage["ergebnis"]}
-    erg["fehlt"] = not os.path.isfile(BT_SKRIPT)
+    erg["fehlt"] = not _bt_da()
+    erg["gemeinsam"] = BT_GEMEINSAM
     erg["alterWeg"] = _alter_bt_weg()
     erg["auftritt"] = auftritt_an()
     return erg
@@ -1704,7 +2052,7 @@ def bluetooth_aktion(d):
     was = str(d.get("was", ""))
     if was not in BT_AKTIONEN:
         return {"ok": False, "fehler": "unbekannte Aktion"}
-    if not os.path.isfile(BT_SKRIPT):
+    if not _bt_da():
         return {"ok": False, "fehler": BT_FEHLT}
     if was == "einrichten" and auftritt_an():
         return {"ok": False, "fehler": "Im Auftritts-Modus wird nichts installiert"}
@@ -1850,6 +2198,8 @@ def _mono_an():
 
 
 SICHER_DIR = os.path.normpath(os.path.join(ZYN, "..", "..", "sicherung"))
+if ARGS.test:          # Testlauf: Sicherungen nie neben dem Repo ablegen (die Seite spielt sie sonst beim nächsten Test zurück)
+    SICHER_DIR = os.path.join(os.path.dirname(os.path.abspath(OPT_DATEI)), "sicherung")
 
 
 def sicherung(d):
@@ -1888,6 +2238,44 @@ def sicherung(d):
     return {"ok": True, "liste": liste}
 
 
+def clock_tick():
+    """jede MIDI-Clock (DIN oder USB): Leiste „Takt kommt“ und Bühnen-Check (zählt 3 s)"""
+    MIDI_CLOCK["zeit"] = time.monotonic()
+    c = _check["c"]
+    if c is not None and c.laeuft:
+        c.takt_tick()
+
+
+def check_note(anschluss, m):
+    c = _check["c"]
+    if c is not None and c.laeuft:
+        c.note_gesehen(anschluss, m)
+
+
+def usb_gesehen(anschluss, b):
+    """MIDI von einem USB-Gerät gesehen – Lämpchen im MIDI-Weg (nur Speicher) und Bühnen-Check"""
+    if not b:
+        return
+    zg_mw.aktivitaet(anschluss, b)
+    if b[0] == 0xF8:
+        zg_zu.melden("clock", time.time())
+    else:
+        check_note(anschluss, b)
+
+
+def _mw_wache():
+    """Hintergrund (alle 2 s, kostet fast nichts): MIDI-Weg geändert (auch von Zentrale oder Mischpult)? → OPT und Seite.
+    Solange die Bühne läuft, die Lämpchen für die anderen Programme nach /tmp (höchstens 1×/s, nur Arbeitsspeicher)."""
+    while True:
+        time.sleep(2)
+        try:
+            mw_abgleich()
+            if zg_mw is not None and buehne_laeuft():
+                zg_mw.aktivitaet_schreiben("barden")
+        except Exception as e:
+            print("MIDI-Weg-Wache:", e, flush=True)
+
+
 def thru_kanaele():
     """(Kanal rein, Kanal raus) für MIDI-Thru aus den Optionen"""
     return OPT.get("thruKanalEin", 0), OPT.get("thruKanalAus", 0)
@@ -1899,8 +2287,14 @@ def main():
     global takt, din
     if imres_midi and not ARGS.kein_midi:
         # DIN-Buchse direkt: nur solange die Bühne läuft, danach wieder zu (die Tekk-Maschine braucht sie)
-        din = imres_midi.DinBuchse(midi_ereignis, buehne_laeuft, thru=lambda: bool(OPT.get("midiThru", True)),
-                                   kanaele=thru_kanaele)
+        mw_abgleich(melden=False)
+        if zg_midi is not None and hasattr(zg_midi, "DinLeser"):
+            # gemeinsamer DIN-Leser der Bibliothek (Thru aus dem MIDI-Weg, Lämpchen für Zentrale und andere Programme)
+            din = imres_midi.DinGemeinsam(zg_midi, zg_mw, midi_ereignis, buehne_laeuft, tick=clock_tick,
+                                          note=lambda m: check_note("din", m))
+        else:
+            din = imres_midi.DinBuchse(midi_ereignis, buehne_laeuft, thru=lambda: bool(OPT.get("midiThru", True)),
+                                       kanaele=thru_kanaele)
         din.start()
         atexit.register(din.beenden)
         # beim Beenden des Dienstes (SIGTERM) sauber über atexit schließen
@@ -1908,7 +2302,8 @@ def main():
             signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
         except (ValueError, OSError):
             pass
-        imres_midi.MidiEin(midi_ereignis, buehne_laeuft, weiter=din.usb_weiter).start()
+        imres_midi.MidiEin(midi_ereignis, buehne_laeuft, weiter=din.usb_weiter, tick=clock_tick,
+                           gesehen=usb_gesehen if zg_mw is not None else None).start()
         takt = imres_midi.MidiTakt()
         takt.din = din
         takt.an = OPT.get("takt") == "master"
@@ -1925,6 +2320,7 @@ def main():
         threading.Thread(target=_hg_xruns, daemon=True).start()
     _hg_laden()
     threading.Thread(target=_hg_system, daemon=True).start()
+    threading.Thread(target=_mw_wache, daemon=True, name="midiweg").start()
     srv = ThreadingHTTPServer(("0.0.0.0", ARGS.port), Handler)
     srv.daemon_threads = True
     print("Imres-Brücke auf Port", ARGS.port, "– Seite:", SEITE)

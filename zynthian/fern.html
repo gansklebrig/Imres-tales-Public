@@ -48,7 +48,10 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--mute);font-size:13px;
 .pfeile button{padding:16px 0;font-size:20px}
 .system{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .alt.an{background:#4a1a4a!important;border-color:#c040c0!important;color:var(--ink)!important}
-.rec.an{background:#5a0a0a!important;border-color:#ff4040!important;color:var(--ink)!important}
+.rec.an{background:#5a0a0a!important;border-color:#ff4040!important;color:var(--ink)!important;animation:recpuls 1s steps(2) infinite}
+@keyframes recpuls{50%{border-color:#7a2020!important}}
+.rec{position:relative;touch-action:none;user-select:none;-webkit-user-select:none}
+.rec.halten::after{content:"";position:absolute;left:0;bottom:0;height:5px;width:calc(var(--h,0)*100%);background:#ff4040;border-radius:3px}
 .opt{display:flex;flex-direction:column;gap:6px}
 .opt label{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px}
 .opt label small{display:block;color:var(--mute);font-size:11px}
@@ -115,7 +118,7 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--mute);font-size:13px;
   <button data-t="TEMPO">TEMPO<small></small></button>
   <button class="alt" id="alt">ALT<small>2. Belegung</small></button>
   <button data-t="MENU">☰<small>Menü</small></button>
-  <button data-t="MENU" data-art="lang">⚙<small>System</small></button>
+  <button data-t="BACK" data-art="lang">⚙<small>System (BACK 3 s)</small></button>
   <button data-t="MIXER">MIXER<small>Reglerbank · lang: zurück</small></button>
   <button data-t="BACK">↩<small>Zurück</small></button>
 </div>
@@ -127,7 +130,7 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--mute);font-size:13px;
 </details>
 
 <h2><span>Aufnahme</span></h2>
-<div class="system"><button class="rec" id="rec">⏺ Aufnahme starten<small>alles, was rauskommt</small></button><button data-t="MENU" data-art="kurz">☰ Modus am Gerät<small>Klangwelten · Bühne · Kulisse · Musik</small></button></div>
+<div class="system"><button class="rec" id="rec">⏺ Aufnahme starten<small>5 s gedrückt halten</small></button><button data-t="MENU" data-art="kurz">☰ Modus am Gerät<small>Klangwelten · Bühne · Kulisse · Musik</small></button></div>
 
 <h2><span>Optionen</span></h2>
 <div class="opt" id="opt">…</div>
@@ -268,11 +271,28 @@ async function status() {
   } catch (_) { $("status").textContent = "keine Verbindung"; }
 }
 let aufnahme = false, optOffen = false;
-$("rec").addEventListener("click", () => post("/zyn/aufnahme", { an: !aufnahme }).then(() => setTimeout(status, 600)));
+/* ⏺ Aufnahme nur nach 5 s Halten (wie REC am Gerät) – Loslassen bricht ab, nichts passiert */
+const REC_HALTEN_S = 5.0;
+let recT0 = 0, recUhr = 0;
+function recAnzeige(p, text) { const b = $("rec"); b.style.setProperty("--h", p); b.classList.toggle("halten", p > 0); if (text) b.querySelector("small").textContent = text; }
+function recStart(e) {
+  if (e) e.preventDefault();
+  if (recUhr) return;
+  recT0 = performance.now();
+  recUhr = setInterval(() => {
+    const t = (performance.now() - recT0) / 1000;
+    if (t >= REC_HALTEN_S) { clearInterval(recUhr); recUhr = 0; recAnzeige(0, "alles, was rauskommt"); post("/zyn/aufnahme", { an: !aufnahme }).then(() => setTimeout(status, 600)); return; }
+    recAnzeige(t / REC_HALTEN_S, "weiter halten → Aufnahme " + (aufnahme ? "stoppen" : "starten") + " (" + Math.ceil(REC_HALTEN_S - t) + " s)");
+  }, 100);
+}
+function recAbbruch() { if (!recUhr) return; clearInterval(recUhr); recUhr = 0; recAnzeige(0, "abgebrochen – 5 s halten"); }
+$("rec").addEventListener("pointerdown", recStart);
+["pointerup", "pointercancel", "pointerleave"].forEach(t => $("rec").addEventListener(t, recAbbruch));
+$("rec").addEventListener("contextmenu", e => e.preventDefault());
 const NOTEN = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "G♯", "A", "B♭", "H"];
 const kanaele = (mitAlle) => (mitAlle ? [[0, "alle"]] : []).concat(Array.from({ length: 16 }, (_, i) => [i + 1, "Kanal " + (i + 1)]));
 const OPTS = [
-  ["takt", "⏱ MIDI-Takt", [["aus", "aus"], ["slave", "Slave – folgt der Clock"], ["master", "Master – gibt Clock aus"]], "Slave: Band und Kulisse folgen der TR-8S"],
+  ["takt", "⏱ MIDI-Takt", [["aus", "aus"], ["slave", "Slave – folgt der Clock"], ["master", "Master – gibt Clock aus"]], "nur Anzeige – umstellen im MIDI-Weg am Gerät (MENU → 🔀 MIDI-Weg) oder in der Zentrale"],
   ["kulisseImTakt", "🎯 Kulisse im Takt", null, "Einzelgeräusche auf den Schlag"],
   ["versatzMs", "⌛ Versatz", [0, 5, 10, 15, 20, 30, 40, 60, 80].map(v => [v, v + " ms"])],
   ["tonartAn", "🎼 Tonart der Handpan", null, "alle Stimmungen in dieser Tonart"],
@@ -297,7 +317,7 @@ const OPTS = [
 function optZeichnen(o) {
   const el = $("opt");
   el.innerHTML = OPTS.map(([k, t, l, u, ein]) => '<label class="' + (ein ? "ein" : "") + '"><span>' + t + (u ? "<small>" + u + "</small>" : "") + "</span>" +
-    (l ? '<select data-o="' + k + '">' + l.map(([v, n]) => '<option value="' + v + '"' + (String(o[k]) === String(v) ? " selected" : "") + ">" + n + "</option>").join("") + "</select>"
+    (l ? '<select data-o="' + k + '"' + (k === "takt" ? " disabled" : "") + '>' + l.map(([v, n]) => '<option value="' + v + '"' + (String(o[k]) === String(v) ? " selected" : "") + ">" + n + "</option>").join("") + "</select>"
        : '<input type="checkbox" data-o="' + k + '"' + (o[k] ? " checked" : "") + ">") + "</label>").join("") +
     '<button id="erkennen">👂 Tonart erkennen<small>am Gerät 8 s die Handpan anspielen</small></button>';
 }

@@ -169,9 +169,9 @@
  },
  {
   "id": "aufnahme",
-  "name": "⏺ Aufnahme an/aus",
+  "name": "⏺ Aufnahme an/aus (5 s halten)",
   "gruppe": "Looper & Aufnahme",
-  "art": "tipp"
+  "art": "halten"
  },
  {
   "id": "tap",
@@ -181,7 +181,7 @@
  },
  {
   "id": "takt",
-  "name": "⏱ MIDI-Takt umschalten",
+  "name": "🔀 MIDI-Weg öffnen (Takt-Quelle nur dort)",
   "gruppe": "Takt & Ansicht",
   "art": "tipp"
  },

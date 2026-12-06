@@ -33,10 +33,31 @@ case "$1" in
     if [ -z "$IMRES_LOSGELOEST" ] && [ -d /run/systemd/system ] && command -v systemd-run >/dev/null 2>&1; then
       exec systemd-run --quiet --collect --wait --pipe --unit=imres-update-$$ --setenv=IMRES_LOSGELOEST=1 --setenv=IMRES_DATEN="$DATEN" /bin/bash "$S/imres-modus" aktualisieren
     fi
+    # Auftritts-Modus (gilt für alle Programme): keine Updates
+    if [ -e "${ZS_AUFTRITT:-/zynthian/zynthian-my-data/auftritt-modus}" ]; then
+      echo "Auftritts-Modus ist an – kein Update. Erst ausschalten (MENU, ganz oben)."; exit 0
+    fi
     # Schutz: läuft schon ein Update, kein zweites; Strom-/Netz-Abbruch lässt die alte Version unangetastet
     [ -d "$DATEN/seite/.git" ] || { echo "Imres-Ordner nicht gefunden ($DATEN/seite)."; exit 1; }
     exec 9>"$DATEN/.update.lock"; flock -n 9 || { echo "Es läuft schon ein Update."; exit 0; }
     G="$DATEN/seite"
+    # Seit 1.11: der Git-Weg der gemeinsamen Bibliothek (update.GitWeg) – neue Fassung daneben, erst vollständig tauschen,
+    # halber Tausch repariert sich, Platz wird geprüft, Auftritts-Sperre beachtet. Nur ohne Bibliothek (Rückgabe 3) der bisherige Weg.
+    git -C "$G" rev-parse HEAD > "$G/.imres-version" 2>/dev/null
+    python3 "$S/imres_update.py" "$DATEN"; RC=$?
+    if [ "$RC" != 3 ]; then
+      if [ "$RC" = 0 ] && ls -d "$DATEN"/seite.alt-* >/dev/null 2>&1; then
+        # jede alte Fassung hätte sonst eine eigene Kopie der Git-Verwaltung (viel Platz) – „zurueck“ braucht sie nicht
+        for X in "$DATEN"/seite.alt-*; do [ -d "$X/.git" ] && rm -rf "$X/.git"; done
+      fi
+      [ "$RC" = 4 ] && exit 0
+      [ "$RC" = 0 ] || exit "$RC"
+      echo "SCHRITT 6/6 Richte ein und starte neu …"
+      "$S/imres-modus" aufraeumen-schnell >/dev/null 2>&1
+      "$S/imres-modus" einrichten
+      exit 0
+    fi
+    echo "(gemeinsame Bibliothek fehlt – bisheriger Update-Weg)"
     # Reste eines abgebrochenen Downloads (Strom/WLAN weg) blockieren sonst jedes weitere Update.
     # Wir halten die Update-Sperre – läuft kein git, sind alle .lock-Dateien sicher verwaist.
     if ! pgrep -x git >/dev/null 2>&1; then
@@ -164,7 +185,7 @@ PY
     # letzte Version wiederherstellen (falls ein Update etwas kaputt gemacht hat)
     exec 9>"$DATEN/.update.lock"; flock -n 9 || { echo "Es läuft gerade ein Update."; exit 1; }
     ALT=$(ls -d "$DATEN"/seite.alt-* 2>/dev/null | sort | tail -1); [ -n "$ALT" ] || { echo "Keine ältere Version vorhanden."; exit 1; }
-    mv "$DATEN/seite/.git" "$ALT/.git" 2>/dev/null
+    [ -d "$ALT/.git" ] || mv "$DATEN/seite/.git" "$ALT/.git" 2>/dev/null
     # passt die Git-Verwaltung zur alten Version (Stand ist noch da), das nächste Update wieder nur die Änderungen laden lassen
     V=$(cat "$ALT/.imres-version" 2>/dev/null); [ -n "$V" ] && git -C "$ALT" cat-file -e "$V^{commit}" 2>/dev/null && git -C "$ALT" reset -q "$V" 2>/dev/null
     mv "$DATEN/seite" "$DATEN/seite.verworfen-$(date +%Y%m%d-%H%M%S)" && mv "$ALT" "$DATEN/seite"; sync

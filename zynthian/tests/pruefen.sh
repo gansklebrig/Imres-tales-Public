@@ -10,4 +10,6 @@ echo "== WLAN-Wache"; python3 tests/wlan_test.py
 echo "== Ruckler-Zählung"; python3 tests/haenger_test.py
 echo "== Bluetooth (Attrappe für ZynSimples bluetooth.py)"; python3 tests/bluetooth_test.py
 echo "== DIN-Buchse direkt und MIDI-Thru"; python3 tests/din_test.py
+echo "== Gemeinsame Bibliothek (MIDI-Weg, Leiste, Bühnen-Check, Auftritt, REC halten, Rückfall)"; python3 tests/gemeinsam_test.py
+echo "== Oberfläche ohne Bildschirm (nur wenn Playwright da ist)"; python3 tests/bild_test.py
 echo "Alles grün."

@@ -4,6 +4,10 @@
 Imres-Tasten: liest im Imres-Modus die 20 Tasten und die 4 Drehregler (mit Druck)
 und schickt alles an die Imres-Brücke. Setzt außerdem die RGB-LEDs der Tasten so, wie die Seite es wünscht.
 
+Seit 1.11 über den Tasten-Helfer der gemeinsamen Bibliothek (python3 -m zyngemeinsam.tasten): er liest libzyncore,
+setzt die LEDs und kennt den Notausgang; hier bleiben Tastenbelegung, eigene Hotkeys und die Übersetzung zur Brücke.
+Fehlt die Bibliothek, liest dieses Skript wie bisher selbst (Rückfall).
+
 Läuft nur, solange der Imres-Modus aktiv ist (wird von kiosk.sh gestartet) – im Zynthian-Modus gehören
 Tasten und LEDs wieder der Zynthian-Oberfläche.
 
@@ -67,7 +71,98 @@ def notausgang():
             pass
 
 
+class Verarbeiter:
+    """Tasten und Drehregler → Ereignisse an die Brücke. Dieselbe Auswertung für beide Wege (gemeinsamer Tasten-Helfer
+    der Bibliothek oder eigene Abfrage über libzyncore): Tastenbelegung (Tasten tauschen), eigene Hotkeys (kombis),
+    druck/los sofort, beim Loslassen kurz/mittel/lang, „lang“ schon während des Haltens, BACK 10 s = Notausgang."""
+
+    def __init__(self, senden=None, notaus=None):
+        self.senden = senden or schicken
+        self.notaus = notaus or notausgang
+        self.erk = kombis.Erkenner("barden")
+        self.roh = {}                   # echte Taste → seit wann gedrückt (Notausgang hängt an der echten BACK-Taste)
+        self.notaus_ausgeloest = set()
+        self.durch = {}                 # Funktion → seit wann ihr „druck“ an die Seite ging
+        self.lang_gemeldet = set()
+        self.benutzt = set()            # Teil einer Hotkey-Kombination: beim Loslassen kein kurz/mittel/lang
+
+    def ausgeben(self, ereignisse, jetzt=None):
+        jetzt = time.monotonic() if jetzt is None else jetzt
+        for e in ereignisse:
+            if e[0] == "taste":
+                n, an = e[1], e[2]
+                if an:
+                    self.durch[n] = jetzt
+                    self.senden({"typ": "taste", "name": n, "art": "druck"})
+                    continue
+                t0 = self.durch.pop(n, None)
+                if n in self.benutzt or n in self.lang_gemeldet:
+                    self.benutzt.discard(n)
+                    self.lang_gemeldet.discard(n)
+                else:
+                    ms = (jetzt - t0) * 1000 if t0 else 0
+                    self.senden({"typ": "taste", "name": n, "art": "lang" if ms >= (BACK_LANG_MS if n == "BACK" else LANG_MS)
+                                 else "mittel" if ms >= MITTEL_MS else "kurz"})
+                self.senden({"typ": "taste", "name": n, "art": "los"})
+            elif e[0] == "benutzt":
+                self.benutzt.add(e[1])
+            elif e[0] == "aktion":
+                self.senden({"typ": "kombi", "id": e[1], "an": bool(e[2])})
+            elif e[0] == "drehen":
+                self.senden({"typ": "kombi-dreh", "id": e[1], "d": int(e[2])})
+            elif e[0] == "regler":
+                self.senden({"typ": "dreh", "nr": e[1] - 1, "d": int(e[2])})
+
+    def taste(self, echt, an, jetzt=None):
+        """echt: Name der echten Taste (BACK, F1, DREH1 …), an: gedrückt/losgelassen"""
+        jetzt = time.monotonic() if jetzt is None else jetzt
+        if an:
+            if echt in self.roh:
+                return
+            self.roh[echt] = jetzt
+        else:
+            self.roh.pop(echt, None)
+            self.notaus_ausgeloest.discard(echt)
+        name = tb.funktion("barden", echt) if echt in tb.TASTEN["barden"] else echt   # umbelegt? dann zählt die Funktion
+        self.ausgeben(self.erk.druck(name, an, jetzt), jetzt)
+
+    def dreh(self, nr, d, jetzt=None):
+        """nr 0–3, d Schritte"""
+        jetzt = time.monotonic() if jetzt is None else jetzt
+        if d:
+            self.ausgeben(self.erk.drehen(nr + 1, int(d), jetzt), jetzt)
+
+    def tick(self, jetzt=None, notausgang_hier=True):
+        jetzt = time.monotonic() if jetzt is None else jetzt
+        t = self.roh.get("BACK")
+        if t is not None and "BACK" not in self.notaus_ausgeloest and jetzt - t >= NOTAUSGANG_S:
+            self.notaus_ausgeloest.add("BACK")
+            self.senden({"typ": "notausgang"})
+            if notausgang_hier:          # beim gemeinsamen Helfer startet er den Notausgang selbst
+                self.notaus()
+        if self.erk.wartet():
+            self.ausgeben(self.erk.tick(jetzt), jetzt)
+        # lange gehalten: schon während des Haltens melden (nur Tasten, die normal wirken)
+        for n, t0 in list(self.durch.items()):
+            if n not in self.lang_gemeldet and n not in self.benutzt and (jetzt - t0) * 1000 >= (BACK_LANG_MS if n == "BACK" else LANG_MS):
+                self.lang_gemeldet.add(n)
+                self.senden({"typ": "taste", "name": n, "art": "lang"})
+
+    def zeile(self, text, jetzt=None):
+        """eine Meldung des gemeinsamen Tasten-Helfers: „T NAME 1|0 zeit“ oder „D nr schritte“ (BACK_LANG ignoriert –
+        lang zählt diese Auswertung selbst)"""
+        t = text.split()
+        try:
+            if len(t) >= 3 and t[0] == "T" and t[1] != "BACK_LANG":
+                self.taste(t[1], t[2] == "1", jetzt)
+            elif len(t) >= 3 and t[0] == "D":
+                self.dreh(int(t[1]), int(t[2]), jetzt)
+        except (ValueError, IndexError):
+            pass
+
+
 def hardware():
+    """eigener Weg (Rückfall ohne Bibliothek): Tasten und Drehregler direkt über libzyncore abfragen"""
     try:
         lib = ctypes.cdll.LoadLibrary(LIB)
     except OSError as e:
@@ -92,39 +187,7 @@ def hardware():
         letzter = lib.get_last_zynswitch_index()
     except Exception:
         pass
-    gedrueckt = {}
-    notaus = set()
-    erk = kombis.Erkenner("barden")
-    durch = {}                      # Taste → seit wann ihr „druck“ an die Seite ging
-    lang_gemeldet = set()
-    benutzt = set()                 # Teil einer Hotkey-Kombination: beim Loslassen kein kurz/mittel/lang
-
-    def ausgeben(ereignisse):
-        for e in ereignisse:
-            if e[0] == "taste":
-                n, an = e[1], e[2]
-                if an:
-                    durch[n] = time.monotonic()
-                    schicken({"typ": "taste", "name": n, "art": "druck"})
-                    continue
-                t0 = durch.pop(n, None)
-                if n in benutzt or n in lang_gemeldet:
-                    benutzt.discard(n)
-                    lang_gemeldet.discard(n)
-                else:
-                    ms = (time.monotonic() - t0) * 1000 if t0 else 0
-                    schicken({"typ": "taste", "name": n, "art": "lang" if ms >= (BACK_LANG_MS if n == "BACK" else LANG_MS)
-                              else "mittel" if ms >= MITTEL_MS else "kurz"})
-                schicken({"typ": "taste", "name": n, "art": "los"})
-            elif e[0] == "benutzt":
-                benutzt.add(e[1])
-            elif e[0] == "aktion":
-                schicken({"typ": "kombi", "id": e[1], "an": bool(e[2])})
-            elif e[0] == "drehen":
-                schicken({"typ": "kombi-dreh", "id": e[1], "d": int(e[2])})
-            elif e[0] == "regler":
-                schicken({"typ": "dreh", "nr": e[1] - 1, "d": int(e[2])})
-
+    v = Verarbeiter()
     print("Tasten bereit:", letzter + 1, "Schalter,", npots, "Drehregler")
     while True:
         jetzt = time.monotonic()
@@ -132,33 +195,84 @@ def hardware():
             name = TASTEN.get(idx - 3)
             if not name:
                 continue
-            t_roh = gedrueckt.get(idx)                  # Notausgang hängt an der echten BACK-Taste, nie an einer Umbelegung
-            if name == "BACK" and t_roh is not None and idx not in notaus and jetzt - t_roh >= NOTAUSGANG_S:
-                notaus.add(idx)
-                schicken({"typ": "notausgang"})
-                notausgang()
-            if name in tb.TASTEN["barden"]:
-                name = tb.funktion("barden", name)      # umbelegt? dann zählt die Funktion
             d = lib.get_zynswitch(idx, 20 * 1000000)
             if d == 0:
-                gedrueckt[idx] = jetzt
-                ausgeben(erk.druck(name, True, jetzt))
+                v.taste(name, True, jetzt)
             elif d > 0:
-                gedrueckt.pop(idx, None)
-                notaus.discard(idx)
-                ausgeben(erk.druck(name, False, jetzt))
-        if erk.wartet():
-            ausgeben(erk.tick(jetzt))
-        # lange gehalten: schon während des Haltens melden (nur Tasten, die normal wirken)
-        for n, t0 in list(durch.items()):
-            if n not in lang_gemeldet and n not in benutzt and (jetzt - t0) * 1000 >= (BACK_LANG_MS if n == "BACK" else LANG_MS):
-                lang_gemeldet.add(n)
-                schicken({"typ": "taste", "name": n, "art": "lang"})
+                v.taste(name, False, jetzt)
+        v.tick(jetzt)
         for i in range(npots):
-            v = lib.get_value_zynpot(i)
-            if v:
-                ausgeben(erk.drehen(i + 1, int(v), jetzt))
+            w = lib.get_value_zynpot(i)
+            if w:
+                v.dreh(i, int(w), jetzt)
         time.sleep(0.01)
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Gemeinsamer Weg (seit 1.11): der Tasten-Helfer der Bibliothek liest Tasten/Regler und setzt die LEDs
+#   python3 -m zyngemeinsam.tasten --app APP_SOCK --led LED_SOCK --name imres --dienst imres-buehne
+# Hier bleiben nur Belegung, Hotkeys und die Übersetzung zur Brücke. BACK 10 s (Notausgang) macht der Helfer selbst.
+# ---------------------------------------------------------------------------------------------------------
+APP_SOCK = os.environ.get("IMRES_TASTEN_SOCK", "/tmp/imres-tasten-app.sock")
+LED_SOCK = os.environ.get("IMRES_LED_SOCK", "/tmp/imres-tasten-led.sock")
+ERSATZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "zyngemeinsam_ersatz")
+
+
+def zg_laden(mindest_api=2):
+    if os.environ.get("IMRES_OHNE_ZG"):
+        return None
+    import importlib
+    import importlib.util
+    for p in (os.path.join(os.environ.get("ZG_ZIEL", "/usr/local/lib/zyngemeinsam"), "zyngemeinsam", "zg_laden.py"),
+              os.path.join(ERSATZ, "zyngemeinsam", "zg_laden.py")):
+        try:
+            spec = importlib.util.spec_from_file_location("zg_laden", p)
+            m = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+            zg = m.laden(mindest_api, ERSATZ)
+            if zg is not None:
+                importlib.import_module("zyngemeinsam.tasten")     # muss da sein, sonst eigener Weg
+                return zg
+        except Exception:
+            continue
+    return None
+
+
+def helfer_befehl(zg):
+    wurzel = os.path.dirname(os.path.dirname(os.path.abspath(zg.__file__)))
+    return ([sys.executable or "python3", "-m", "zyngemeinsam.tasten", "--app", APP_SOCK, "--led", LED_SOCK,
+             "--name", "imres", "--dienst", "imres-buehne"], dict(os.environ, PYTHONPATH=wurzel))
+
+
+def gemeinsam_tasten(zg):
+    """Meldungen des Helfers empfangen (nie blockierend) und auswerten; den Helfer am Leben halten."""
+    import socket
+    try:
+        os.remove(APP_SOCK)
+    except OSError:
+        pass
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    s.bind(APP_SOCK)
+    s.settimeout(0.01)
+    v = Verarbeiter()
+    proc, start = None, 0.0
+    befehl, umgebung = helfer_befehl(zg)
+    print("Tasten: gemeinsamer Helfer (zyngemeinsam %s)" % zg.version(), flush=True)
+    while True:
+        jetzt = time.monotonic()
+        if (proc is None or proc.poll() is not None) and jetzt - start > 3:
+            start = jetzt
+            try:
+                proc = subprocess.Popen(befehl, env=umgebung, stdin=subprocess.DEVNULL)
+            except Exception as e:
+                print("Tasten-Helfer startet nicht:", e, flush=True)
+        try:
+            v.zeile(s.recv(512).decode("utf-8", "replace"), time.monotonic())
+        except socket.timeout:
+            pass
+        except OSError:
+            time.sleep(0.01)
+        v.tick(time.monotonic(), notausgang_hier=False)
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -198,8 +312,42 @@ def leds():
             time.sleep(1)
 
 
+def farbe_hex(f):
+    m = re.fullmatch(r"#?([0-9a-fA-F]{6})", str(f))
+    v = int(m.group(1), 16) if m else 0
+    return (v >> 16) & 255, (v >> 8) & 255, v & 255
+
+
+def leds_gemeinsam(zg):
+    """Farben der Seite (lange Abfrage /zyn/leds) → tasten.Licht → Helfer. Blau filtert die Bibliothek ohnehin."""
+    from zyngemeinsam import tasten as zt
+    licht = zt.Licht(LED_SOCK, hell=float(os.environ.get("IMRES_LED_HELL", "0.6")), gebuendelt=True)
+    nr, farben = -1, {}
+    while True:
+        try:
+            with urllib.request.urlopen(BRUECKE + "/zyn/leds?seit=" + str(nr), timeout=5) as r:
+                d = json.loads(r.read().decode("utf-8"))
+            nr, farben = d.get("nr", nr), d.get("farben", {}) or {}
+        except Exception as e:
+            if getattr(leds_gemeinsam, "letzter_fehler", "") != str(e):
+                leds_gemeinsam.letzter_fehler = str(e)
+                print("LED-Fehler:", e, flush=True)
+            time.sleep(1)
+        karte = {}
+        for name in LED_NR:
+            fkt = tb.funktion("barden", name) if name in tb.TASTEN["barden"] else name
+            karte[name] = farbe_hex(farben.get(fkt, "#000000"))
+        licht.karte(karte)          # nur Änderungen, alle 3 s alles (falls der Helfer später startete)
+
+
 if __name__ == "__main__":
-    teile = [threading.Thread(target=f, daemon=True) for f in (hardware, leds)]
+    zg = zg_laden(2)
+    if zg is not None:
+        teile = [threading.Thread(target=gemeinsam_tasten, args=(zg,), daemon=True),
+                 threading.Thread(target=leds_gemeinsam, args=(zg,), daemon=True)]
+    else:
+        print("Tasten: eigener Weg (keine gemeinsame Bibliothek)", flush=True)
+        teile = [threading.Thread(target=f, daemon=True) for f in (hardware, leds)]
     for t in teile:
         t.start()
     try:
