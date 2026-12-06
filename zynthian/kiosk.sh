@@ -6,7 +6,10 @@ HIER="$(cd "$(dirname "$0")" && pwd)"
 [ -f "$HIER/../../einstellungen.sh" ] && source "$HIER/../../einstellungen.sh"
 
 source "$HIER/ton.sh"; imres_ton_einrichten
+# Bild bleibt für immer an: kein Bildschirmschoner, kein DPMS, Hintergrundlicht an (kann vom Energiesparen des
+# Zynthian aus geblieben sein). Die ZynSimple-Wache prüft das jede Minute nach und protokolliert, falls es wieder aus war.
 xset s off -dpms s noblank 2>/dev/null
+for b in /sys/class/backlight/*/bl_power; do [ -w "$b" ] && echo 0 > "$b" 2>/dev/null; done
 # Bildschirm drehen. Beim V5 ist das Display kopfüber eingebaut → automatisch "inverted".
 # Überschreiben in einstellungen.sh: IMRES_DREHEN=normal|inverted|left|right
 # Touch separat: IMRES_TOUCH_DREHEN=normal|inverted (Standard: wie der Bildschirm)

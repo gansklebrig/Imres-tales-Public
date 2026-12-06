@@ -6,6 +6,16 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.15 – ☀ Das Bild bleibt für immer an
+
+Nach längerer Zeit ohne Eingabe konnte das Bild schwarz werden. Die Hauptursache lag im Mischpult (das Energiesparen des
+Zynthian, ab Werk nach 10 Minuten: Bildschirm, Hintergrundlicht und Prozessor herunter) – das stellt ZynSimple ab 11.03
+ab. In Barden Beats schaltet `kiosk.sh` wie bisher Bildschirmschoner und DPMS aus (`xset s off -dpms s noblank`) und
+jetzt zusätzlich das **Hintergrundlicht an**, falls es aus dem Mischpult heraus aus geblieben ist. Die ZynSimple-Wache
+prüft jede Minute nach und schreibt eine Zeile `BILD …` ins Protokoll, falls etwas das Bild ausgeschaltet hatte. Das
+Bühnenbild endet nur durch eine Eingabe; der Einschlaf-Timer (💤) macht nur den Ton leiser, nie das Bild aus.
+Test: `zynthian/tests/bild_an_test.py`.
+
 ## Neu in 1.14 – 🌄 Ruhebild ohne Sprünge geprüft · Klangwelten-Bänder springen nach Hängern nicht mehr
 
 Im Mischpult (ZynSimple 11.02) sprang die Ente im Ruhebild zentimeterweit: sie lief streng nach der Uhr, und der X-Server
