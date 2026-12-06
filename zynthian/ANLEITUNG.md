@@ -6,6 +6,19 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.17 – 🔤 Texte überlappen nicht mehr
+
+- **Menü (MENU, Optionen, System):** der Grund ist jetzt fast undurchsichtig und die Kacheln haben eine feste Farbe –
+  vorher schien das Pult durch, und seine Texte (Regler, Pegel) standen hinter den Menü-Texten.
+- **Regler-Spalte rechts:** lange Werte und „drücken: stumm · lang: Solo“ liefen rechts aus dem Bild – jetzt enden sie
+  mit „…“, die Spalte bleibt 176 px breit. Auch die Kopfzeile „⟲ Bank … drücken+drehen ⇄“ kürzt sich.
+- **MIDI-Weg:** die Legende unten („geht weiter (Thru)“, „spielt mit“, „Takt“) wird gemessen gesetzt, die Einträge
+  berühren sich nicht mehr.
+
+Für Entwickler: `IMRES_LESBAR=bericht.json python3 zynthian/tests/menue_test.py` prüft im Zufallstest jedes Bild im echten
+Chrome auf Text über Text, abgeschnittenen Text und Text außerhalb von 800 × 480 (`IMRES_LESBAR_BILDER=ordner` speichert
+je Fund ein Bildschirmfoto).
+
 ## Neu in 1.16 – 🎞 Bühnenbild rechnet deutlich weniger · Ruhebild ohne Musik nur noch 5 Bilder/s
 
 Im Bühnenbild (Ruhebild und Bild hinter dem Pult) liefen 120–170 Animationen gleichzeitig. Chrome brauchte dafür am PC

@@ -154,17 +154,17 @@ html.zyn-welten body { padding-bottom: 90px; }
 .zyn-leiste span { padding: 4px 8px; border-radius: 8px; background: rgba(18,14,24,.88); border: 1px solid rgba(224,160,70,.4); color: #ebe2cc; }
 .zyn-leiste .bank { cursor: pointer; pointer-events: auto; }
 /* Menüs (Modus, System, Belegung) */
-.zyn-menue { position: fixed; inset: 0; z-index: 2147483100; background: rgba(8,6,12,.9); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; padding: 16px;
+.zyn-menue { position: fixed; inset: 0; z-index: 2147483100; background: rgba(8,6,12,.975); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; padding: 16px;
   font: 16px/1.3 system-ui, sans-serif; color: #ebe2cc; }
 .zyn-menue h3 { margin: 0 0 4px; font-size: 19px; color: #e0a046; letter-spacing: .04em; }
 .zyn-menue .reihe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: min(760px, 100%); }
 .zyn-menue .reihe.drei { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 /* jedes Menü scrollt, sobald es höher als der Bildschirm wird – die Auswahl wandert sichtbar mit */
 .zyn-menue .reihe { max-height: calc(100vh - 92px); overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
-.zyn-menue button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(224,160,70,.35); background: rgba(235,226,204,.05);
+.zyn-menue button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(224,160,70,.35); background: #15121a;
   color: inherit; font: 600 17px/1.2 system-ui, sans-serif; text-align: left; cursor: pointer; }
 .zyn-menue button small { font-weight: 400; font-size: 13px; color: #a89f8f; }
-.zyn-menue button.an { border-color: var(--f, #e0a046); background: rgba(224,160,70,.14); }
+.zyn-menue button.an { border-color: var(--f, #e0a046); background: #2a2016; }
 .zyn-menue button .kbd { font: 700 11px/1 system-ui; color: #18141e; background: #e0a046; border-radius: 4px; padding: 2px 5px; margin-right: 6px; }
 .zyn-menue .hinweis { font-size: 13px; color: #a89f8f; text-align: center; max-width: 720px; }
 .zyn-hilfe { width: min(760px, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 18px; font-size: 13.5px; max-height: 66vh; overflow: auto; }
@@ -1629,7 +1629,9 @@ html.zg-leiste-an .zgs { top: 52px; }
     const tk = b.takt, ft = ZG_FARBE[tk.farbe] || "#a69a8a", ts = sel === "takt";
     teile.push({ k: "takt", h: '<g data-mw="takt" style="cursor:pointer"><rect x="8" y="' + (unten + 4) + '" width="' + (W0 * 0.3 - 8) + '" height="' + (H - unten - 8) + '" rx="12" fill="#1f1915" stroke="' + (ts ? "#ffd98a" : ft) + '" stroke-width="' + (ts ? 3 : 2) + '"/>' +
       '<text x="' + (W0 * 0.155) + '" y="' + (unten + 25) + '" fill="' + ft + '" font-size="14" text-anchor="middle">' + W("Takt: ", "Clock: ") + esc2(tk.wort) + (tk.unter ? " · " + esc2(tk.unter) : "") + "</text></g>" });
-    teile.push({ k: "legende", h: "<g>" + b.legende.map((e, i) => { const x = W0 * 0.34 + i * 122; return '<line x1="' + x + '" y1="' + (unten + 21) + '" x2="' + (x + 22) + '" y2="' + (unten + 21) + '" stroke="' + zgRgb(e.rgb) + '" stroke-width="3"/><text x="' + (x + 27) + '" y="' + (unten + 25) + '" fill="#a69a8a" font-size="12">' + esc2(e.text) + "</text>"; }).join("") + "</g>" });
+    let lgX = W0 * 0.34;                                   // gemessen weiterrücken: die Einträge berühren sich nie
+    const lgMess = t => { const c = lgMess.c || (lgMess.c = document.createElement("canvas").getContext("2d")); c.font = "12px system-ui, sans-serif"; return c.measureText(t).width; };
+    teile.push({ k: "legende", h: "<g>" + b.legende.map((e, i) => { const x = lgX; lgX += 27 + lgMess(e.text) + 16; return '<line x1="' + x + '" y1="' + (unten + 21) + '" x2="' + (x + 22) + '" y2="' + (unten + 21) + '" stroke="' + zgRgb(e.rgb) + '" stroke-width="3"/><text x="' + (x + 27) + '" y="' + (unten + 25) + '" fill="#a69a8a" font-size="12">' + esc2(e.text) + "</text>"; }).join("") + "</g>" });
     teileSetzen(MW.svg, teile, true);
     const em = MW.el.querySelector(".zgs-kopf em"), vorne = W("vorne: ", "front: ") + b.vorne; if (em.textContent !== vorne) em.textContent = vorne;
     const ft2 = extra.map(z => ({ k: z.schluessel, h: '<button type="button" data-mw="' + esc2(z.schluessel) + '" class="' + (z.schluessel === sel ? "sel" : "") + '">' + esc2(z.text) + ": <b>" + esc2(z.wert) + "</b></button>" }));
@@ -4675,14 +4677,16 @@ html.zyn-ruhe .zp-ruhe { display: block; }
 .zp-ab button.an { border-color: var(--f) !important; color: #140e06 !important; background: var(--f) !important; font-weight: 800; }
 .zp-mf strong { font-size: 14px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .zp-mf em { font-style: normal; font-size: 12.5px; color: #e8dcc0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.zp-regler { border-left: 4px solid var(--b); display: grid; grid-template-rows: 22px repeat(4, minmax(0, 1fr)); background: #16111d; min-height: 0; }
+.zp-regler { border-left: 4px solid var(--b); display: grid; grid-template-rows: 22px repeat(4, minmax(0, 1fr)); grid-template-columns: minmax(0, 1fr); background: #16111d; min-height: 0; min-width: 0; overflow: hidden; }
 .zp-bank small { font-weight: 600; font-size: 9.5px; letter-spacing: 0; margin-left: 6px; opacity: .75; }
 .zp-rn em { font-style: normal; } .zp-rn em.lp { color: #ffd75a; } .zp-rn em.rec { color: #ff3040; animation: zpblink 1s steps(2) infinite; }
-.zp-bank { white-space: nowrap; overflow: hidden; font-size: 12px; font-weight: 700; letter-spacing: .06em; color: #140e06; background: linear-gradient(160deg, color-mix(in srgb, var(--b) 65%, #fff) 0%, var(--b) 50%, color-mix(in srgb, var(--b) 75%, #000) 100%); padding: 3px 10px; }
+.zp-bank { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 700; letter-spacing: .06em; color: #140e06; background: linear-gradient(160deg, color-mix(in srgb, var(--b) 65%, #fff) 0%, var(--b) 50%, color-mix(in srgb, var(--b) 75%, #000) 100%); padding: 3px 10px; }
 .zp-r { padding: 6px 10px; border-bottom: 1px solid #2a2234; display: flex; flex-direction: column; justify-content: center; gap: 5px; min-width: 0; }
 .zp-rn { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .zp-rn small { color: #f0dca0; }
 .zp-r i { display: block; height: 9px; border-radius: 4px; background: #2c2436; overflow: hidden; } .zp-r i b { display: block; height: 100%; background: var(--b); }
-.zp-rv { display: flex; justify-content: space-between; gap: 4px; font-size: 13.5px; color: #d8cbb6; } .zp-rv small { font-size: 9.5px; color: #807666; align-self: end; white-space: nowrap; }
+.zp-rv { display: flex; justify-content: space-between; gap: 4px; font-size: 13.5px; color: #d8cbb6; min-width: 0; }
+.zp-rv > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.zp-rv small { font-size: 9.5px; color: #807666; align-self: end; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 .zp-fuss { grid-column: 1 / 3; display: flex; gap: 4px; align-items: center; padding: 0 8px; background: #1c1624; border-top: 1px solid #3a2f48; overflow: hidden; }
 .zp-fuss button { display: flex; align-items: center; gap: 5px; padding: 5px 7px !important; border: 1px solid color-mix(in srgb, var(--c) 55%, #3a2f48) !important; border-radius: 7px; font-size: 12.5px; white-space: nowrap; flex: 0 1 auto; min-width: 0; overflow: hidden; }
 .zp-fuss button i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px var(--c); flex: none; }

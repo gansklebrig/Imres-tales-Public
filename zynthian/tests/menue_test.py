@@ -31,6 +31,11 @@ except Exception:
 CHROME = os.environ.get("CHROME") or next((p for p in ("/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser") if os.path.exists(p)), None)
 BILDER = os.environ.get("BILD_ORDNER", os.path.join(tempfile.gettempdir(), "imres-bilder"))
 ZUFALL_N = int(os.environ.get("ZUFALL_N", "3000"))
+LESBAR = None
+if os.environ.get("IMRES_LESBAR"):                 # IMRES_LESBAR=bericht.json: jedes Bild auf Lesbarkeit prüfen
+    sys.path.insert(0, HIER)
+    import lesbar_web  # noqa: E402
+    LESBAR = lesbar_web.Sammler()
 os.makedirs(BILDER, exist_ok=True)
 tmp = tempfile.mkdtemp(prefix="imres-menue-")
 seite = os.path.join(tmp, "seite")
@@ -286,6 +291,13 @@ with sync_playwright() as pw:
                 pass                       # Seite lädt gerade neu (Moduswechsel) – das ist erlaubt
             gesendet += len(folge)
             z.wait_for_timeout(30)
+            if LESBAR is not None:
+                try:
+                    zst = z.evaluate("() => [document.querySelector('.zyn-menue') ? 'Menü' : '', "
+                                     "document.querySelector('.zgs.an') ? 'Fenster' : '', document.title].filter(Boolean).join(' · ')")
+                except Exception:
+                    zst = ""
+                LESBAR.pruefen(z, ("Pult" if pult == "1" else "Beat-Builder") + " " + zst, os.environ.get("IMRES_LESBAR_BILDER"))
             try:
                 da = z.evaluate("() => !!(window.ImresZyn && window.ImresZyn.taste)")
             except Exception:
@@ -323,6 +335,8 @@ with sync_playwright() as pw:
     br.close()
 srv.shutdown()
 shutil.rmtree(tmp, ignore_errors=True)
+if LESBAR is not None:
+    print("Lesbarkeit: %d Stellen → %s" % (len(LESBAR.bericht(os.environ["IMRES_LESBAR"])), os.environ["IMRES_LESBAR"]))
 if fehler:
     print("FEHLER:", len(fehler))
     sys.exit(1)
