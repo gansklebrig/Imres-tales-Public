@@ -34,9 +34,9 @@ button:disabled{opacity:.35}
 .blatt button{padding:8px 18px}
 .halten button{background:var(--panel2)}
 .halten button.gedrueckt{background:var(--lila);border-color:var(--lila);color:#fff}
-.regel{display:grid;grid-template-columns:minmax(90px,38%) 1fr 64px;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #2a2233}
+.regel{display:grid;grid-template-columns:minmax(90px,34%) minmax(0,1fr) minmax(64px,auto);align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #2a2233}
 .regel span{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.regel output{font-size:13px;color:var(--gold2);text-align:right;font-variant-numeric:tabular-nums}
+.regel output{font-size:13px;white-space:nowrap;color:var(--gold2);text-align:right;font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;accent-color:var(--gold);height:34px}
 .dreh{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .dreh div{display:flex;flex-direction:column;gap:6px;text-align:center;font-size:12px;color:var(--mute);min-width:0}

@@ -202,6 +202,8 @@ with sync_playwright() as pw:
     h = br.new_page(viewport={"width": 390, "height": 800})
     h.on("pageerror", lambda e: fehler_js.append("Handy: " + str(e)))
     h.goto(basis + "/zyn/fern#saetze")
+    # breiteste übliche Schrift (DejaVu Sans, wie in der CI), damit der Platz-Test überall gleich streng ist
+    h.add_style_tag(content="*{font-family:'DejaVu Sans',sans-serif !important}")
     h.wait_for_timeout(1500)
     pruefe(h.locator("#sp").count() == 1, "Handy: Bereich „Sätze & Gehört“ da")
     h.locator('[data-sp-tab="neu"]').click()
@@ -221,6 +223,8 @@ with sync_playwright() as pw:
     pruefe("unser lager" in h.locator("#sp-liste").inner_text(), "Handy: Liste zeigt den Satz")
     breit = h.evaluate("() => document.scrollingElement.scrollWidth")
     klein = h.evaluate("() => [...document.querySelectorAll('#sp button')].filter(b => b.offsetParent && b.getBoundingClientRect().height < 40).length")
+    if breit > 392:
+        print("    zu breit:", h.evaluate("() => [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > 391 || (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'visible')).slice(0, 8).map(e => e.tagName + '#' + e.id + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right) + '/' + e.scrollWidth + '>' + e.clientWidth + ' „' + (e.textContent || '').trim().slice(0, 30) + '“')"))
     pruefe(breit <= 392 and klein == 0, "Handy: nichts scrollt seitlich (%d px), Tipp-Flächen ≥ 40 px (%d zu klein)" % (breit, klein))
     h.screenshot(path=os.path.join(tmp, "handy-saetze.png"), full_page=True)
     satz("ab in die taverne", halten=True)
