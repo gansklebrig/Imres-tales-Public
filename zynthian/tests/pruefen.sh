@@ -7,6 +7,7 @@ echo "== Python übersetzen"; for f in *.py tests/*.py; do python3 -c "import as
 echo "== Shell-Skripte"; for f in install.sh kiosk.sh ton.sh imres-modus; do bash -n "$f"; done
 echo "== Sprach-Daten"; if command -v node >/dev/null; then node tests/sprache_daten_test.js; fi
 echo "== Sprach-Auswertung"; if command -v node >/dev/null; then node tests/sprache_auswerten_test.js; fi
+echo "== Einhör-Kern und Profil-Rechnung Webseite = Gerät"; if command -v node >/dev/null; then node tests/einhoeren_kern_test.js; fi; python3 tests/sprach_profil_gleich_test.py
 echo "== Hör-Dienst (Pegel-Tor, Attrappe)"; if python3 -c "import numpy" 2>/dev/null; then python3 tests/hoeren_test.py; else echo "(numpy fehlt – übersprungen)"; fi
 echo "== Sprache in der Brücke"; python3 tests/sprache_bruecke_test.py
 echo "== Einhör-Runde: Profil-Rechnung"; python3 tests/sprach_profil_test.py

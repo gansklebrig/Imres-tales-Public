@@ -1946,14 +1946,8 @@ html.zg-leiste-an .zgs { top: 52px; }
   const ehZeit = s => s * 1000 * (window.__ehSchnell || 1);
   function ehListen() {
     if (window.__ehListen) return JSON.parse(JSON.stringify(window.__ehListen));   /* nur Tests: kurze Runde */
-    const WS = window.ImresWortschatz || {}, sf = k => (window.ImresSprache && window.ImresSprache.sprechform(k)) || k, w = [], s = [];
-    const nimm = x => { const k = sf(x); if (k && !w.includes(k)) w.push(k); };
-    ["welt", "wetter", "zeit", "stimmung"].forEach(a => Object.values(WS[a] || {}).forEach(l => l[0] && nimm(l[0])));
-    Object.values(WS.geraeusch || {}).slice(0, 16).forEach(l => l[0] && nimm(l[0]));
-    ["stopp", "musik aus", "alles aus", "weiterziehen", "stehen bleiben", "psst"].forEach(nimm);
-    const U = window.ImresUeberleitungen || [], gr = {};
-    U.forEach(u => { if (!u.s || !u.s[0]) return; gr[u.gruppe] = (gr[u.gruppe] || 0) + 1; if (gr[u.gruppe] <= 3) s.push({ text: u.s[0], tun: u.tun }); });
-    return { woerter: w.slice(0, 80), saetze: s.slice(0, 30) };
+    /* dieselben Listen wie auf der Webseite (sprache/einhoeren-kern.js) */
+    return window.ImresEinhoeren.listen(window.ImresWortschatz, window.ImresUeberleitungen, k => (window.ImresSprache && window.ImresSprache.sprechform(k)) || k);
   }
   const ehEl = document.createElement("div"); ehEl.className = "zyn-einhoeren"; ehEl.hidden = true;
   ehEl.innerHTML = '<div class="eh-kopf"></div><div class="eh-balken"><b></b></div><div class="eh-wort"></div><div class="eh-stand"></div><div class="eh-punkte"></div>' +
@@ -1984,7 +1978,7 @@ html.zg-leiste-an .zgs { top: 52px; }
   }
   const ehSprich = () => SPR.e && SPR.e.zuhoeren === "dauernd" ? W("Sag es jetzt – deutlich, wie am Spieltisch", "Say it now – clearly, like at the table") : W("REC halten und sagen", "Hold REC and say it");
   function einhoerenStarten() {
-    if (!window.ImresSprache || !window.ImresSprache.bruecke || !window.ImresWortschatz) { zeige("🎤 " + W("Sprache noch nicht bereit", "Speech not ready yet"), null, W("„Zuhören“ einschalten und kurz warten", "switch on “Listening” and wait a moment")); return; }
+    if (!window.ImresSprache || !window.ImresSprache.bruecke || !window.ImresWortschatz || !window.ImresEinhoeren) { zeige("🎤 " + W("Sprache noch nicht bereit", "Speech not ready yet"), null, W("„Zuhören“ einschalten und kurz warten", "switch on “Listening” and wait a moment")); return; }
     const stimme = (SPR.e && SPR.e.stimme) || "alle";
     sprPost("/zyn/sprache/einhoeren", { was: "start", stimme }).then(j => {
       if (!j || !j.ok) { zeige("🎤 " + ((j && j.fehler) || W("geht gerade nicht", "not possible right now"))); return; }
@@ -2063,10 +2057,9 @@ html.zg-leiste-an .zgs { top: 52px; }
     if (!EH) return;
     if (EH.teil === 3) {
       if (m.frei) { const t = ehNorm(m.text); if (t) EH.stoerFrei.push(t); return; }   /* was frei erzählt wurde, wird nie Zuordnung */
-      const A = window.ImresAuswerten, K = window.ImresSprache.karte(); if (!A || !K) return;
-      const p = A.planen(m.woerter || [], K, { modus: "dauernd", empf: 50, verhalten: "selbst", abstandS: 0, zweiterHinweis: false, jetzt: Date.now(), letzterOrtswechsel: 0, offeneHinweise: new Map(), profil: {} });
-      p.tun.concat(p.vorschlag).forEach(f => EH.funde.push([f.k, f.sicher]));
-      ehStand("💬 " + m.text + (p.tun.length ? "  ⚠ " + p.tun.map(f => f.k).join(", ") : ""), p.tun.length ? "nein" : "");
+      const f = window.ImresEinhoeren.stoerFunde(m.woerter || [], window.ImresSprache.karte(), window.ImresAuswerten);
+      f.forEach(x => EH.funde.push(x));
+      ehStand("💬 " + m.text + (f.length ? "  ⚠ " + f.map(x => x[0]).join(", ") : ""), f.length ? "nein" : "");
       return;
     }
     if (EH.teil !== 1 && EH.teil !== 2) return;
@@ -2075,33 +2068,24 @@ html.zg-leiste-an .zgs { top: 52px; }
     const beide = EH.saetze.some(x => x.frei) && EH.saetze.some(x => !x.frei);
     EH.warte = setTimeout(ehTakeFertig, beide ? 150 : 2500);
   }
-  const ehNorm = t => String(t || "").toLowerCase().replace(/[^a-zäöüß0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  const ehNorm = t => window.ImresEinhoeren.norm(t);
   function ehTakeFertig() {
     if (!EH || !EH.saetze.length) return;
     const g = EH.saetze.find(x => !x.frei) || { text: "", woerter: [] }, f = EH.saetze.find(x => x.frei) || { text: "" };
     EH.saetze = [];
     if (EH.teil === 1) {
-      const ziel = EH.listen.woerter[EH.i], gt = ehNorm(g.text), zw = ziel.split(" ");
-      const idx = gt.split(" ").findIndex((_, i, a) => a.slice(i, i + zw.length).join(" ") === ziel);
-      const conf = idx < 0 ? 0 : (g.woerter || []).slice(idx, idx + zw.length).reduce((a, x) => a + (x.conf == null ? 1 : x.conf), 0) / zw.length;
-      const ok = idx >= 0 && conf >= .5;
-      EH.takes.push({ ok, frei: ehNorm(f.text), grammatik: [idx >= 0 ? ziel : gt, +conf.toFixed(3)] });
+      const ziel = EH.listen.woerter[EH.i], v = window.ImresEinhoeren.wortVersuch(ziel, g, f), ok = v.ok, gt = ehNorm(g.text);
+      EH.takes.push(v);
       ehStand(ok ? "✓ " + W("verstanden", "understood") + (ehNorm(f.text) && ehNorm(f.text) !== ziel ? " (" + W("frei gehört: ", "free: ") + ehNorm(f.text) + ")" : "") : "✗ " + W("gehört: ", "heard: ") + (ehNorm(f.text) || gt || "…"), ok ? "ok" : "nein");
       ehZeichnen();
-      const n = EH.takes.length, falsch = EH.takes.filter(x => !x.ok).length;
-      if (n >= 3 || (n >= 2 && falsch < 2)) setTimeout(ehWortFertig, ehZeit(.9));
-      else if (n === 2) setTimeout(() => ehStand(W("Nochmal, etwas deutlicher", "Once more, a little clearer")), ehZeit(.9));
+      const weiter = window.ImresEinhoeren.naechster(EH.takes);
+      if (weiter === "fertig") setTimeout(ehWortFertig, ehZeit(.9));
+      else if (weiter === "deutlicher") setTimeout(() => ehStand(W("Nochmal, etwas deutlicher", "Once more, a little clearer")), ehZeit(.9));
       else setTimeout(() => ehStand(W("Noch einmal sagen", "Say it once more")), ehZeit(.9));
       return;
     }
     /* Überleitung: geht die ganze Kette auf? */
-    const s = EH.listen.saetze[EH.i], A = window.ImresAuswerten, K = window.ImresSprache.karte();
-    let ok = false;
-    if (A && K) {
-      const p = A.planen(g.woerter || [], K, { modus: "halten", empf: 50, verhalten: "selbst", abstandS: 0, zweiterHinweis: false, jetzt: Date.now(), letzterOrtswechsel: 0, offeneHinweise: new Map(), profil: {} });
-      const getan = new Set(p.tun.flatMap(x => A.ziele(x).map(z => z[0] + "/" + z[1])));
-      ok = s.tun.every(([a, i]) => getan.has(a + "/" + i));
-    }
+    const s = EH.listen.saetze[EH.i], ok = window.ImresEinhoeren.satzVersuch(s, g.woerter, window.ImresSprache.karte(), window.ImresAuswerten);
     sprPost("/zyn/sprache/einhoeren", { was: "probe", stimme: EH.stimme, teil: "saetze", eintrag: { ziel: s.text, ok, frei: ehNorm(f.text) } });
     EH.takes = [{ ok }];
     ehStand(ok ? "✓ " + W("ganze Kette erkannt", "whole chain recognised") : "✗ " + W("gehört: ", "heard: ") + (ehNorm(f.text) || ehNorm(g.text) || "…") + W(" – wird angelernt", " – will be learned"), ok ? "ok" : "nein");

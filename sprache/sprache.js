@@ -16,10 +16,10 @@
   if (window.ImresSprache) return;
   const BASIS = (() => { const s = document.currentScript && document.currentScript.src; return s ? s.replace(/sprache\.js.*$/, "") : "sprache/"; })();
   /* gemeinsame Daten und die Auswertung (auch in Node testbar): Überleitungen, großer Wortschatz, planen() */
-  const DATEN = ["auswerten.js", "ueberleitungen.js", "wortschatz-buehne.js"];
+  const DATEN = ["auswerten.js", "ueberleitungen.js", "wortschatz-buehne.js", "einhoeren-kern.js", "profil.js"];
   let datenLaeuft = null;
   function datenLaden() {
-    if (window.ImresAuswerten && window.ImresUeberleitungen && window.ImresWortschatz) return Promise.resolve();
+    if (window.ImresAuswerten && window.ImresUeberleitungen && window.ImresWortschatz && window.ImresEinhoeren && window.ImresProfil) return Promise.resolve();
     if (!datenLaeuft) datenLaeuft = Promise.all(DATEN.map(d => new Promise(res => { const s = document.createElement("script"); s.src = BASIS + d + "?v=1"; s.onload = res; s.onerror = res; document.head.appendChild(s); })))
       .then(() => { karte = null; });
     return datenLaeuft;
