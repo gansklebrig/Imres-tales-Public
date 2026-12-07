@@ -6,6 +6,13 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.22 – Stockungen nennen ihre Ursache
+
+- Steht die Bedienung länger als 1 s, schreibt das Pult dazu, **woran es lag**: welches Programmteil wie lange lief –
+  oder dass fast nichts lief und die Seite gewartet hat (Speicher, Grafik). Zu sehen im Hänger-Protokoll
+  (☰ → Leistung) und im Dauertest-Bericht direkt am Ruckler. Zählt nicht als zusätzlicher Ruckler.
+  - Anlass: im Dauertest vom 7.12. stand die Bedienung zweimal 5–6 s, während der Prozessor fast nichts zu tun hatte.
+
 ## Neu in 1.21 – 💾 Gelerntes mitnehmen
 
 - **Gelerntes speichern und laden:** Am Handy unter Fernbedienung → Sätze → Gehört → „🎓 Gelernt“ die Stimme wählen,

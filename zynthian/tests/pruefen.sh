@@ -28,6 +28,7 @@ if [ -n "$CI" ] && ! python3 -c "import playwright" 2>/dev/null; then
 fi
 echo "== Oberfläche ohne Bildschirm (nur wenn Playwright da ist)"; $PY_BILD tests/bild_test.py
 echo "== Hotkeys im Menü + Zufallstest (nur wenn Playwright da ist)"; $PY_BILD tests/menue_test.py
+echo "== Ursache von Stillständen (nur wenn Playwright da ist)"; $PY_BILD tests/ursache_test.py
 echo "== Zuhören auf dem Gerät: Überleitungen, Vorschläge, REC halten, Menü (nur wenn Playwright da ist)"; $PY_BILD tests/sprache_web_test.py
 echo "== Stimme anlernen auf der Webseite, Gelerntes als Datei (nur wenn Playwright da ist)"; $PY_BILD tests/sprache_website_test.py
 echo "== Zuhören Ende zu Ende: echter Erkenner, Brücken-Absturz und Neustart (nur mit Vosk-Modell)"; $PY_BILD tests/sprache_e2e_test.py

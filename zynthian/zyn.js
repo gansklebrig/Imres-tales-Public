@@ -3226,7 +3226,7 @@ html.zg-leiste-an .zgs { top: 52px; }
   /* ===================== ⏱ Hänger-Rekorder =====================
      „ui“: die Bedienung stand (Browser beschäftigt) · „ton“: der Ton im Browser kam nicht hinterher (seine Uhr lief langsamer als die echte)
      – beides geht mit Uhrzeit und Lage an die Brücke, die dazu JACK-Aussetzer, Prozessorlast, Hitze und Unterspannung festhält. */
-  const HG = { neu: [], uhrT: 0, uhrP: 0, ab: performance.now() + 15000 };
+  const HG = { neu: [], uhrT: 0, uhrP: 0, ab: window.__hgSofort ? 0 : performance.now() + 15000 };
   /* womit zeichnet der Browser? (Grafikchip des Pi = V3D, sonst Software auf dem Prozessor) */
   const GPU = { an: false, text: "" };
   (() => { let r = ""; try { const gl = document.createElement("canvas").getContext("webgl"), e = gl && gl.getExtension("WEBGL_debug_renderer_info"); r = gl ? String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) : ""; } catch (_) {}
@@ -3239,6 +3239,22 @@ html.zg-leiste-an .zgs { top: 52px; }
       const z = pz(); return (z ? (z.laeuft ? "Stimmung " + stimmName(z.stimmung) : "Musik aus") + (z.kulLaeuft ? " · " + kulName(z.kulisse) : "") : "") + " · " + (mischAktiv() ? "Mischer" : spurAktiv() ? "Spuren" : zpSeite) + (zpRuhe ? " · Ruhebild" : "");
     } catch (_) { return ""; }
   }
+  /* Steht die Bedienung über 1 s, die Ursache dazuschreiben (seit 1.22): Chromiums „Long Animation Frames“ sagen, welches
+     Skript und welche Funktion wie lange lief – oder dass fast nichts lief (dann wartete die Seite: Speicher, Grafik).
+     Als „info“, damit der Dauertest den Ruckler nicht doppelt zählt. Kostet nichts, solange nichts stockt. */
+  try {
+    if (window.PerformanceObserver && (PerformanceObserver.supportedEntryTypes || []).includes("long-animation-frame")) {
+      new PerformanceObserver(l => l.getEntries().forEach(e => {
+        if (e.duration < 1000) return;
+        const sk = (e.scripts || []).slice().sort((a, b) => b.duration - a.duration).slice(0, 2).map(x =>
+          (x.sourceFunctionName || x.invoker || "?") + " (" + String(x.sourceURL || "").replace(/^.*\//, "").replace(/\?.*$/, "") + " " + Math.round(x.duration) + " ms)");
+        const skript = (e.scripts || []).reduce((a, x) => a + x.duration, 0);
+        const rest = Math.round(e.duration - skript);
+        hgMerken("info", e.duration, "Ursache Stillstand: " + (sk.length ? sk.join(", ") : "kein Skript") +
+          (rest > 500 ? " · " + rest + " ms ohne Skript (Zeichnen/Warten)" : "") + " · " + hgLage());
+      })).observe({ type: "long-animation-frame", buffered: false });
+    }
+  } catch (_) {}
   function hgMerken(art, ms, info) { if (performance.now() < HG.ab) return; HG.neu.push({ t: Date.now() / 1000, art, ms: Math.round(ms), info: info || hgLage() }); if (HG.neu.length > 60) HG.neu.shift(); }
   setInterval(() => {
     /* Uhr des Tons gegen die echte Zeit */
