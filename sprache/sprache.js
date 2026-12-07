@@ -506,6 +506,8 @@
     karte() { if (!K && window.ImresAuswerten && st) try { karteBauen(); } catch (_) {} return K; },
     sprechform: k => sprechform(norm(k)),
     neuLaden: () => standLaden(),
+    /* nach einem Neustart der Brücke (Verbindung neu): Grammatik und Stand neu schicken, ohne die Seite neu zu laden */
+    grammatikSenden() { if (!bruecke) return; if (K && st.grammatik) st.grammatik(K.grammatik); standLaden(); },
     /* „Jetzige Mischung als Satz“: was gerade läuft, als Aktionen (die Seite liefert es) */
     mischung() { return (st && st.zustandHolen && st.zustandHolen()) || []; },
     satzSpeichern(texte, tun) { return post("/zyn/sprache/saetze", { neu: { s: texte, tun } }); },

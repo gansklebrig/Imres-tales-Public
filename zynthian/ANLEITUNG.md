@@ -29,6 +29,12 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
   - Musik am Mikro: Was in den letzten 3 s fast immer da war (Kick, Fläche), gilt als Ruhe. Ist das Tor 8 s am Stück
     offen, ist das keine Sprache: Es schließt wieder, und der Erkenner rechnet nicht mit.
   - Ist das ganze Gerät fast voll ausgelastet, pausiert das Erkennen (🎙 rot, „Last“), bis es wieder ruhiger ist.
+  - **Mikro-Eingang wählbar:** ADMIN → 🎙 Zuhören → 🎤 Mikro-Eingang, SEL schaltet weiter
+    (automatisch = der erste Eingang, sonst Eingang 1, 2 …).
+  - Meldungen räumen sich selbst auf: „Last“ verschwindet nach 30 s Ruhe, „pausiert“ nach 10 min von selbst
+    (oder sofort mit „neu versuchen“).
+  - Startet die Brücke neu (Update, Absturz), hört die Bühne von selbst wieder zu – ohne die Seite neu zu laden.
+    Ein Hör-Dienst der alten Brücke beendet sich selbst; es laufen nie zwei.
   - Wahlweise **„nur vorschlagen“**: Der Vorschlag erscheint oben, SEL übernimmt.
   - Per REC gesprochene Sätze wirken immer sofort. Geht das Loslassen verloren, endet das Halten nach 30 s von selbst.
   - Neue frei belegbare Tasten-Aktionen: 🎙 Zuhören an/aus, 💡 Vorschlag verwerfen, ➕ Jetzige Mischung als Satz.

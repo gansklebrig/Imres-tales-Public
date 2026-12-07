@@ -25,6 +25,7 @@ CHROME = os.environ.get("CHROME") or next((p for p in ("/usr/bin/google-chrome",
 tmp = tempfile.mkdtemp(prefix="imres-zuhoeren-")
 os.environ["ZG_ZIEL"] = os.path.join(tmp, "keine")
 os.environ["IMRES_SPRACHE"] = os.path.join(tmp, "sprache.json")
+os.environ["IMRES_EINGAENGE"] = "system:capture_1,system:capture_2"
 sys.argv = ["imres-bruecke.py", "--seite", WURZEL, "--zyn", ZYN, "--kein-midi", "--test", "--port", "0", "--optionen", os.path.join(tmp, "optionen.json")]
 spec = importlib.util.spec_from_file_location("bruecke_zuhoeren", os.path.join(ZYN, "imres-bruecke.py"))
 B = importlib.util.module_from_spec(spec)
@@ -139,6 +140,10 @@ with sync_playwright() as pw:
     s.locator('.zyn-menue [data-zm="s:empf"]').click()
     s.wait_for_timeout(600)
     pruefe(B.sprache_laden()["einstellungen"]["empf"] == 60, "Empfindlichkeit 50 → 60 %% über das Menü (%s)" % B.sprache_laden()["einstellungen"]["empf"])
+    s.locator('.zyn-menue [data-zm="s:eingang"]').click()
+    s.wait_for_timeout(600)
+    pruefe(B.sprache_laden()["einstellungen"]["eingang"] == "system:capture_1", "Mikro-Eingang im Menü wählbar (%s)" % B.sprache_laden()["einstellungen"]["eingang"])
+    pruefe("Eingang 1" in s.locator('.zyn-menue [data-zm="s:eingang"]').inner_text(), "Eingang mit lesbarem Namen")
     zu_klein = s.evaluate("() => [...document.querySelectorAll('.zyn-menue button')].filter(b => b.getBoundingClientRect().height < 40).map(b => b.textContent.slice(0, 30) + ' ' + Math.round(b.getBoundingClientRect().height))")
     pruefe(not zu_klein, "alle Menü-Knöpfe mindestens 40 px hoch %s" % (zu_klein or ""))
     hw("BACK", "druck"); hw("BACK", "kurz"); hw("BACK", "los")
@@ -276,6 +281,14 @@ with sync_playwright() as pw:
     pruefe(s.evaluate("() => document.querySelector('.zyn-einhoeren').hidden"), "ALT + BACK bricht das Einsprechen ab")
 
     # ---- Dauertest: nichts ausführen ----
+    # Meldungen verschwinden von selbst: pausiert → rotes 🎙, Brücke meldet fehler None → wieder normal
+    mic = lambda: s.evaluate("() => { const m = document.querySelector('.zyn-mic'); return m ? m.className : ''; }")
+    post("/zyn/test/sse", {"typ": "sprache", "unterart": "zustand", "hoert": False, "fehler": "pausiert"})
+    s.wait_for_timeout(500)
+    rot = "fehler" in mic()
+    post("/zyn/test/sse", {"typ": "sprache", "unterart": "zustand", "hoert": False, "fehler": None})
+    s.wait_for_timeout(500)
+    pruefe(rot and "fehler" not in mic(), "🎙 rot bei „pausiert“, danach von selbst wieder normal (%s)" % mic())
     post("/zyn/test/sse", {"typ": "sprache", "unterart": "zustand", "hoert": False, "dauertest": True})
     s.wait_for_timeout(300)
     vorher = welt()

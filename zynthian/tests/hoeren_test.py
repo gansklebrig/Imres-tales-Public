@@ -198,6 +198,27 @@ saetze3, _, _, _ = lauf("halten", [{"art": "halten"}], warte=4)
 del os.environ["IMRES_HALTEN_MAX"]
 pruefe(len(saetze3) >= 1, "„los“ verloren: Halten endet nach der Höchstdauer von selbst (%d Sätze)" % len(saetze3))
 
+# --- „drosselt“ verschwindet, sobald die Last 30 s lang wieder normal ist ---
+import argparse
+dn = H.Dienst(argparse.Namespace(sock=os.path.join(tmp, "d-b.sock"), ein=os.path.join(tmp, "d-e.sock"), modus="dauernd", modell="", attrappe=True, echtzeit=False))
+for i in range(35):
+    dn.lastmessen(1.0, .9, jetzt=float(i))
+pruefe(dn.drosseln and dn.fehler == "drosselt", "über 30 s volle Last: drosselt")
+for i in range(35, 70):
+    dn.lastmessen(1.0, .1, jetzt=float(i))
+pruefe(not dn.drosseln and dn.fehler is None, "30 s wieder ruhig: Meldung verschwindet von selbst")
+
+# --- Brücke weg (abgestürzt, neu gestartet): der Hör-Dienst beendet sich selbst ---
+pidd = os.path.join(tmp, "waise.pid")
+subprocess.Popen(["bash", "-c", "%s %s --sock %s --ein %s --datei %s --attrappe & echo $! > %s; sleep .5" % (
+    sys.executable, os.path.join(ZYN, "imres_hoeren.py"), os.path.join(tmp, "w-b.sock"), os.path.join(tmp, "w-e.sock"), datei, pidd)]).wait()
+waise = int(open(pidd).read())
+time.sleep(4.5)
+lebt = os.path.exists("/proc/%d" % waise) and "zombie" not in open("/proc/%d/status" % waise).read().lower()
+pruefe(not lebt, "ohne Brücke (Eltern weg) beendet er sich in wenigen Sekunden")
+if lebt:
+    os.kill(waise, 9)
+
 if fehler:
     print("%d Fehler" % len(fehler))
     sys.exit(1)

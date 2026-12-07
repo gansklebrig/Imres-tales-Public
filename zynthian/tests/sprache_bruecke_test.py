@@ -161,6 +161,34 @@ pruefe(r["ok"] and gesendet and gesendet[-1].get("unterart") == "test" and gesen
 pruefe(B.sprache_anfrage("/zyn/sprache/test", {"tun": [["boese", "x"]]})["ok"] is False, "unsinnige Aktion wird nicht getestet")
 B.senden = alt_senden
 
+# --- Eingänge zum Auswählen (aus JACK; im Test über IMRES_EINGAENGE) ---
+os.environ["IMRES_EINGAENGE"] = "system:capture_1,system:capture_2"
+r = B.sprache_anfrage("/zyn/sprache", {})
+pruefe(r.get("eingaenge") == ["system:capture_1", "system:capture_2"], "Eingänge werden angeboten (%s)" % r.get("eingaenge"))
+r = B.sprache_anfrage("/zyn/sprache", {"einstellungen": {"eingang": "system:capture_2"}})
+pruefe(r["einstellungen"]["eingang"] == "system:capture_2", "Eingang wählbar")
+r = B.sprache_anfrage("/zyn/sprache", {"einstellungen": {"eingang": "boese:port"}})
+pruefe(r["einstellungen"]["eingang"] == "system:capture_2", "nur angebotene Eingänge (oder leer = automatisch)")
+B.sprache_anfrage("/zyn/sprache", {"einstellungen": {"eingang": ""}})
+pruefe(B.sprache_laden()["einstellungen"]["eingang"] == "", "leer = automatisch")
+
+# --- „pausiert“ verschwindet nach 10 min von selbst (neuer Versuch) ---
+B.HOEREN.update(pausiert=False, starts=[], abstuerze=[], tot_seit=None, proc=None)
+B.HOEREN_BEFEHL = [sys.executable, "-c", "pass"]
+B.hoeren_soll = lambda: True
+t = 50000.0
+for i in range(30):
+    B.hoeren_waechter_schritt(t); t += 2.0
+    if B.HOEREN["proc"] is not None:
+        B.HOEREN["proc"].wait(5)
+pruefe(B.HOEREN["pausiert"], "nach 4 Abstürzen pausiert")
+B.HOEREN_BEFEHL = [sys.executable, "-c", "import time; time.sleep(30)"]
+B.hoeren_waechter_schritt(t + 601)
+pruefe(not B.HOEREN["pausiert"] and B.HOEREN["zustand"].get("fehler") is None and B.HOEREN["proc"] is not None, "nach 10 min: Meldung weg, neuer Versuch")
+B.hoeren_beenden()
+B.hoeren_soll = lambda: False
+pruefe("grammatik" in B.sprache_anfrage("/zyn/sprache", {})["zustand"], "Zustand sagt, ob der Hör-Dienst eine Grammatik hat")
+
 # --- Grammatik und Taste gehen an den Hör-Dienst (nicht blockierend, auch ohne Dienst) ---
 r = B.sprache_anfrage("/zyn/sprache/grammatik", {"woerter": ["wald", "[unk]"]})
 pruefe(r["ok"] and B.HOEREN["grammatik"] == ["wald", "[unk]"], "Grammatik gemerkt (für den nächsten Start)")

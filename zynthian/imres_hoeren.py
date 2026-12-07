@@ -271,7 +271,10 @@ class Dienst:
         self.letzter_teil = 0.0
         self.last = 0.0
         self.last_ueber = None
+        self.last_unter = None
         self.drosseln = False
+        self.eltern = os.getppid()                         # Brücke weg (Absturz, Neustart) → selbst beenden
+        self.eltern_t = 0.0
         self.zaehler = 0
         self.fehler = None
         self.pegel_an = False
@@ -380,17 +383,25 @@ class Dienst:
             self.puffer.append(x[i:i + BLOCK])
         self.rest = x[n:]
 
-    def lastmessen(self, t_wand, t_cpu):
+    def lastmessen(self, t_wand, t_cpu, jetzt=None):
         self.last = t_cpu / max(1e-3, t_wand)
-        jetzt = time.monotonic()
+        jetzt = time.monotonic() if jetzt is None else jetzt
         if self.last > LAST_GRENZE:
-            self.last_ueber = self.last_ueber or jetzt
+            self.last_unter = None
+            self.last_ueber = self.last_ueber if self.last_ueber is not None else jetzt
             if not self.drosseln and jetzt - self.last_ueber > LAST_DAUER:
                 self.drosseln = True
                 self.fehler = "drosselt"
                 self.zustand()
         else:
             self.last_ueber = None
+            self.last_unter = self.last_unter if self.last_unter is not None else jetzt
+            if self.drosseln and jetzt - self.last_unter > LAST_DAUER:
+                # 30 s wieder ruhig: Drosselung und Meldung verschwinden von selbst
+                self.drosseln = False
+                if self.fehler == "drosselt":
+                    self.fehler = None
+                self.zustand()
 
     def schleife(self):
         wand0, cpu0 = time.monotonic(), time.process_time()
@@ -422,6 +433,10 @@ class Dienst:
             if jetzt - wand0 >= 1.0:
                 self.lastmessen(jetzt - wand0, time.process_time() - cpu0)
                 wand0, cpu0 = jetzt, time.process_time()
+            if jetzt - self.eltern_t > 1.0:
+                self.eltern_t = jetzt
+                if os.getppid() != self.eltern:
+                    self.laeuft = False                # verwaist (Brücke weg): die neue Brücke startet einen eigenen Hör-Dienst
             if jetzt - self.zuletzt_zustand > 5:
                 self.zuletzt_zustand = jetzt
                 self.zustand()
@@ -439,6 +454,9 @@ class Dienst:
 
         def lauf():
             time.sleep(0.3)
+            ab = time.monotonic()
+            while getattr(self.args, "warte_grammatik", False) and not self.erkenner.grammatik and time.monotonic() - ab < 30 and self.laeuft:
+                time.sleep(0.1)
             schritt = int(rate * 0.1)
             for i in range(0, len(roh), schritt):
                 if not self.laeuft:
@@ -502,6 +520,7 @@ def main():
     ap.add_argument("--datei", default="")
     ap.add_argument("--attrappe", action="store_true")
     ap.add_argument("--echtzeit", action="store_true", help="Test-Datei in echter Geschwindigkeit (Messen)")
+    ap.add_argument("--warte-grammatik", action="store_true", help="Test-Datei erst abspielen, wenn eine Grammatik da ist")
     ap.add_argument("--modus", default="dauernd", choices=("dauernd", "halten", "aus"))
     args = ap.parse_args()
     # gedrosselt: der Ton hat Vorrang. Kurzer Umschalttakt, damit der JACK-Rückruf nie lange auf Python warten muss.

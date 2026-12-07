@@ -1786,7 +1786,7 @@ html.zg-leiste-an .zgs { top: 52px; }
   function sprLaden() {
     return fetch("/zyn/sprache", { cache: "no-store" }).then(r => r.json()).then(j => {
       if (!j || !j.einstellungen) return null;
-      SPR.e = j.einstellungen; SPR.zustand = j.zustand || {}; SPR.eingerichtet = !!SPR.zustand.eingerichtet;
+      SPR.e = j.einstellungen; SPR.zustand = j.zustand || {}; SPR.eingerichtet = !!SPR.zustand.eingerichtet; SPR.eingaenge = j.eingaenge || [];
       sprAnschalten(); leisteZeichnen(); return j;
     }).catch(() => null);
   }
@@ -1856,6 +1856,12 @@ html.zg-leiste-an .zgs { top: 52px; }
   function sprSetzen(neu, fokusK) {
     return sprPost("/zyn/sprache", { einstellungen: neu }).then(j => { if (j && j.einstellungen) SPR.e = j.einstellungen; sprAnschalten(); leisteZeichnen(); if (fokusK) spracheMenue(fokusK); });
   }
+  /* „system:capture_2“ → „Eingang 2“; leer = automatisch */
+  function sprEingangName(p) {
+    if (!p) return W("automatisch", "automatic");
+    const i = (SPR.eingaenge || []).indexOf(p);
+    return i >= 0 ? W("Eingang ", "Input ") + (i + 1) : p.replace(/^system:/, "");
+  }
   function spracheMenue(fokusK) {
     if (!SPR.e) { sprLaden().then(j => { if (j) spracheMenue(fokusK); else zeige("🎙 " + W("Brücke antwortet nicht", "Bridge not answering")); }); return; }
     const e = SPR.e, an = v => v ? "✅ " + W("an", "on") : "⬜ " + W("aus", "off"), z = SPR.zustand || {};
@@ -1864,6 +1870,7 @@ html.zg-leiste-an .zgs { top: 52px; }
       (!SPR.eingerichtet ? zeile("einrichten", "⬇ " + W("Zuhören einrichten", "Set up listening"), null, W("Spracherkenner fürs Gerät (≈ 60 MB, einmalig, braucht Internet) – danach geht alles ohne Netz", "speech recogniser (≈ 60 MB, once, needs internet) – afterwards fully offline")) : "") +
       (z.fehler === "pausiert" ? zeile("neu", "⚠ " + W("Zuhören pausiert – neu versuchen", "Listening paused – retry"), null, W("der Hör-Dienst ist dreimal ausgestiegen; der Ton war nie betroffen", "the listener stopped three times; sound was never affected")) : "") +
       zeile("zuhoeren", "🎙 " + W("Zuhören", "Listening"), SPR_ZUHOEREN[e.zuhoeren], W("REC halten = sprechen geht immer, außer bei „aus“", "hold REC = speak works unless “off”")) +
+      zeile("eingang", "🎤 " + W("Mikro-Eingang", "Mic input"), sprEingangName(e.eingang), W("SEL = nächster Eingang · automatisch = der erste", "SEL = next input · automatic = the first one")) +
       zeile("verhalten", "🤖 " + W("Bei Erkanntem", "When recognised"), e.verhalten === "vorschlagen" ? W("nur vorschlagen (SEL übernimmt)", "only suggest (SEL takes it)") : W("selbst wechseln", "switch by itself")) +
       zeile("empf", "🎚 " + W("Wechsel-Empfindlichkeit", "Switching sensitivity"), e.empf + " %", W("höher = wechselt schon bei unsicheren Wörtern", "higher = switches on less certain words")) +
       zeile("abstandS", "⏳ " + W("Mindestabstand Ortswechsel", "Minimum gap between places"), e.abstandS + " s", W("früher kommt nur ein Vorschlag (REC halten wirkt immer sofort)", "sooner only a suggestion (holding REC is always immediate)")) +
@@ -1878,6 +1885,7 @@ html.zg-leiste-an .zgs { top: 52px; }
     const zyk = (k, l) => l[(l.indexOf(e[k]) + 1) % l.length];
     const a = { zu: menueZu,
       "s:zuhoeren": () => sprSetzen({ zuhoeren: zyk("zuhoeren", ["dauernd", "halten", "aus"]) }, "zuhoeren"),
+      "s:eingang": () => { const l = [""].concat(SPR.eingaenge || []); sprSetzen({ eingang: l[(l.indexOf(e.eingang || "") + 1) % l.length] }, "eingang"); },
       "s:verhalten": () => sprSetzen({ verhalten: zyk("verhalten", ["selbst", "vorschlagen"]) }, "verhalten"),
       "s:empf": () => sprSetzen({ empf: zyk("empf", [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]) }, "empf"),
       "s:abstandS": () => sprSetzen({ abstandS: zyk("abstandS", [0, 5, 10, 15, 20, 30, 45, 60, 90, 120]) }, "abstandS"),
@@ -5284,6 +5292,11 @@ html.zyn-ruhe .zp-ruhe { display: block; }
       if (e.typ !== "dreh") ledsMelden();
     };
     es.onerror = () => { /* EventSource verbindet sich selbst neu */ };
+    let ersteVerbindung = true;
+    es.onopen = () => {   /* neu verbunden (Brücke neu gestartet): Zuhören wieder einrichten, ohne die Seite neu zu laden */
+      if (ersteVerbindung) { ersteVerbindung = false; return; }
+      try { if (window.ImresSprache && window.ImresSprache.grammatikSenden) window.ImresSprache.grammatikSenden(); sprLaden(); } catch (_) {}
+    };
   }
   verbinden();
 

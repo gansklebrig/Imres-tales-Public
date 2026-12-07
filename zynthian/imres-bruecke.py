@@ -985,6 +985,9 @@ def _sprache_pruefen(neu, alt):
             lo, hi = SPRACHE_BEREICH.get(k, (-10 ** 9, 10 ** 9))
             if isinstance(v, (int, float)) and not isinstance(v, bool) and lo <= v <= hi:
                 raus[k] = int(v)
+        elif k == "eingang":
+            if v == "" or (isinstance(v, str) and v in eingaenge()):
+                raus[k] = v
         elif isinstance(v, str) and len(v) <= 80:
             raus[k] = v
     return raus
@@ -1013,6 +1016,31 @@ def hoeren_senden(nachricht):
         return True
     except OSError:
         return False
+
+
+_eingaenge_cache = {"t": 0.0, "l": []}
+
+
+def eingaenge():
+    """Hardware-Eingänge des Zynthian (JACK-Capture-Ports) zum Auswählen; höchstens alle 10 s neu gefragt"""
+    fest = os.environ.get("IMRES_EINGAENGE")
+    if fest is not None:
+        return [x for x in fest.split(",") if x]
+    if time.monotonic() - _eingaenge_cache["t"] < 10:
+        return _eingaenge_cache["l"]
+    l = []
+    try:
+        r = subprocess.run(["jack_lsp", "-p"], capture_output=True, text=True, timeout=3)
+        port = None
+        for z in r.stdout.splitlines():
+            if not z.startswith(("\t", " ")):
+                port = z.strip()
+            elif port and "output" in z and "physical" in z:
+                l.append(port)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    _eingaenge_cache.update(t=time.monotonic(), l=l)
+    return l
 
 
 def hoeren_eingerichtet():
@@ -1066,7 +1094,7 @@ def einrichten_anfrage(starten):
 
 def hoeren_soll():
     e = sprache_laden()["einstellungen"]
-    return buehne_laeuft() and not ARGS.test and e.get("zuhoeren") != "aus" and hoeren_eingerichtet()
+    return buehne_laeuft() and (not ARGS.test or bool(os.environ.get("IMRES_HOEREN_IMMER"))) and e.get("zuhoeren") != "aus" and hoeren_eingerichtet()
 
 
 def _hoeren_einstellen():
@@ -1087,6 +1115,8 @@ def hoeren_starten():
     eingang = sprache_laden()["einstellungen"].get("eingang")
     if eingang and not HOEREN_BEFEHL:
         befehl += ["--port", eingang]
+    if os.environ.get("IMRES_HOEREN_DATEI") and not HOEREN_BEFEHL:      # Ende-zu-Ende-Test: eine Aufnahme statt JACK
+        befehl += ["--datei", os.environ["IMRES_HOEREN_DATEI"], "--warte-grammatik"]
     try:
         os.makedirs(SPRACHE_ORDNER, exist_ok=True)
         log = open(os.path.join(SPRACHE_ORDNER, "hoeren.log"), "ab")
@@ -1144,7 +1174,12 @@ def hoeren_waechter_schritt(jetzt):
     if p is not None and p.poll() is None:
         return
     if HOEREN["pausiert"]:
-        return
+        if jetzt - HOEREN.get("pausiert_seit", jetzt) < 600:
+            return
+        # nach 10 min von selbst neu versuchen – die Meldung verschwindet
+        HOEREN.update(pausiert=False, abstuerze=[], tot_seit=None)
+        HOEREN["zustand"]["fehler"] = None
+        senden({"typ": "sprache", "unterart": "zustand", "hoert": False, "fehler": None, "dauertest": dauertest_laeuft()})
     if p is not None:            # beendet, obwohl er laufen soll: Absturz
         HOEREN["proc"] = None
         HOEREN["zustand"].update(laeuft=False, hoert=False)
@@ -1152,6 +1187,7 @@ def hoeren_waechter_schritt(jetzt):
         HOEREN["abstuerze"] = [t for t in HOEREN["abstuerze"] if jetzt - t < 300] + [jetzt]
         if len(HOEREN["abstuerze"]) > 3:
             HOEREN["pausiert"] = True
+            HOEREN["pausiert_seit"] = jetzt
             HOEREN["zustand"].update(fehler="pausiert", laeuft=False)
             senden({"typ": "sprache", "unterart": "zustand", "hoert": False, "fehler": "pausiert", "dauertest": dauertest_laeuft()})
             print("Hör-Dienst: 4 Abstürze in 5 Minuten – Zuhören pausiert (siehe %s)" % os.path.join(SPRACHE_ORDNER, "hoeren.log"), flush=True)
@@ -1307,7 +1343,8 @@ def sprache_anfrage(p, d):
         st = sprache_laden()
         return {"ok": True, "einstellungen": st["einstellungen"], "eigene": st["eigene"], "profile": st["profile"],
                 "uebernommen": st["uebernommen"], "protokoll": list(sprache_protokoll),
-                "zustand": dict(HOEREN["zustand"], eingerichtet=hoeren_eingerichtet(), pausiert=HOEREN["pausiert"])}
+                "zustand": dict(HOEREN["zustand"], eingerichtet=hoeren_eingerichtet(), pausiert=HOEREN["pausiert"], grammatik=len(HOEREN["grammatik"] or [])),
+                "eingaenge": eingaenge()}
     if p == "/zyn/sprache/grammatik":
         w = [str(x)[:60] for x in (d.get("woerter") or []) if isinstance(x, str)][:6000]
         HOEREN["grammatik"] = w
@@ -2957,7 +2994,10 @@ def main():
     _hg_laden()
     threading.Thread(target=_hg_system, daemon=True).start()
     threading.Thread(target=_mw_wache, daemon=True, name="midiweg").start()
-    if not ARGS.test:
+    if not ARGS.test or os.environ.get("IMRES_HOEREN_IMMER"):
+        if not ARGS.test:
+            # ein verwaister Hör-Dienst der vorigen Brücke (Absturz) beendet sich selbst – zur Sicherheit auch hier
+            subprocess.run(["pkill", "-f", "imres_hoeren.py --sock " + HOEREN_BRUECKE], timeout=5)
         threading.Thread(target=_hoeren_empfang, daemon=True, name="hoeren-empfang").start()
         threading.Thread(target=_hoeren_waechter, daemon=True, name="hoeren-waechter").start()
         atexit.register(hoeren_beenden)
