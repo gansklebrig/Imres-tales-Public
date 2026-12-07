@@ -11,6 +11,8 @@ on:
     paths:
       - "zynthian/**"
       - "lautenwerk.js"
+      - "ambient.html"
+      - "sprache/*.js"
       - "index.html"
       - ".github/workflows/barden-beats-test.yml"
   workflow_dispatch:
@@ -25,7 +27,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: zynthian
+          sparse-checkout: |
+            zynthian
+            sprache
       - uses: actions/setup-node@v4
         with:
           node-version: 20

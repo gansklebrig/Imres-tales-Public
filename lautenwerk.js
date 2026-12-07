@@ -11856,7 +11856,8 @@ Object.assign(ZUS_ICON, {"hexe": ["M2.5 19h19M6 19L11.2 3.5l3 7.5 3.8 1.2-1.5 6.
     const kulWahl = k => () => { audioStart(); S.kulisse = k; merken(); kulisseStart(true); zeichnen(); knoepfe(); };
     /* „Wir verlassen die Taverne“: nur wenn das gerade der Ort ist */
     const kulWeg = k => () => { if (kul && kul.art === k) { kulMerk = S.kulisse; kulisseStop(); try { zeichnen(); knoepfe(); } catch (_) {} } };
-    KUL_ZEIGEN.filter(k => k !== "keine").forEach(k => add([ohneSym(T.kulissen[k])].concat(SPRACH_KUL[k] || []), "Kulisse " + ohneSym(T.kulissen[k]), kulWahl(k), kulWeg(k), ohneSym(T.kulissen[k]) + " verlassen"));
+    const SK = Object.assign({}, SPRACH_KUL, (window.ImresWortschatz || {}).kulisse || {}); /* gemeinsamer Wortschatz hat Vorrang */
+    KUL_ZEIGEN.filter(k => k !== "keine").forEach(k => add([ohneSym(T.kulissen[k])].concat(SK[k] || []), "Kulisse " + ohneSym(T.kulissen[k]), kulWahl(k), kulWeg(k), ohneSym(T.kulissen[k]) + " verlassen"));
     const zusSchalt = (id, an) => () => { audioStart(); if (an) { if (!zusIst(id)) { if (Object.keys(zusWahl).length >= zusMax()) return; zusWahl[id] = 1; } } else delete zusWahl[id]; zusPausiert = false; zusMerken(); zusSync(); boxNeu("klang"); };
     const begleitSchalt = (id, an) => () => { audioStart(); begleiterSetzen(id, an); };
     Object.keys(ZUSATZ).forEach(id => { const n = ZUSATZ[id].de.toLowerCase();

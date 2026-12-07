@@ -2930,7 +2930,8 @@ h2.abschnitt small{font-family:var(--fb);font-size:.8rem;color:var(--mute);flex:
     add(["stehen bleiben", "halt an"], "Stehen bleiben", bel(() => { belebt.gehen = false; }));
     [["es wird tag", "tag"], ["dämmerung", "daemmerung"], ["es wird nacht", "nacht"]].forEach(([w, v]) => add([w], w, bel(() => { belebt.zeit = v; if (aktiv && ctx) aktiv.zeitAb = ctx.currentTime; })));
     const weltWeg = w => () => { if (aktiv && aktiv.welt && aktiv.welt.id === w.id) stoppen(); };
-    WELTEN.forEach(w => add([w.name].concat(SPRACH_WELT[w.id] || []), "Welt " + w.name, () => weltStarten(w), weltWeg(w), w.name + " verlassen"));
+    const SW = Object.assign({}, SPRACH_WELT, (window.ImresWortschatz || {}).welt || {}); /* gemeinsamer Wortschatz (sprache/wortschatz-buehne.js) hat Vorrang */
+    WELTEN.forEach(w => add([w.name].concat(SW[w.id] || []), "Welt " + w.name, () => weltStarten(w), weltWeg(w), w.name + " verlassen"));
     WETTER.forEach(x => add(["wetter " + x.name, x.name], "Wetter " + x.name, () => wetterSetzen(x.id), () => wetterSetzen(""), "Wetter aus"));
     SZENEN.forEach(z => add([z.name, "szene " + z.name], "Szene " + z.name, () => szeneSchalten(z.id, true), () => szeneSchalten(z.id, false), "Szene " + z.name + " aus"));
     EINSCHLAEGE.forEach(a => add([a.name], a.name, () => ausloesen(a.id)));
