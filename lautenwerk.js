@@ -11782,7 +11782,7 @@ Object.assign(ZUS_ICON, {"hexe": ["M2.5 19h19M6 19L11.2 3.5l3 7.5 3.8 1.2-1.5 6.
     const fertig = () => { if (!spracheGeladen) { spracheGeladen = true; window.ImresSprache.einrichten({ ort: root.querySelector(".lw-sprache-ort") || document.createElement("div"), befehle: sprachBefehle,
       quelle: document.documentElement.classList.contains("zyn") ? "bruecke" : undefined, aktion: (art, id) => sprachBefehle.aktion ? sprachBefehle.aktion(art, id) : false, arten: ["welt", "kulisse", "wetter", "zeit", "spannung", "gehen", "stille", "stimmung", "zusatz", "begleiter", "geraeusch", "einschlag", "aus"], zustandHolen: sprachZustand }); } dann(); };
     if (window.ImresSprache) { fertig(); return; }
-    const sk = document.createElement("script"); sk.src = ambBasis.replace(/amb\/$/, "sprache/") + "sprache.js?v=10"; sk.onload = fertig; document.head.appendChild(sk);
+    const sk = document.createElement("script"); sk.src = ambBasis.replace(/amb\/$/, "sprache/") + "sprache.js?v=11"; sk.onload = fertig; document.head.appendChild(sk);
   }
   let sprichtKnopf = null, sprichtAb = 0;
   const sprechKnopf = T => '<span class="lw-sprechgruppe"><button type="button" class="lw-schalter lw-sprechen" data-aktion="sprechen" title="' + esc(T.sprechTipp) + '">' + ikonText(T.sprechen, T.einf.kurz.sprechen) + "</button>" +
@@ -11830,7 +11830,7 @@ Object.assign(ZUS_ICON, {"hexe": ["M2.5 19h19M6 19L11.2 3.5l3 7.5 3.8 1.2-1.5 6.
     const el = root.querySelector(".lw-sprache-ort"); if (!el) return;
     if (window.ImresSprache) { if (!spracheGeladen) { spracheGeladen = true; window.ImresSprache.einrichten({ ort: el, befehle: sprachBefehle, aktion: (art, id) => sprachBefehle.aktion ? sprachBefehle.aktion(art, id) : false, arten: ["welt", "kulisse", "wetter", "zeit", "spannung", "gehen", "stille", "stimmung", "zusatz", "begleiter", "geraeusch", "einschlag", "aus"], zustandHolen: sprachZustand }); } else window.ImresSprache.ort(el); return; }
     if (spracheOrt.laedt) return; spracheOrt.laedt = true;
-    const sk = document.createElement("script"); sk.src = ambBasis.replace(/amb\/$/, "sprache/") + "sprache.js?v=10"; sk.onload = () => spracheOrt(); document.head.appendChild(sk);
+    const sk = document.createElement("script"); sk.src = ambBasis.replace(/amb\/$/, "sprache/") + "sprache.js?v=11"; sk.onload = () => spracheOrt(); document.head.appendChild(sk);
   }
   /* zusätzliche Stichwörter je Kulisse */
   const SPRACH_KUL = { taverne: ["wirtshaus", "kneipe", "gasthaus", "schenke", "schänke"], feuer: ["feuer", "lagerfeuer"], wald: ["wald", "forst", "wald am tag"], waldnacht: ["nachtwald", "wald nachts", "wald bei nacht"],

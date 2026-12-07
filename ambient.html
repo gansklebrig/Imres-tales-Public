@@ -2969,7 +2969,7 @@ h2.abschnitt small{font-family:var(--fb);font-size:.8rem;color:var(--mute);flex:
     const zyn = document.documentElement.classList.contains("zyn") || /[?&]zyn=1/.test(location.search);
     if ((!rechner && !zyn) || FERN || hoerer) return;
     const ort = $("sprache-ort") || document.createElement("div");
-    const sk = document.createElement("script"); sk.src = "sprache/sprache.js?v=10";
+    const sk = document.createElement("script"); sk.src = "sprache/sprache.js?v=11";
     sk.onload = () => window.ImresSprache && window.ImresSprache.einrichten({ ort, befehle: sprachBefehle, quelle: zyn ? "bruecke" : undefined,
       aktion: (art, id) => sprachBefehle.aktion ? sprachBefehle.aktion(art, id) : false, arten: ["welt", "kulisse", "wetter", "szene", "szene_aus", "geraeusch", "einschlag", "zeit", "gehen", "stille", "aus"],
       zustandHolen: () => { const t = []; if (aktiv) t.push(["welt", aktiv.welt.id]); if (merk.wetter) t.push(["wetter", merk.wetter]); if (["tag", "daemmerung", "nacht"].includes(belebt.zeit)) t.push(["zeit", belebt.zeit]);

@@ -20,7 +20,7 @@
   let datenLaeuft = null;
   function datenLaden() {
     if (window.ImresAuswerten && window.ImresUeberleitungen && window.ImresWortschatz && window.ImresEinhoeren && window.ImresProfil) return Promise.resolve();
-    if (!datenLaeuft) datenLaeuft = Promise.all(DATEN.map(d => new Promise(res => { const s = document.createElement("script"); s.src = BASIS + d + "?v=1"; s.onload = res; s.onerror = res; document.head.appendChild(s); })))
+    if (!datenLaeuft) datenLaeuft = Promise.all(DATEN.map(d => new Promise(res => { const s = document.createElement("script"); s.src = BASIS + d + "?v=2"; s.onload = res; s.onerror = res; document.head.appendChild(s); })))
       .then(() => { karte = null; });
     return datenLaeuft;
   }
@@ -32,6 +32,8 @@
   try { E = Object.assign(E, JSON.parse(localStorage.getItem(SPEICHER) || "{}") || {}); } catch (_) {}
   /* nach dem Neuladen immer aus: das Sprachmodell (≈ 50 MB) wird nur geladen, wenn man die Sprachsteuerung selbst einschaltet */
   E.an = false; if (!E.gelernt || typeof E.gelernt !== "object") E.gelernt = {};
+  /* Stimmprofil aus der Einhör-Runde oder einer geladenen Datei (zuordnung, schwelle, vorsicht, ergebnis, stand) */
+  if (!E.profil || typeof E.profil !== "object") E.profil = null;
   const merken = () => { try { localStorage.setItem(SPEICHER, JSON.stringify(E)); } catch (_) {} };
 
   /* Tastennamen zum Anzeigen */
@@ -87,6 +89,7 @@
         '<button type="button" data-is="lernen" aria-pressed="' + !!st.lernAuf + '">🎓 ' + W("Anlernen", "Train") + "</button>" : "") + "</div>" +
       (E.an && letzterVersuch && !st.lernAuf ? '<div class="is-zeile is-stand">' + W("Zuletzt gehört: ", "Last heard: ") + "„" + esc(letzterVersuch.gehoert || "…") + "“" +
         ' <button type="button" data-is="nachlernen">🎓 ' + W("Falsch verstanden? Richtig wäre …", "Misheard? It should be …") + "</button></div>" : "") +
+      (E.an ? profilTeil() : "") +
       (st.lernAuf && E.an ? lernTeil() : "") +
       '<div class="is-stand">' + (E.an ? (zustand || "") + (letzte ? " · " + letzte : "") : W("Taste gedrückt halten, ein Stichwort oder einen ganzen Satz sagen („Wir betreten die Taverne, es regnet, dazu Hühner“), loslassen – erkannt wird offline auf diesem Rechner. Beim ersten Einschalten wird ein Sprachmodell (≈ 46 MB) geladen.",
         "Hold the key, say a keyword or a whole sentence, release – recognition runs offline on this computer. The first time, a speech model (≈ 46 MB) is loaded.")) + "</div>" +
@@ -146,6 +149,7 @@
     const A = window.ImresAuswerten;
     const fueller = wortschatz ? FUELLER.concat([...A.NEG_VOR, ...A.NEG_NACH, ...A.POS_WORT, "mehr"]).filter(w => wortschatz.has(w)) : [];
     /* Zynthian: wie der freie Erkenner diese Stimme hört (Einhör-Runde, Weiterlernen) – muss auch in die Grammatik, sonst kann es nie fallen */
+    if (!bruecke && E.profil) fueller.push(...Object.keys(E.profil.zuordnung || {}));
     if (bruecke && bStand) fueller.push(...Object.keys(profilMischen(bStand.profile || {}, (bStand.einstellungen || {}).stimme || "alle").zuordnung));
     K = A.karteBauen(st.befehle() || [], window.ImresUeberleitungen || [], (st.eigene && st.eigene()) || [], { sprechform, gelernt: E.gelernt, fueller });
     karte = K.karte; gesprochen = K.gesprochen;
@@ -187,7 +191,7 @@
   }
   let geduckt = false;
   function ducken(an) { if (an === geduckt || !st || typeof st.ducken !== "function") return; geduckt = an; try { st.ducken(an); } catch (_) {} }
-  let mikroLaedt = null;
+  let mikroLaedt = null, kanal = null;
   function mikroHolen() {
     if (mikro) return Promise.resolve(mikro);
     if (!mikroLaedt) mikroLaedt = mikroOeffnen().finally(() => { mikroLaedt = null; });
@@ -200,6 +204,7 @@
     const m = { strom, ctx, knoten, vorlauf: [] };
     knoten.onaudioprocess = e => {
       const d = e.inputBuffer.getChannelData(0).slice(0);
+      if (kanal) { kanal.ton(d); return; }   /* Einhör-Runde: beide Erkenner hören dauernd mit */
       if (hoert || nachlauf > 0) { if (aktiv) fuettern(aktiv, d); if (aufnahme.length < 200) aufnahme.push(d); if (!hoert && --nachlauf === 0) abschliessen(); }
       else { m.vorlauf.push(d); while (m.vorlauf.length > Math.ceil(ctx.sampleRate * .45 / 4096)) m.vorlauf.shift(); }
     };
@@ -245,7 +250,7 @@
 
   /* ---------- Drücken / Loslassen ---------- */
   async function druck() {
-    if (!E.an || hoert) return;
+    if (!E.an || hoert || RUNDE) return;
     try { await modellHolen(); await mikroHolen(); } catch (_) { zeige(W("⚠ Mikrofon oder Sprachmodell nicht verfügbar", "⚠ Microphone or speech model unavailable")); return; }
     if (mikro.ctx.state === "suspended") { try { await mikro.ctx.resume(); } catch (_) {} }
     karteBauen(); const lernt = !!(lernen && lernen.text); aktiv = lernt ? freiHolen() : erkennerHolen(); if (!aktiv) return;
@@ -286,7 +291,7 @@
   }
   /* Kontext fürs Entscheiden: die Seite kann ihn liefern (Zynthian: dauernd, Empfindlichkeit, Profil …), sonst Taste halten */
   const kontextStd = { modus: "halten", empf: 50, verhalten: "selbst", abstandS: 20, zweiterHinweis: true, letzterOrtswechsel: 0, offeneHinweise: new Map(), profil: {} };
-  function kontext() { const k = (st.kontext && st.kontext()) || kontextStd; k.jetzt = Date.now(); if (!k.offeneHinweise) k.offeneHinweise = new Map(); return k; }
+  function kontext() { const k = (st.kontext && st.kontext()) || kontextStd; if (k === kontextStd) k.profil = E.profil || {}; k.jetzt = Date.now(); if (!k.offeneHinweise) k.offeneHinweise = new Map(); return k; }
   /* einen Fund ausführen: Stichwort → sein tun/aus; Überleitung → jede Aktion über die Seite (st.aktion) oder den passenden Befehl */
   function ausfuehren(f) {
     if (!f.b.ueber) { f.neg ? f.b.aus() : f.b.tun(); return; }
@@ -402,6 +407,11 @@
       zeichnen();
     } else if (a === "taste") { tasteWaehlen = !tasteWaehlen; zeichnen(); }
     else if (a === "liste") { st.listeAuf = !st.listeAuf; zeichnen(); }
+    else if (a === "runde") rundeStarten();
+    else if (a === "speichern") profilSpeichern();
+    else if (a === "laden") { const i = st.ort.querySelector("[data-is-datei]"); if (i) i.click(); }
+    else if (a === "vergessen") { E.profilVorher = E.profil; E.profil = null; merken(); karte = null; K = null; setTimeout(vorbereiten, 0); zeige("🗑 " + W("Stimmprofil vergessen – „Profil zurückholen“ macht es rückgängig", "Voice profile forgotten – “Restore profile” undoes it"), false, 4000); zeichnen(); }
+    else if (a === "zurueck") { E.profil = E.profilVorher || null; E.profilVorher = null; merken(); karte = null; K = null; setTimeout(vorbereiten, 0); zeichnen(); }
     else if (a === "lernen") { st.lernAuf = !st.lernAuf; if (!st.lernAuf) lernen = null; zeichnen(); }
     else if (a === "nachlernen") { st.lernAuf = true; lernen = { text: null, meldung: "", nachlernen: true }; zeichnen(); const i = st.ort.querySelector("[data-is-wahl]"); if (i) i.focus(); }
   });
@@ -420,6 +430,255 @@
     if (t && nach && letzterVersuch) { lernen.meldung = W("⏳ Letzte Aufnahme wird angelernt …", "⏳ Training the last recording …"); zeichnen(); if (ausAufnahmeLernen()) return; }
     zeichnen();
   });
+  /* ---------- 🎤 Stimme anlernen: Einhör-Runde am PC (seit 1.21) ----------
+     Genauso gründlich wie am Zynthian: dieselben Listen, dieselbe Bewertung je Versuch (sprache/einhoeren-kern.js) und dieselbe
+     Profil-Rechnung (sprache/profil.js = zynthian/sprach_profil.py). Das Mikro ist während der Runde offen, ein Erkenner mit
+     Stichwörtern und einer, der frei hört, bekommen denselben Ton. Fortschritt und Profil liegen in diesem Browser. */
+  const RUNDE_SPEICHER = "imres-einhoeren";
+  let RUNDE = null;
+  function rundeLaden() {
+    let r = {}; try { r = JSON.parse(localStorage.getItem(RUNDE_SPEICHER) || "{}") || {}; } catch (_) {}
+    [["woerter", []], ["saetze", []], ["stoer", []], ["stoer_frei", []]].forEach(([k, l]) => { if (!Array.isArray(r[k])) r[k] = l; });
+    return r;
+  }
+  const rundeSichern = r => { try { localStorage.setItem(RUNDE_SPEICHER, JSON.stringify(r)); } catch (_) {} };
+  /* Hör-Kanal: beide Erkenner, dauernd gefüttert; bei = ({frei, text, woerter}) · pegel = (dB) */
+  async function kanalOeffnen(bei, pegel) {
+    if (window.__imresKanalAttrappe) { kanal = { zu() { kanal = null; }, ton() {}, bei, pegel }; return kanal; }   /* nur Tests: ohne Mikro und Modell */
+    await modellHolen(); await mikroHolen();
+    if (mikro.ctx.state === "suspended") { try { await mikro.ctx.resume(); } catch (_) {} }
+    karteBauen();
+    const g = neuerErkenner(grammatik), f = neuerErkenner(); g.setWords(true); f.setWords(true);
+    const melde = frei => m => { const r = m && m.result; if (r && norm(String(r.text || "").replace(/\[unk\]/g, " "))) bei({ frei, text: r.text, woerter: r.result || [] }); };
+    g.on("result", melde(false)); f.on("result", melde(true));
+    kanal = { bei, pegel, ton(d) { fuettern(g, d); fuettern(f, d); let q = 0; for (let i = 0; i < d.length; i++) q += d[i] * d[i]; pegel(10 * Math.log10(q / d.length + 1e-12)); },
+      zu() { [g, f].forEach(r => { try { r.remove(); } catch (_) {} }); kanal = null; } };
+    return kanal;
+  }
+  const RUNDE_CSS = `.is-runde{position:fixed;inset:0;z-index:2147483000;background:rgba(14,11,9,.97);color:#f3e9d8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font:16px/1.4 system-ui,sans-serif;padding:24px;box-sizing:border-box}
+.is-runde .kopf{font-size:14px;color:#a69a8a;text-align:center}.is-runde .balken{width:min(640px,80vw);height:6px;background:#3a2e24;border-radius:3px;overflow:hidden}.is-runde .balken b{display:block;height:100%;background:#e8b04a;width:0;transition:width .3s}
+.is-runde .wort{font-size:clamp(28px,5vw,52px);font-weight:700;text-align:center;max-width:900px;line-height:1.15}.is-runde .wort.lang{font-size:clamp(18px,2.4vw,24px);font-weight:500;color:#ffd98a}
+.is-runde .stand{color:#a69a8a;min-height:24px;text-align:center;max-width:900px}.is-runde .stand.ok{color:#3dd68c}.is-runde .stand.nein{color:#e5484d}
+.is-runde .punkte{font-size:20px;letter-spacing:6px;min-height:24px}.is-runde .pegel{width:min(320px,60vw);height:8px;background:#3a2e24;border-radius:4px;overflow:hidden}.is-runde .pegel b{display:block;height:100%;width:0;background:#3dd68c;transition:width .08s}
+.is-runde .knoepfe{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.is-runde button{min-height:46px;padding:6px 18px;border-radius:12px;border:1px solid #e8b04a;background:#221b15;color:#f3e9d8;font:600 15px system-ui;cursor:pointer}
+.is-runde button small{display:block;font-size:10px;color:#a69a8a;font-weight:400}.is-runde .ergebnis{font-size:17px;text-align:center;line-height:1.6}`;
+  const TEIL = [W("Mikro-Check", "Mic check"), W("Stichwörter", "Keywords"), W("Überleitungen", "Transitions"), W("Störprobe", "Noise test")];
+  const LESETEXT = W("Die Gefährten verlassen am Morgen das Dorf. Der Weg führt über den Fluss in den dunklen Wald, wo sie am Abend ein Lager aufschlagen und sich am Feuer Geschichten erzählen.",
+    "The companions leave the village in the morning. The road leads across the river into the dark forest, where they set up camp in the evening and tell stories by the fire.");
+  const rZeit = s => s * 1000 * (window.__ehSchnell || 1);
+  let rEl = null;
+  const rQ = s => rEl.querySelector(s);
+  function rStand(t, art) { const e = rQ(".stand"); e.textContent = t; e.className = "stand" + (art ? " " + art : ""); }
+  function rZeichnen() {
+    if (!RUNDE) return;
+    const R = RUNDE, t = R.teil, n = t === 1 ? R.listen.woerter.length : t === 2 ? R.listen.saetze.length : 1;
+    rQ(".kopf").textContent = "🎤 " + W("Stimme anlernen", "Train voice") + " · " + W("Teil ", "Part ") + Math.min(t + 1, 4) + "/4 " + (TEIL[t] || "") + (t === 1 || t === 2 ? " · " + Math.min(R.i + 1, n) + "/" + n : "");
+    rQ(".balken b").style.width = Math.round((Math.min(t, 4) + (t === 1 || t === 2 ? R.i / Math.max(1, n) : R.anteil || 0)) / 4 * 100) + "%";
+    rQ(".punkte").textContent = (R.takes || []).map(x => x.ok ? "●" : "○").join(" ");
+    rQ(".pegel").hidden = t !== 0;
+  }
+  async function rundeStarten() {
+    if (RUNDE || bruecke) return;
+    await datenLaden();
+    if (!window.ImresEinhoeren || !window.ImresProfil) { zeige(W("⚠ Anlernen gerade nicht verfügbar", "⚠ Training not available right now")); return; }
+    let r = rundeLaden();
+    if (r.fertig) { r = { woerter: [], saetze: [], stoer: [], stoer_frei: [] }; rundeSichern(r); }   /* eine abgeschlossene Runde: neu anfangen */
+    const listen = window.__ehListen ? JSON.parse(JSON.stringify(window.__ehListen)) : window.ImresEinhoeren.listen(window.ImresWortschatz, window.ImresUeberleitungen, k => sprechform(norm(k)) || k);
+    const fW = new Set(r.woerter.map(x => x.ziel)), fS = new Set(r.saetze.map(x => x.ziel));
+    RUNDE = { r, listen, teil: r.check ? 1 : 0, i: 0, takes: [], anteil: 0, saetze: [], uhr: 0, warte: 0, laut: [], phase: "" };
+    if (RUNDE.teil === 1) { RUNDE.i = listen.woerter.findIndex(x => !fW.has(x)); if (RUNDE.i < 0) { RUNDE.teil = 2; RUNDE.i = 0; } }
+    if (RUNDE.teil === 2) { RUNDE.i = listen.saetze.findIndex(x => !fS.has(x.text)); if (RUNDE.i < 0) { RUNDE.teil = 3; RUNDE.i = 0; } }
+    if (RUNDE.teil === 3 && r.stoer_fertig) RUNDE.teil = 4;
+    if (!document.getElementById("is-runde-css")) { const c = document.createElement("style"); c.id = "is-runde-css"; c.textContent = RUNDE_CSS; document.head.appendChild(c); }
+    rEl = document.createElement("div"); rEl.className = "is-runde"; rEl.setAttribute("role", "dialog");
+    rEl.innerHTML = '<div class="kopf"></div><div class="balken"><b></b></div><div class="wort">⏳</div><div class="pegel" hidden><b></b></div><div class="stand"></div><div class="punkte"></div>' +
+      '<div class="knoepfe"><button type="button" data-r="weiter">✓ ' + W("Weiter", "Next") + "<small>Enter</small></button>" +
+      '<button type="button" data-r="nochmal">↺ ' + W("Nochmal", "Again") + "<small>" + W("Rücktaste", "Backspace") + "</small></button>" +
+      '<button type="button" data-r="pause">⏸ ' + W("Pause", "Pause") + "<small>Esc</small></button></div>";
+    document.body.appendChild(rEl);
+    rStand(W("⏳ Mikrofon und Sprachmodell werden vorbereitet …", "⏳ Preparing microphone and speech model …")); rZeichnen();
+    try { await kanalOeffnen(rundeSatz, rundePegel); }
+    catch (_) { rundeZu(); zeige(W("⚠ Kein Mikrofon oder Sprachmodell – bitte das Mikrofon im Browser erlauben", "⚠ No microphone or speech model – please allow the microphone"), false, 5000); return; }
+    if (!RUNDE) { if (kanal) kanal.zu(); return; }
+    rundeTeil();
+  }
+  function rundePegel(db) {
+    if (!RUNDE || RUNDE.teil !== 0) return;
+    RUNDE.laut.push(db); const b = rQ(".pegel b"); if (b) b.style.width = Math.max(0, Math.min(100, (db + 70) * 2)) + "%";
+  }
+  function rundeTeil() {
+    const R = RUNDE; if (!R) return;
+    clearTimeout(R.uhr); R.takes = []; R.saetze = [];
+    const wort = (t, lang) => { const w = rQ(".wort"); w.className = "wort" + (lang ? " lang" : ""); w.textContent = t; };
+    if (R.teil === 0) {   /* Mikro-Check: vorlesen, Lautstärke sehen (am PC wird mit Taste gesprochen – ein Ruhepegel bringt hier nichts) */
+      R.laut = []; R.anteil = 0; wort(LESETEXT, true);
+      rStand(W("Lies das in normaler Lautstärke vor (10 s) – der Balken zeigt, ob das Mikro dich gut hört", "Read this aloud at normal volume (10 s) – the bar shows whether the mic hears you well")); rZeichnen();
+      R.uhr = setTimeout(() => {
+        const l = R.laut.slice().sort((a, b) => a - b), laut = l.length ? l[Math.floor(l.length * .8)] : -100;
+        R.r.check = true; rundeSichern(R.r);
+        if (!window.__imresKanalAttrappe && laut < -50) { rStand(W("⚠ Das Mikro hört dich sehr leise – näher ran oder lauter stellen. Weiter mit Enter.", "⚠ The mic hears you very quietly – get closer or turn it up. Continue with Enter."), "nein"); R.phase = "leise"; return; }
+        R.teil = 1; R.i = 0; rundeTeil();
+      }, rZeit(10));
+      return;
+    }
+    if (R.teil === 1 || R.teil === 2) {
+      const l = R.teil === 1 ? R.listen.woerter : R.listen.saetze;
+      if (R.i >= l.length) { R.teil++; R.i = 0; rundeTeil(); return; }
+      wort("„" + (R.teil === 1 ? l[R.i] : l[R.i].text) + "“", R.teil === 2);
+      rStand(W("Sag es jetzt – deutlich, wie am Spieltisch", "Say it now – clearly, like at the table")); rZeichnen(); return;
+    }
+    if (R.teil === 3) {
+      R.funde = []; R.frei = []; R.anteil = 0;
+      wort(W("Erzähl eine Minute einfach drauflos – vom letzten Spieleabend, vom Wetter, von irgendwas. Nicht absichtlich Stichwörter sagen.",
+        "Just talk for a minute – about the last game night, the weather, anything. Don't say keywords on purpose."), true);
+      rStand(W("60 s – einfach reden", "60 s – just talk")); rZeichnen();
+      const ab = Date.now(), tick = () => { if (!RUNDE || R.teil !== 3) return; R.anteil = Math.min(1, (Date.now() - ab) / rZeit(60)); rZeichnen();
+        if (R.anteil >= 1) rundeStoerFertig(); else R.uhr = setTimeout(tick, 500); };
+      R.uhr = setTimeout(tick, 500); return;
+    }
+    rundeErgebnis();
+  }
+  function rundeStoerFertig() {
+    const R = RUNDE; if (!R || R.teil !== 3) return;
+    R.r.stoer = (R.funde || []).slice(0, 200); R.r.stoer_frei = (R.frei || []).slice(0, 100); R.r.stoer_fertig = true; rundeSichern(R.r);
+    R.teil = 4; rundeTeil();
+  }
+  function rundeErgebnis() {
+    const R = RUNDE; if (!R) return;
+    if (!K) karteBauen();
+    const p = window.ImresProfil.profil({ woerter: R.r.woerter, saetze: R.r.saetze, stoer: R.r.stoer, stoer_frei: R.r.stoer_frei }, K.grammatik), e = p.ergebnis;
+    if (p.uebernehmen) {
+      const alt = E.profil || {};
+      E.profilVorher = E.profil;
+      /* wie am Zynthian: Zuordnungen kommen dazu, Schwellen und Vorsicht kommen aus der Runde; einen Pegel gibt es am PC nicht */
+      E.profil = { zuordnung: Object.assign({}, alt.zuordnung || {}, p.zuordnung), schwelle: p.schwelle, vorsicht: p.vorsicht, ergebnis: e, stand: new Date().toISOString().slice(0, 16).replace("T", " ") };
+      if (alt.tor) E.profil.tor = alt.tor;
+      merken(); karte = null; K = null; setTimeout(vorbereiten, 0);
+    }
+    R.r.fertig = true; rundeSichern(R.r);
+    const pr = x => Math.round((x || 0) * 100) + " %";
+    R.schwach = e.schwach || []; R.phase = "ergebnis"; R.anteil = 1;
+    rQ(".wort").className = "wort lang";
+    rQ(".wort").innerHTML = '<div class="ergebnis">' + (p.uebernehmen ? "✅ " + W("Profil übernommen", "Profile saved") : "⚠ " + W("Profil nicht übernommen – es wäre schlechter gewesen, das bisherige bleibt", "Profile not saved – it would have been worse, the old one stays")) +
+      "<br>" + W("Erkannt vorher ", "Recognised before ") + pr(e.vorher) + " → " + W("nachher ", "after ") + "<b>" + pr(e.nachher) + "</b>" +
+      (R.schwach.length ? "<br>" + W("Schwach: ", "Weak: ") + esc(R.schwach.slice(0, 12).join(", ")) : "") + "</div>";
+    rStand(R.schwach.length ? W("Enter = fertig · Rücktaste = schwache Wörter nochmal", "Enter = done · Backspace = weak words again") : W("Enter = fertig", "Enter = done"), "ok");
+    rQ('[data-r="weiter"]').firstChild.textContent = "✓ " + W("Fertig", "Done");
+    rQ('[data-r="nochmal"]').hidden = !R.schwach.length;
+    rZeichnen(); zeichnen();
+  }
+  /* ein Ergebnis eines der beiden Erkenner */
+  function rundeSatz(m) {
+    const R = RUNDE; if (!R) return;
+    if (R.teil === 3) {
+      if (m.frei) { const t = window.ImresEinhoeren.norm(m.text); if (t) R.frei.push(t); return; }
+      if (!K) karteBauen();
+      const f = window.ImresEinhoeren.stoerFunde(m.woerter || [], K, window.ImresAuswerten); f.forEach(x => R.funde.push(x));
+      rStand("💬 " + m.text + (f.length ? "  ⚠ " + f.map(x => x[0]).join(", ") : ""), f.length ? "nein" : ""); return;
+    }
+    if (R.teil !== 1 && R.teil !== 2) return;
+    R.saetze.push(m); clearTimeout(R.warte);
+    const beide = R.saetze.some(x => x.frei) && R.saetze.some(x => !x.frei);
+    R.warte = setTimeout(rundeVersuch, beide ? 150 : 2500);
+  }
+  function rundeVersuch() {
+    const R = RUNDE; if (!R || !R.saetze.length) return;
+    const g = R.saetze.find(x => !x.frei) || { text: "", woerter: [] }, f = R.saetze.find(x => x.frei) || { text: "" }, N = window.ImresEinhoeren.norm;
+    R.saetze = [];
+    if (R.teil === 1) {
+      const ziel = R.listen.woerter[R.i], v = window.ImresEinhoeren.wortVersuch(ziel, g, f);
+      R.takes.push(v);
+      rStand(v.ok ? "✓ " + W("verstanden", "understood") + (v.frei && v.frei !== ziel ? " (" + W("frei gehört: ", "free: ") + v.frei + ")" : "") : "✗ " + W("gehört: ", "heard: ") + (v.frei || N(g.text) || "…"), v.ok ? "ok" : "nein");
+      rZeichnen();
+      const weiter = window.ImresEinhoeren.naechster(R.takes), i = R.i;
+      setTimeout(() => { if (RUNDE !== R || R.teil !== 1 || R.i !== i) return;
+        if (weiter === "fertig") rundeWortFertig(); else rStand(weiter === "deutlicher" ? W("Nochmal, etwas deutlicher", "Once more, a little clearer") : W("Noch einmal sagen", "Say it once more")); }, rZeit(.9));
+      return;
+    }
+    const s = R.listen.saetze[R.i]; if (!K) karteBauen();
+    const ok = window.ImresEinhoeren.satzVersuch(s, g.woerter, K, window.ImresAuswerten);
+    R.r.saetze = R.r.saetze.filter(x => x.ziel !== s.text).concat([{ ziel: s.text, ok, frei: N(f.text) }]); rundeSichern(R.r);
+    R.takes = [{ ok }];
+    rStand(ok ? "✓ " + W("ganze Kette erkannt", "whole chain recognised") : "✗ " + W("gehört: ", "heard: ") + (N(f.text) || N(g.text) || "…") + W(" – wird angelernt", " – will be learned"), ok ? "ok" : "nein");
+    rZeichnen();
+    const i = R.i; setTimeout(() => { if (RUNDE === R && R.teil === 2 && R.i === i) { R.i++; rundeTeil(); } }, rZeit(1.2));
+  }
+  function rundeWortFertig() {
+    const R = RUNDE; if (!R || R.teil !== 1) return;
+    const ziel = R.listen.woerter[R.i];
+    R.r.woerter = R.r.woerter.filter(x => x.ziel !== ziel).concat([{ ziel, frei: R.takes.map(x => x.frei), grammatik: R.takes.map(x => x.grammatik) }]); rundeSichern(R.r);
+    R.i++; rundeTeil();
+  }
+  function rundeZu(fertig) {
+    const R = RUNDE; RUNDE = null; if (R) { clearTimeout(R.uhr); clearTimeout(R.warte); }
+    if (kanal) kanal.zu();
+    if (rEl) { rEl.remove(); rEl = null; }
+    if (R) zeige("🎤 " + (fertig ? W("Einhör-Runde fertig", "Listening round done") : W("Einhör-Runde pausiert – „Stimme anlernen“ macht dort weiter", "Listening round paused – “Train voice” resumes there")));
+    zeichnen();
+  }
+  function rundeTaste(was) {
+    const R = RUNDE; if (!R) return;
+    if (was === "pause") { rundeZu(false); return; }
+    if (R.phase === "ergebnis") {
+      if (was === "weiter") rundeZu(true);
+      else if (was === "nochmal" && R.schwach.length) { R.listen.woerter = R.schwach.slice(); R.teil = 1; R.i = 0; R.phase = ""; R.r.fertig = false; rQ('[data-r="weiter"]').firstChild.textContent = "✓ " + W("Weiter", "Next"); rundeTeil(); }
+      return;
+    }
+    if (was === "weiter") {   /* weiter (überspringen) */
+      if (R.teil === 0) { clearTimeout(R.uhr); R.r.check = true; rundeSichern(R.r); R.phase = ""; R.teil = 1; R.i = 0; rundeTeil(); }
+      else if (R.teil === 1) { if (R.takes.length) rundeWortFertig(); else { R.i++; rundeTeil(); } }
+      else if (R.teil === 2) { R.i++; rundeTeil(); }
+      else if (R.teil === 3) { clearTimeout(R.uhr); rundeStoerFertig(); }
+    } else if (was === "nochmal") { R.takes = []; R.saetze = []; rundeTeil(); }
+  }
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-r]"); if (b && rEl && rEl.contains(b)) rundeTaste(b.dataset.r); });
+  document.addEventListener("keydown", e => {
+    if (!RUNDE) return;
+    const was = e.key === "Enter" ? "weiter" : e.key === "Backspace" ? "nochmal" : e.key === "Escape" ? "pause" : null;
+    if (e.code === E.taste) { e.preventDefault(); e.stopPropagation(); return; }   /* Sprechtaste: in der Runde hört das Mikro sowieso */
+    if (!was) return;
+    e.preventDefault(); e.stopPropagation(); if (!e.repeat) rundeTaste(was);
+  }, true);
+
+  /* ---------- Gelerntes als Datei: sichern, laden, mitnehmen (Webseite ⇄ Zynthian) ---------- */
+  function gelerntesProfil() {
+    /* „Falsch verstanden?“-Nachlernen gehört dazu: als Zuordnung „so hört er dich“ → Stichwort */
+    const zu = {}; if (!K && st && window.ImresAuswerten) try { karteBauen(); } catch (_) {}
+    (st && st.befehle ? st.befehle() || [] : []).forEach(b => (E.gelernt[b.text] || []).forEach(a => { const g = b.p && b.p[0] && sprechform(norm(b.p[0])); if (g && norm(a) !== g) zu[norm(a)] = g; }));
+    const p = Object.assign({}, E.profil || {}); p.zuordnung = Object.assign(zu, (E.profil || {}).zuordnung || {});
+    return p;
+  }
+  function profilSpeichern() {
+    const d = window.ImresProfil.datei(gelerntesProfil(), W("Webseite", "Website"));
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 1)], { type: "application/json" }));
+    a.download = "imres-stimmprofil-" + d.stand.slice(0, 10) + ".json"; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    zeige("💾 " + W("Gelerntes gespeichert", "Training saved"));
+  }
+  function profilLaden(text) {
+    const j = window.ImresProfil.ausDatei(text);
+    if (!j.ok) { zeige("⚠ " + j.fehler + W(" – nichts geändert", " – nothing changed"), false, 4500); return false; }
+    E.profilVorher = E.profil; E.profil = window.ImresProfil.mischen(E.profil, j.profil); merken(); karte = null; K = null; setTimeout(vorbereiten, 0);
+    zeige("📂 " + W("Gelerntes geladen", "Training loaded") + (j.name ? " (" + j.name + (j.stand ? ", " + j.stand : "") + ")" : "") + " · " + Object.keys(j.profil.zuordnung).length + W(" Zuordnungen", " mappings"), false, 4000);
+    zeichnen(); return true;
+  }
+  function profilTeil() {
+    const p = E.profil, e = p && p.ergebnis, n = p ? Object.keys(p.zuordnung || {}).length : 0;
+    return '<div class="is-zeile"><button type="button" data-is="runde">🎤 ' + W("Stimme anlernen (ca. 12 min)", "Train voice (about 12 min)") + "</button>" +
+      '<button type="button" data-is="speichern">💾 ' + W("Gelerntes speichern", "Save training") + "</button>" +
+      '<button type="button" data-is="laden">📂 ' + W("Gelerntes laden", "Load training") + '</button><input type="file" accept=".json,application/json" data-is-datei hidden>' +
+      (p ? '<button type="button" data-is="vergessen">🗑 ' + W("Profil vergessen", "Forget profile") + "</button>" : "") +
+      (!p && E.profilVorher ? '<button type="button" data-is="zurueck">↩ ' + W("Profil zurückholen", "Restore profile") + "</button>" : "") + "</div>" +
+      (p ? '<div class="is-stand">🎓 ' + W("Stimmprofil", "Voice profile") + (e ? ": " + W("erkannt ", "recognised ") + Math.round((e.vorher || 0) * 100) + " % → " + Math.round((e.nachher || 0) * 100) + " %" : "") +
+        (n ? " · " + n + W(" Zuordnungen", " mappings") : "") + (p.stand ? " · " + esc(p.stand) : "") + "</div>" : "");
+  }
+  document.addEventListener("change", e => {
+    const el = e.target; if (!el || !el.matches || !el.matches("[data-is-datei]") || !el.files || !el.files[0]) return;
+    const f = el.files[0]; el.value = "";
+    if (f.size > 2000000) { zeige(W("⚠ Datei zu groß – nichts geändert", "⚠ File too large – nothing changed")); return; }
+    f.text().then(profilLaden, () => zeige(W("⚠ Datei nicht lesbar", "⚠ File not readable")));
+  });
+
   /* ---------- Quelle „Brücke“ (Zynthian): erkannt wird im Hör-Dienst, hier nur ausgewertet ---------- */
   let bruecke = false, bStand = null, bModus = "dauernd", letzterOrt = null, einhoerenAn = false;
   const bKx = { offeneHinweise: new Map(), letzterOrtswechsel: 0 };
@@ -511,6 +770,12 @@
     /* „Jetzige Mischung als Satz“: was gerade läuft, als Aktionen (die Seite liefert es) */
     mischung() { return (st && st.zustandHolen && st.zustandHolen()) || []; },
     satzSpeichern(texte, tun) { return post("/zyn/sprache/saetze", { neu: { s: texte, tun } }); },
+    /* nur für Tests: Einhör-Runde ohne Mikrofon füttern, Profil-Datei laden, Stand lesen */
+    _rundeSatz: m => { if (kanal && kanal.bei) kanal.bei(m); },
+    _rundePegel: db => { if (kanal && kanal.pegel) kanal.pegel(db); },
+    _profilLaden: text => profilLaden(text),
+    get profil() { return E.profil; },
+    gelerntesProfil: () => gelerntesProfil(),
     /* nur für Tests: einen erkannten Satz direkt auswerten, ohne Mikrofon */
     _probe(satz) { if (!st || !window.ImresAuswerten) return; if (!karte) karteBauen(); const w = String(satz).toLowerCase().split(/\s+/).filter(Boolean); auswerten({ text: w.join(" "), result: w.map(word => ({ word, conf: 1 })) }); return letzte; },
     einrichten(o) {
