@@ -814,7 +814,7 @@ zustand = {"seite": None, "modus": None, "text": "", "zeit": 0, "fern": None}
 # drückt er wahllos Tasten. Dann darf nichts passieren, was über die Bühne hinausgeht.
 DAUERTEST_GESPERRT = ("/zyn/system", "/zyn/audio", "/zyn/netz", "/zyn/bluetooth", "/zyn/grafik", "/zyn/aufnahme", "/zyn/tasten",
                       "/zyn/optionen", "/zyn/sicherung", "/zyn/sperre",
-                      "/zyn/midiweg", "/zyn/check", "/zyn/auftritt", "/zyn/sprache/saetze", "/zyn/sprache/profil")
+                      "/zyn/midiweg", "/zyn/check", "/zyn/auftritt", "/zyn/sprache/saetze", "/zyn/sprache/profil", "/zyn/sprache/einhoeren")
 
 
 def dauertest_laeuft():
@@ -1145,10 +1145,92 @@ def _hoeren_empfang():
         senden(d)
 
 
+# Einhör-Runde: Proben je Stimme, laufend in sprache/einhoeren-<stimme>.json gesichert (ein Abbruch verliert nichts)
+SPRACHE_RUNDE = {}
+try:
+    import sprach_profil
+except Exception as _e:  # pragma: no cover
+    print("sprach_profil fehlt:", _e)
+    sprach_profil = None
+
+
+def _runde_datei(stimme):
+    return os.path.join(SPRACHE_ORDNER, "einhoeren-%s.json" % stimme)
+
+
+def _runde(stimme):
+    if stimme not in SPRACHE_RUNDE:
+        try:
+            with open(_runde_datei(stimme), encoding="utf-8") as f:
+                SPRACHE_RUNDE[stimme] = json.load(f)
+        except (OSError, ValueError):
+            SPRACHE_RUNDE[stimme] = {}
+    r = SPRACHE_RUNDE[stimme]
+    for k, leer in (("raum", {}), ("woerter", []), ("saetze", []), ("stoer", [])):
+        if not isinstance(r.get(k), type(leer)):
+            r[k] = leer
+    return r
+
+
+def _runde_sichern(stimme):
+    try:
+        os.makedirs(SPRACHE_ORDNER, exist_ok=True)
+        neu = _runde_datei(stimme) + ".neu"
+        with open(neu, "w", encoding="utf-8") as f:
+            json.dump(SPRACHE_RUNDE.get(stimme, {}), f, ensure_ascii=False)
+        os.replace(neu, _runde_datei(stimme))
+    except OSError:
+        pass
+
+
+def einhoeren_anfrage(d):
+    stimme = d.get("stimme")
+    if stimme not in STIMMEN:
+        return {"ok": False, "fehler": "unbekannte Stimme"}
+    was = d.get("was")
+    if was == "start":
+        if auftritt_an():
+            return {"ok": False, "fehler": "Auftritts-Modus ist an"}
+        if d.get("neu"):
+            SPRACHE_RUNDE[stimme] = {}
+            _runde_sichern(stimme)
+        return {"ok": True, "runde": _runde(stimme)}
+    if was == "probe":
+        r, e, teil = _runde(stimme), d.get("eintrag"), d.get("teil")
+        if teil == "raum" and isinstance(e, dict):
+            r["raum"] = {"ruhe": [float(x) for x in (e.get("ruhe") or [])][:2000], "sprache": [float(x) for x in (e.get("sprache") or [])][:2000]}
+        elif teil in ("woerter", "saetze") and isinstance(e, dict) and e.get("ziel"):
+            r[teil] = [x for x in r[teil] if x.get("ziel") != e["ziel"]] + [e]     # nochmal gesprochen: ersetzt
+        elif teil == "stoer" and isinstance(e, list):
+            r["stoer"] = [[str(k)[:60], float(c)] for k, c in e if isinstance(k, str)][:200]
+        else:
+            return {"ok": False}
+        _runde_sichern(stimme)
+        return {"ok": True}
+    if was == "fertig":
+        if sprach_profil is None:
+            return {"ok": False, "fehler": "sprach_profil fehlt"}
+        p = sprach_profil.profil(_runde(stimme))
+        if p["uebernehmen"]:
+            neu = {k: p[k] for k in ("tor", "zuordnung", "schwelle", "vorsicht", "ergebnis")}
+            neu["stand"] = time.strftime("%Y-%m-%d %H:%M")
+
+            def setzen(st):
+                alt = st["profile"].get(stimme, {})
+                # Weiterlernen nebenbei bleibt erhalten, die Runde ersetzt den Rest
+                neu["zuordnung"] = dict(alt.get("zuordnung", {}), **neu["zuordnung"])
+                st["profile"][stimme] = dict(alt, **neu)
+            sprache_speichern(setzen, nur_profil=True)
+            if stimme == sprache_laden()["einstellungen"].get("stimme") or sprache_laden()["einstellungen"].get("stimme") == "alle":
+                _hoeren_einstellen()
+        return {"ok": True, "uebernommen": p["uebernehmen"], "profil": p}
+    return {"ok": False}
+
+
 def sprache_anfrage(p, d):
     """alle /zyn/sprache…-Anfragen (GET mit d = {})"""
     d = d if isinstance(d, dict) else {}
-    schreibt = p in ("/zyn/sprache/saetze", "/zyn/sprache/profil") or (p == "/zyn/sprache" and d.get("einstellungen"))
+    schreibt = p in ("/zyn/sprache/saetze", "/zyn/sprache/profil", "/zyn/sprache/einhoeren") or (p == "/zyn/sprache" and d.get("einstellungen"))
     if schreibt and dauertest_laeuft():
         return {"ok": False, "fehler": "Dauertest läuft – BACK lange halten beendet ihn"}
     if p == "/zyn/sprache":
@@ -1245,6 +1327,8 @@ def sprache_anfrage(p, d):
                 _hoeren_einstellen()
             return {"ok": True}
         return {"ok": False}
+    if p == "/zyn/sprache/einhoeren":
+        return einhoeren_anfrage(d)
     if p == "/zyn/sprache/protokoll":
         e = d.get("eintrag")
         if isinstance(e, dict):

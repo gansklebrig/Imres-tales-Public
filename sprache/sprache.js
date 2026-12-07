@@ -145,6 +145,8 @@
   function karteBauen() {
     const A = window.ImresAuswerten;
     const fueller = wortschatz ? FUELLER.concat([...A.NEG_VOR, ...A.NEG_NACH, ...A.POS_WORT, "mehr"]).filter(w => wortschatz.has(w)) : [];
+    /* Zynthian: wie der freie Erkenner diese Stimme hört (Einhör-Runde, Weiterlernen) – muss auch in die Grammatik, sonst kann es nie fallen */
+    if (bruecke && bStand) fueller.push(...Object.keys(profilMischen(bStand.profile || {}, (bStand.einstellungen || {}).stimme || "alle").zuordnung));
     K = A.karteBauen(st.befehle() || [], window.ImresUeberleitungen || [], (st.eigene && st.eigene()) || [], { sprechform, gelernt: E.gelernt, fueller });
     karte = K.karte; gesprochen = K.gesprochen;
     const g = JSON.stringify(K.grammatik);

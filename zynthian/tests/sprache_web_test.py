@@ -143,6 +143,49 @@ with sync_playwright() as pw:
     pruefe(not zu_klein, "alle Menü-Knöpfe mindestens 40 px hoch %s" % (zu_klein or ""))
     hw("BACK", "druck"); hw("BACK", "kurz"); hw("BACK", "los")
 
+    # ---- Einhör-Runde im Schnelllauf: Raum, 2 Wörter, 1 Satz, Störprobe → Profil ----
+    s.evaluate("""() => { window.__ehSchnell = .03; window.__ehListen = { woerter: ["taverne", "wald"], saetze: [{ text: "wir schlagen das lager auf", tun: [["welt", "lagerfeuer"]] }] }; }""")
+    hw("MENU", "druck"); hw("MENU", "kurz"); hw("MENU", "los")
+    s.wait_for_timeout(400)
+    if s.locator('.zyn-menue [data-zm="sprache"]').count():
+        s.locator('.zyn-menue [data-zm="sprache"]').click()
+        s.wait_for_timeout(400)
+    s.locator('.zyn-menue [data-zm="s:einhoeren"]').click()
+    s.wait_for_timeout(300)
+    pruefe(s.evaluate("() => !document.querySelector('.zyn-einhoeren').hidden"), "Einhör-Runde öffnet")
+    for db in (-61, -60, -59):
+        post("/zyn/test/sse", {"typ": "sprache", "unterart": "pegel", "db": db})
+    s.wait_for_timeout(500)
+    for db in (-31, -30, -29, -45):
+        post("/zyn/test/sse", {"typ": "sprache", "unterart": "pegel", "db": db})
+    s.wait_for_timeout(900)
+    s.screenshot(path=os.path.join(tmp, "einhoeren-wort.png"))
+    wort = s.evaluate("() => document.querySelector('.eh-wort').textContent")
+    pruefe("taverne" in wort, "nach dem Raum: erstes Stichwort („%s“)" % wort)
+
+    def sagen(grammatik, frei, conf=.9):
+        post("/zyn/test/sse", {"typ": "sprache", "unterart": "satz", "frei": False, "text": grammatik, "woerter": [{"word": w, "conf": conf} for w in grammatik.split()]})
+        post("/zyn/test/sse", {"typ": "sprache", "unterart": "satz", "frei": True, "text": frei, "woerter": []})
+        s.wait_for_timeout(500)
+    sagen("taverne", "taferne"); sagen("taverne", "taverne")
+    s.wait_for_timeout(300)
+    sagen("wald", "wald"); sagen("wald", "wald")
+    s.wait_for_timeout(300)
+    sagen("wir schlagen das lager auf", "wir schlagen das lager auf")
+    s.wait_for_timeout(600)
+    post("/zyn/test/sse", {"typ": "sprache", "unterart": "satz", "frei": False, "text": "und dann war da ein wald", "woerter": [{"word": w, "conf": .8} for w in "und dann war da ein wald".split()]})
+    s.wait_for_timeout(2500)
+    s.screenshot(path=os.path.join(tmp, "einhoeren-ergebnis.png"))
+    erg = s.evaluate("() => document.querySelector('.eh-wort').textContent")
+    pruefe("übernommen" in erg, "Ergebnisblatt („%s“)" % erg[:90])
+    pr = B.sprache_laden()["profile"].get("alle", {})
+    pruefe(pr.get("zuordnung", {}).get("taferne") == "taverne" and pr.get("vorsicht", {}).get("wald") == .1 and pr.get("tor", {}).get("ruhe_db") == -60,
+           "Profil aus der Runde: Zuordnung, Vorsicht, Tor (%s)" % {k: pr.get(k) for k in ("zuordnung", "vorsicht", "tor")})
+    pruefe(not s.evaluate("() => window.ImresSprache.zustand().quelle !== 'bruecke'"), "Sprache bleibt an der Brücke")
+    hw("SEL", "druck"); hw("SEL", "kurz"); hw("SEL", "los")
+    s.wait_for_timeout(400)
+    pruefe(s.evaluate("() => document.querySelector('.zyn-einhoeren').hidden"), "SEL schließt das Ergebnis")
+
     # ---- Dauertest: nichts ausführen ----
     post("/zyn/test/sse", {"typ": "sprache", "unterart": "zustand", "hoert": False, "dauertest": True})
     s.wait_for_timeout(300)

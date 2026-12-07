@@ -832,6 +832,7 @@ html.zyn-welten body { padding-bottom: 90px; }
     zeige("■ " + W("Alles angehalten", "Everything stopped"));
   }
   function taste(name, art) {
+    if (EH && !["REC", "STOP", "ALT"].includes(name)) { ehTaste(name, art); ledsMelden(); return; }
     if (name === "SEL" && SPR && SPR.vorschlaege.length && !$(".zyn-menue")) { if (art === "kurz") sprVorschlagNehmen(SPR.vorschlaege.length - 1); return; }
     if (PULT && name !== "ALT") {
       if (zpWeck === name) { if (art === "los") zpWeck = null; return; }   /* die Taste, die geweckt hat, bewirkt sonst nichts */
@@ -995,6 +996,7 @@ html.zyn-welten body { padding-bottom: 90px; }
     if (menueOffen) menueLeds(f);
     zgLeds(f);
     if (!(PULT && zpRuhe)) recLed(f);
+    if (EH) ehLeds(f);
     /* nichts bleibt ganz dunkel (außer leeren Kacheln im Pult und den Balken im Ruhebild): warme Glut */
     if (!PULT) Object.keys(f).forEach(k => { if (f[k] === "#000000") f[k] = "#1a0c03"; });
     const hl = ledHell(); if (hl < .999) Object.keys(f).forEach(k => { f[k] = dimmHex(f[k], hl); });
@@ -1804,6 +1806,7 @@ html.zg-leiste-an .zgs { top: 52px; }
     else if (e.unterart === "teil") sprGehoert(e.text + " …");
     else if (e.unterart === "satz" && !e.frei) sprGehoert(e.text);
     else if (e.unterart === "stand") sprLaden();
+    else if (e.unterart === "pegel" && EH && (EH.phase === "still" || EH.phase === "lesen")) EH.pegel.push(e.db);
     if (window.ImresSprache && window.ImresSprache.vonBruecke) window.ImresSprache.vonBruecke(e);
     if (sprMicKlasse() !== war) leisteZeichnen();
   }
@@ -1907,6 +1910,210 @@ html.zg-leiste-an .zgs { top: 52px; }
     aktion: () => { if (SPR.e) SPR.e[k] = grund; sprPost("/zyn/sprache", { einstellungen: { [k]: grund } }); zeige(name + " · " + grund + einheit); } });
   function gedrosselt0(f, ms) { let t = 0, letzt = null; return v => { letzt = v; if (t) return; t = setTimeout(() => { t = 0; f(letzt); }, ms); }; }
   setTimeout(sprLaden, 1200);
+
+
+  /* ===================== 🎤 Einhör-Runde: die eigene Stimme anlernen (seit 1.20) =====================
+     Vier Teile, ca. 12 min, unterbrechbar (der Stand liegt in der Brücke): 1 Raum (15 s still, 15 s vorlesen) ·
+     2 Stichwörter (≈ 80, je 2×, bei Fehlschlag ein 3. Mal) · 3 Überleitungen (≈ 30, je 1×) · 4 Störprobe (60 s frei erzählen).
+     Nichts wird dabei ausgelöst. Am Ende rechnet die Brücke das Profil (sprach_profil.py) und übernimmt es nur, wenn es besser ist. */
+  var EH = null;
+  const EH_TEIL = [W("Raum", "Room"), W("Stichwörter", "Keywords"), W("Überleitungen", "Transitions"), W("Störprobe", "Noise test")];
+  const EH_TEXT = W("Die Gefährten verlassen am Morgen das Dorf. Der Weg führt über den Fluss in den dunklen Wald, wo sie am Abend ein Lager aufschlagen und sich am Feuer Geschichten erzählen.",
+    "The companions leave the village in the morning. The road leads across the river into the dark forest, where they set up camp in the evening and tell stories by the fire.");
+  const ehZeit = s => s * 1000 * (window.__ehSchnell || 1);
+  function ehListen() {
+    if (window.__ehListen) return JSON.parse(JSON.stringify(window.__ehListen));   /* nur Tests: kurze Runde */
+    const WS = window.ImresWortschatz || {}, sf = k => (window.ImresSprache && window.ImresSprache.sprechform(k)) || k, w = [], s = [];
+    const nimm = x => { const k = sf(x); if (k && !w.includes(k)) w.push(k); };
+    ["welt", "wetter", "zeit", "stimmung"].forEach(a => Object.values(WS[a] || {}).forEach(l => l[0] && nimm(l[0])));
+    Object.values(WS.geraeusch || {}).slice(0, 16).forEach(l => l[0] && nimm(l[0]));
+    ["stopp", "musik aus", "alles aus", "weiterziehen", "stehen bleiben", "psst"].forEach(nimm);
+    const U = window.ImresUeberleitungen || [], gr = {};
+    U.forEach(u => { if (!u.s || !u.s[0]) return; gr[u.gruppe] = (gr[u.gruppe] || 0) + 1; if (gr[u.gruppe] <= 3) s.push({ text: u.s[0], tun: u.tun }); });
+    return { woerter: w.slice(0, 80), saetze: s.slice(0, 30) };
+  }
+  const ehEl = document.createElement("div"); ehEl.className = "zyn-einhoeren"; ehEl.hidden = true;
+  ehEl.innerHTML = '<div class="eh-kopf"></div><div class="eh-balken"><b></b></div><div class="eh-wort"></div><div class="eh-stand"></div><div class="eh-punkte"></div>' +
+    '<div class="eh-knoepfe"><button type="button" data-eh="weiter">✓ ' + W("Weiter", "Next") + " <small>SEL</small></button>" +
+    '<button type="button" data-eh="nochmal">↺ ' + W("Nochmal", "Again") + " <small>BACK</small></button>" +
+    '<button type="button" data-eh="pause">⏸ ' + W("Pause", "Pause") + " <small>ALT + BACK</small></button></div>";
+  document.body.appendChild(ehEl);
+  (function () {
+    const st = document.createElement("style");
+    st.textContent = ".zyn-einhoeren{position:fixed;inset:0;z-index:2147483300;background:rgba(11,9,8,.97);color:#f3e9d8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:system-ui,sans-serif;padding:16px}" +
+      ".zyn-einhoeren[hidden]{display:none}.eh-kopf{font-size:14px;color:#a69a8a}.eh-balken{width:70%;height:6px;background:#3a2e24;border-radius:3px;overflow:hidden}.eh-balken b{display:block;height:100%;background:#e8b04a;width:0;transition:width .4s}" +
+      ".eh-wort{font-size:42px;font-weight:700;text-align:center;max-width:92%;line-height:1.15}.eh-wort.lang{font-size:20px;font-weight:500;color:#ffd98a}.eh-stand{font-size:16px;color:#a69a8a;min-height:22px;text-align:center}" +
+      ".eh-stand.ok{color:#3dd68c}.eh-stand.nein{color:#e5484d}.eh-punkte{font-size:20px;letter-spacing:6px;min-height:24px}.eh-knoepfe{display:flex;gap:10px}" +
+      ".eh-knoepfe button{min-height:48px;padding:6px 16px;border-radius:12px;border:1px solid #e8b04a;background:#221b15;color:#f3e9d8;font:600 15px system-ui}.eh-knoepfe small{display:block;font-size:10px;color:#a69a8a}" +
+      ".eh-ergebnis{font-size:15px;text-align:center;line-height:1.5}";
+    document.head.appendChild(st);
+  })();
+  const ehQ = s => ehEl.querySelector(s);
+  function ehStand(text, art) { const e = ehQ(".eh-stand"); e.textContent = text; e.className = "eh-stand" + (art ? " " + art : ""); }
+  function ehZeichnen() {
+    if (!EH) return;
+    const t = EH.teil, n = t === 1 ? EH.listen.woerter.length : t === 2 ? EH.listen.saetze.length : 1;
+    const gesamt = (t + (t === 1 || t === 2 ? EH.i / Math.max(1, n) : EH.anteil || 0)) / 4;
+    ehQ(".eh-kopf").textContent = "🎤 " + W("Stimme anlernen", "Train voice") + " · " + (SPR_STIMME[EH.stimme] || EH.stimme) + " · " + W("Teil ", "Part ") + (t + 1) + "/4 " + EH_TEIL[t] +
+      (t === 1 || t === 2 ? " · " + Math.min(EH.i + 1, n) + "/" + n : "");
+    ehQ(".eh-balken b").style.width = Math.round(gesamt * 100) + "%";
+    ehQ(".eh-punkte").textContent = (EH.takes || []).map(x => x.ok ? "●" : "○").join(" ");
+  }
+  const ehSprich = () => SPR.e && SPR.e.zuhoeren === "dauernd" ? W("Sag es jetzt – deutlich, wie am Spieltisch", "Say it now – clearly, like at the table") : W("REC halten und sagen", "Hold REC and say it");
+  function einhoerenStarten() {
+    if (!window.ImresSprache || !window.ImresSprache.bruecke || !window.ImresWortschatz) { zeige("🎤 " + W("Sprache noch nicht bereit", "Speech not ready yet"), null, W("„Zuhören“ einschalten und kurz warten", "switch on “Listening” and wait a moment")); return; }
+    const stimme = (SPR.e && SPR.e.stimme) || "alle";
+    sprPost("/zyn/sprache/einhoeren", { was: "start", stimme }).then(j => {
+      if (!j || !j.ok) { zeige("🎤 " + ((j && j.fehler) || W("geht gerade nicht", "not possible right now"))); return; }
+      const r = j.runde || {}, listen = ehListen(), fertigW = new Set((r.woerter || []).map(x => x.ziel)), fertigS = new Set((r.saetze || []).map(x => x.ziel));
+      EH = { stimme, listen, teil: 0, i: 0, takes: [], anteil: 0, pegel: [], phase: "", uhr: 0, warte: null };
+      /* fortsetzen, wo die Runde aufgehört hat */
+      if ((r.raum || {}).ruhe && r.raum.ruhe.length) EH.teil = 1;
+      if (EH.teil === 1) { EH.i = listen.woerter.findIndex(x => !fertigW.has(x)); if (EH.i < 0) { EH.teil = 2; EH.i = 0; } }
+      if (EH.teil === 2) { EH.i = listen.saetze.findIndex(x => !fertigS.has(x.text)); if (EH.i < 0) { EH.teil = 3; EH.i = 0; } }
+      if (EH.teil === 3 && (r.stoer || []).length) EH.teil = 4;
+      menueZu(); ehEl.hidden = false;
+      window.ImresSprache.einhoeren(true, ehSatz);
+      sprPost("/zyn/sprache/taste", { was: "pegel_an" });
+      ehTeil();
+    });
+  }
+  function ehTeil() {
+    if (!EH) return;
+    clearTimeout(EH.uhr); EH.takes = []; EH.saetze = [];
+    if (EH.teil === 0) {
+      EH.phase = "still"; EH.pegel = []; ehQ(".eh-wort").className = "eh-wort"; ehQ(".eh-wort").textContent = "🤫";
+      ehStand(W("15 s ganz still sein – der Raum wird gemessen", "Stay quiet for 15 s – measuring the room"));
+      EH.ruhe = []; EH.anteil = 0; ehZeichnen();
+      EH.uhr = setTimeout(() => {
+        EH.phase = "lesen"; EH.ruhe = EH.pegel; EH.pegel = []; EH.anteil = .5;
+        ehQ(".eh-wort").className = "eh-wort lang"; ehQ(".eh-wort").textContent = EH_TEXT;
+        ehStand(W("Jetzt in normaler Lautstärke vorlesen (15 s)", "Now read this aloud at normal volume (15 s)")); ehZeichnen();
+        EH.uhr = setTimeout(() => {
+          sprPost("/zyn/sprache/einhoeren", { was: "probe", stimme: EH.stimme, teil: "raum", eintrag: { ruhe: EH.ruhe, sprache: EH.pegel } });
+          EH.teil = 1; EH.i = 0; ehTeil();
+        }, ehZeit(15));
+      }, ehZeit(15));
+      return;
+    }
+    if (EH.teil === 1 || EH.teil === 2) {
+      const l = EH.teil === 1 ? EH.listen.woerter : EH.listen.saetze;
+      if (EH.i >= l.length) { EH.teil++; EH.i = 0; ehTeil(); return; }
+      const ziel = EH.teil === 1 ? l[EH.i] : l[EH.i].text;
+      ehQ(".eh-wort").className = EH.teil === 1 ? "eh-wort" : "eh-wort lang"; ehQ(".eh-wort").textContent = "„" + ziel + "“";
+      ehStand(ehSprich()); ehZeichnen(); return;
+    }
+    if (EH.teil === 3) {
+      EH.phase = "stoer"; EH.funde = []; EH.anteil = 0;
+      ehQ(".eh-wort").className = "eh-wort lang"; ehQ(".eh-wort").textContent = W("Erzähl eine Minute einfach drauflos – vom letzten Spieleabend, vom Wetter, von irgendwas. Nicht absichtlich Stichwörter sagen.",
+        "Just talk for a minute – about the last game night, the weather, anything. Don't say keywords on purpose.");
+      ehStand(SPR.e && SPR.e.zuhoeren === "dauernd" ? W("60 s – einfach reden", "60 s – just talk") : W("60 s – dabei REC halten", "60 s – hold REC while talking"));
+      ehZeichnen();
+      const ab = Date.now(), tick = () => { if (!EH || EH.teil !== 3) return; EH.anteil = Math.min(1, (Date.now() - ab) / ehZeit(60)); ehZeichnen();
+        if (EH.anteil >= 1) { sprPost("/zyn/sprache/einhoeren", { was: "probe", stimme: EH.stimme, teil: "stoer", eintrag: EH.funde }); EH.teil = 4; ehTeil(); } else EH.uhr = setTimeout(tick, 500); };
+      EH.uhr = setTimeout(tick, 500); return;
+    }
+    /* fertig: Profil rechnen lassen */
+    ehStand(W("⏳ Profil wird berechnet …", "⏳ Computing profile …")); ehQ(".eh-wort").textContent = "🎓";
+    sprPost("/zyn/sprache/einhoeren", { was: "fertig", stimme: EH.stimme }).then(j => {
+      if (!EH) return;
+      const p = (j && j.profil) || {}, e = p.ergebnis || {}, pr = x => Math.round((x || 0) * 100) + " %";
+      EH.schwach = e.schwach || [];
+      ehQ(".eh-wort").className = "eh-wort lang";
+      ehQ(".eh-wort").innerHTML = '<div class="eh-ergebnis">' + (j && j.uebernommen ? "✅ " + W("Profil übernommen", "Profile saved") : "⚠ " + W("Profil nicht übernommen – es wäre schlechter gewesen", "Profile not saved – it would have been worse")) +
+        "<br>" + W("Erkannt vorher ", "Recognised before ") + pr(e.vorher) + " → " + W("nachher ", "after ") + "<b>" + pr(e.nachher) + "</b>" +
+        (EH.schwach.length ? "<br>" + W("Schwach: ", "Weak: ") + esc2(EH.schwach.slice(0, 12).join(", ")) : "") + "</div>";
+      ehStand(EH.schwach.length ? W("SEL = fertig · BACK = schwache Wörter nochmal", "SEL = done · BACK = weak words again") : W("SEL = fertig", "SEL = done"), "ok");
+      EH.phase = "ergebnis"; EH.anteil = 1; ehZeichnen();
+    });
+  }
+  /* ein Satz vom Hör-Dienst (Grammatik- und freier Erkenner kommen getrennt) */
+  function ehSatz(m) {
+    if (!EH) return;
+    if (EH.teil === 3) {
+      if (m.frei) return;
+      const A = window.ImresAuswerten, K = window.ImresSprache.karte(); if (!A || !K) return;
+      const p = A.planen(m.woerter || [], K, { modus: "dauernd", empf: 50, verhalten: "selbst", abstandS: 0, zweiterHinweis: false, jetzt: Date.now(), letzterOrtswechsel: 0, offeneHinweise: new Map(), profil: {} });
+      p.tun.concat(p.vorschlag).forEach(f => EH.funde.push([f.k, f.sicher]));
+      ehStand("💬 " + m.text + (p.tun.length ? "  ⚠ " + p.tun.map(f => f.k).join(", ") : ""), p.tun.length ? "nein" : "");
+      return;
+    }
+    if (EH.teil !== 1 && EH.teil !== 2) return;
+    EH.saetze.push(m);
+    clearTimeout(EH.warte);
+    const beide = EH.saetze.some(x => x.frei) && EH.saetze.some(x => !x.frei);
+    EH.warte = setTimeout(ehTakeFertig, beide ? 150 : 2500);
+  }
+  const ehNorm = t => String(t || "").toLowerCase().replace(/[^a-zäöüß0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  function ehTakeFertig() {
+    if (!EH || !EH.saetze.length) return;
+    const g = EH.saetze.find(x => !x.frei) || { text: "", woerter: [] }, f = EH.saetze.find(x => x.frei) || { text: "" };
+    EH.saetze = [];
+    if (EH.teil === 1) {
+      const ziel = EH.listen.woerter[EH.i], gt = ehNorm(g.text), zw = ziel.split(" ");
+      const idx = gt.split(" ").findIndex((_, i, a) => a.slice(i, i + zw.length).join(" ") === ziel);
+      const conf = idx < 0 ? 0 : (g.woerter || []).slice(idx, idx + zw.length).reduce((a, x) => a + (x.conf == null ? 1 : x.conf), 0) / zw.length;
+      const ok = idx >= 0 && conf >= .5;
+      EH.takes.push({ ok, frei: ehNorm(f.text), grammatik: [idx >= 0 ? ziel : gt, +conf.toFixed(3)] });
+      ehStand(ok ? "✓ " + W("verstanden", "understood") + (ehNorm(f.text) && ehNorm(f.text) !== ziel ? " (" + W("frei gehört: ", "free: ") + ehNorm(f.text) + ")" : "") : "✗ " + W("gehört: ", "heard: ") + (ehNorm(f.text) || gt || "…"), ok ? "ok" : "nein");
+      ehZeichnen();
+      const n = EH.takes.length, falsch = EH.takes.filter(x => !x.ok).length;
+      if (n >= 3 || (n >= 2 && falsch < 2)) setTimeout(ehWortFertig, ehZeit(.9));
+      else if (n === 2) setTimeout(() => ehStand(W("Nochmal, etwas deutlicher", "Once more, a little clearer")), ehZeit(.9));
+      else setTimeout(() => ehStand(W("Noch einmal sagen", "Say it once more")), ehZeit(.9));
+      return;
+    }
+    /* Überleitung: geht die ganze Kette auf? */
+    const s = EH.listen.saetze[EH.i], A = window.ImresAuswerten, K = window.ImresSprache.karte();
+    let ok = false;
+    if (A && K) {
+      const p = A.planen(g.woerter || [], K, { modus: "halten", empf: 50, verhalten: "selbst", abstandS: 0, zweiterHinweis: false, jetzt: Date.now(), letzterOrtswechsel: 0, offeneHinweise: new Map(), profil: {} });
+      const getan = new Set(p.tun.flatMap(x => A.ziele(x).map(z => z[0] + "/" + z[1])));
+      ok = s.tun.every(([a, i]) => getan.has(a + "/" + i));
+    }
+    sprPost("/zyn/sprache/einhoeren", { was: "probe", stimme: EH.stimme, teil: "saetze", eintrag: { ziel: s.text, ok, frei: ehNorm(f.text) } });
+    EH.takes = [{ ok }];
+    ehStand(ok ? "✓ " + W("ganze Kette erkannt", "whole chain recognised") : "✗ " + W("gehört: ", "heard: ") + (ehNorm(f.text) || ehNorm(g.text) || "…") + W(" – wird angelernt", " – will be learned"), ok ? "ok" : "nein");
+    ehZeichnen();
+    setTimeout(() => { if (EH && EH.teil === 2) { EH.i++; ehTeil(); } }, ehZeit(1.2));
+  }
+  function ehWortFertig() {
+    if (!EH || EH.teil !== 1) return;
+    const ziel = EH.listen.woerter[EH.i];
+    sprPost("/zyn/sprache/einhoeren", { was: "probe", stimme: EH.stimme, teil: "woerter", eintrag: { ziel, frei: EH.takes.map(x => x.frei), grammatik: EH.takes.map(x => x.grammatik) } });
+    EH.i++; ehTeil();
+  }
+  function einhoerenPause(ende) {
+    if (!EH) return;
+    clearTimeout(EH.uhr); clearTimeout(EH.warte);
+    EH = null; ehEl.hidden = true;
+    if (window.ImresSprache && window.ImresSprache.einhoeren) window.ImresSprache.einhoeren(false);
+    sprPost("/zyn/sprache/taste", { was: "pegel_aus" });
+    zeige("🎤 " + (ende ? W("Einhör-Runde fertig", "Listening round done") : W("Einhör-Runde pausiert – geht später dort weiter", "Listening round paused – resumes later")));
+    ledsMelden();
+  }
+  function ehTaste(name, art) {
+    if (art !== "kurz" && art !== "lang") return;
+    if (name === "BACK" && alt) { einhoerenPause(false); return; }
+    if (EH.phase === "ergebnis") {
+      if (name === "SEL") einhoerenPause(true);
+      else if (name === "BACK" && EH.schwach.length) { EH.listen.woerter = EH.schwach.slice(); EH.teil = 1; EH.i = 0; EH.phase = ""; ehTeil(); }
+      return;
+    }
+    if (name === "SEL") {   /* weiter (überspringen) */
+      if (EH.teil === 1) { if (EH.takes.length) ehWortFertig(); else { EH.i++; ehTeil(); } }
+      else if (EH.teil === 2) { EH.i++; ehTeil(); }
+      else if (EH.teil === 0) { clearTimeout(EH.uhr); EH.teil = 1; EH.i = 0; ehTeil(); }
+      else if (EH.teil === 3) { clearTimeout(EH.uhr); sprPost("/zyn/sprache/einhoeren", { was: "probe", stimme: EH.stimme, teil: "stoer", eintrag: EH.funde || [] }); EH.teil = 4; ehTeil(); }
+    } else if (name === "BACK") { EH.takes = []; EH.saetze = []; ehTeil(); }   /* nochmal */
+  }
+  function ehLeds(f) {
+    Object.keys(f).forEach(k => { f[k] = "#000000"; });
+    f.SEL = "#78705a"; f.BACK = "#a05a28"; f.STOP = "#501010";
+    f.REC = SPR.spricht ? "#30d050" : SPR.e && SPR.e.zuhoeren !== "dauernd" ? "#0c3010" : "#000000";
+  }
+  ehEl.addEventListener("click", e => { const b = e.target.closest("[data-eh]"); if (!b || !EH) return; const w = b.dataset.eh;
+    if (w === "pause") einhoerenPause(false); else ehTaste(w === "weiter" ? "SEL" : "BACK", "kurz"); });
 
   /* ===================== ✅ Auftritts-Check · 🔒 Bühnen-Sperre · 📜 Abend-Ablauf ===================== */
   let midiPulsZeit = 0, midiPulsBpm = 0;

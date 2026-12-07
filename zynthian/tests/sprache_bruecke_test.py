@@ -115,6 +115,22 @@ B.hoeren_soll = lambda: False
 B.hoeren_waechter_schritt(t)
 pruefe(B.HOEREN["proc"] is None, "nicht gewollt: kein Hör-Dienst")
 
+# --- Einhör-Runde: Proben sammeln (überstehen einen Abbruch), fertig → Profil ---
+B.sprache_anfrage("/zyn/sprache/einhoeren", {"was": "start", "stimme": "stimme3", "neu": True})
+B.sprache_anfrage("/zyn/sprache/einhoeren", {"was": "probe", "stimme": "stimme3", "teil": "raum", "eintrag": {"ruhe": [-58, -59], "sprache": [-30, -29]}})
+B.sprache_anfrage("/zyn/sprache/einhoeren", {"was": "probe", "stimme": "stimme3", "teil": "woerter", "eintrag": {"ziel": "taverne", "frei": ["taferne"], "grammatik": [["taverne", .8]]}})
+B.SPRACHE_RUNDE.clear()            # wie nach einem Neustart der Brücke
+r = B.sprache_anfrage("/zyn/sprache/einhoeren", {"was": "start", "stimme": "stimme3"})
+pruefe(len(r.get("runde", {}).get("woerter", [])) == 1, "abgebrochene Runde wird fortgesetzt (%s)" % r.get("runde"))
+r = B.sprache_anfrage("/zyn/sprache/einhoeren", {"was": "fertig", "stimme": "stimme3"})
+pr = datei()["profile"].get("stimme3", {})
+pruefe(r["ok"] and r["uebernommen"] and pr.get("zuordnung", {}).get("taferne") == "taverne" and pr.get("tor", {}).get("ruhe_db") == -58.5, "fertig: Profil gespeichert (%s)" % pr)
+pruefe(r["profil"]["ergebnis"]["versuche"] == 1, "Ergebnis kommt zurück")
+open(os.environ["ZS_AUFTRITT"], "w").close()
+pruefe(B.sprache_anfrage("/zyn/sprache/einhoeren", {"was": "start", "stimme": "stimme1"})["ok"] is False, "Auftritts-Modus: keine Einhör-Runde")
+os.remove(os.environ["ZS_AUFTRITT"])
+pruefe("/zyn/sprache/einhoeren" in B.DAUERTEST_GESPERRT, "Einhör-Runde im Dauertest gesperrt")
+
 # --- Grammatik und Taste gehen an den Hör-Dienst (nicht blockierend, auch ohne Dienst) ---
 r = B.sprache_anfrage("/zyn/sprache/grammatik", {"woerter": ["wald", "[unk]"]})
 pruefe(r["ok"] and B.HOEREN["grammatik"] == ["wald", "[unk]"], "Grammatik gemerkt (für den nächsten Start)")
