@@ -830,8 +830,20 @@ def dauertest_laeuft():
 AUFTRITT_DATEI = os.environ.get("ZS_AUFTRITT", "/zynthian/zynthian-my-data/auftritt-modus")
 
 
+# Vorerst abgeschaltet (7.12.2026: „geht andauernd aus Versehen an“) – wie in der gemeinsamen Bibliothek 2.9:
+# einschalten tut nichts, eine vorhandene Datei wird entfernt. Wieder an: False.
+AUFTRITT_ABGESCHALTET = True
+
+
 def auftritt_an():
     """Auftritts-Modus – EIN Begriff für alle Programme (ersetzt die frühere „Bühnen-Sperre“ von Barden Beats)."""
+    if AUFTRITT_ABGESCHALTET:
+        if os.path.exists(AUFTRITT_DATEI):
+            try:
+                os.remove(AUFTRITT_DATEI)
+            except OSError:
+                pass
+        return False
     if zg_au is not None:
         try:
             if os.path.abspath(AUFTRITT_DATEI) == os.path.abspath(getattr(zg_au, "DATEI", "")):
@@ -844,6 +856,8 @@ def auftritt_an():
 
 def auftritt_setzen(an):
     """Ein-/Ausschalten (kehrt sofort zurück). Mit der Bibliothek schreibt sie im eigenen Faden."""
+    if AUFTRITT_ABGESCHALTET:
+        an = False
     if zg_au is not None:
         try:
             zg_au.setzen(bool(an), von="barden-beats")

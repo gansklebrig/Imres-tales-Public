@@ -54,6 +54,9 @@ def bruecke_laden(name, optionen, ohne_zg=False):
     spec = importlib.util.spec_from_file_location(name, os.path.join(ZYN, "imres-bruecke.py"))
     b = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(b)
+    b.AUFTRITT_ABGESCHALTET = False                 # prüft das Verhalten im Auftritts-Modus (vorerst abgeschaltet)
+    if b.zg_au is not None:
+        b.zg_au.ABGESCHALTET = False
     srv = b.ThreadingHTTPServer(("127.0.0.1", 0), b.Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return b, srv, "http://127.0.0.1:%d" % srv.server_address[1]

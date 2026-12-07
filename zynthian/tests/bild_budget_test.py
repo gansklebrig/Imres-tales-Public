@@ -53,6 +53,9 @@ sys.argv = ["imres-bruecke.py", "--seite", WURZEL, "--zyn", ZYN, "--kein-midi", 
 spec = importlib.util.spec_from_file_location("bruecke_budget", os.path.join(ZYN, "imres-bruecke.py"))
 B = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(B)
+B.AUFTRITT_ABGESCHALTET = False     # Auftritts-Modus ist vorerst abgeschaltet – hier wie gewohnt prüfen
+if B.zg_au is not None:
+    B.zg_au.ABGESCHALTET = False
 srv = B.ThreadingHTTPServer(("127.0.0.1", 0), B.Handler)
 srv.daemon_threads = True
 threading.Thread(target=srv.serve_forever, daemon=True).start()

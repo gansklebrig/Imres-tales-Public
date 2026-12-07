@@ -6,6 +6,11 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.23 – Auftritts-Modus vorerst abgeschaltet
+
+- Er ging ständig aus Versehen an. Bis auf Weiteres tut Einschalten nichts (hier wie im Mischpult, DJ-Pult und in der
+  Tekk-Maschine); ein schon eingeschalteter wird beim nächsten Nachsehen ausgeschaltet. Updates laufen wie ohne ihn.
+
 ## Neu in 1.22 – Stockungen nennen ihre Ursache
 
 - Steht die Bedienung länger als 1 s, schreibt das Pult dazu, **woran es lag**: welches Programmteil wie lange lief –

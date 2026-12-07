@@ -163,7 +163,10 @@ with sync_playwright() as pw:
     pruefe(len(auf) == 1 and '"an": true' in (auf[0] or "").replace('"an":true', '"an": true'), "ADMIN + REC 5 s gehalten: genau eine Aufnahme gestartet")
     pruefe(s.locator(".zyn-menue").count() == 0, "ADMIN öffnet nach ADMIN + REC kein Menü")
 
-    # Auftritts-Modus
+    # Auftritts-Modus (vorerst abgeschaltet – hier geprüft, wie er sich verhält, wenn er wieder an geht)
+    B.AUFTRITT_ABGESCHALTET = False
+    if B.zg_au is not None:
+        B.zg_au.ABGESCHALTET = False
     B.auftritt_setzen(True)
     s.wait_for_timeout(1500)
     tippen("MENU")

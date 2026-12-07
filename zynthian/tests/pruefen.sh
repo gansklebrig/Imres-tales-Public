@@ -16,6 +16,7 @@ echo "== zyn.js"; if command -v node >/dev/null; then node --check zyn.js; else 
 echo "== Bild bleibt für immer an"; python3 tests/bild_an_test.py
 echo "== WLAN-Wache"; python3 tests/wlan_test.py
 echo "== Ruckler-Zählung"; python3 tests/haenger_test.py
+echo "== Auftritts-Modus vorerst abgeschaltet"; python3 tests/auftritt_aus_test.py
 echo "== Seiten-Wächter (Chromium zeigt „Da ist etwas schiefgelaufen“)"; python3 tests/seiten_waechter_test.py
 echo "== Bluetooth (Attrappe für ZynSimples bluetooth.py)"; python3 tests/bluetooth_test.py
 echo "== DIN-Buchse direkt und MIDI-Thru"; python3 tests/din_test.py

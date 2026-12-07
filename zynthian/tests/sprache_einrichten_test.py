@@ -63,6 +63,9 @@ os.makedirs(os.path.join(tmp, "leer"), exist_ok=True)
 spec = importlib.util.spec_from_file_location("bruecke_einr", os.path.join(ZYN, "imres-bruecke.py"))
 B = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(B)
+B.AUFTRITT_ABGESCHALTET = False     # prüft das Verhalten im Auftritts-Modus (der ist vorerst abgeschaltet)
+if B.zg_au is not None:
+    B.zg_au.ABGESCHALTET = False
 st = B.einrichten_stand("SCHRITT 1/3 Sprachmodell entpacken\nSCHRITT 2/3 Programm-Umgebung anlegen\n", True)
 pruefe(st["schritt"] == 2 and st["von"] == 3 and st["laeuft"] and "Umgebung" in st["text"] and abs(st["anteil"] - 1 / 3) < .01, "Brücke: Schritt 2/3 erkannt (%s)" % st)
 st = B.einrichten_stand("SCHRITT 3/3 laden\nFertig! Zuhören ist eingerichtet.\n", False)

@@ -14,6 +14,9 @@ sys.argv = ["imres-bruecke.py", "--seite", os.path.join(tmp, "seite"), "--zyn", 
 spec = importlib.util.spec_from_file_location("bruecke", os.path.join(ZYN, "imres-bruecke.py"))
 B = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(B)
+B.AUFTRITT_ABGESCHALTET = False     # Auftritts-Modus ist vorerst abgeschaltet – hier wie gewohnt prüfen
+if B.zg_au is not None:
+    B.zg_au.ABGESCHALTET = False
 
 t = 10000.0
 faelle = [

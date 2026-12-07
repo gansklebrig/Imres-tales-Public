@@ -52,6 +52,9 @@ sys.argv = ["imres-bruecke.py", "--seite", seite, "--zyn", ZYN, "--kein-midi"]
 spec = importlib.util.spec_from_file_location("bruecke", os.path.join(ZYN, "imres-bruecke.py"))
 B = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(B)
+B.AUFTRITT_ABGESCHALTET = False     # Auftritts-Modus ist vorerst abgeschaltet – hier wie gewohnt prüfen
+if B.zg_au is not None:
+    B.zg_au.ABGESCHALTET = False
 B.time.sleep = lambda s: None          # „2 s warten“ beim Einschalten des Funks: im Test nicht nötig
 
 KOPF = "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n"

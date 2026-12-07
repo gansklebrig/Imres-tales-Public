@@ -15,6 +15,9 @@ sys.argv = ["imres-bruecke.py", "--seite", os.path.join(tmp, "seite"), "--zyn", 
 spec = importlib.util.spec_from_file_location("bruecke", os.path.join(ZYN, "imres-bruecke.py"))
 B = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(B)
+B.AUFTRITT_ABGESCHALTET = False     # Auftritts-Modus ist vorerst abgeschaltet – hier wie gewohnt prüfen
+if B.zg_au is not None:
+    B.zg_au.ABGESCHALTET = False
 
 for art in ("info", "kern", "kern", "pi", "ui", "ton", "xrun", "info"):
     B.haenger_merken(art, 300, "Test")
