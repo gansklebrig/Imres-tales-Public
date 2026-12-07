@@ -15,7 +15,7 @@ const wahr = (x, was) => { if (!x) throw new Error(was); };
 const B = (p, art, id, aus) => ({ p, text: art + " " + id, art, id, tun() {}, aus: aus ? () => {} : undefined });
 const befehle = [
   B(["taverne", "wirtshaus"], "welt", "taverne", 1), B(["wald"], "welt", "waldtag", 1), B(["höhle"], "welt", "hoehle", 1), B(["küste", "meer"], "welt", "kueste", 1),
-  B(["wolf"], "geraeusch", "g_wolf"), B(["tiere"], "gruppe", "tiere", 1), B(["regen"], "wetter", "regen", 1), B(["gewitter"], "wetter", "gewitter", 1)
+  B(["wolf"], "geraeusch", "g_wolf"), B(["kerker", "ketten", "gefangen"], "welt", "kerker", 1), B(["tiere"], "gruppe", "tiere", 1), B(["regen"], "wetter", "regen", 1), B(["gewitter"], "wetter", "gewitter", 1)
 ];
 const eigene = [{ s: ["unser lager"], tun: [["welt", "lagerfeuer"], ["geraeusch", "g_eule"]] }, { s: ["würfelt initiative"], tun: [["stimmung", "boss"]] }];
 const K = A.karteBauen(befehle, U, eigene, { gelernt: { "welt taverne": ["taferne"] } });
@@ -58,7 +58,21 @@ fall("zweiter Hinweis nach mehr als 15 s zählt nicht", () => {
   A.planen(w("wir gehen jetzt in den wald", [1, 1, 1, 1, 1, .78]), K, k); k.jetzt += 16000;
   gleich(ziele(A.planen(w("also ab in den wald", [1, 1, 1, 1, .78]), K, k).tun), [], "zu spät");
 });
-fall("hohe Sicherheit braucht keinen zweiten Hinweis", () => gleich(ziele(A.planen(w("ab in den wald", .95), K, kx({ modus: "dauernd" })).tun), ["welt/waldtag"], "sofort"));
+fall("dauernd: ein einzelnes Orts-Stichwort braucht IMMER einen zweiten Hinweis (Vosk meldet fast immer Sicherheit 1,0)", () => {
+  const k = kx({ modus: "dauernd" });
+  const r1 = A.planen(w("er liegt in ketten", 1), K, k);
+  gleich(ziele(r1.tun), [], "Nebensatz löst nicht aus"); gleich(ziele(r1.vorschlag), ["welt/kerker"], "nur Vorschlag");
+  k.jetzt += 5000;
+  gleich(ziele(A.planen(w("gefangen", 1), K, k).tun), ["welt/kerker"], "zweiter Hinweis innerhalb 15 s → jetzt");
+});
+fall("dauernd: Überleitung aus mehreren Wörtern wirkt sofort, auch bei Sicherheit 1,0", () => {
+  wahr(ziele(A.planen(w("wir schlagen das lager auf", 1), K, kx({ modus: "dauernd" })).tun).includes("welt/lagerfeuer"), "sofort");
+});
+fall("dauernd: Überleitung aus EINEM Wort (z. B. „angriff“) braucht einen zweiten Hinweis", () => {
+  const r = A.planen(w("angriff", 1), K, kx({ modus: "dauernd" }));
+  gleich(r.tun.length, 0, "nichts sofort"); wahr(r.vorschlag.length === 1, "Vorschlag");
+});
+fall("dauernd: Geräusch-Stichwort (einmaliger Klang) wirkt sofort", () => gleich(ziele(A.planen(w("da heult ein wolf", 1), K, kx({ modus: "dauernd" })).tun), ["geraeusch/g_wolf"], "Wolf"));
 fall("nur vorschlagen: nie ausführen, höchstens 3", () => {
   const r = A.planen(w("taverne wald höhle küste wolf", .95), K, kx({ verhalten: "vorschlagen" }));
   gleich(r.tun.length, 0, "tun leer"); gleich(r.vorschlag.length, 3, "drei Vorschläge");
@@ -88,6 +102,10 @@ fall("Profil: Schwelle je Wort und Vorsicht", () => {
   gleich(ziele(A.planen(w("wald", .9), K, kx({ profil: { vorsicht: { wald: .25 } } })).tun), [], "Vorsicht");
 });
 fall("gelernte Zuordnung schlägt das gleichlautende Stichwort (falsch erkannt → gemeint)", () => gleich(ziele(A.planen(w("wolf", .9), K, kx({ profil: { zuordnung: { wolf: "wald" } } })).tun), ["welt/waldtag"], "Zuordnung zuerst"));
+fall("Profil-Schwelle senkt die Grenze des Modus höchstens um 0,1 (dauernd, Einzelwort: nie unter 0,75)", () => {
+  const r = A.planen(w("wald", .7), K, kx({ modus: "dauernd", zweiterHinweis: false, profil: { schwelle: { wald: .5 } } }));
+  gleich(r.tun.length + r.vorschlag.length, 0, "0,7 reicht nicht");
+});
 fall("eigener Satz schlägt gleichlautende Überleitung", () => gleich(ziele(A.planen(w("würfelt initiative", .9), K, kx()).tun), ["stimmung/boss"], "eigener Satz"));
 fall("eigener Satz", () => gleich(ziele(A.planen(w("das ist unser lager", .9), K, kx()).tun), ["welt/lagerfeuer", "geraeusch/g_eule"], "eigener Satz"));
 fall("Stichwort, das schon in der Überleitung steckt, läuft nicht doppelt", () => {

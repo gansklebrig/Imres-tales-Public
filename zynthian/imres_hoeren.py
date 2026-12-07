@@ -27,10 +27,13 @@ RATE = 16000
 BLOCK = 1600                  # 100 ms bei 16 kHz
 VORLAUF_MS, NACHLAUF_MS = 300, 600
 NACHLAUF_TASTE_MS = 300       # nach dem Loslassen der Sprechtaste noch kurz weiter hören
+HALTEN_MAX_S = float(os.environ.get("IMRES_HALTEN_MAX", "30"))   # geht „los“ verloren (Seite neu geladen …): nach 30 s von selbst los
 ABSTAND_DB = 10.0             # Tor öffnet so weit über dem Ruhepegel …
 SCHLIESS_DB = 3.0             # … und schließt erst darunter (minus dieser Spanne)
 TAU_ZU, TAU_AUF = 2.0, 4.0    # Ruhepegel folgt dem Eingang: schnell bei Stille, langsam bei offenem Tor (Dauerton)
 TEIL_ABSTAND = 0.35           # Zwischenstände höchstens so oft
+VERLAUF_S = 3.0               # Ruhepegel bei geschlossenem Tor = 90. Perzentil der letzten 3 s (Musik mit Kick zählt als „Ruhe“)
+MAX_OFFEN_S = 8.0             # länger am Stück offen ist keine Sprache, sondern Musik: schließen und den Pegel als Ruhe nehmen
 LAST_GRENZE, LAST_DAUER = 0.6, 30.0
 
 
@@ -70,6 +73,9 @@ class Tor:
         self.zuletzt = None
         self.vorlauf = collections.deque()
         self.vorlauf_n = 0
+        self.verlauf = collections.deque(maxlen=int(VERLAUF_S * 10))     # nur bei geschlossenem Tor: was „Ruhe“ ist
+        self.offen_verlauf = collections.deque(maxlen=int(VERLAUF_S * 10))  # bei offenem Tor (wird Ruhe, falls es Musik war)
+        self.offen_seit = None
 
     def setzen(self, ruhe_db, sprache_db):
         """Werte aus der Einhör-Runde: Ruhepegel und Abstand zur eigenen Sprechlautstärke"""
@@ -83,9 +89,16 @@ class Tor:
         if self.ruhe_db is None:
             self.ruhe_db = db
         if not self.offen:
-            self.ruhe_db += (db - self.ruhe_db) * min(1.0, dt / TAU_ZU)
+            if len(self.verlauf) >= 10:
+                # Ruhe = was in den letzten 3 s fast immer da war – rhythmische Musik (Kick, Fläche) öffnet so nicht
+                self.ruhe_db = float(np.percentile(np.fromiter(self.verlauf, dtype=float), 90))
+            else:
+                self.ruhe_db += (db - self.ruhe_db) * min(1.0, dt / TAU_ZU)
+            self.verlauf.append(db)
             if db > self.ruhe_db + self.abstand_db:
                 self.offen = True
+                self.offen_seit = jetzt
+                self.offen_verlauf.clear()
                 self.leise_seit = None
                 teile = list(self.vorlauf) + [block]
                 self.vorlauf.clear()
@@ -97,6 +110,15 @@ class Tor:
                 self.vorlauf_n -= len(self.vorlauf.popleft())
             return [], False
         self.ruhe_db += (db - self.ruhe_db) * min(1.0, dt / TAU_AUF)
+        self.offen_verlauf.append(db)
+        if jetzt - (self.offen_seit if self.offen_seit is not None else jetzt) >= MAX_OFFEN_S:
+            # 8 s ohne Pause: Musik, keine Sprache – zu, und dieser Pegel gilt ab jetzt als Ruhe
+            self.offen = False
+            self.leise_seit = None
+            self.verlauf.clear()
+            self.verlauf.extend(self.offen_verlauf)
+            self.ruhe_db = max(self.ruhe_db, float(np.percentile(np.fromiter(self.verlauf, dtype=float), 90)))
+            return [block], True
         if db < self.ruhe_db + self.abstand_db - SCHLIESS_DB:
             if self.leise_seit is None:
                 self.leise_seit = jetzt
@@ -107,6 +129,32 @@ class Tor:
         else:
             self.leise_seit = None
         return [block], False
+
+
+class Lastwache:
+    """Last-Not: ist das ganze Gerät fast voll ausgelastet, pausiert das Erkennen (der Ton hat Vorrang).
+    Aus bei über 90 % aller Kerne (1-Minuten-Last), wieder an erst unter 70 %."""
+
+    def __init__(self, kerne=None):
+        self.kerne = kerne or os.cpu_count() or 4
+        self.pausiert = False
+
+    def pruefen(self, last):
+        if not self.pausiert and last > 0.9 * self.kerne:
+            self.pausiert = True
+        elif self.pausiert and last < 0.7 * self.kerne:
+            self.pausiert = False
+        return self.pausiert
+
+
+def systemlast():
+    fest = os.environ.get("IMRES_LAST_FEST")       # nur Tests
+    if fest:
+        return float(fest)
+    try:
+        return os.getloadavg()[0]
+    except OSError:
+        return 0.0
 
 
 class Erkenner:
@@ -217,6 +265,7 @@ class Dienst:
         self.rest = np.zeros(0, dtype=np.int16)
         self.halten = False
         self.halten_bis = None                             # Nachlauf nach dem Loslassen
+        self.halten_ab = 0.0
         self.halten_vorlauf = collections.deque(maxlen=4)  # die letzten 300 ms auch beim Halten mitnehmen
         self.laeuft = True
         self.letzter_teil = 0.0
@@ -228,6 +277,8 @@ class Dienst:
         self.pegel_an = False
         self.zuletzt_zustand = 0.0
         self.uhr = 0.0                                     # Ton-Uhr: 0,1 s je Block (nicht die Wanduhr – Blöcke kommen schubweise)
+        self.lastwache = Lastwache()
+        self.last_geprueft = 0.0
 
     # ---------- raus ----------
     def melden(self, nachricht):
@@ -259,6 +310,7 @@ class Dienst:
             elif art == "halten":
                 if not self.halten:
                     self.halten = True
+                    self.halten_ab = time.monotonic()
                     self.halten_bis = None
                     self.erkenner.verwerfen()
                     vor = list(self.halten_vorlauf)
@@ -299,6 +351,8 @@ class Dienst:
     def block(self, b, jetzt):
         if self.pegel_an:
             self.melden({"art": "pegel", "db": round(pegel_db(b), 1)})
+        if self.halten and self.halten_bis is None and time.monotonic() - self.halten_ab > HALTEN_MAX_S:
+            self.halten_bis = time.monotonic()      # „los“ kam nie an: wie Loslassen behandeln
         if self.halten:
             self.weitergeben([b], False, halten=True)
             if self.halten_bis is not None and time.monotonic() >= self.halten_bis:
@@ -343,6 +397,17 @@ class Dienst:
         while self.laeuft:
             self.befehle()
             arbeit = False
+            jetzt0 = time.monotonic()
+            if jetzt0 - self.last_geprueft > 2.0 or not self.last_geprueft:
+                self.last_geprueft = jetzt0
+                war = self.lastwache.pausiert
+                if self.lastwache.pruefen(systemlast()) != war:
+                    self.fehler = "Last" if self.lastwache.pausiert else (None if self.fehler == "Last" else self.fehler)
+                    if self.lastwache.pausiert:
+                        self.erkenner.verwerfen()
+                    self.zustand()
+            if self.lastwache.pausiert:
+                self.puffer.clear()          # Last-Not: nichts erkennen, nur weiter messen
             while self.puffer:
                 b = self.puffer.popleft()
                 self.uhr += len(b) / RATE
@@ -387,11 +452,17 @@ class Dienst:
         client = jack.Client("imres-hoeren", no_start_server=True)
         ein = client.inports.register("ein")
         rate = client.samplerate
-        roh = collections.deque(maxlen=256)
+        # Ring aus vorab angelegten Puffern: der JACK-Faden kopiert nur hinein (kein Anlegen von Speicher, kein Warten)
+        RING = 256
+        ring = np.zeros((RING, max(client.blocksize, 64)), dtype=np.float32)
+        stand = {"schreib": 0, "lies": 0, "n": client.blocksize}
 
         @client.set_process_callback
         def verarbeiten(frames):  # im JACK-Faden: nur kopieren, sonst nichts
-            roh.append(ein.get_array().copy())
+            i = stand["schreib"] % RING
+            ring[i, :frames] = ein.get_array()
+            stand["n"] = frames
+            stand["schreib"] += 1
 
         @client.set_shutdown_callback
         def weg(status, grund):
@@ -412,8 +483,11 @@ class Dienst:
 
         def umfuellen():
             while self.laeuft:
-                while roh:
-                    self.eingang(roh.popleft(), rate)
+                if stand["schreib"] - stand["lies"] > RING:      # zu langsam gewesen: Altes verwerfen statt zu stocken
+                    stand["lies"] = stand["schreib"] - RING // 2
+                while stand["lies"] < stand["schreib"]:
+                    self.eingang(ring[stand["lies"] % RING, :stand["n"]].copy(), rate)
+                    stand["lies"] += 1
                 time.sleep(0.02)
         threading.Thread(target=umfuellen, daemon=True).start()
         return client
@@ -430,16 +504,11 @@ def main():
     ap.add_argument("--echtzeit", action="store_true", help="Test-Datei in echter Geschwindigkeit (Messen)")
     ap.add_argument("--modus", default="dauernd", choices=("dauernd", "halten", "aus"))
     args = ap.parse_args()
-    # gedrosselt: der Ton hat Vorrang
+    # gedrosselt: der Ton hat Vorrang. Kurzer Umschalttakt, damit der JACK-Rückruf nie lange auf Python warten muss.
+    sys.setswitchinterval(0.0005)
     try:
         os.nice(15)
     except OSError:
-        pass
-    try:
-        kerne = os.sched_getaffinity(0)
-        if 3 in kerne and len(kerne) > 1:
-            os.sched_setaffinity(0, {3})
-    except (AttributeError, OSError):
         pass
     try:
         d = Dienst(args)
@@ -462,6 +531,13 @@ def main():
             d.zustand()
             print("Hör-Dienst:", d.fehler, file=sys.stderr)
             return 3
+    # erst JETZT auf Kern 3: nur dieser Faden (er rechnet Vosk). Der Echtzeit-Faden von JACK ist schon gestartet und bleibt frei.
+    try:
+        kerne = os.sched_getaffinity(0)
+        if 3 in kerne and len(kerne) > 1:
+            os.sched_setaffinity(0, {3})
+    except (AttributeError, OSError):
+        pass
     d.zustand()
     try:
         d.schleife()

@@ -901,7 +901,7 @@ sprache_protokoll = []                                  # nur Arbeitsspeicher: d
 HOEREN_BRUECKE = os.environ.get("IMRES_HOEREN_SOCK", "/tmp/imres-hoeren-bruecke.sock")
 HOEREN_STEUER = os.environ.get("IMRES_HOEREN_STEUER", "/tmp/imres-hoeren-steuer.sock")
 HOEREN_BEFEHL = None                                    # Tests setzen hier einen eigenen Befehl
-HOEREN = {"proc": None, "starts": [], "tot_seit": None, "pausiert": False, "grammatik": None,
+HOEREN = {"proc": None, "starts": [], "abstuerze": [], "tot_seit": None, "pausiert": False, "grammatik": None,
           "zustand": {"hoert": False, "fehler": None, "laeuft": False}, "gestartet": 0.0}
 
 
@@ -1060,7 +1060,7 @@ def einrichten_anfrage(starten):
         text = ""
     st = einrichten_stand(text, laeuft)
     if st["fertig"]:
-        HOEREN.update(pausiert=False, starts=[], tot_seit=None)   # der Wächter startet den Hör-Dienst
+        HOEREN.update(pausiert=False, starts=[], abstuerze=[], tot_seit=None)   # der Wächter startet den Hör-Dienst
     return dict(st, ok=True, eingerichtet=hoeren_eingerichtet())
 
 
@@ -1115,20 +1115,26 @@ def hoeren_starten():
 
 
 def hoeren_beenden():
+    """geplantes Ende (Bühne weg, Zuhören aus, anderer Eingang) – zählt nie als Absturz"""
     p = HOEREN["proc"]
+    if p is not None and p.poll() is None:
+        hoeren_senden({"art": "ende"})
+        try:
+            p.wait(2)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            try:
+                p.wait(1)
+            except subprocess.TimeoutExpired:
+                pass
     HOEREN["proc"] = None
+    HOEREN["tot_seit"] = None
     HOEREN["zustand"].update(laeuft=False, hoert=False)
-    if p is None or p.poll() is not None:
-        return
-    hoeren_senden({"art": "ende"})
-    try:
-        p.wait(2)
-    except subprocess.TimeoutExpired:
-        p.kill()
 
 
 def hoeren_waechter_schritt(jetzt):
-    """ein Blick des Wächters (alle 2 s): starten, beenden, nach Absturz neu starten – höchstens 3× in 5 min"""
+    """ein Blick des Wächters (alle 2 s): starten, beenden, nach Absturz neu starten – höchstens 3 Neustarts in 5 min.
+    Gezählt werden nur Abstürze (der Dienst endet, obwohl er laufen soll), nie geplantes An/Aus."""
     p = HOEREN["proc"]
     if not hoeren_soll():
         if p is not None:
@@ -1139,18 +1145,18 @@ def hoeren_waechter_schritt(jetzt):
         return
     if HOEREN["pausiert"]:
         return
-    if p is not None:            # gerade beendet / abgestürzt
+    if p is not None:            # beendet, obwohl er laufen soll: Absturz
         HOEREN["proc"] = None
         HOEREN["zustand"].update(laeuft=False, hoert=False)
         HOEREN["tot_seit"] = jetzt
+        HOEREN["abstuerze"] = [t for t in HOEREN["abstuerze"] if jetzt - t < 300] + [jetzt]
+        if len(HOEREN["abstuerze"]) > 3:
+            HOEREN["pausiert"] = True
+            HOEREN["zustand"].update(fehler="pausiert", laeuft=False)
+            senden({"typ": "sprache", "unterart": "zustand", "hoert": False, "fehler": "pausiert", "dauertest": dauertest_laeuft()})
+            print("Hör-Dienst: 4 Abstürze in 5 Minuten – Zuhören pausiert (siehe %s)" % os.path.join(SPRACHE_ORDNER, "hoeren.log"), flush=True)
+            return
     if HOEREN["tot_seit"] is not None and jetzt - HOEREN["tot_seit"] < 5:
-        return
-    HOEREN["starts"] = [t for t in HOEREN["starts"] if jetzt - t < 300]
-    if len(HOEREN["starts"]) >= 3:
-        HOEREN["pausiert"] = True
-        HOEREN["zustand"].update(fehler="pausiert", laeuft=False)
-        senden({"typ": "sprache", "unterart": "zustand", "hoert": False, "fehler": "pausiert"})
-        print("Hör-Dienst: 3 Abstürze in 5 Minuten – Zuhören pausiert (siehe %s)" % os.path.join(SPRACHE_ORDNER, "hoeren.log"), flush=True)
         return
     HOEREN["starts"].append(jetzt)
     HOEREN["tot_seit"] = None
@@ -1212,7 +1218,7 @@ def _runde(stimme):
         except (OSError, ValueError):
             SPRACHE_RUNDE[stimme] = {}
     r = SPRACHE_RUNDE[stimme]
-    for k, leer in (("raum", {}), ("woerter", []), ("saetze", []), ("stoer", [])):
+    for k, leer in (("raum", {}), ("woerter", []), ("saetze", []), ("stoer", []), ("stoer_frei", [])):
         if not isinstance(r.get(k), type(leer)):
             r[k] = leer
     return r
@@ -1243,12 +1249,18 @@ def einhoeren_anfrage(d):
         return {"ok": True, "runde": _runde(stimme)}
     if was == "probe":
         r, e, teil = _runde(stimme), d.get("eintrag"), d.get("teil")
+        zahl = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool) and -150 <= x <= 20
         if teil == "raum" and isinstance(e, dict):
-            r["raum"] = {"ruhe": [float(x) for x in (e.get("ruhe") or [])][:2000], "sprache": [float(x) for x in (e.get("sprache") or [])][:2000]}
+            ruhe, spr = e.get("ruhe") or [], e.get("sprache") or []
+            if not isinstance(ruhe, list) or not isinstance(spr, list) or not all(zahl(x) for x in ruhe + spr):
+                return {"ok": False, "fehler": "Pegel ungültig"}
+            r["raum"] = {"ruhe": [float(x) for x in ruhe][:2000], "sprache": [float(x) for x in spr][:2000]}
+        elif teil == "stoer_frei" and isinstance(e, list):
+            r["stoer_frei"] = [" ".join(str(t).lower().split())[:200] for t in e if isinstance(t, str)][:100]
         elif teil in ("woerter", "saetze") and isinstance(e, dict) and e.get("ziel"):
             r[teil] = [x for x in r[teil] if x.get("ziel") != e["ziel"]] + [e]     # nochmal gesprochen: ersetzt
         elif teil == "stoer" and isinstance(e, list):
-            r["stoer"] = [[str(k)[:60], float(c)] for k, c in e if isinstance(k, str)][:200]
+            r["stoer"] = [[str(x[0])[:60], float(x[1])] for x in e if isinstance(x, (list, tuple)) and len(x) == 2 and isinstance(x[0], str) and zahl(x[1])][:200]
         else:
             return {"ok": False}
         _runde_sichern(stimme)
@@ -1256,7 +1268,8 @@ def einhoeren_anfrage(d):
     if was == "fertig":
         if sprach_profil is None:
             return {"ok": False, "fehler": "sprach_profil fehlt"}
-        p = sprach_profil.profil(_runde(stimme))
+        verboten = [str(x)[:60] for x in (d.get("verboten") or []) if isinstance(x, str)][:8000]
+        p = sprach_profil.profil(_runde(stimme), verboten=verboten)
         if p["uebernehmen"]:
             neu = {k: p[k] for k in ("tor", "zuordnung", "schwelle", "vorsicht", "ergebnis")}
             neu["stand"] = time.strftime("%Y-%m-%d %H:%M")
@@ -1311,7 +1324,7 @@ def sprache_anfrage(p, d):
         elif was in ("pegel_an", "pegel_aus"):
             hoeren_senden({"art": "pegel", "an": was == "pegel_an"})
         elif was == "neu_versuchen":
-            HOEREN.update(pausiert=False, starts=[], tot_seit=None)
+            HOEREN.update(pausiert=False, starts=[], abstuerze=[], tot_seit=None)
             HOEREN["zustand"]["fehler"] = None
         return {"ok": True}
     if p == "/zyn/sprache/saetze":
@@ -1361,8 +1374,20 @@ def sprache_anfrage(p, d):
                     pr.setdefault("zuordnung", {})[g] = m
             sprache_speichern(lernen, nur_profil=True)
             return {"ok": True}
+        if isinstance(d.get("vergessen"), str):
+            def vergessen(st):
+                pr = st["profile"].setdefault(stimme, {})
+                pr.get("zuordnung", {}).pop(d["vergessen"], None)
+                for k in [k for k in pr.get("zaehler", {}) if k.startswith(d["vergessen"] + "\u2192")]:
+                    pr["zaehler"].pop(k, None)
+            sprache_speichern(vergessen, nur_profil=True)
+            return {"ok": True}
         if isinstance(d.get("profil"), dict):
             neu = {k: v for k, v in d["profil"].items() if k in ("tor", "schwelle", "vorsicht", "zuordnung", "name", "stand", "ergebnis")}
+            tor = neu.get("tor")
+            if tor is not None and not (isinstance(tor, dict) and all(isinstance(tor.get(k), (int, float)) and not isinstance(tor.get(k), bool) and -150 <= tor[k] <= 20
+                                                                        for k in ("ruhe_db", "sprache_db"))):
+                return {"ok": False, "fehler": "Tor ungültig"}
 
             def setzen(st):
                 pr = st["profile"].setdefault(stimme, {})

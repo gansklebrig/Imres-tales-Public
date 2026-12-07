@@ -46,7 +46,7 @@ pruefe(P.vergleichen([True, True, False], [True, False, False]) is False, "schle
 pruefe(P.vergleichen([True, False], [True, True]) is True, "besser → übernehmen")
 
 runde = {"raum": {"ruhe": [-58, -59, -57], "sprache": [-30, -28, -33]},
-         "woerter": [{"ziel": "taverne", "frei": ["taferne", "taverne"], "grammatik": [["taverne", .82], ["taverne", .74]]},
+         "woerter": [{"ziel": "taverne", "frei": ["taferne", "taferne"], "grammatik": [["taverne", .82], ["taverne", .74]]},
                      {"ziel": "wald", "frei": ["wald", "wald"], "grammatik": [["wald", .95], ["wald", .92]]},
                      {"ziel": "höhle", "frei": ["hölle", "höhe", "hölle"], "grammatik": [["", 0], ["wolf", .6], ["", 0]]}],
          "saetze": [{"ziel": "wir schlagen das lager auf", "ok": True}, {"ziel": "würfelt initiative", "ok": False, "frei": "würfelt initiativ"}],
@@ -57,6 +57,22 @@ pruefe(pr["zuordnung"].get("taferne") == "taverne" and pr["zuordnung"].get("höl
 pruefe(pr["vorsicht"] == {"wald": .1} and pr["ergebnis"]["schwach"] == ["höhle"], "ganzes Profil: Vorsicht und schwache Wörter (%s)" % pr["ergebnis"])
 pruefe(pr["ergebnis"]["nachher"] >= pr["ergebnis"]["vorher"] and pr["uebernehmen"], "Quote nachher ≥ vorher → übernehmen (%s)" % pr["ergebnis"])
 pruefe(pr["zuordnung"].get("würfelt initiativ") == "würfelt initiative", "nicht erkannte Überleitung: freie Form wird Zuordnung")
+
+# --- Schutz vor schlechten Zuordnungen ---
+r2 = {"raum": {}, "woerter": [
+    {"ziel": "taverne", "frei": ["tafernen", "taverne"], "grammatik": [["taverne", .9], ["taverne", .9]]},   # erkannt, Fehlform nur 1×: unnötig
+    {"ziel": "wald", "frei": ["bald", "bald"], "grammatik": [["", 0], ["", 0]]},                              # Füllwort (steht in der Grammatik)
+    {"ziel": "nacht", "frei": ["macht", "macht"], "grammatik": [["", 0], ["", 0]]},                           # Alltagswort
+    {"ziel": "ufer", "frei": ["uhr", "uhr"], "grammatik": [["", 0], ["", 0]]},                                # zu kurz
+    {"ziel": "höhle", "frei": ["hölle", "hölle"], "grammatik": [["", 0], ["", 0]]},                           # kommt in der Störprobe vor
+    {"ziel": "kerker", "frei": ["kärker", "kärker"], "grammatik": [["", 0], ["", 0]]}],                       # gut
+    "saetze": [], "stoer": [], "stoer_frei": ["und dann war da diese hölle von einem abend"]}
+pr2 = P.profil(r2, verboten={"bald", "und", "wald", "taverne"})
+z = pr2["zuordnung"]
+pruefe("tafernen" not in z, "erkanntes Wort mit einmaliger Fehlform: keine Zuordnung (%s)" % z)
+pruefe("bald" not in z and "macht" not in z and "uhr" not in z, "Füll-, Alltags- und Kurzwörter werden nie Zuordnung (%s)" % z)
+pruefe("hölle" not in z, "was beim freien Erzählen fiel, wird nie Zuordnung")
+pruefe(z.get("kärker") == "kerker", "echte Fehlform bleibt (%s)" % z)
 
 if fehler:
     print("%d Fehler" % len(fehler))

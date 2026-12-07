@@ -68,6 +68,10 @@ B.sprache_anfrage("/zyn/sprache/profil", {"stimme": "alle", "lernen": {"gehoert"
 pruefe("walt" not in B.sprache_anfrage("/zyn/sprache", {})["profile"].get("alle", {}).get("zuordnung", {}), "einmal falsch verstanden: noch keine Zuordnung")
 B.sprache_anfrage("/zyn/sprache/profil", {"stimme": "alle", "lernen": {"gehoert": "walt", "gemeint": "wald"}})
 pruefe(B.sprache_anfrage("/zyn/sprache", {})["profile"]["alle"]["zuordnung"].get("walt") == "wald", "zweimal gleich: feste Zuordnung")
+B.sprache_anfrage("/zyn/sprache/profil", {"stimme": "alle", "vergessen": "walt"})
+pruefe("walt" not in B.sprache_anfrage("/zyn/sprache", {})["profile"]["alle"].get("zuordnung", {}) and not any(k.startswith("walt") for k in B.sprache_anfrage("/zyn/sprache", {})["profile"]["alle"].get("zaehler", {})),
+       "Gelerntes vergessen (Handy): Zuordnung und Zähler weg")
+pruefe(B.sprache_anfrage("/zyn/sprache/profil", {"stimme": "stimme1", "profil": {"tor": {"ruhe_db": "x", "sprache_db": -30}}})["ok"] is False, "Tor mit Unsinn abgelehnt (sonst stürzt der Hör-Dienst immer wieder ab)")
 B.sprache_anfrage("/zyn/sprache/profil", {"stimme": "stimme1", "profil": {"tor": {"ruhe_db": -60, "sprache_db": -30}, "schwelle": {"wald": .6}}})
 pruefe(datei()["profile"]["stimme1"]["schwelle"]["wald"] == .6, "Profil aus der Einhör-Runde wird gespeichert")
 pruefe(B.sprache_anfrage("/zyn/sprache/profil", {"stimme": "boese", "profil": {}})["ok"] is False, "unbekannte Stimme abgelehnt")
@@ -107,22 +111,39 @@ for i in range(40):
     t += 2.0
     if B.HOEREN["proc"] is not None:
         B.HOEREN["proc"].wait(5)
-pruefe(len(starts) == 3, "drei Starts, dann Schluss (%d)" % len(starts))
+pruefe(len(starts) == 4, "erster Start + höchstens 3 Neustarts nach Absturz, dann Schluss (%d)" % len(starts))
 pruefe(B.HOEREN["zustand"].get("fehler") == "pausiert", "Zustand „pausiert“")
 B.hoeren_starten = alt
 B.HOEREN.update(pausiert=False, starts=[], tot_seit=None)
 B.hoeren_soll = lambda: False
 B.hoeren_waechter_schritt(t)
 pruefe(B.HOEREN["proc"] is None, "nicht gewollt: kein Hör-Dienst")
+# geplantes An und Aus (Bühne verlassen, Zuhören aus/an, Eingang gewechselt) ist kein Absturz
+B.HOEREN.update(pausiert=False, starts=[], tot_seit=None, abstuerze=[])
+B.HOEREN["zustand"]["fehler"] = None
+B.HOEREN_BEFEHL = [sys.executable, "-c", "import time; time.sleep(60)"]
+soll = [True]
+B.hoeren_soll = lambda: soll[0]
+starts = []
+B.hoeren_starten = lambda: (starts.append(1), alt())[1]
+for i in range(8):
+    soll[0] = True
+    B.hoeren_waechter_schritt(t); t += 2.0
+    soll[0] = False
+    B.hoeren_waechter_schritt(t); t += 2.0
+B.hoeren_starten = alt
+pruefe(len(starts) == 8 and not B.HOEREN["pausiert"] and B.HOEREN["zustand"].get("fehler") != "pausiert", "8× geplant an/aus in 5 min: nie „pausiert“ (%d Starts)" % len(starts))
 
 # --- Einhör-Runde: Proben sammeln (überstehen einen Abbruch), fertig → Profil ---
 B.sprache_anfrage("/zyn/sprache/einhoeren", {"was": "start", "stimme": "stimme3", "neu": True})
 B.sprache_anfrage("/zyn/sprache/einhoeren", {"was": "probe", "stimme": "stimme3", "teil": "raum", "eintrag": {"ruhe": [-58, -59], "sprache": [-30, -29]}})
-B.sprache_anfrage("/zyn/sprache/einhoeren", {"was": "probe", "stimme": "stimme3", "teil": "woerter", "eintrag": {"ziel": "taverne", "frei": ["taferne"], "grammatik": [["taverne", .8]]}})
+B.sprache_anfrage("/zyn/sprache/einhoeren", {"was": "probe", "stimme": "stimme3", "teil": "woerter", "eintrag": {"ziel": "taverne", "frei": ["taferne"], "grammatik": [["", 0]]}})
+pruefe(B.sprache_anfrage("/zyn/sprache/einhoeren", {"was": "probe", "stimme": "stimme3", "teil": "stoer_frei", "eintrag": ["und dann war da was", 5]})["ok"], "Störprobe: freie Sätze angenommen")
+pruefe(B.sprache_anfrage("/zyn/sprache/einhoeren", {"was": "probe", "stimme": "stimme3", "teil": "raum", "eintrag": {"ruhe": ["x"], "sprache": [None]}})["ok"] is False, "unsinnige Raum-Werte: abgelehnt, kein Absturz")
 B.SPRACHE_RUNDE.clear()            # wie nach einem Neustart der Brücke
 r = B.sprache_anfrage("/zyn/sprache/einhoeren", {"was": "start", "stimme": "stimme3"})
 pruefe(len(r.get("runde", {}).get("woerter", [])) == 1, "abgebrochene Runde wird fortgesetzt (%s)" % r.get("runde"))
-r = B.sprache_anfrage("/zyn/sprache/einhoeren", {"was": "fertig", "stimme": "stimme3"})
+r = B.sprache_anfrage("/zyn/sprache/einhoeren", {"was": "fertig", "stimme": "stimme3", "verboten": ["und", "taverne"]})
 pr = datei()["profile"].get("stimme3", {})
 pruefe(r["ok"] and r["uebernommen"] and pr.get("zuordnung", {}).get("taferne") == "taverne" and pr.get("tor", {}).get("ruhe_db") == -58.5, "fertig: Profil gespeichert (%s)" % pr)
 pruefe(r["profil"]["ergebnis"]["versuche"] == 1, "Ergebnis kommt zurück")

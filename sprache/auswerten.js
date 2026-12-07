@@ -10,6 +10,7 @@
   const NEG_NACH = new Set("aus weg stopp raus verstummen verstummt verschwinden verschwindet beenden beendet still ruhig schluss nicht".split(" "));
   const POS_WORT = new Set("an dazu mit plus wieder starte starten startet spiel spiele spielt betreten betrete betritt zurück her".split(" "));
   const ORT = new Set(["welt", "kulisse"]);
+  const EINMALIG = new Set(["geraeusch", "einschlag"]);   /* ein Klang, kein neuer Zustand: darf im Gespräch sofort kommen */
   const FENSTER = 6;            /* Schlüsselfolge: alle Wörter innerhalb von 6 Wörtern */
   const HINWEIS_MS = 15000;     /* zweiter Hinweis muss innerhalb von 15 s kommen */
   const MITTEL = 0.1;           /* „mittlere Sicherheit“: bis 0,1 über der Grenze */
@@ -102,7 +103,9 @@
     const modus = kx.modus === "dauernd" ? "dauernd" : "halten";
     const einzel = funde.length === 1 && woerter.length <= 3;
     const schieb = (50 - (kx.empf == null ? 50 : kx.empf)) * 0.004;
-    const grenzeVon = f => { const pw = (profil.schwelle || {})[f.k]; return (pw != null ? pw : GRENZE[modus][einzel ? "einzel" : "satz"]) + schieb + ((profil.vorsicht || {})[f.k] || 0); };
+    /* eine Schwelle aus der Einhör-Runde darf die Grenze des Modus höchstens um 0,1 senken (eine schwache Probe macht sonst alles durchlässig) */
+    const grenzeVon = f => { const g = GRENZE[modus][einzel ? "einzel" : "satz"], pw = (profil.schwelle || {})[f.k];
+      return (pw != null ? Math.max(pw, g - 0.1) : g) + schieb + ((profil.vorsicht || {})[f.k] || 0); };
     const gut = [];
     funde.forEach(f => {
       f.grenze = grenzeVon(f);
@@ -130,17 +133,26 @@
     /* 7. ausführen oder vorschlagen */
     const hinweise = kx.offeneHinweise || new Map(), jetzt = kx.jetzt || 0;
     [...hinweise.entries()].forEach(([k, t]) => { if (jetzt - t > HINWEIS_MS) hinweise.delete(k); });
+    /* „stark“ = eine Überleitung aus mehreren Wörtern: so redet man nicht zufällig. Ein einzelnes Wort fällt im Gespräch
+       ständig („er liegt in Ketten“) – und Vosk meldet mit Grammatik fast immer Sicherheit 1,0, darauf ist kein Verlass. */
+    const stark = f => !!(f.b.ueber && (f.folge || f.ende - f.start >= 2));
+    const einmalig = f => ziele(f).every(([a]) => EINMALIG.has(a));
+    const zweiter = (f, grund) => {
+      const ziel = ziele(f).map(z => z[0] + "/" + z[1]).join("+");
+      if (hinweise.has(ziel)) { hinweise.delete(ziel); raus.tun.push(f); }
+      else { hinweise.set(ziel, jetzt); f.grund = grund; raus.vorschlag.push(f); }
+    };
     teile.forEach(f => {
       if (vorschlagen) { raus.vorschlag.push(f); return; }
       /* Taste halten ist gewollt: kein Mindestabstand, kein zweiter Hinweis – das bremst nur das dauernde Zuhören */
-      if (!f.ort || modus === "halten") { raus.tun.push(f); return; }
-      const ziel = ziele(f).map(z => z[0] + "/" + z[1]).join("+");
-      if (jetzt - (kx.letzterOrtswechsel || 0) < (kx.abstandS == null ? 20 : kx.abstandS) * 1000) { f.grund = "Mindestabstand"; raus.vorschlag.push(f); return; }
-      if (kx.zweiterHinweis && f.sicher < f.grenze + MITTEL) {
-        if (hinweise.has(ziel)) { hinweise.delete(ziel); raus.tun.push(f); }
-        else { hinweise.set(ziel, jetzt); f.grund = "zweiter Hinweis nötig"; raus.vorschlag.push(f); }
+      if (modus === "halten") { raus.tun.push(f); return; }
+      if (!f.ort) {
+        if (kx.zweiterHinweis && !stark(f) && !einmalig(f)) zweiter(f, "zweiter Hinweis nötig");
+        else raus.tun.push(f);
         return;
       }
+      if (jetzt - (kx.letzterOrtswechsel || 0) < (kx.abstandS == null ? 20 : kx.abstandS) * 1000) { f.grund = "Mindestabstand"; raus.vorschlag.push(f); return; }
+      if (kx.zweiterHinweis && (!stark(f) || f.sicher < f.grenze + MITTEL)) { zweiter(f, "zweiter Hinweis nötig"); return; }
       raus.tun.push(f);
     });
     raus.vorschlag = raus.vorschlag.slice(-3);

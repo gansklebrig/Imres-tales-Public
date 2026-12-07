@@ -2019,18 +2019,19 @@ html.zg-leiste-an .zgs { top: 52px; }
       ehStand(ehSprich()); ehZeichnen(); return;
     }
     if (EH.teil === 3) {
-      EH.phase = "stoer"; EH.funde = []; EH.anteil = 0;
+      EH.phase = "stoer"; EH.funde = []; EH.stoerFrei = []; EH.anteil = 0;
       ehQ(".eh-wort").className = "eh-wort lang"; ehQ(".eh-wort").textContent = W("Erzähl eine Minute einfach drauflos – vom letzten Spieleabend, vom Wetter, von irgendwas. Nicht absichtlich Stichwörter sagen.",
         "Just talk for a minute – about the last game night, the weather, anything. Don't say keywords on purpose.");
       ehStand(SPR.e && SPR.e.zuhoeren === "dauernd" ? W("60 s – einfach reden", "60 s – just talk") : W("60 s – dabei REC halten", "60 s – hold REC while talking"));
       ehZeichnen();
       const ab = Date.now(), tick = () => { if (!EH || EH.teil !== 3) return; EH.anteil = Math.min(1, (Date.now() - ab) / ehZeit(60)); ehZeichnen();
-        if (EH.anteil >= 1) { sprPost("/zyn/sprache/einhoeren", { was: "probe", stimme: EH.stimme, teil: "stoer", eintrag: EH.funde }); EH.teil = 4; ehTeil(); } else EH.uhr = setTimeout(tick, 500); };
+        if (EH.anteil >= 1) ehStoerFertig(); else EH.uhr = setTimeout(tick, 500); };
       EH.uhr = setTimeout(tick, 500); return;
     }
     /* fertig: Profil rechnen lassen */
     ehStand(W("⏳ Profil wird berechnet …", "⏳ Computing profile …")); ehQ(".eh-wort").textContent = "🎓";
-    sprPost("/zyn/sprache/einhoeren", { was: "fertig", stimme: EH.stimme }).then(j => {
+    const verboten = ((window.ImresSprache && window.ImresSprache.karte()) || {}).grammatik || [];   /* Stichwörter und Füllwörter werden nie Zuordnung */
+    sprPost("/zyn/sprache/einhoeren", { was: "fertig", stimme: EH.stimme, verboten }).then(j => {
       if (!EH) return;
       const p = (j && j.profil) || {}, e = p.ergebnis || {}, pr = x => Math.round((x || 0) * 100) + " %";
       EH.schwach = e.schwach || [];
@@ -2042,11 +2043,18 @@ html.zg-leiste-an .zgs { top: 52px; }
       EH.phase = "ergebnis"; EH.anteil = 1; ehZeichnen();
     });
   }
+  /* Störprobe abgeben – erst wenn beide Teile in der Brücke sind, wird das Profil gerechnet */
+  function ehStoerFertig() {
+    if (!EH || EH.teil !== 3) return;
+    EH.teil = 4; const e = EH;
+    Promise.all([sprPost("/zyn/sprache/einhoeren", { was: "probe", stimme: e.stimme, teil: "stoer_frei", eintrag: e.stoerFrei || [] }),
+      sprPost("/zyn/sprache/einhoeren", { was: "probe", stimme: e.stimme, teil: "stoer", eintrag: e.funde || [] })]).then(() => { if (EH === e) ehTeil(); });
+  }
   /* ein Satz vom Hör-Dienst (Grammatik- und freier Erkenner kommen getrennt) */
   function ehSatz(m) {
     if (!EH) return;
     if (EH.teil === 3) {
-      if (m.frei) return;
+      if (m.frei) { const t = ehNorm(m.text); if (t) EH.stoerFrei.push(t); return; }   /* was frei erzählt wurde, wird nie Zuordnung */
       const A = window.ImresAuswerten, K = window.ImresSprache.karte(); if (!A || !K) return;
       const p = A.planen(m.woerter || [], K, { modus: "dauernd", empf: 50, verhalten: "selbst", abstandS: 0, zweiterHinweis: false, jetzt: Date.now(), letzterOrtswechsel: 0, offeneHinweise: new Map(), profil: {} });
       p.tun.concat(p.vorschlag).forEach(f => EH.funde.push([f.k, f.sicher]));
@@ -2119,7 +2127,7 @@ html.zg-leiste-an .zgs { top: 52px; }
       if (EH.teil === 1) { if (EH.takes.length) ehWortFertig(); else { EH.i++; ehTeil(); } }
       else if (EH.teil === 2) { EH.i++; ehTeil(); }
       else if (EH.teil === 0) { clearTimeout(EH.uhr); EH.teil = 1; EH.i = 0; ehTeil(); }
-      else if (EH.teil === 3) { clearTimeout(EH.uhr); sprPost("/zyn/sprache/einhoeren", { was: "probe", stimme: EH.stimme, teil: "stoer", eintrag: EH.funde || [] }); EH.teil = 4; ehTeil(); }
+      else if (EH.teil === 3) { clearTimeout(EH.uhr); ehStoerFertig(); }
     } else if (name === "BACK") { EH.takes = []; EH.saetze = []; ehTeil(); }   /* nochmal */
   }
   function ehLeds(f) {
@@ -2439,7 +2447,8 @@ html.zg-leiste-an .zgs { top: 52px; }
   const ZP_AKT = {
     play: [W("▶ Musik an/aus", "▶ Music on/off"), W("Musik", "music")], stop: [W("■ Alles aus", "■ All off"), W("aus", "off")],
     passiert: [W("⚡ Etwas passiert", "⚡ Something happens"), "⚡"], stille: [W("🤫 Stille", "🤫 Silence"), "🤫"], neubesetzen: [W("🎲 Neu besetzen", "🎲 Re-cast"), "🎲"],
-    sprechen: [W("🎙 Sprechen", "🎙 Speak"), "🎙"], aufnahme: [W("⏺ Aufnahme an/aus (5 s halten)", "⏺ Record on/off (hold 5 s)"), "⏺ 5 s"],
+    sprechen: [W("🎙 Sprechen", "🎙 Speak"), "🎙"], zuhoeren: [W("🎙 Zuhören an/aus", "🎙 Listening on/off"), "🎙"], vorschlag_weg: [W("💡 Vorschlag verwerfen", "💡 Drop suggestion"), "💡✕"],
+    mischung_als_satz: [W("➕ Mischung als Satz", "➕ Mix as sentence"), "➕"], aufnahme: [W("⏺ Aufnahme an/aus (5 s halten)", "⏺ Record on/off (hold 5 s)"), "⏺ 5 s"],
     seite_vor: [W("➡ nächste Seite", "➡ next page"), W("Seite", "page")], seite_zurueck: [W("⬅ vorige Seite", "⬅ previous page"), W("◀ Seite", "◀ page")],
     bank: [W("⟲ Reglerbank wechseln", "⟲ Next knob bank"), W("Bank", "bank")], hg: [W("🌲 Hintergrund an/aus", "🌲 Backdrop on/off"), "🌲"],
     fx_aus: [W("✨ Effekte zurücksetzen", "✨ Reset effects"), W("FX aus", "FX off")],
@@ -2827,6 +2836,10 @@ html.zg-leiste-an .zgs { top: 52px; }
       case "stille": if (SEITE === "welten") { const l = $$("[data-szene]"); const el = l[Math.floor(Math.random() * l.length)]; if (el) { klick(el); zeige("⏳ " + kurzName(el)); } } else { pultKlick("data-aktion", "stille"); zeige("🤫 " + W("Stille", "Silence")); } return true;
       case "neubesetzen": if (SEITE === "welten") return false; pultKlick("data-aktion", "neubesetzen"); zeige("🎲 " + W("Neu besetzen – beim nächsten Teil", "Re-cast – at the next part")); return true;
       case "sprechen": if (SEITE === "welten") return false; pultKlick("data-aktion", "sprechen"); zeige("🎙 " + W("Sprich jetzt …", "Speak now …")); return true;
+      /* 🎙 Zuhören (seit 1.20) – im Dauertest nichts Dauerhaftes */
+      case "zuhoeren": if (SPR.dauertest) return true; sprSetzen({ zuhoeren: SPR.e && SPR.e.zuhoeren === "aus" ? "dauernd" : "aus" }).then(() => zeige("🎙 " + W("Zuhören: ", "Listening: ") + SPR_ZUHOEREN[(SPR.e || {}).zuhoeren || "aus"])); return true;
+      case "vorschlag_weg": sprVorschlagWeg(); return true;
+      case "mischung_als_satz": if (SPR.dauertest) return true; mischungAlsSatz(); return true;
       case "aufnahme": zeige("⏺ " + W("Aufnahme: Taste 5 s halten", "Recording: hold the button 5 s")); return true;   /* nur über recHaltStart */
       case "takt": mwOeffnen(); return true;   /* die Takt-Quelle liegt nie auf einer Taste – nur im MIDI-Weg */
       case "midiweg": mwOeffnen(); return true;
@@ -4472,7 +4485,7 @@ html.zg-leiste-an .zgs { top: 52px; }
     if (id === "spurmix") return "#ff9a80";
     if (id === "loop") return "#ff9a80";
     if (id === "drop") return "#ff9a40";
-    return { play: "#30ff70", stop: "#ff1a30", passiert: "#ff6a10", stille: "#fff4e0", neubesetzen: "#ffc830", sprechen: "#f0dca0", aufnahme: "#ff1a30", takt: "#d8d0c0", hg: "#80ffb0", fx_aus: "#fff8ec",
+    return { play: "#30ff70", stop: "#ff1a30", passiert: "#ff6a10", stille: "#fff4e0", neubesetzen: "#ffc830", sprechen: "#f0dca0", zuhoeren: "#30d050", vorschlag_weg: "#ffc830", mischung_als_satz: "#3dd68c", aufnahme: "#ff1a30", takt: "#d8d0c0", hg: "#80ffb0", fx_aus: "#fff8ec",
       filterzu: BANK_FARBE.FX, filterhoch: BANK_FARBE.FX, echowurf: BANK_FARBE.FX, stotter: BANK_FARBE.GLITCH, rueckwaerts: BANK_FARBE.GLITCH, bandstop: BANK_FARBE.GLITCH, crushhalt: BANK_FARBE.GLITCH, tap: "#ffc830", autopilot: "#c040ff", set_weiter: "#ffe0a0", set_zurueck: "#ffe0a0" }[id] || "#000000";
   }
   function aktAktiv(id) {

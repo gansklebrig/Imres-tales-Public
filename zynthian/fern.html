@@ -152,7 +152,8 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--mute);font-size:13px;
     <div class="sp-zeile" style="margin-top:8px"><button data-sp="testen">▶ Testen</button><button data-sp="speichern">💾 Speichern</button></div>
     <p class="hinweis" id="sp-meldung"></p>
   </div>
-  <div data-sp-teil="gehoert" hidden><div id="sp-gehoert"><p class="sp-leer">…</p></div></div>
+  <div data-sp-teil="gehoert" hidden><div id="sp-gehoert"><p class="sp-leer">…</p></div>
+    <h2><span>🎓 Gelernt (so hört die Bühne dich)</span></h2><div id="sp-gelernt"></div></div>
 </div>
 
 <h2><span>Optionen</span></h2>
@@ -386,6 +387,10 @@ status(); setInterval(() => { if (!document.hidden) status(); }, 1500);
     $s("#sp-gehoert").innerHTML = g.length ? g.map(p => '<div class="sp-karte"><b>„' + esc(p.text || "") + '“</b><span class="was">' + esc(p.t || "") + " · " +
       esc((p.tun || []).length ? "✓ " + p.tun.join(" · ") : (p.vorschlag || []).length ? "💡 " + p.vorschlag.join(" · ") : "– " + ((p.verworfen || []).join(" · ") || "kein Stichwort")) + "</span>" +
       '<div class="sp-zeile"><button data-sp-aus="' + esc(p.text || "") + '">➕ Daraus Satz machen</button></div></div>').join("") : '<p class="sp-leer">Noch nichts gehört.</p>';
+    const gel = [];
+    Object.entries(stand.profile || {}).forEach(([st, p]) => Object.entries((p && p.zuordnung) || {}).forEach(([g, m]) => gel.push([st, g, m])));
+    $s("#sp-gelernt").innerHTML = gel.length ? gel.map(([st, g, m]) => '<div class="sp-karte"><b>„' + esc(g) + "“ → " + esc(m) + '</b><span class="was">' + esc(st === "alle" ? "alle Stimmen" : st) + "</span>" +
+      '<div class="sp-zeile"><button data-sp-vergiss="' + esc(st + "\u0001" + g) + '">🗑 Vergessen</button></div></div>').join("") : '<p class="sp-leer">Noch nichts gelernt (Einhör-Runde am Gerät).</p>';
   }
   const tab = t => { sp.querySelectorAll("[data-sp-tab]").forEach(b => b.classList.toggle("an", b.dataset.spTab === t)); sp.querySelectorAll("[data-sp-teil]").forEach(d => { d.hidden = d.dataset.spTeil !== t; }); if (t !== "neu") laden(); };
   const meldung = t => { $s("#sp-meldung").textContent = t; };
@@ -394,6 +399,7 @@ status(); setInterval(() => { if (!document.hidden) status(); }, 1500);
     if (b.dataset.spTab) { tab(b.dataset.spTab); return; }
     if (b.dataset.spWeg != null) { chips.splice(+b.dataset.spWeg, 1); chipsZeichnen(); return; }
     if (b.dataset.spAus != null) { $s("#sp-text").value = b.dataset.spAus; tab("neu"); return; }
+    if (b.dataset.spVergiss) { const [st, g] = b.dataset.spVergiss.split("\u0001"); await post("/zyn/sprache/profil", { stimme: st, vergessen: g }); laden(); return; }
     if (b.dataset.spTest) { const x = (stand.eigene || []).find(y => y.id === b.dataset.spTest); if (x) post("/zyn/sprache/test", { tun: x.tun }); return; }
     if (b.dataset.spLoesch) { await post("/zyn/sprache/saetze", { loeschen: b.dataset.spLoesch }); geloescht = true; laden(); return; }
     const a = b.dataset.sp;

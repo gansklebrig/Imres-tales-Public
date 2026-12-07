@@ -323,8 +323,10 @@
     }
     if (st.nurProtokoll && st.nurProtokoll()) { letzte = "🧪 " + text; zeichnen(); return p; }   /* Dauertest: nichts ausführen */
     if (p.tun.length) {
+      /* fürs Weiterlernen nur ein einzelnes Stichwort merken – eine Überleitung ist ein ganzer Satz und wird nie umgelernt */
       const ortFund = p.tun.filter(f => f.ort).pop();
-      if (ortFund) { const z = window.ImresAuswerten.ziele(ortFund)[0]; letzterOrt = { k: ortFund.k, ziel: z[0] + "/" + z[1], t: Date.now() }; }
+      if (ortFund && !ortFund.b.ueber && ortFund.b.art) letzterOrt = { k: ortFund.k, art: ortFund.b.art, id: ortFund.b.id, t: Date.now() };
+      else if (ortFund) letzterOrt = null;
       /* geteilte Überleitungen (Ort + Rest) als eine Zeile zeigen */
       const zeilen = new Map(); p.tun.forEach(f => { const w = wortVon(f); zeilen.set(w, (zeilen.has(w) ? zeilen.get(w) + " · " : "") + zielText(f)); });
       const txt = [...zeilen].map(([w, z]) => w + " → " + z);
@@ -481,8 +483,14 @@
     auswerten({ text: m.text, result: m.woerter || [] }, bModus);
   }
   /* von Hand einen anderen Ort gewählt, kurz nachdem einer gehört wurde: „so höre ich dich“ → gemeint (ab 2× fest) */
+  /* derselbe Ort, auch wenn ihn die Klangwelten „welt“ und das Bühnen-Pult „kulisse“ nennen (abbild) */
+  function gleicherOrt(a1, i1, a2, i2) {
+    if (a1 === a2) return i1 === i2;
+    const abb = ((window.ImresWortschatz || {}).abbild || {}).welt || {}, k = (a, i) => a === "welt" ? (abb[i] || [])[0] : i;
+    return k(a1, i1) === k(a2, i2);
+  }
   function handGewaehlt(art, id) {
-    if (!bruecke || !letzterOrt || Date.now() - letzterOrt.t > 20000 || letzterOrt.ziel === art + "/" + id) return;
+    if (!bruecke || !letzterOrt || Date.now() - letzterOrt.t > 20000 || gleicherOrt(letzterOrt.art, letzterOrt.id, art, id)) { if (letzterOrt && gleicherOrt(letzterOrt.art, letzterOrt.id, art, id)) letzterOrt = null; return; }
     const b = (st.befehle() || []).find(x => x.art === art && x.id === id), g = b && b.p && b.p[0] && sprechform(norm(b.p[0]));
     if (g && g !== letzterOrt.k) post("/zyn/sprache/profil", { stimme: "alle", lernen: { gehoert: letzterOrt.k, gemeint: g } });
     letzterOrt = null;

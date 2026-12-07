@@ -8,6 +8,11 @@ Aus dem, was der Hör-Dienst bei den vorgesprochenen Wörtern und Sätzen gehör
 Das Vosk-Modell selbst wird nicht verändert."""
 
 STANDARD_SCHWELLE = 0.70      # Einzelwort bei Taste halten (sprache/auswerten.js GRENZE.halten.einzel)
+# Wörter, die am Tisch ständig fallen – nie als Zuordnung (sonst löst normales Reden Orte aus)
+ALLTAG = set("macht acht gegen mal nach noch auch aber alles also eben echt etwas ganz gar gehen geht gut hast hat "
+             "haben habe hier immer jetzt kann kommt lass leute machen mehr nicht nichts oder schon sehr sein sind viel wann "
+             "warum was weil wenn wer wie wieder will wir wird wo würde zwei drei vier fünf sechs sieben neun zehn heute "
+             "morgen gestern okay ja nein doch denn dann dort halt klar genau richtig danke bitte".split())
 
 
 def _median(werte):
@@ -67,8 +72,23 @@ def vergleichen(ohne, mit):
     return sum(1 for x in mit if x) >= sum(1 for x in ohne if x)
 
 
-def profil(runde):
-    """eine ganze Runde → Profil mit Ergebnis (Quote vorher/nachher, schwache Wörter) und ob es übernommen werden soll"""
+def _taugt(form, ziel, verboten, stoer):
+    """darf „form“ (so hörte der freie Erkenner) künftig „ziel“ bedeuten?"""
+    w = form.split()
+    if not form or form == ziel or len(form.replace(" ", "")) < 4:
+        return False
+    if form in verboten or any(x in verboten or x in ALLTAG for x in w):
+        return False
+    return not any((" " + form + " ") in (" " + t + " ") for t in stoer)
+
+
+def profil(runde, verboten=None):
+    """eine ganze Runde → Profil mit Ergebnis (Quote vorher/nachher, schwache Wörter) und ob es übernommen werden soll.
+    verboten: was schon in der Grammatik steht (Stichwörter, Füllwörter) – wird nie Zuordnung für etwas anderes.
+    Eine Zuordnung entsteht nur, wenn der Stichwort-Erkenner das Wort in keiner Probe schaffte oder dieselbe
+    Fehlform mindestens zweimal kam – und sie nicht beim freien Erzählen (Störprobe) fiel."""
+    verboten = set(verboten or ())
+    stoer = [" ".join(str(t).split()) for t in (runde.get("stoer_frei") or [])]
     r = runde.get("raum") or {}
     tor = raum(r.get("ruhe") or [], r.get("sprache") or [])
     zuordnung, schwelle, schwach = {}, {}, []
@@ -80,8 +100,10 @@ def profil(runde):
         freie = w.get("frei") or []
         gram = [(t, c) for t, c in (w.get("grammatik") or [])]
         s = stichwort(ziel, freie, gram)
+        normf = [" ".join(str(f).split()) for f in freie]
         for z in s["zuordnungen"]:
-            zuordnung.setdefault(z, ziel)
+            if (s["schwach"] or normf.count(z) >= 2) and _taugt(z, ziel, verboten - {ziel}, stoer):
+                zuordnung.setdefault(z, ziel)
         if s["schwelle"] is not None:
             schwelle[ziel] = s["schwelle"]
         if s["schwach"]:
@@ -97,7 +119,7 @@ def profil(runde):
         ziel = " ".join(str(sz.get("ziel", "")).split())
         ok = bool(sz.get("ok"))
         f = " ".join(str(sz.get("frei", "")).split())
-        if not ok and f and f != ziel:
+        if not ok and f and f != ziel and _taugt(f, ziel, verboten - {ziel}, stoer):
             zuordnung.setdefault(f, ziel)
         ohne.append(ok)
         mit.append(ok or bool(f and zuordnung.get(f) == ziel))

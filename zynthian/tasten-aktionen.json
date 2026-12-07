@@ -48,6 +48,24 @@
   "art": "tipp"
  },
  {
+  "id": "zuhoeren",
+  "name": "🎙 Zuhören an/aus",
+  "gruppe": "Bühne",
+  "art": "tipp"
+ },
+ {
+  "id": "vorschlag_weg",
+  "name": "💡 Vorschlag verwerfen",
+  "gruppe": "Bühne",
+  "art": "tipp"
+ },
+ {
+  "id": "mischung_als_satz",
+  "name": "➕ Jetzige Mischung als Satz",
+  "gruppe": "Bühne",
+  "art": "tipp"
+ },
+ {
   "id": "autopilot",
   "name": "🤖 Autopilot umschalten",
   "gruppe": "Bühne",

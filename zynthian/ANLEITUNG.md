@@ -24,8 +24,14 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
     - **Wechsel-Empfindlichkeit**
     - **Mindestabstand** zwischen Ortswechseln (früher kommt nur ein Vorschlag)
     - unsichere Orte erst beim **zweiten Hinweis**
+  - Ein **einzelnes Wort** („…er liegt in Ketten…“) wechselt beim dauernden Zuhören nie sofort Ort oder Stimmung.
+    Dafür braucht es einen zweiten Hinweis innerhalb von 15 s oder eine ganze Überleitung. Geräusche (Wolf, Tür) kommen sofort.
+  - Musik am Mikro: Was in den letzten 3 s fast immer da war (Kick, Fläche), gilt als Ruhe. Ist das Tor 8 s am Stück
+    offen, ist das keine Sprache: Es schließt wieder, und der Erkenner rechnet nicht mit.
+  - Ist das ganze Gerät fast voll ausgelastet, pausiert das Erkennen (🎙 rot, „Last“), bis es wieder ruhiger ist.
   - Wahlweise **„nur vorschlagen“**: Der Vorschlag erscheint oben, SEL übernimmt.
-  - Per REC gesprochene Sätze wirken immer sofort.
+  - Per REC gesprochene Sätze wirken immer sofort. Geht das Loslassen verloren, endet das Halten nach 30 s von selbst.
+  - Neue frei belegbare Tasten-Aktionen: 🎙 Zuhören an/aus, 💡 Vorschlag verwerfen, ➕ Jetzige Mischung als Satz.
 - **Stimme anlernen (Einhör-Runde, ca. 12 min, unterbrechbar)** in vier Teilen:
   1. Raum messen
   2. ca. 80 Stichwörter je zweimal
@@ -34,7 +40,11 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
   Danach versteht die Bühne deine Aussprache, kennt deine Lautstärke und ist bei Wörtern vorsichtiger, die beim freien
   Erzählen fälschlich ausgelöst haben. Das Profil wird nur übernommen, wenn es besser ist. Vier Stimmen sind möglich.
-  Zusätzlich lernt sie nebenbei: Wählst du kurz nach einem falsch verstandenen Ort von Hand den richtigen, merkt sie sich das.
+  Zuordnungen entstehen nur, wo der Erkenner ein Wort wirklich nicht schafft. Füll- und Alltagswörter sowie alles,
+  was beim freien Erzählen fiel, werden nie zugeordnet. Eine eigene Wort-Schwelle senkt die Grenze höchstens um 0,1.
+  Zusätzlich lernt sie nebenbei: Wählst du kurz nach einem falsch verstandenen Stichwort (nicht nach einer ganzen
+  Überleitung) von Hand einen anderen Ort, merkt sie sich das ab dem zweiten Mal. Am Handy unter „Gehört → Gelernt“
+  lässt sich jede Zuordnung wieder vergessen.
 - **Eigene Sätze:**
   - am Gerät: MENU → 🎙 Zuhören → **„Jetzige Mischung als Satz“**, dann den Satz zweimal sagen
   - am Handy (Fernbedienung, Bereich „🎙 Sätze & Gehört“) und in der Zentrale (**🎙 Sätze & Stimme**): eintippen,

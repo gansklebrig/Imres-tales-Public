@@ -83,10 +83,51 @@ offen = [tor.fuettern(b, 2 + i * .1) and tor.offen for i, b in enumerate(bloecke
 pruefe(any(offen[:10]), "Dauerton öffnet erst")
 pruefe(not any(offen[-15:]), "nach gut 10 s gleichem Ton ist das Tor wieder zu")
 
+# --- rhythmische Musik (Kick alle 500 ms über einer Fläche): das Tor darf nicht dauernd offen stehen ---
+def musik(sek):
+    t = np.arange(int(sek * RATE)) / RATE
+    flaeche = .04 * (np.sin(2 * np.pi * 110 * t) + .6 * np.sin(2 * np.pi * 165 * t) + .4 * np.sin(2 * np.pi * 220.5 * t))
+    kick = np.zeros_like(t)
+    for k0 in np.arange(0, sek, .5):
+        i0 = int(k0 * RATE); n = int(.12 * RATE)
+        if i0 + n <= len(t):
+            kick[i0:i0 + n] = .6 * np.sin(2 * np.pi * 55 * t[:n]) * np.exp(-t[:n] * 30)
+    return (flaeche + kick).astype(np.float32)
+
+
+tor = H.Tor()
+for i, b in enumerate(bloecke(stille(2))):
+    tor.fuettern(b, i * .1)
+durch = []
+for i, b in enumerate(bloecke(musik(40))):
+    teile, _ = tor.fuettern(b, 2 + i * .1)
+    durch.append(sum(len(x) for x in teile))
+nach10 = durch[100:]
+anteil = sum(1 for x in nach10 if x) / len(nach10)
+pruefe(anteil < .3, "Band spielt (Kick + Fläche): nach 10 s gehen höchstens 30 %% der Blöcke an den Erkenner (%.0f %%)" % (anteil * 100))
+for i, b in enumerate(bloecke(stille(4))):
+    tor.fuettern(b, 42 + i * .1)
+auf = [bool(tor.fuettern(b, 46 + i * .1)[0]) for i, b in enumerate(bloecke(rauschen(1.5)))]
+pruefe(any(auf[:5]), "nach der Musik (4 s Pause) öffnet Sprache das Tor wieder")
+
+# --- zwei Sätze mit 2 s Pause: beide werden gehört (Sprache zählt nicht als „Ruhe“) ---
+tor = H.Tor()
+enden = 0
+for i, b in enumerate(bloecke(np.concatenate([stille(2), rauschen(1.5), stille(2), rauschen(1.5), stille(2)]))):
+    enden += tor.fuettern(b, i * .1)[1]
+pruefe(enden == 2, "zwei Sätze mit 2 s Pause → zwei Abschnitte (%d)" % enden)
+
 # --- Profil: festes Tor aus der Einhör-Runde ---
 tor = H.Tor()
 tor.setzen(-60.0, -30.0)
 pruefe(abs(tor.ruhe_db + 60) < .1 and tor.abstand_db >= 6, "Tor aus dem Profil übernommen")
+
+# --- Last-Not: bei voller Systemlast pausiert das Erkennen (mit Abstand beim Wiedereinschalten) ---
+lw = H.Lastwache(kerne=4)
+pruefe(not lw.pruefen(1.0), "normale Last: läuft")
+pruefe(lw.pruefen(3.8), "Last über 90 %% aller Kerne: pausiert")
+pruefe(lw.pruefen(3.0), "… bleibt pausiert, bis es deutlich ruhiger ist")
+pruefe(not lw.pruefen(2.5), "unter 70 %%: läuft wieder")
 
 # --- der Prozess: Test-Datei, Attrappe, Taste halten, Ende ---
 tmp = tempfile.mkdtemp(prefix="imres-hoeren-")
@@ -142,11 +183,20 @@ saetze, dauer, rc, alle = lauf("dauernd")
 pruefe(len(saetze) == 1 and saetze[0]["text"] == "attrappe", "dauernd: genau ein Satz aus der Test-Datei (%d)" % len(saetze))
 pruefe(dauer < 2 and rc == 0, "nach „ende“ beendet er sich in < 2 s (%.1f s, rc %s)" % (dauer, rc))
 pruefe(any(m.get("art") == "zustand" for m in alle), "meldet seinen Zustand")
+os.environ["IMRES_LAST_FEST"] = "9"
+saetze_last, _, _, alle_last = lauf("dauernd")
+del os.environ["IMRES_LAST_FEST"]
+pruefe(not saetze_last and any(m.get("art") == "zustand" and m.get("fehler") == "Last" for m in alle_last), "Prozess bei Überlast: kein Satz, Zustand „Last“")
 saetze, _, _, _ = lauf("halten")
 pruefe(len(saetze) == 0, "Taste halten: ohne „halten“ kein Satz")
 saetze, _, _, _ = lauf("halten", [{"art": "halten"}], warte=1.5)
 saetze2, _, _, _ = lauf("halten", [{"art": "halten"}, {"art": "_warte", "s": 2.2}, {"art": "los"}], warte=4)
 pruefe(len(saetze2) >= 1 and saetze2[0].get("halten") is True, "Taste halten + los: Satz kommt, als gewollt markiert")
+
+os.environ["IMRES_HALTEN_MAX"] = "1.5"
+saetze3, _, _, _ = lauf("halten", [{"art": "halten"}], warte=4)
+del os.environ["IMRES_HALTEN_MAX"]
+pruefe(len(saetze3) >= 1, "„los“ verloren: Halten endet nach der Höchstdauer von selbst (%d Sätze)" % len(saetze3))
 
 if fehler:
     print("%d Fehler" % len(fehler))
