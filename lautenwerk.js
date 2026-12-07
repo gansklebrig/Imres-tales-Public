@@ -11769,9 +11769,10 @@ Object.assign(ZUS_ICON, {"hexe": ["M2.5 19h19M6 19L11.2 3.5l3 7.5 3.8 1.2-1.5 6.
   let spracheGeladen = false;
   /* 🎙-Knopf: lädt die Sprachsteuerung bei Bedarf (auch am Handy) und hört zu, solange er gedrückt ist */
   function spracheLaden(dann) {
-    const fertig = () => { if (!spracheGeladen) { spracheGeladen = true; window.ImresSprache.einrichten({ ort: root.querySelector(".lw-sprache-ort"), befehle: sprachBefehle }); } dann(); };
+    const fertig = () => { if (!spracheGeladen) { spracheGeladen = true; window.ImresSprache.einrichten({ ort: root.querySelector(".lw-sprache-ort") || document.createElement("div"), befehle: sprachBefehle,
+      quelle: document.documentElement.classList.contains("zyn") ? "bruecke" : undefined, aktion: (art, id) => sprachBefehle.aktion ? sprachBefehle.aktion(art, id) : false, arten: ["welt", "kulisse", "wetter", "zeit", "spannung", "gehen", "stille", "stimmung", "zusatz", "begleiter", "geraeusch", "einschlag", "aus"] }); } dann(); };
     if (window.ImresSprache) { fertig(); return; }
-    const sk = document.createElement("script"); sk.src = ambBasis.replace(/amb\/$/, "sprache/") + "sprache.js?v=9"; sk.onload = fertig; document.head.appendChild(sk);
+    const sk = document.createElement("script"); sk.src = ambBasis.replace(/amb\/$/, "sprache/") + "sprache.js?v=10"; sk.onload = fertig; document.head.appendChild(sk);
   }
   let sprichtKnopf = null, sprichtAb = 0;
   const sprechKnopf = T => '<span class="lw-sprechgruppe"><button type="button" class="lw-schalter lw-sprechen" data-aktion="sprechen" title="' + esc(T.sprechTipp) + '">' + ikonText(T.sprechen, T.einf.kurz.sprechen) + "</button>" +
@@ -11817,9 +11818,9 @@ Object.assign(ZUS_ICON, {"hexe": ["M2.5 19h19M6 19L11.2 3.5l3 7.5 3.8 1.2-1.5 6.
   function spracheOrt() {
     if (hoerer || !amRechner()) return;
     const el = root.querySelector(".lw-sprache-ort"); if (!el) return;
-    if (window.ImresSprache) { if (!spracheGeladen) { spracheGeladen = true; window.ImresSprache.einrichten({ ort: el, befehle: sprachBefehle }); } else window.ImresSprache.ort(el); return; }
+    if (window.ImresSprache) { if (!spracheGeladen) { spracheGeladen = true; window.ImresSprache.einrichten({ ort: el, befehle: sprachBefehle, aktion: (art, id) => sprachBefehle.aktion ? sprachBefehle.aktion(art, id) : false, arten: ["welt", "kulisse", "wetter", "zeit", "spannung", "gehen", "stille", "stimmung", "zusatz", "begleiter", "geraeusch", "einschlag", "aus"] }); } else window.ImresSprache.ort(el); return; }
     if (spracheOrt.laedt) return; spracheOrt.laedt = true;
-    const sk = document.createElement("script"); sk.src = ambBasis.replace(/amb\/$/, "sprache/") + "sprache.js?v=9"; sk.onload = () => spracheOrt(); document.head.appendChild(sk);
+    const sk = document.createElement("script"); sk.src = ambBasis.replace(/amb\/$/, "sprache/") + "sprache.js?v=10"; sk.onload = () => spracheOrt(); document.head.appendChild(sk);
   }
   /* zusätzliche Stichwörter je Kulisse */
   const SPRACH_KUL = { taverne: ["wirtshaus", "kneipe", "gasthaus", "schenke", "schänke"], feuer: ["feuer", "lagerfeuer"], wald: ["wald", "forst", "wald am tag"], waldnacht: ["nachtwald", "wald nachts", "wald bei nacht"],
@@ -11828,7 +11829,7 @@ Object.assign(ZUS_ICON, {"hexe": ["M2.5 19h19M6 19L11.2 3.5l3 7.5 3.8 1.2-1.5 6.
     bibliothek: ["bibliothek", "bücherei"], tempel: ["tempel", "kirche", "kloster"], dorf: ["bauernhof", "dorf"], markt: ["markt", "marktplatz"], hafen: ["hafen"], gebirge: ["gebirge", "berge", "bergpass", "schnee"],
     mine: ["mine", "zwergenmine", "bergwerk", "stollen"], strasse: ["unterwegs", "straße", "landstraße"], burg: ["burg", "burghof", "festung"], ufer: ["fluss", "ufer", "flussufer"], schlacht: ["schlacht", "krieg", "kriegsschauplatz", "schlachtfeld"], schlaegerei: ["schlägerei", "prügelei", "kneipenschlägerei", "rauferei"], duell: ["duell", "zweikampf", "arena"] };
   function sprachBefehle() {
-    const T = TX.de, raus = [], add = (p, text, tun, aus, ausText) => raus.push({ p, text, tun, aus, ausText });
+    const T = TX.de, raus = [], add = (p, text, tun, aus, ausText, art, id) => raus.push({ p, text, tun, aus, ausText, art, id });
     const ohneSym = x => String(x || "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
     add(["stopp", "stop", "stille", "ruhe", "alles aus"], "alles anhalten", () => { if (laeuft) stopp(true); if (kulisseLaeuft()) kulisseUmschalten(); knoepfe(); });
     add(["musik aus", "musik stopp", "musik pause"], "Musik anhalten", () => { if (laeuft) { stopp(true); knoepfe(); } });
@@ -11857,7 +11858,7 @@ Object.assign(ZUS_ICON, {"hexe": ["M2.5 19h19M6 19L11.2 3.5l3 7.5 3.8 1.2-1.5 6.
     /* „Wir verlassen die Taverne“: nur wenn das gerade der Ort ist */
     const kulWeg = k => () => { if (kul && kul.art === k) { kulMerk = S.kulisse; kulisseStop(); try { zeichnen(); knoepfe(); } catch (_) {} } };
     const SK = Object.assign({}, SPRACH_KUL, (window.ImresWortschatz || {}).kulisse || {}); /* gemeinsamer Wortschatz hat Vorrang */
-    KUL_ZEIGEN.filter(k => k !== "keine").forEach(k => add([ohneSym(T.kulissen[k])].concat(SK[k] || []), "Kulisse " + ohneSym(T.kulissen[k]), kulWahl(k), kulWeg(k), ohneSym(T.kulissen[k]) + " verlassen"));
+    KUL_ZEIGEN.filter(k => k !== "keine").forEach(k => add([ohneSym(T.kulissen[k])].concat(SK[k] || []), "Kulisse " + ohneSym(T.kulissen[k]), kulWahl(k), kulWeg(k), ohneSym(T.kulissen[k]) + " verlassen", "kulisse", k));
     const zusSchalt = (id, an) => () => { audioStart(); if (an) { if (!zusIst(id)) { if (Object.keys(zusWahl).length >= zusMax()) return; zusWahl[id] = 1; } } else delete zusWahl[id]; zusPausiert = false; zusMerken(); zusSync(); boxNeu("klang"); };
     const begleitSchalt = (id, an) => () => { audioStart(); begleiterSetzen(id, an); };
     Object.keys(ZUSATZ).forEach(id => { const n = ZUSATZ[id].de.toLowerCase();
@@ -11865,13 +11866,40 @@ Object.assign(ZUS_ICON, {"hexe": ["M2.5 19h19M6 19L11.2 3.5l3 7.5 3.8 1.2-1.5 6.
       add([n + " bleibt hier", n + " bleibt zurück", n + " geht nicht mit"], n + " bleibt hier", begleitSchalt(id, false)); });
     Object.keys(ZUSATZ).forEach(id => { const n = ZUSATZ[id].de; add(["dazu " + n, "plus " + n, "mit " + n], "Zusatz " + n, zusSchalt(id, true), zusSchalt(id, false), "Zusatz " + n + " aus"); add([n + " aus", "ohne " + n], "Zusatz " + n + " aus", zusSchalt(id, false)); });
     const stWahl = k => () => { vorlageWaehlen(k); if (!laeuft && !hoerer) { pausiert = false; start(); } };
-    Object.keys(T.vorlagen).filter(k => STIL[k]).forEach(k => add(["musik " + ohneSym(T.vorlagen[k]), "stimmung " + ohneSym(T.vorlagen[k])], "Stimmung " + ohneSym(T.vorlagen[k]), stWahl(k), musikAus, "Musik anhalten"));
+    Object.keys(T.vorlagen).filter(k => STIL[k]).forEach(k => add(["musik " + ohneSym(T.vorlagen[k]), "stimmung " + ohneSym(T.vorlagen[k])], "Stimmung " + ohneSym(T.vorlagen[k]), stWahl(k), musikAus, "Musik anhalten", "stimmung", k));
     Object.keys(T.sfx || {}).forEach(k => add([ohneSym(T.sfx[k])], "Effekt " + ohneSym(T.sfx[k]), () => { audioStart(); try { effekt(k); } catch (_) {} }));
     /* ohne Vorsilbe: Zusätze und Stimmungen, sofern das Wort nicht schon vergeben ist (die Liste oben hat Vorrang) */
     Object.keys(ZUSATZ).forEach(id => add([ZUSATZ[id].de], "Zusatz " + ZUSATZ[id].de, zusSchalt(id, true), zusSchalt(id, false), "Zusatz " + ZUSATZ[id].de + " aus"));
     /* frühere Kulissen-Wörter führen jetzt zum Zusatz */
     [["feuer", ["lagerfeuer", "dazu lagerfeuer"]], ["gewitter", ["unwetter"]]].forEach(([id, w]) => ZUSATZ[id] && add(w, "Zusatz " + ZUSATZ[id].de, zusSchalt(id, true), zusSchalt(id, false), "Zusatz " + ZUSATZ[id].de + " aus"));
-    Object.keys(T.vorlagen).filter(k => STIL[k]).forEach(k => add([ohneSym(T.vorlagen[k])], "Stimmung " + ohneSym(T.vorlagen[k]), stWahl(k), musikAus, "Musik anhalten"));
+    Object.keys(T.vorlagen).filter(k => STIL[k]).forEach(k => add([ohneSym(T.vorlagen[k])], "Stimmung " + ohneSym(T.vorlagen[k]), stWahl(k), musikAus, "Musik anhalten", "stimmung", k));
+    /* Überleitungen (sprache/ueberleitungen.js): Orte kommen als Klangwelt und werden über abbild zur Kulisse; false = gibt es hier nicht */
+    const ABB = (window.ImresWortschatz || {}).abbild || {}, SP = { friedlich: 0, wachsam: .3, unheimlich: .6, bedrohlich: .95 };
+    const SFX = { g_tuer: "tuer", g_tuerzu: "tuer", g_schwert: "schwert", g_klingen: "schwert", g_wuerfel: "wuerfel", g_zauber: "zauber", g_geschoss: "zauber", g_segen: "zauber",
+      g_drache: "drache", g_signalhorn: "horn", g_krug: "jubel", donner: "donner", schrei: "schrei", horn: "horn", bruellen: "drache", zauber: "zauber" };
+    const aktion = sprachBefehle.aktion = (art, id) => {
+      if (art === "welt") { const z = (ABB.welt || {})[id]; if (!z || !KULISSEN.includes(z[0])) return false; kulWahl(z[0])(); z.slice(1).forEach(([a, i]) => aktion(a, i)); return true; }
+      if (art === "kulisse") { if (!KULISSEN.includes(id) || id === "keine") return false; kulWahl(id)(); return true; }
+      if (art === "wetter") { const w = (ABB.wetter || {})[id]; if (!w) return false; lebenSetz(() => { leben.schauer = false; leben.wetter = w.stufe; })(); if (w.zusatz && ZUSATZ[w.zusatz]) zusSchalt(w.zusatz, true)(); return true; }
+      if (art === "zeit") { if (!["tag", "daemmerung", "nacht"].includes(id)) return false; lebenSetz(() => { leben.zeit = id; if (kul) kul.zeitAb = ctx.currentTime; })(); return true; }
+      if (art === "spannung") { if (!(id in SP)) return false; lebenSetz(() => { leben.spannung = SP[id]; })(); return true; }
+      if (art === "gehen") { lebenSetz(() => { leben.gehen = id === "an"; })(); return true; }
+      if (art === "stille") { audioStart(); stilleStart(id === "lang" ? 20 : 5); return true; }
+      if (art === "stimmung") { if (!STIL[id]) return false; stWahl(id)(); return true; }
+      if (art === "zusatz") { if (!ZUSATZ[id]) return false; zusSchalt(id, true)(); return true; }
+      if (art === "begleiter") { if (!ZUSATZ[id]) return false; begleitSchalt(id, true)(); return true; }
+      if (art === "geraeusch" || art === "einschlag") {
+        const f = SFX[id]; if (f && T.sfx && T.sfx[f]) { audioStart(); try { effekt(f); } catch (_) {} return true; }
+        const z = (ABB.geraeusch || {})[id]; if (z && ZUSATZ[z]) { zusSchalt(z, true)(); return true; } return false;
+      }
+      if (art === "aus") {
+        if (id === "alles" || id === "musik") musikAus();
+        if ((id === "alles" || id === "welt") && kulisseLaeuft()) kulisseUmschalten();
+        if (id === "wetter") lebenSetz(() => { leben.schauer = false; leben.wetter = 0; })();
+        return true;
+      }
+      return false;   /* Szenen gibt es nur in den Klangwelten */
+    };
     return raus;
   }
   function eigenLaden(wert) {
@@ -12712,6 +12740,7 @@ Object.assign(ZUS_ICON, {"hexe": ["M2.5 19h19M6 19L11.2 3.5l3 7.5 3.8 1.2-1.5 6.
       return;
     }
     const kb = e.target.closest("[data-kulisse]");
+    if (kb && window.ImresSprache && window.ImresSprache.handGewaehlt) window.ImresSprache.handGewaehlt("kulisse", kb.dataset.kulisse);   /* Weiterlernen: kurz nach einem gehörten Ort von Hand korrigiert */
     if (kb) { if (einfach && kb.closest(".lw-eort3")) { ortWechsel(kb.dataset.kulisse); return; } audioStart(); S.kulisse = kb.dataset.kulisse; merken(); kulisseStart(true); zeichnen(); knoepfe(); return; }
     const fx = e.target.closest("[data-sfx]");
     if (fx) { try { audioStart(); effekt(fx.dataset.sfx); funkSenden("fx", KLASSIK[fx.dataset.sfx] ? { art: fx.dataset.sfx, an: !!(klassikLauf && klassikLauf.art === fx.dataset.sfx) } : { art: fx.dataset.sfx }); fx.classList.remove("blitz"); void fx.offsetWidth; fx.classList.add("blitz"); } catch (_) {} return; }
@@ -14322,6 +14351,8 @@ registerProcessor("imres-glitch", ImresGlitch);`;
     return ctx.currentTime - (ctx.outputLatency || 0) - (ctx.baseLatency || 0) + (p - performance.now()) / 1000;
   };
   window.ImresPult = {
+    /* Zynthian: Sprachsteuerung laden (erkannt wird im Hör-Dienst der Brücke) */
+    spracheLaden: () => spracheLaden(() => {}),
     bewerten: w => bewerten(w === -1 ? -1 : 1),
     /* Einzelspur-Aufnahme (Zynthian): die Busse, an denen abgegriffen werden kann */
     spurKnoten() {

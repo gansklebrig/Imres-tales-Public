@@ -63,6 +63,10 @@ fall("nur vorschlagen: nie ausführen, höchstens 3", () => {
   const r = A.planen(w("taverne wald höhle küste wolf", .95), K, kx({ verhalten: "vorschlagen" }));
   gleich(r.tun.length, 0, "tun leer"); gleich(r.vorschlag.length, 3, "drei Vorschläge");
 });
+fall("nur vorschlagen: eine Überleitung bleibt EIN Vorschlag (Ort und Rest zusammen)", () => {
+  const r = A.planen(w("wir schlagen das lager auf", .95), K, kx({ verhalten: "vorschlagen" }));
+  gleich(r.vorschlag.length, 1, "ein Vorschlag"); wahr(ziele(r.vorschlag).includes("welt/lagerfeuer") && ziele(r.vorschlag).includes("zeit/nacht"), "alles drin: " + ziele(r.vorschlag));
+});
 fall("Gesprächswörter mit niedriger Sicherheit lösen im Dauer-Modus nichts aus", () => {
   const r = A.planen(w("und dann war da so ein wald hinter dem haus", .55), K, kx({ modus: "dauernd" }));
   gleich(r.tun.length + r.vorschlag.length, 0, "nichts");
@@ -83,6 +87,7 @@ fall("Profil: Schwelle je Wort und Vorsicht", () => {
   gleich(ziele(A.planen(w("wald", .66), K, kx({ profil: { schwelle: { wald: .6 } } })).tun), ["welt/waldtag"], "eigene Schwelle");
   gleich(ziele(A.planen(w("wald", .9), K, kx({ profil: { vorsicht: { wald: .25 } } })).tun), [], "Vorsicht");
 });
+fall("gelernte Zuordnung schlägt das gleichlautende Stichwort (falsch erkannt → gemeint)", () => gleich(ziele(A.planen(w("wolf", .9), K, kx({ profil: { zuordnung: { wolf: "wald" } } })).tun), ["welt/waldtag"], "Zuordnung zuerst"));
 fall("eigener Satz schlägt gleichlautende Überleitung", () => gleich(ziele(A.planen(w("würfelt initiative", .9), K, kx()).tun), ["stimmung/boss"], "eigener Satz"));
 fall("eigener Satz", () => gleich(ziele(A.planen(w("das ist unser lager", .9), K, kx()).tun), ["welt/lagerfeuer", "geraeusch/g_eule"], "eigener Satz"));
 fall("Stichwort, das schon in der Überleitung steckt, läuft nicht doppelt", () => {

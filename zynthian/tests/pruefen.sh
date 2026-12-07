@@ -25,5 +25,6 @@ if [ -n "$CI" ] && ! python3 -c "import playwright" 2>/dev/null; then
 fi
 echo "== Oberfläche ohne Bildschirm (nur wenn Playwright da ist)"; $PY_BILD tests/bild_test.py
 echo "== Hotkeys im Menü + Zufallstest (nur wenn Playwright da ist)"; $PY_BILD tests/menue_test.py
+echo "== Zuhören auf dem Gerät: Überleitungen, Vorschläge, REC halten, Menü (nur wenn Playwright da ist)"; $PY_BILD tests/sprache_web_test.py
 echo "== Budget fürs Bühnenbild: Animationen je Takt, Paint-lastige Eigenschaften, Bilder/s, Sprungfreiheit (nur wenn Playwright da ist)"; $PY_BILD tests/bild_budget_test.py
 echo "Alles grün."

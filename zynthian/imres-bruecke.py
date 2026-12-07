@@ -936,7 +936,14 @@ def _sprache_schreiben(stand):
 
 def sprache_speichern(aenderung, nur_profil=False):
     """lesen, ändern, ganz schreiben (atomar, unter Sperre). Profile im Auftritts-Modus nur im Speicher –
-    auf die Karte kommen sie, sobald der Modus aus ist (sprache_nachschreiben)."""
+    auf die Karte kommen sie, sobald der Modus aus ist (sprache_nachschreiben). Danach holen sich die Seiten den Stand neu."""
+    try:
+        return _sprache_speichern(aenderung, nur_profil)
+    finally:
+        senden({"typ": "sprache", "unterart": "stand"})
+
+
+def _sprache_speichern(aenderung, nur_profil):
     with sprache_sperre:
         stand = sprache_laden()
         aenderung(stand)
@@ -1096,7 +1103,7 @@ def hoeren_waechter_schritt(jetzt):
     if len(HOEREN["starts"]) >= 3:
         HOEREN["pausiert"] = True
         HOEREN["zustand"].update(fehler="pausiert", laeuft=False)
-        senden({"art": "sprache", "unterart": "zustand", "hoert": False, "fehler": "pausiert"})
+        senden({"typ": "sprache", "unterart": "zustand", "hoert": False, "fehler": "pausiert"})
         print("Hör-Dienst: 3 Abstürze in 5 Minuten – Zuhören pausiert (siehe %s)" % os.path.join(SPRACHE_ORDNER, "hoeren.log"), flush=True)
         return
     HOEREN["starts"].append(jetzt)
@@ -1132,8 +1139,9 @@ def _hoeren_empfang():
             continue
         if d.get("art") == "zustand":
             HOEREN["zustand"].update(hoert=bool(d.get("hoert")), fehler=d.get("fehler"), last=d.get("last"))
-        d["unterart"] = d.get("art")
-        d["art"] = "sprache"
+            d["dauertest"] = dauertest_laeuft()     # die Seite führt im Dauertest nichts aus
+        d["unterart"] = d.pop("art", "")
+        d["typ"] = "sprache"
         senden(d)
 
 
@@ -1579,6 +1587,9 @@ class Handler(SimpleHTTPRequestHandler):
         d = self.koerper(8 * 1024 * 1024 if p == "/zyn/sicherung" else 65536)
         if p.startswith("/zyn/sprache"):
             return self.json_antwort(sprache_anfrage(p, d))
+        if p == "/zyn/test/sse" and ARGS.test and isinstance(d, dict):
+            senden(d)      # nur im Testmodus: Ereignisse einspielen, als kämen sie vom Hör-Dienst
+            return self.json_antwort({"ok": True})
         if p in DAUERTEST_GESPERRT and dauertest_laeuft():
             # Dauertest (ZynSimple): es werden wahllos Tasten gedrückt – nichts schalten, was über die Bühne hinausgeht
             return self.json_antwort({"ok": False, "fehler": "Dauertest läuft – BACK lange halten beendet ihn"})

@@ -213,9 +213,9 @@ html.zyn-welten body { padding-bottom: 90px; }
   function leisteZeichnen() {
     leiste.innerHTML = "<span>" + MODI[modus].sym + " " + MODI[modus].name + "</span>" + '<span class="bank" title="MIXER">⟲ ' + (bank ? "B" : "A") + "</span>" +
       (OPT.takt === "master" ? "<span>⏱ Master" + (pz() ? " " + Math.round(pz().tempoJetzt || pz().tempo) : "") + "</span>" : tempoMidi || OPT.takt === "slave" ? "<span>⏱ " + (tempoMidi ? Math.round(tempoMidi) : "–") + (OPT.takt === "slave" ? " ⇄" : "") + "</span>" : "") +
-      (OPT.tonartAn ? "<span>🎼 " + NOTEN[OPT.grund] + "</span>" : "") + (mik && !mik.laedt ? "<span>🎤</span>" : "") + (aufnahmeAn ? '<span class="rec">⏺ REC</span>' : "") + (alt ? "<span>ALT</span>" : "");
+      (OPT.tonartAn ? "<span>🎼 " + NOTEN[OPT.grund] + "</span>" : "") + (mik && !mik.laedt ? "<span>🎤</span>" : "") + (aufnahmeAn ? '<span class="rec">⏺ REC</span>' : "") + (SPR && SPR.e && SPR.e.zuhoeren !== "aus" ? '<span class="zyn-mic ' + sprMicKlasse() + '">🎙</span>' : "") + (alt ? "<span>ALT</span>" : "");
   }
-  leiste.addEventListener("click", e => { if (e.target.closest(".bank")) bankWechsel(); });
+  leiste.addEventListener("click", e => { if (e.target.closest(".bank")) bankWechsel(); else if (e.target.closest(".zyn-mic")) spracheMenue(); });
 
   /* ---------- Drehregler: zwei Bänke je Seite ---------- */
   const proz = (v, lo, hi) => (v - lo) / (hi - lo);
@@ -415,9 +415,9 @@ html.zyn-welten body { padding-bottom: 90px; }
     if (gesperrt()) return;
     const knopf = k => '<button type="button" data-zm="' + k + '" class="' + (k === modus ? "an" : "") + '" style="--f:' + MODI[k].farbe + '"><span>' + MODI[k].sym + " " + MODI[k].name + "</span><small>" + MODI[k].sub + "</small></button>";
     const a = {}; MODUS_REIHE.forEach(k => { a[k] = () => modusSetzen(k); });
-    a.system = systemMenue; a.hilfe = hilfe; a.optionen = () => optionenMenue(); a.pult = () => { schreib("imres-zyn-pult", "1"); schreib("imres-lw-modus", "einfach"); schreib("imres-zyn-modus", "buehne"); seiteLaden("buehne"); };
+    a.system = systemMenue; a.hilfe = hilfe; a.optionen = () => optionenMenue(); a.sprache = () => spracheMenue(); a.pult = () => { schreib("imres-zyn-pult", "1"); schreib("imres-lw-modus", "einfach"); schreib("imres-zyn-modus", "buehne"); seiteLaden("buehne"); };
     menue("<h3>" + W("Was soll klingen?", "What should play?") + '</h3><div class="reihe">' + MODUS_REIHE.map(knopf).join("") + "</div>" +
-      '<div class="reihe drei"><button type="button" data-zm="optionen">🎚 ' + W("Optionen", "Options") + "<small>" + W("MIDI-Takt, Tonart, Mikrofon …", "MIDI clock, key, mic …") + '</small></button><button type="button" data-zm="hilfe">❔ ' + W("Tastenbelegung", "Button map") + '</button><button type="button" data-zm="system">⚙ ' + W("System", "System") + "<small>" + W("Mischpult, DJ-Pult, Updates, Aus", "Mixing desk, DJ, updates, off") + '</small></button><button type="button" data-zm="pult">🎻 ' + W("Zurück zum Pult", "Back to console") + '</button><button type="button" data-zm="zu">✕ ' + W("Schließen", "Close") + "</button></div>" +
+      '<div class="reihe drei"><button type="button" data-zm="optionen">🎚 ' + W("Optionen", "Options") + "<small>" + W("MIDI-Takt, Tonart, Mikrofon …", "MIDI clock, key, mic …") + '</small></button><button type="button" data-zm="sprache">🎙 ' + W("Zuhören", "Listening") + "<small>" + W("Sprache, REC halten, Stimme anlernen", "speech, hold REC, train voice") + '</small></button><button type="button" data-zm="hilfe">❔ ' + W("Tastenbelegung", "Button map") + '</button><button type="button" data-zm="system">⚙ ' + W("System", "System") + "<small>" + W("Mischpult, DJ-Pult, Updates, Aus", "Mixing desk, DJ, updates, off") + '</small></button><button type="button" data-zm="pult">🎻 ' + W("Zurück zum Pult", "Back to console") + '</button><button type="button" data-zm="zu">✕ ' + W("Schließen", "Close") + "</button></div>" +
       '<p class="hinweis">' + MENUE_HINWEIS() + "</p>", Object.assign(a, { zu: menueZu }));
     menueArt = "modus";
   }
@@ -832,6 +832,7 @@ html.zyn-welten body { padding-bottom: 90px; }
     zeige("■ " + W("Alles angehalten", "Everything stopped"));
   }
   function taste(name, art) {
+    if (name === "SEL" && SPR && SPR.vorschlaege.length && !$(".zyn-menue")) { if (art === "kurz") sprVorschlagNehmen(SPR.vorschlaege.length - 1); return; }
     if (PULT && name !== "ALT") {
       if (zpWeck === name) { if (art === "los") zpWeck = null; return; }   /* die Taste, die geweckt hat, bewirkt sonst nichts */
       if (zpAktiv()) { if (art === "druck") zpWeck = name; return; }
@@ -1488,6 +1489,8 @@ html.zg-leiste-an .zgs { top: 52px; }
     return name === "REC" && !alt;
   }
   function recLed(f) {
+    if (SPR && SPR.spricht) { f.REC = "#30d050"; return; }                                         /* REC gehalten: hört zu */
+    if (SPR && SPR.vorschlaege.length && !$(".zyn-menue")) f.SEL = "#ffd98a";                        /* Vorschlag sichtbar: SEL übernimmt */
     const tn = PULT ? ["PLAY", "STOP", "PAD", "REC", "TEMPO", "ZS3", "CTRL"].find(k => ZB.tasten[(alt ? "ALT+" : "") + k] === "aufnahme") : (alt ? null : "REC");
     if (!tn) return;
     const mix = (a, b, p) => "#" + [0, 2, 4].map(i => Math.round(parseInt(a.substr(1 + i, 2), 16) * (1 - p) + parseInt(b.substr(1 + i, 2), 16) * p).toString(16).padStart(2, "0")).join("");
@@ -1721,12 +1724,12 @@ html.zg-leiste-an .zgs { top: 52px; }
   /* ADMIN + REC (seit 1.18, globale Regel aller Apps): Aufnahme nur, wenn ADMIN (Taste oben links, „OPT / ADMIN“ = MENU)
      und REC zusammen 5 s gehalten werden – Reihenfolge egal. ADMIN öffnet danach kein Menü. */
   let adminUnten = false, adminBenutzt = false, recUnten = false;
-  const recHinweis = () => zeige("⏺ " + W("Aufnahme: ADMIN + REC 5 s halten", "Recording: hold ADMIN + REC for 5 s"), null, W("ADMIN = Taste oben links · REC allein nimmt nie auf", "ADMIN = top-left key · REC alone never records"));
+  const recHinweis = () => zeige("⏺ " + W("Aufnahme: ADMIN + REC 5 s halten", "Recording: hold ADMIN + REC for 5 s"), null, W("REC allein halten = 🎙 sprechen · REC allein nimmt nie auf", "hold REC alone = 🎙 speak · REC alone never records"));
   function zgTaste(name, art) {
     if (name === "MENU") {
       if (art === "druck") {
         adminUnten = true; adminBenutzt = false;
-        if (recUnten && !(recHalt && recHalt.laeuft)) { adminBenutzt = true; recHaltStart(); return true; }
+        if (recUnten && !(recHalt && recHalt.laeuft)) { adminBenutzt = true; sprAbbruch(); recHaltStart(); return true; }
       } else if (art === "los") {
         adminUnten = false;
         if (recHalt && recHalt.laeuft) recHaltAbbruch();
@@ -1734,8 +1737,8 @@ html.zg-leiste-an .zgs { top: 52px; }
       } else if (adminBenutzt) { adminBenutzt = false; return true; }     /* kurz/lang nach ADMIN + REC: kein Menü */
     }
     if (recFunktion(name)) {
-      if (art === "druck") { recUnten = true; if (adminUnten) { adminBenutzt = true; recHaltStart(); } }
-      else if (art === "los") { recUnten = false; if (recHalt && recHalt.laeuft) recHaltAbbruch(); else if (!adminBenutzt) recHinweis(); }
+      if (art === "druck") { recUnten = true; if (adminUnten) { adminBenutzt = true; recHaltStart(); } else if (name === "REC" && !alt) sprStart(); }
+      else if (art === "los") { recUnten = false; if (recHalt && recHalt.laeuft) recHaltAbbruch(); else if (SPR && SPR.spricht) sprEnde(); else if (!adminBenutzt) recHinweis(); }
       return true;
     }
     if (art === "druck" && recHalt && recHalt.laeuft) recHaltAbbruch();       /* eine andere Taste bricht ab */
@@ -1743,6 +1746,167 @@ html.zg-leiste-an .zgs { top: 52px; }
     if (CKS.offen && ckTaste(name, art)) return true;
     return false;
   }
+
+
+  /* ===================== 🎙 Zuhören: die Bühne hört zu (seit 1.20) =====================
+     Erkannt wird im Hör-Dienst der Brücke (imres_hoeren.py, eigener gedrosselter Prozess), ausgewertet in sprache/sprache.js.
+     Hier: Einstellungen (Menü „🎙 Zuhören“), REC halten = sprechen, 🎙 in der Leiste, Vorschläge (SEL übernimmt), Licht und Echo. */
+  var SPR = { e: null, zustand: {}, hoert: false, spricht: false, sprechAb: 0, vorschlaege: [], vorschlagT: 0, eingerichtet: false, dauertest: false, versuche: 0 };
+  const SPR_STIMME = { alle: W("alle Stimmen", "all voices"), stimme1: W("Stimme 1 · Barradin", "Voice 1 · Barradin"), stimme2: W("Stimme 2 · Friedrich", "Voice 2 · Friedrich"),
+    stimme3: W("Stimme 3 · Echo", "Voice 3 · Echo"), stimme4: W("Stimme 4 · Ezekiel", "Voice 4 · Ezekiel") };
+  const SPR_ZUHOEREN = { aus: W("aus", "off"), halten: W("nur REC halten", "only hold REC"), dauernd: W("dauernd", "always") };
+  const sprPost = (url, d) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d || {}) }).then(r => r.json()).catch(() => ({}));
+  (function () {
+    const st = document.createElement("style");
+    st.textContent = ".zyn-mic{opacity:.45}.zyn-mic.bereit{opacity:.85}.zyn-mic.hoert{opacity:1;color:#3dd68c;text-shadow:0 0 8px #3dd68c}" +
+      ".zyn-mic.fehler{opacity:1;color:#e5484d}.zyn-gehoert{position:fixed;right:8px;top:30px;z-index:2147483000;max-width:46vw;font:500 12px/1.3 system-ui,sans-serif;color:#a69a8a;" +
+      "background:rgba(11,9,8,.82);border-radius:8px;padding:3px 8px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.zyn-gehoert.an{opacity:1}" +
+      ".zyn-vorschlag{position:fixed;left:50%;top:44px;transform:translateX(-50%);z-index:2147483100;display:flex;flex-direction:column;gap:6px;max-width:88vw;opacity:0;pointer-events:none;transition:opacity .25s}" +
+      ".zyn-vorschlag.an{opacity:1;pointer-events:auto}.zyn-vorschlag button{min-height:44px;border-radius:12px;border:1px solid #e8b04a;background:rgba(34,27,21,.96);color:#f3e9d8;" +
+      "font:600 15px/1.2 system-ui,sans-serif;padding:6px 14px;text-align:left}.zyn-vorschlag button.erst{border-color:#ffd98a;box-shadow:0 0 0 1px #ffd98a inset}" +
+      ".zyn-vorschlag small{display:block;font-weight:400;font-size:11px;color:#a69a8a}.zyn-spr button{min-height:44px}";
+    document.head.appendChild(st);
+  })();
+  const sprGehoertEl = document.createElement("div"); sprGehoertEl.className = "zyn-gehoert"; document.body.appendChild(sprGehoertEl);
+  const sprVorEl = document.createElement("div"); sprVorEl.className = "zyn-vorschlag"; document.body.appendChild(sprVorEl);
+  let sprGehoertT = 0;
+  function sprGehoert(text) {
+    if (!text || !SPR.e || SPR.e.gehoertZeigen === false) return;
+    sprGehoertEl.textContent = "🎙 " + text; sprGehoertEl.classList.add("an");
+    clearTimeout(sprGehoertT); sprGehoertT = setTimeout(() => sprGehoertEl.classList.remove("an"), 3000);
+  }
+  function sprMicKlasse() {
+    if (!SPR.e || SPR.e.zuhoeren === "aus") return "";
+    const f = SPR.zustand && SPR.zustand.fehler;
+    return f && f !== "drosselt" ? "fehler" : (SPR.hoert || SPR.spricht) ? "hoert" : SPR.eingerichtet ? "bereit" : "";
+  }
+  function sprLaden() {
+    return fetch("/zyn/sprache", { cache: "no-store" }).then(r => r.json()).then(j => {
+      if (!j || !j.einstellungen) return null;
+      SPR.e = j.einstellungen; SPR.zustand = j.zustand || {}; SPR.eingerichtet = !!SPR.zustand.eingerichtet;
+      sprAnschalten(); leisteZeichnen(); return j;
+    }).catch(() => null);
+  }
+  /* die Sprachsteuerung der Seite auf den Hör-Dienst legen (Bühnen-Pult lädt sie dafür, die Klangwelten laden sie selbst) */
+  function sprAnschalten() {
+    if (!SPR.e || SPR.e.zuhoeren === "aus") return;
+    if (window.ImresSprache && window.ImresSprache.zurBruecke) { window.ImresSprache.zurBruecke(); sprHaken(); return; }
+    if (SEITE === "buehne" && window.ImresPult && window.ImresPult.spracheLaden) { window.ImresPult.spracheLaden(); setTimeout(sprHaken, 1500); return; }
+    if (SPR.versuche++ < 20) setTimeout(sprAnschalten, 1500);
+  }
+  function sprHaken() {
+    if (!window.ImresSprache || !window.ImresSprache.haken) { if (SPR.versuche++ < 20) setTimeout(sprHaken, 1000); return; }
+    window.ImresSprache.haken({ nurProtokoll: () => SPR.dauertest });
+  }
+  function sprEreignis(e) {
+    const war = sprMicKlasse();
+    if (e.unterart === "zustand") { SPR.hoert = !!e.hoert; SPR.zustand = Object.assign({}, SPR.zustand, { fehler: e.fehler || null, last: e.last }); if (e.dauertest != null) SPR.dauertest = !!e.dauertest; }
+    else if (e.unterart === "teil") sprGehoert(e.text + " …");
+    else if (e.unterart === "satz" && !e.frei) sprGehoert(e.text);
+    else if (e.unterart === "stand") sprLaden();
+    if (window.ImresSprache && window.ImresSprache.vonBruecke) window.ImresSprache.vonBruecke(e);
+    if (sprMicKlasse() !== war) leisteZeichnen();
+  }
+  /* REC halten = sprechen (Aufnahme bleibt ADMIN + REC 5 s) */
+  function sprStart() {
+    if (!SPR.e || SPR.e.zuhoeren === "aus") return false;
+    if (!SPR.eingerichtet) { zeige("🎙 " + W("Zuhören ist noch nicht eingerichtet", "Listening is not set up yet"), null, W("MENU → 🎙 Zuhören → einrichten", "MENU → 🎙 Listening → set up")); return false; }
+    SPR.spricht = true; SPR.sprechAb = performance.now();
+    sprPost("/zyn/sprache/taste", { was: "halten" });
+    if (SPR.e.ducken) kulFaktor(.4);
+    zeige("🎙 " + W("Hört zu …", "Listening …"), null, W("REC loslassen = auswerten", "release REC = evaluate"));
+    leisteZeichnen(); return true;
+  }
+  function sprEnde() {
+    if (!SPR.spricht) return;
+    const kurz = performance.now() - SPR.sprechAb < 450;
+    SPR.spricht = false; if (SPR.e && SPR.e.ducken) kulFaktor(1);
+    sprPost("/zyn/sprache/taste", { was: "los", verwerfen: kurz });
+    if (kurz) recHinweis();
+    leisteZeichnen();
+  }
+  function sprAbbruch() {
+    if (!SPR.spricht) return;
+    SPR.spricht = false; if (SPR.e && SPR.e.ducken) kulFaktor(1);
+    sprPost("/zyn/sprache/taste", { was: "los", verwerfen: true }); leisteZeichnen();
+  }
+  /* Vorschläge („nur vorschlagen“, Mindestabstand, zweiter Hinweis): oben einblenden, SEL oder Tipp übernimmt */
+  function sprVorschlagZeigen(liste) {
+    SPR.vorschlaege = (liste || []).slice(-3);
+    sprVorEl.innerHTML = SPR.vorschlaege.slice().reverse().map((v, i) => '<button type="button" data-spv="' + (SPR.vorschlaege.length - 1 - i) + '"' + (i === 0 ? ' class="erst"' : "") + ">💡 " + esc2(v.text) +
+      "<small>" + (i === 0 ? W("SEL = übernehmen · ", "SEL = take · ") : "") + esc2(v.grund || W("Vorschlag", "suggestion")) + "</small></button>").join("");
+    sprVorEl.classList.toggle("an", SPR.vorschlaege.length > 0);
+    clearTimeout(SPR.vorschlagT); SPR.vorschlagT = setTimeout(sprVorschlagWeg, 12000);
+    ledsMelden();
+  }
+  function sprVorschlagWeg() { SPR.vorschlaege = []; sprVorEl.classList.remove("an"); clearTimeout(SPR.vorschlagT); ledsMelden(); }
+  function sprVorschlagNehmen(i) {
+    const v = SPR.vorschlaege[i]; if (!v) return;
+    sprVorschlagWeg(); try { v.tun(); } catch (_) {}
+    echoZeigen("SEL", "💡 " + v.text, "#3dd68c");
+  }
+  sprVorEl.addEventListener("click", e => { const b = e.target.closest("[data-spv]"); if (b) sprVorschlagNehmen(+b.dataset.spv); });
+  window.addEventListener("imres-sprache-vorschlag", e => sprVorschlagZeigen(e.detail));
+  window.addEventListener("imres-sprache-zeige", e => { const t = e.detail && e.detail.text; if (!t || e.detail.hoeren) return; if (/^✓ /.test(t)) echoZeigen("🎙", t.slice(2), "#3dd68c"); else sprGehoert(t); });
+  /* Einstellungen (eine flache Liste, SEL schaltet weiter) */
+  function sprSetzen(neu, fokusK) {
+    return sprPost("/zyn/sprache", { einstellungen: neu }).then(j => { if (j && j.einstellungen) SPR.e = j.einstellungen; sprAnschalten(); leisteZeichnen(); if (fokusK) spracheMenue(fokusK); });
+  }
+  function spracheMenue(fokusK) {
+    if (!SPR.e) { sprLaden().then(j => { if (j) spracheMenue(fokusK); else zeige("🎙 " + W("Brücke antwortet nicht", "Bridge not answering")); }); return; }
+    const e = SPR.e, an = v => v ? "✅ " + W("an", "on") : "⬜ " + W("aus", "off"), z = SPR.zustand || {};
+    const zeile = (k, titel, wert, unter) => '<button type="button" data-zm="s:' + k + '"><span>' + titel + (wert != null ? ": <b>" + wert + "</b>" : "") + "</span>" + (unter ? "<small>" + unter + "</small>" : "") + "</button>";
+    const h = "<h3>🎙 " + W("Zuhören", "Listening") + '</h3><div class="reihe zyn-opt zyn-spr">' +
+      (!SPR.eingerichtet ? zeile("einrichten", "⬇ " + W("Zuhören einrichten", "Set up listening"), null, W("Spracherkenner fürs Gerät (≈ 60 MB, einmalig, braucht Internet) – danach geht alles ohne Netz", "speech recogniser (≈ 60 MB, once, needs internet) – afterwards fully offline")) : "") +
+      (z.fehler === "pausiert" ? zeile("neu", "⚠ " + W("Zuhören pausiert – neu versuchen", "Listening paused – retry"), null, W("der Hör-Dienst ist dreimal ausgestiegen; der Ton war nie betroffen", "the listener stopped three times; sound was never affected")) : "") +
+      zeile("zuhoeren", "🎙 " + W("Zuhören", "Listening"), SPR_ZUHOEREN[e.zuhoeren], W("REC halten = sprechen geht immer, außer bei „aus“", "hold REC = speak works unless “off”")) +
+      zeile("verhalten", "🤖 " + W("Bei Erkanntem", "When recognised"), e.verhalten === "vorschlagen" ? W("nur vorschlagen (SEL übernimmt)", "only suggest (SEL takes it)") : W("selbst wechseln", "switch by itself")) +
+      zeile("empf", "🎚 " + W("Wechsel-Empfindlichkeit", "Switching sensitivity"), e.empf + " %", W("höher = wechselt schon bei unsicheren Wörtern", "higher = switches on less certain words")) +
+      zeile("abstandS", "⏳ " + W("Mindestabstand Ortswechsel", "Minimum gap between places"), e.abstandS + " s", W("früher kommt nur ein Vorschlag (REC halten wirkt immer sofort)", "sooner only a suggestion (holding REC is always immediate)")) +
+      zeile("zweiterHinweis", "✌ " + W("Unsichere Orte erst beim zweiten Hinweis", "Uncertain places only on a second hint"), an(e.zweiterHinweis)) +
+      zeile("gehoertZeigen", "💬 " + W("Gehörtes anzeigen", "Show what was heard"), an(e.gehoertZeigen)) +
+      zeile("ducken", "🔉 " + W("Kulisse leiser beim Sprechen (REC)", "Backdrop quieter while speaking (REC)"), an(e.ducken)) +
+      zeile("stimme", "🗣 " + W("Stimmprofil", "Voice profile"), SPR_STIMME[e.stimme] || e.stimme) +
+      zeile("einhoeren", "🎤 " + W("Stimme anlernen (Einhör-Runde)", "Train voice (listening round)"), null, SPERRE ? W("im Auftritts-Modus gesperrt", "locked in performance mode") : W("ca. 12 min, unterbrechbar – danach versteht die Bühne dich deutlich besser", "about 12 min, can be paused – afterwards the stage understands you much better")) +
+      zeile("satz", "➕ " + W("Jetzige Mischung als Satz", "Current mix as a sentence"), null, W("REC halten und den Satz sagen – startet künftig genau das", "hold REC and say the sentence – it will start exactly this")) +
+      zeile("protokoll", "📜 " + W("Gehört", "Heard"), null, W("was die Bühne zuletzt gehört und ausgelöst hat", "what the stage last heard and did")) +
+      '<button type="button" data-zm="zu">✕ ' + W("Fertig", "Done") + "</button></div>";
+    const zyk = (k, l) => l[(l.indexOf(e[k]) + 1) % l.length];
+    const a = { zu: menueZu,
+      "s:zuhoeren": () => sprSetzen({ zuhoeren: zyk("zuhoeren", ["dauernd", "halten", "aus"]) }, "zuhoeren"),
+      "s:verhalten": () => sprSetzen({ verhalten: zyk("verhalten", ["selbst", "vorschlagen"]) }, "verhalten"),
+      "s:empf": () => sprSetzen({ empf: zyk("empf", [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]) }, "empf"),
+      "s:abstandS": () => sprSetzen({ abstandS: zyk("abstandS", [0, 5, 10, 15, 20, 30, 45, 60, 90, 120]) }, "abstandS"),
+      "s:zweiterHinweis": () => sprSetzen({ zweiterHinweis: !e.zweiterHinweis }, "zweiterHinweis"),
+      "s:gehoertZeigen": () => sprSetzen({ gehoertZeigen: !e.gehoertZeigen }, "gehoertZeigen"),
+      "s:ducken": () => sprSetzen({ ducken: !e.ducken }, "ducken"),
+      "s:stimme": () => sprSetzen({ stimme: zyk("stimme", Object.keys(SPR_STIMME)) }, "stimme"),
+      "s:neu": () => { sprPost("/zyn/sprache/taste", { was: "neu_versuchen" }).then(() => sprLaden()).then(() => spracheMenue()); },
+      "s:einrichten": () => { if (typeof sprEinrichten === "function") sprEinrichten(); },
+      "s:einhoeren": () => { if (SPERRE) { gesperrt(); return; } if (typeof einhoerenStarten === "function") einhoerenStarten(); },
+      "s:satz": () => { if (typeof mischungAlsSatz === "function") mischungAlsSatz(); },
+      "s:protokoll": () => sprProtokoll()
+    };
+    const m = menue(h, a); menueArt = "sprache";
+    if (fokusK) { const b = m.querySelector('[data-zm="s:' + fokusK + '"]'); if (b) fokusSetzen(b); }
+  }
+  function sprProtokoll() {
+    fetch("/zyn/sprache", { cache: "no-store" }).then(r => r.json()).then(j => {
+      const l = (j.protokoll || []).slice(-40).reverse();
+      const zeile = (p, i) => '<button type="button" data-zm="p:' + i + '"><span>' + esc2(p.t || "") + " · „" + esc2(p.text || "") + "“</span><small>" +
+        esc2((p.tun || []).length ? "✓ " + p.tun.join(" · ") : (p.vorschlag || []).length ? "💡 " + p.vorschlag.join(" · ") : "– " + ((p.verworfen || []).join(" · ") || W("kein Stichwort", "no keyword"))) + "</small></button>";
+      menue("<h3>📜 " + W("Gehört", "Heard") + '</h3><div class="reihe zyn-opt zyn-spr">' + (l.length ? l.map(zeile).join("") : '<p class="hinweis">' + W("Noch nichts gehört.", "Nothing heard yet.") + "</p>") +
+        '<button type="button" data-zm="zurueck">‹ ' + W("Zurück", "Back") + "</button></div>", { zurueck: () => spracheMenue("protokoll") });
+      menueArt = "sprache-protokoll";
+    }).catch(() => {});
+  }
+  /* Regler: „gedrückt halten + drehen“ kann sie auf jeden Regler legen; drücken = Grundwert */
+  const sprRegler = (k, name, lo, hi, schritt, grund, einheit) => ({ name, lo, hi, schritt, druck: "null", drucktext: W("drücken: ", "push: ") + grund + einheit,
+    lies: () => (SPR.e && SPR.e[k] != null ? SPR.e[k] : grund), text: v => Math.round(v) + einheit,
+    setz: gedrosselt0(v => { if (SPR.e) SPR.e[k] = v; sprPost("/zyn/sprache", { einstellungen: { [k]: Math.round(v) } }); }, 250),
+    aktion: () => { if (SPR.e) SPR.e[k] = grund; sprPost("/zyn/sprache", { einstellungen: { [k]: grund } }); zeige(name + " · " + grund + einheit); } });
+  function gedrosselt0(f, ms) { let t = 0, letzt = null; return v => { letzt = v; if (t) return; t = setTimeout(() => { t = 0; f(letzt); }, ms); }; }
+  setTimeout(sprLaden, 1200);
 
   /* ===================== ✅ Auftritts-Check · 🔒 Bühnen-Sperre · 📜 Abend-Ablauf ===================== */
   let midiPulsZeit = 0, midiPulsBpm = 0;
@@ -1997,6 +2161,10 @@ html.zg-leiste-an .zgs { top: 52px; }
   const BANKEN = ["A", "B", "FX"]; /* + IN1 / IN2, wenn Eingänge an sind (bankenNeu) */
   const FX_PARAMS = ["filter", "reso", "delay", "rueck", "zeit", "drive", "crush", "rate", "gate", "ring", "flanger", "wobble"];
   const NORMAL_PARAMS = ["musik", "hg", "los", "spannung", "tempo", "hall", "fxlaut", "echohall"];
+  /* 🎙 Zuhören: Empfindlichkeit und Mindestabstand auf einen Regler legen (halten + drehen), drücken = Grundwert */
+  Object.assign(ZP_PARAM, { sp_empf: sprRegler("empf", W("🎙 Empfindlichkeit", "🎙 Sensitivity"), 10, 100, 10, 50, " %"),
+    sp_abstand: sprRegler("abstandS", W("🎙 Abstand Ortswechsel", "🎙 Place gap"), 0, 120, 5, 20, " s") });
+  NORMAL_PARAMS.push("sp_empf", "sp_abstand");
   const BANK_FARBE = { MIX: "#ffe8b0", SPUR: "#ff9a80", A: "#ffc830", B: "#f0dca0", FX: "#ff7a20", GLITCH: "#ff2a5a", MOD: "#fff8ec" };
   const ZP_AKT = {
     play: [W("▶ Musik an/aus", "▶ Music on/off"), W("Musik", "music")], stop: [W("■ Alles aus", "■ All off"), W("aus", "off")],
@@ -2538,6 +2706,7 @@ html.zg-leiste-an .zgs { top: 52px; }
       k("F1", "🎭 " + W("Modus", "Mode"), (SEITE === "welten" ? "🌿 " + W("Klangwelten", "Soundscapes") : "🎻 " + W("Bühnen-Pult", "Stage console")) + " · " + W("wechseln", "switch"), "modus") +
       (sets.length ? k("F2", "🌙 " + W("Spielabend", "Game night"), akt ? akt.sym + " " + akt.name : W("keiner – alle Stimmungen", "none – all moods"), "abend") : "") +
       k("F3", "🎚 " + W("Optionen", "Options"), W("MIDI-Takt, Handpan-Tonart, Mikrofon …", "MIDI clock, key, mic …"), "optionen") +
+      zz("sprache", "🎙 " + W("Zuhören: ", "Listening: ") + "<b>" + (SPR && SPR.e ? SPR_ZUHOEREN[SPR.e.zuhoeren] : "…") + "</b>", W("Sätze wie „Wir schlagen das Lager auf“ schalten Ort, Wetter, Geräusche · REC halten = sprechen", "sentences switch place, weather, sounds · hold REC = speak")) +
       k("F4", "⚙ " + W("System", "System"), W("Mischpult, DJ-Pult, Updates, Aus", "Mixing desk, DJ, updates, off"), "system") +
       zz("auto", "🤖 Autopilot: <b>" + AUTO_NAME[autoModus] + "</b>", W("wechselt selbst Stimmungen und setzt Momente", "changes moods and triggers moments by itself")) +
       zz("autowahl", "🤖 " + W("Autopilot wählt: ", "Autopilot picks: ") + "<b>" + AUTO_WAHL_NAME[autoWahl()] + "</b>", autoWahl() === "set" && !SET.length ? W("⚠ noch kein Set gespeichert – Seite „Set“: ➕", "⚠ no set saved yet") : W("ähnlich: ruhig bleibt ruhig, dunkel bleibt dunkel", "similar: calm stays calm, dark stays dark")) +
@@ -2556,7 +2725,7 @@ html.zg-leiste-an .zgs { top: 52px; }
       zz("einst", "🛠 " + W("Einstellungen", "Settings"), W("Leistung, Licht, Bühnenbild, Belegung …", "performance, light, stage view, mapping …")) +
       '<button type="button" data-zm="zu">✕ ' + W("Schließen", "Close") + "</button></div>" +
       '<p class="hinweis">' + MENUE_HINWEIS() + "</p>",
-      { check: () => checkOeffnen(), midiweg: () => mwOeffnen(), sperre: () => sperreSetzen(true), ablauf: () => ablaufMenue(), live: () => { menueZu(); mischAn = false; zpSeiteSetzen("live"); }, spieler: () => spielerMenue(), schlaf: () => schlafMenue(), modus: zpModusMenue, abend: zpAbendMenue, optionen: () => optionenMenue(), system: systemMenue, zu: menueZu, einst: () => zpEinstellungen(), begl: () => beglMenue(), eingang: () => eingangMenue(), audio: () => audioMenue(), beats: () => { menueZu(); zpAktion("beats"); },
+      { sprache: () => spracheMenue(), check: () => checkOeffnen(), midiweg: () => mwOeffnen(), sperre: () => sperreSetzen(true), ablauf: () => ablaufMenue(), live: () => { menueZu(); mischAn = false; zpSeiteSetzen("live"); }, spieler: () => spielerMenue(), schlaf: () => schlafMenue(), modus: zpModusMenue, abend: zpAbendMenue, optionen: () => optionenMenue(), system: systemMenue, zu: menueZu, einst: () => zpEinstellungen(), begl: () => beglMenue(), eingang: () => eingangMenue(), audio: () => audioMenue(), beats: () => { menueZu(); zpAktion("beats"); },
         autoueb: () => { schreib("imres-zp-autoueb", AUTO_UEB[(AUTO_UEB.indexOf(autoUeb()) + 1) % AUTO_UEB.length]); zpMenue(); const b = $('.zyn-menue [data-zm="autoueb"]'); if (b) fokusSetzen(b); },
         autowahl: () => { schreib("imres-zp-autowahl", AUTO_WAHL[(AUTO_WAHL.indexOf(autoWahl()) + 1) % AUTO_WAHL.length]); zpMenue(); const b = $('.zyn-menue [data-zm="autowahl"]'); if (b) fokusSetzen(b); },
         auto: () => { autoSetzen(AUTO_STUFEN[(AUTO_STUFEN.indexOf(autoModus) + 1) % AUTO_STUFEN.length]); zpMenue(); const b = $('.zyn-menue [data-zm="auto"]'); if (b) fokusSetzen(b); } });
@@ -4822,6 +4991,7 @@ html.zyn-ruhe .zp-ruhe { display: block; }
         else if (e.typ === "optionen") optSetzen(e.optionen || {}, true);
         else if (e.typ === "notausgang") { zeige("⏏ " + W("Notausgang: zurück ins Mischpult …", "Emergency exit: back to the mixer …")); }
         else if (e.typ === "aufnahme") { const war = aufnahmeAn; aufnahmeStand(e); if (!e.an && SPUR.an) spurenStopp(true); if (e.an && e.spuren && !SPUR.an) spurenStart().catch(() => {}); if (e.an && !war) aufSeit = Date.now(); leisteZeichnen(); if (PULT) zpZeichnen(true); }
+        else if (e.typ === "sprache") sprEreignis(e);
         else if (e.typ === "spieler") spielerEreignis(e);
         else if (e.typ === "szene") szeneAnwenden(e);
         else if (e.typ === "ablauf") { ablaufStand.an = !!e.an; ablaufStand.n = e.n; ablaufStand.jetzt = e.jetzt; if (PULT) zpZeichnen(true); }

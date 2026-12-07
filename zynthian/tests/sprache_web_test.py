@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Zuhören auf dem Gerät (seit 1.20): echte Klangwelten-Seite (ambient.html) mit zyn.js und der Brücke im Testmodus,
+Sätze werden eingespielt, als kämen sie vom Hör-Dienst. Läuft nur mit Playwright und Chrome – sonst übersprungen.
+Geprüft: Grammatik geht an die Brücke · Überleitung startet die Klangwelt und zeigt das Echo · „nur vorschlagen“ zeigt
+Vorschläge, SEL übernimmt · REC halten schickt halten/los, REC leuchtet grün · REC kurz: verworfen, keine Aufnahme ·
+Menü „🎙 Zuhören“ stellt um · Dauertest: nichts ausführen."""
+import importlib.util
+import json
+import os
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+
+HIER = os.path.dirname(os.path.abspath(__file__))
+ZYN = os.path.dirname(HIER)
+WURZEL = os.path.dirname(ZYN)
+try:
+    from playwright.sync_api import sync_playwright
+except Exception:
+    print("  (Playwright fehlt – Zuhören-Test übersprungen)")
+    sys.exit(0)
+CHROME = os.environ.get("CHROME") or next((p for p in ("/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser") if os.path.exists(p)), None)
+tmp = tempfile.mkdtemp(prefix="imres-zuhoeren-")
+os.environ["ZG_ZIEL"] = os.path.join(tmp, "keine")
+os.environ["IMRES_SPRACHE"] = os.path.join(tmp, "sprache.json")
+sys.argv = ["imres-bruecke.py", "--seite", WURZEL, "--zyn", ZYN, "--kein-midi", "--test", "--port", "0", "--optionen", os.path.join(tmp, "optionen.json")]
+spec = importlib.util.spec_from_file_location("bruecke_zuhoeren", os.path.join(ZYN, "imres-bruecke.py"))
+B = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(B)
+gesendet = []
+B.hoeren_senden = lambda n: gesendet.append(n) or True
+B.hoeren_eingerichtet = lambda: True
+aufnahmen = []
+B.aufnahme_schalten = lambda an, sp=False: aufnahmen.append(an) or {"ok": True, "an": bool(an), "datei": "", "ziel": "Test"}
+srv = B.ThreadingHTTPServer(("127.0.0.1", 0), B.Handler)
+srv.daemon_threads = True
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+basis = "http://127.0.0.1:%d" % srv.server_address[1]
+fehler = []
+
+
+def pruefe(ok, text):
+    print(("  ✓ " if ok else "  ✗ ") + text)
+    if not ok:
+        fehler.append(text)
+
+
+def post(pfad, d):
+    rq = urllib.request.Request(basis + pfad, data=json.dumps(d).encode(), headers={"Content-Type": "application/json"})
+    return json.loads(urllib.request.urlopen(rq, timeout=5).read() or b"{}")
+
+
+def hw(name, art):
+    post("/zyn/hw", {"typ": "taste", "name": name, "art": art})
+
+
+def satz(text, conf=.95, halten=False):
+    post("/zyn/test/sse", {"typ": "sprache", "unterart": "satz", "text": text, "halten": halten, "frei": False,
+                           "woerter": [{"word": w, "conf": conf} for w in text.split()]})
+
+
+INIT = ("try{sessionStorage.setItem('imres-logo','1');localStorage.setItem('imres-zyn-modus','welten');localStorage.setItem('imres-zyn-pult','0');"
+        "localStorage.setItem('imres-zp-ruhe','0');localStorage.setItem('imres-welten-tour','1')}catch(e){}")
+with sync_playwright() as pw:
+    try:
+        br = pw.chromium.launch(executable_path=CHROME, args=["--no-sandbox", "--autoplay-policy=no-user-gesture-required"]) if CHROME else pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
+    except Exception as e:
+        print("  (kein Chrome startbar – Zuhören-Test übersprungen: %s)" % str(e)[:120])
+        sys.exit(0)
+    s = br.new_page(viewport={"width": 800, "height": 480})
+    fehler_js = []
+    s.on("pageerror", lambda e: fehler_js.append(str(e)))
+    leds = []
+    s.on("request", lambda r: leds.append((time.time(), r.post_data or "")) if r.url.endswith("/zyn/leds") and r.method == "POST" else None)
+    s.add_init_script(INIT)
+    s.goto(basis + "/ambient.html?zyn=1")
+    try:
+        s.wait_for_function("window.ImresSprache && window.ImresSprache.bruecke && window.ImresAuswerten", timeout=20000)
+    except Exception:
+        pass
+    pruefe(s.evaluate("() => !!(window.ImresSprache && window.ImresSprache.bruecke)"), "Klangwelten auf dem Zynthian: Sprache hört über die Brücke")
+    for _ in range(60):
+        if B.HOEREN["grammatik"]:
+            break
+        time.sleep(.25)
+    g = B.HOEREN["grammatik"] or []
+    pruefe(len(g) > 300 and "[unk]" in g, "Grammatik an die Brücke geschickt (%d Einträge)" % len(g))
+    pruefe(not fehler_js, "keine JavaScript-Fehler beim Start %s" % (fehler_js[:2] or ""))
+    welt = lambda: s.evaluate("() => { try { const m = window.ImresWelten && window.ImresWelten.mix(); return m && m.welt ? m.welt.id : null; } catch (e) { return 'fehler ' + e; } }")
+
+    # ---- Überleitung, mit REC gehalten gesprochen ----
+    satz("wir schlagen das lager auf", halten=True)
+    s.wait_for_timeout(1500)
+    pruefe(welt() == "lagerfeuer", "„wir schlagen das lager auf“ → Klangwelt Lagerfeuer (%s)" % welt())
+    echo = s.evaluate("() => { const e = document.querySelector('.zyn-echo'); return e ? e.textContent : ''; }")
+    pruefe("lager" in echo.lower(), "Echo zeigt den Satz („%s“)" % echo)
+
+    # ---- nur vorschlagen: Leiste, SEL übernimmt ----
+    B.sprache_anfrage("/zyn/sprache", {"einstellungen": {"verhalten": "vorschlagen"}})
+    s.wait_for_timeout(1200)
+    satz("wir betreten die taverne")
+    s.wait_for_timeout(800)
+    sichtbar = s.evaluate("() => document.querySelector('.zyn-vorschlag').classList.contains('an')")
+    pruefe(sichtbar and welt() == "lagerfeuer", "nur vorschlagen: Vorschlag sichtbar, noch nichts gewechselt")
+    s.screenshot(path=os.path.join(tmp, "vorschlag.png"))
+    hw("SEL", "druck"); hw("SEL", "kurz"); hw("SEL", "los")
+    s.wait_for_timeout(1500)
+    pruefe(welt() == "taverne", "SEL übernimmt den Vorschlag → Taverne (%s)" % welt())
+    pruefe(not s.evaluate("() => document.querySelector('.zyn-vorschlag').classList.contains('an')"), "Vorschlag danach weg")
+    B.sprache_anfrage("/zyn/sprache", {"einstellungen": {"verhalten": "selbst"}})
+    s.wait_for_timeout(800)
+
+    # ---- REC halten = sprechen ----
+    del gesendet[:]
+    t0 = time.time()
+    hw("REC", "druck")
+    s.wait_for_timeout(900)
+    t1 = time.time()
+    hw("REC", "los")
+    s.wait_for_timeout(600)
+    arten = [(n.get("art"), n.get("verwerfen")) for n in gesendet]
+    pruefe(("halten", None) in arten and ("los", False) in arten, "REC halten: halten, dann los an den Hör-Dienst (%s)" % arten)
+    pruefe(any(t0 <= t <= t1 + .2 and "30d050" in d.lower() for t, d in leds), "REC leuchtet grün, solange gehalten")
+    pruefe(not aufnahmen, "REC halten startet keine Aufnahme")
+    del gesendet[:]
+    hw("REC", "druck"); s.wait_for_timeout(150); hw("REC", "los"); s.wait_for_timeout(400)
+    pruefe(("los", True) in [(n.get("art"), n.get("verwerfen")) for n in gesendet] and not aufnahmen, "REC kurz: verworfen, keine Aufnahme")
+
+    # ---- Menü „🎙 Zuhören“ ----
+    hw("MENU", "druck"); hw("MENU", "kurz"); hw("MENU", "los")
+    s.wait_for_timeout(500)
+    if s.locator('.zyn-menue [data-zm="sprache"]').count():
+        s.locator('.zyn-menue [data-zm="sprache"]').click()
+    s.wait_for_timeout(600)
+    pruefe(s.locator('.zyn-menue [data-zm="s:empf"]').count() == 1, "Menü „🎙 Zuhören“ öffnet")
+    s.screenshot(path=os.path.join(tmp, "menue.png"))
+    s.locator('.zyn-menue [data-zm="s:empf"]').click()
+    s.wait_for_timeout(600)
+    pruefe(B.sprache_laden()["einstellungen"]["empf"] == 60, "Empfindlichkeit 50 → 60 %% über das Menü (%s)" % B.sprache_laden()["einstellungen"]["empf"])
+    zu_klein = s.evaluate("() => [...document.querySelectorAll('.zyn-menue button')].filter(b => b.getBoundingClientRect().height < 40).map(b => b.textContent.slice(0, 30) + ' ' + Math.round(b.getBoundingClientRect().height))")
+    pruefe(not zu_klein, "alle Menü-Knöpfe mindestens 40 px hoch %s" % (zu_klein or ""))
+    hw("BACK", "druck"); hw("BACK", "kurz"); hw("BACK", "los")
+
+    # ---- Dauertest: nichts ausführen ----
+    post("/zyn/test/sse", {"typ": "sprache", "unterart": "zustand", "hoert": False, "dauertest": True})
+    s.wait_for_timeout(300)
+    satz("wir gehen in die bibliothek", halten=True)
+    s.wait_for_timeout(1200)
+    pruefe(welt() == "taverne", "Dauertest: Satz wird nur protokolliert (%s)" % welt())
+    post("/zyn/test/sse", {"typ": "sprache", "unterart": "zustand", "hoert": False, "dauertest": False})
+    pruefe(not fehler_js, "keine JavaScript-Fehler %s" % (fehler_js[:2] or ""))
+
+    # ---- Bühnen-Pult (index.html#buehne, lautenwerk.js): Überleitungen schalten Stimmung und Kulisse ----
+    s2 = br.new_page(viewport={"width": 800, "height": 480})
+    s2.on("pageerror", lambda e: fehler_js.append("Pult: " + str(e)))
+    s2.add_init_script(INIT.replace("'welten'", "'buehne'").replace("imres-zyn-pult','0'", "imres-zyn-pult','1'") + "try{localStorage.setItem('imres-zp-tour-buehne','1')}catch(e){}")
+    s2.goto(basis + "/index.html?zyn=1#buehne")
+    try:
+        s2.wait_for_function("window.ImresSprache && window.ImresSprache.bruecke && window.ImresAuswerten", timeout=40000)
+    except Exception:
+        pass
+    pruefe(s2.evaluate("() => !!(window.ImresSprache && window.ImresSprache.bruecke)"), "Bühnen-Pult: Sprache hört über die Brücke")
+    s2.wait_for_timeout(1500)
+    satz("würfelt initiative", halten=True)
+    s2.wait_for_timeout(1500)
+    pz = lambda: s2.evaluate("() => { const z = window.ImresPult && window.ImresPult.zustand; return z ? [z.stimmung, z.kulisse] : [] }")
+    pruefe(pz()[:1] == ["kampf"], "„würfelt initiative“ → Stimmung Kampf (%s)" % pz())
+    satz("wir betreten die höhle", halten=True)
+    s2.wait_for_timeout(1500)
+    pruefe(pz()[1:] == ["hoehle"], "„wir betreten die höhle“ → Kulisse Höhle (%s)" % pz())
+    pruefe(not fehler_js, "keine JavaScript-Fehler im Pult %s" % (fehler_js[:2] or ""))
+    br.close()
+if fehler:
+    print("%d Fehler" % len(fehler))
+    sys.exit(1)
+print("Zuhören auf dem Gerät in Ordnung")

@@ -51,7 +51,7 @@
     const woerter = (woerterRoh || []).filter(x => x && x.word && x.word !== "[unk]").map(x => ({ word: norm(x.word), conf: x.conf == null ? 1 : x.conf })).filter(x => x.word);
     const raus = { tun: [], vorschlag: [], verworfen: [] };
     if (!woerter.length) return raus;
-    const suche = k => K.karte.get(k) || (zu[k] != null ? K.karte.get(zu[k]) : undefined);
+    const suche = k => (zu[k] != null && K.karte.get(zu[k])) || K.karte.get(k);   /* gelernt: „so höre ich dich“ → gemeint, vor dem gleichlautenden Stichwort */
     const maxL = Math.max(1, ...[...K.karte.keys(), ...Object.keys(zu)].map(k => k.split(" ").length));
     const sucheAb = i => { for (let L = Math.min(maxL, woerter.length - i); L > 0; L--) { const k = woerter.slice(i, i + L).map(x => x.word).join(" "); if (suche(k)) return L; } return 0; };
     const mittel = ws => ws.reduce((a, x) => a + x.conf, 0) / ws.length;
@@ -111,14 +111,16 @@
       else gut.push(f);
     });
     /* 5. Überleitungen mit Ort in Ort-Teil und Rest teilen (der Ort kann warten müssen, der Rest nicht) */
+    const vorschlagen = kx.verhalten === "vorschlagen";
     let teile = [];
     gut.forEach(f => {
       if (!f.b.ueber) { f.ort = !!(f.b.art && ORT.has(f.b.art) && !f.neg); teile.push(f); return; }
+      /* beim Vorschlagen bleibt die Überleitung ganz: ein Vorschlag, ein SEL */
+      if (vorschlagen) { teile.push(Object.assign({}, f, { ort: f.b.tun.some(([a]) => ORT.has(a)) })); return; }
       const o = f.b.tun.filter(([a]) => ORT.has(a)), r = f.b.tun.filter(([a]) => !ORT.has(a));
       if (o.length) teile.push(Object.assign({}, f, { tun: o, ort: true }));
       if (r.length) teile.push(Object.assign({}, f, { tun: r, ort: false }));
     });
-    const vorschlagen = kx.verhalten === "vorschlagen";
     /* 6. mehrere Orte in einer Äußerung: der zuletzt genannte gewinnt (beim Vorschlagen bleiben alle als Auswahl) */
     if (!vorschlagen) {
       const orte = teile.filter(f => f.ort);

@@ -69,12 +69,14 @@
 @keyframes is-puls{50%{opacity:.25}}`;
   let hinweis = null, hinweisT = 0;
   function zeige(text, hoeren, dauer) {
+    if (bruecke) { try { window.dispatchEvent(new CustomEvent("imres-sprache-zeige", { detail: { text, hoeren: !!hoeren, dauer: dauer || 2600 } })); } catch (_) {} return; }
     if (!hinweis) { const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s); hinweis = document.createElement("div"); hinweis.className = "is-hinweis"; hinweis.setAttribute("aria-live", "polite"); document.body.appendChild(hinweis); }
     hinweis.textContent = text; hinweis.classList.add("da"); hinweis.classList.toggle("hoert", !!hoeren);
     clearTimeout(hinweisT); if (!hoeren) hinweisT = setTimeout(() => hinweis.classList.remove("da"), dauer || 2600);
   }
   function zeichnen() {
     if (!st || !st.ort) return;
+    if (bruecke) { st.ort.innerHTML = ""; return; } /* Zynthian: Bedienung über Tasten und Menü (zyn.js) */
     if (!document.getElementById("is-css")) { const s = document.createElement("style"); s.id = "is-css"; s.textContent = css; document.head.appendChild(s); }
     const helferText = !E.an ? "" : helferOk ? W("🟢 Helfer verbunden – die Taste wirkt auch in anderen Fenstern", "🟢 Helper connected – the key also works in other windows")
       : W("Ohne Helfer wirkt die Taste nur, solange diese Seite vorne ist.", "Without the helper, the key only works while this page is in front.");
@@ -292,7 +294,15 @@
       const b = befehle.find(x => x.art === art && x.id === id); if (b) b.tun();
     });
   }
-  const zielText = f => f.b.ueber ? (f.tun || f.b.tun).map(([a, i]) => { const b = (st.befehle() || []).find(x => x.art === a && x.id === i); return b ? b.text : a + " " + i; }).join(" · ") : (f.neg ? (f.b.ausText || f.b.text + W(" aus", " off")) : f.b.text);
+  /* lesbare Namen für Aktionen ohne eigenen Befehl; st.arten = was die Seite überhaupt kann (der Rest wird nicht angezeigt) */
+  const NAMEN = { zeit: { tag: W("Tag", "day"), daemmerung: W("Dämmerung", "dusk"), nacht: W("Nacht", "night") }, gehen: { an: W("weiterziehen", "moving on"), aus: W("Rast", "rest") },
+    stille: { kurz: W("Stille", "silence"), lang: W("lange Stille", "long silence") }, aus: { alles: W("alles aus", "all off"), welt: W("Ort aus", "place off"), wetter: W("Wetter aus", "weather off"), musik: W("Musik aus", "music off") },
+    spannung: { friedlich: W("friedlich", "peaceful"), wachsam: W("wachsam", "alert"), unheimlich: W("unheimlich", "eerie"), bedrohlich: W("bedrohlich", "menacing") } };
+  const zielText = f => f.b.ueber ? (f.tun || f.b.tun).filter(([a]) => !st.arten || st.arten.includes(a))
+    .map(([a, i]) => { const b = (st.befehle() || []).find(x => x.art === a && x.id === i); if (b) return b.text; if (NAMEN[a] && NAMEN[a][i]) return NAMEN[a][i];
+      const ws = window.ImresWortschatz && window.ImresWortschatz[a] && window.ImresWortschatz[a][i], roh = ws ? ws[0] : String(i).replace(/^g_/, "");
+      return roh.charAt(0).toUpperCase() + roh.slice(1); }).join(" · ") || f.b.text
+    : (f.neg ? (f.b.ausText || f.b.text + W(" aus", " off")) : f.b.text);
   const wortVon = f => (gesprochen.get(f.k) || f.k) + (f.neg ? W(" (aus)", " (off)") : "");
   function auswerten(r, quelle) {
     const woerter = ((r && r.result) || []).filter(w => w.word && w.word !== "[unk]"), text = norm(((r && r.text) || "").replace(/\[unk\]/g, " "));
@@ -309,7 +319,10 @@
         : W("? „", "? “") + text + W("“ – kein Stichwort", "” – not a keyword") + nachlernTipp, false, 3800);
       zeichnen(); return p;
     }
+    if (st.nurProtokoll && st.nurProtokoll()) { letzte = "🧪 " + text; zeichnen(); return p; }   /* Dauertest: nichts ausführen */
     if (p.tun.length) {
+      const ortFund = p.tun.filter(f => f.ort).pop();
+      if (ortFund) { const z = window.ImresAuswerten.ziele(ortFund)[0]; letzterOrt = { k: ortFund.k, ziel: z[0] + "/" + z[1], t: Date.now() }; }
       /* geteilte Überleitungen (Ort + Rest) als eine Zeile zeigen */
       const zeilen = new Map(); p.tun.forEach(f => { const w = wortVon(f); zeilen.set(w, (zeilen.has(w) ? zeilen.get(w) + " · " : "") + zielText(f)); });
       const txt = [...zeilen].map(([w, z]) => w + " → " + z);
@@ -403,12 +416,91 @@
     if (t && nach && letzterVersuch) { lernen.meldung = W("⏳ Letzte Aufnahme wird angelernt …", "⏳ Training the last recording …"); zeichnen(); if (ausAufnahmeLernen()) return; }
     zeichnen();
   });
+  /* ---------- Quelle „Brücke“ (Zynthian): erkannt wird im Hör-Dienst, hier nur ausgewertet ---------- */
+  let bruecke = false, bStand = null, bModus = "dauernd", letzterOrt = null, einhoerenAn = false;
+  const bKx = { offeneHinweise: new Map(), letzterOrtswechsel: 0 };
+  const satzHoerer = new Set(), freiHoerer = new Set();
+  const zynDa = () => document.documentElement.classList.contains("zyn") || /[?&]zyn=1/.test(location.search);
+  const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }).then(r => r.json()).catch(() => ({}));
+  /* Stimmprofile zusammenlegen: „alle“ = jede Stimme zählt (Zuordnungen vereint, niedrigste Schwelle, größte Vorsicht) */
+  function profilMischen(profile, stimme) {
+    const l = stimme && stimme !== "alle" ? [profile.alle, profile[stimme]].filter(Boolean) : Object.values(profile || {});
+    const raus = { zuordnung: {}, schwelle: {}, vorsicht: {} };
+    l.forEach(p => {
+      Object.assign(raus.zuordnung, p.zuordnung || {});
+      Object.entries(p.schwelle || {}).forEach(([k, v]) => { raus.schwelle[k] = raus.schwelle[k] == null ? v : Math.min(raus.schwelle[k], v); });
+      Object.entries(p.vorsicht || {}).forEach(([k, v]) => { raus.vorsicht[k] = Math.max(raus.vorsicht[k] || 0, v); });
+    });
+    return raus;
+  }
+  function brueckeKontext() {
+    const e = (bStand && bStand.einstellungen) || {};
+    return Object.assign(bKx, { modus: bModus, empf: e.empf == null ? 50 : e.empf, verhalten: e.verhalten || "selbst", abstandS: e.abstandS == null ? 20 : e.abstandS,
+      zweiterHinweis: e.zweiterHinweis !== false, profil: profilMischen((bStand && bStand.profile) || {}, e.stimme || "alle") });
+  }
+  function standLaden() {
+    return fetch("/zyn/sprache").then(r => r.json()).then(j => {
+      bStand = j; karte = null; K = null;
+      if (!window.ImresAuswerten || !st) return;
+      try { karteBauen(); } catch (_) {}
+      /* einmalig: was am Gerät früher im Browser angelernt wurde, als Profil „alle“ übernehmen */
+      if (!j.uebernommen && Object.keys(E.gelernt).length) {
+        const zu = {}; (st.befehle() || []).forEach(b => (E.gelernt[b.text] || []).forEach(a => { const g = b.p && b.p[0] && sprechform(norm(b.p[0])); if (g) zu[norm(a)] = g; }));
+        post("/zyn/sprache/profil", { stimme: "alle", profil: { zuordnung: Object.assign({}, ((j.profile || {}).alle || {}).zuordnung, zu) }, uebernommen: true });
+      }
+    }).catch(() => {});
+  }
+  function brueckeAn() {
+    if (bruecke || !st) return;
+    bruecke = true; E.an = true;
+    if (!st.kontext) st.kontext = brueckeKontext;
+    if (!st.eigene) st.eigene = () => (bStand && bStand.eigene) || [];
+    st.grammatik = woerter => post("/zyn/sprache/grammatik", { woerter });
+    if (!st.vorschlag) st.vorschlag = liste => window.dispatchEvent(new CustomEvent("imres-sprache-vorschlag", { detail: liste }));
+    if (!st.protokoll) st.protokoll = (text, p) => post("/zyn/sprache/protokoll", { eintrag: { text, quelle: bModus,
+      tun: p.tun.map(f => window.ImresAuswerten.ziele(f).map(z => z[0] + "/" + z[1]).join("+")), vorschlag: p.vorschlag.map(f => window.ImresAuswerten.ziele(f).map(z => z[0] + "/" + z[1]).join("+")),
+      verworfen: p.verworfen.map(f => f.k + " (" + (f.grund || "") + ")") } });
+    st.ohneNachlernTipp = true;
+    Promise.all([datenLaden(), wortschatzHolen()]).then(standLaden);
+    zeichnen();
+  }
+  /* Meldungen des Hör-Dienstes (über zyn.js / SSE) */
+  function vonBruecke(m) {
+    if (!m || !bruecke) return;
+    if (m.unterart === "stand") { standLaden(); return; }
+    if (m.unterart !== "satz") return;
+    if (m.frei) { freiHoerer.forEach(f => { try { f(m); } catch (_) {} }); if (lernen && lernen.text) lernAuswerten({ text: m.text }); return; }
+    satzHoerer.forEach(f => { try { f(m); } catch (_) {} });
+    if (einhoerenAn) return;               /* in der Einhör-Runde wird nichts ausgelöst */
+    bModus = m.halten ? "halten" : "dauernd";
+    if (!K && window.ImresAuswerten) try { karteBauen(); } catch (_) {}
+    if (!K) return;
+    auswerten({ text: m.text, result: m.woerter || [] }, bModus);
+  }
+  /* von Hand einen anderen Ort gewählt, kurz nachdem einer gehört wurde: „so höre ich dich“ → gemeint (ab 2× fest) */
+  function handGewaehlt(art, id) {
+    if (!bruecke || !letzterOrt || Date.now() - letzterOrt.t > 20000 || letzterOrt.ziel === art + "/" + id) return;
+    const b = (st.befehle() || []).find(x => x.art === art && x.id === id), g = b && b.p && b.p[0] && sprechform(norm(b.p[0]));
+    if (g && g !== letzterOrt.k) post("/zyn/sprache/profil", { stimme: "alle", lernen: { gehoert: letzterOrt.k, gemeint: g } });
+    letzterOrt = null;
+  }
   window.ImresSprache = {
+    vonBruecke, handGewaehlt,
+    zurBruecke() { if (st) brueckeAn(); },
+    get bruecke() { return bruecke; },
+    zustand() { return { hoert, quelle: bruecke ? "bruecke" : "browser", letzter: letzte }; },
+    haken(h) { if (st) Object.assign(st, h || {}); },
+    /* Einhör-Runde: jeden Satz (Grammatik und frei) bekommen, nichts auslösen */
+    einhoeren(an, beiSatz) { einhoerenAn = !!an; satzHoerer.clear(); freiHoerer.clear(); if (an && beiSatz) { satzHoerer.add(beiSatz); freiHoerer.add(beiSatz); } post("/zyn/sprache/taste", { was: an ? "frei_an" : "frei_aus" }); },
+    karte() { if (!K && window.ImresAuswerten && st) try { karteBauen(); } catch (_) {} return K; },
+    sprechform: k => sprechform(norm(k)),
+    neuLaden: () => standLaden(),
     /* nur für Tests: einen erkannten Satz direkt auswerten, ohne Mikrofon */
     _probe(satz) { if (!st || !window.ImresAuswerten) return; if (!karte) karteBauen(); const w = String(satz).toLowerCase().split(/\s+/).filter(Boolean); auswerten({ text: w.join(" "), result: w.map(word => ({ word, conf: 1 })) }); return letzte; },
     einrichten(o) {
-      st = { ort: o.ort, befehle: o.befehle, listeAuf: false, aktion: o.aktion, kontext: o.kontext, vorschlag: o.vorschlag, protokoll: o.protokoll, eigene: o.eigene, grammatik: o.grammatik, ohneNachlernTipp: o.ohneNachlernTipp };
+      st = { ort: o.ort, befehle: o.befehle, listeAuf: false, aktion: o.aktion, arten: o.arten, kontext: o.kontext, vorschlag: o.vorschlag, protokoll: o.protokoll, eigene: o.eigene, grammatik: o.grammatik, ohneNachlernTipp: o.ohneNachlernTipp };
       datenLaden();
+      if (o.quelle === "bruecke" || zynDa()) { brueckeAn(); return; }
       karte = null; zeichnen();
       /* hier wird nichts geladen – erst der Knopf „Sprachsteuerung“ holt Bibliothek und Modell.
          Ausnahme: Ist die Sprachsteuerung an und das Modell schon auf dem Rechner, wird es still im Hintergrund vorbereitet,
@@ -427,12 +519,13 @@
     get an() { return E.an; },
     /* Knopf „Halten & sprechen“ (auch am Handy): beim ersten Mal einschalten und das Modell laden, dann zuhören, solange gedrückt */
     halten() {
+      if (bruecke) { post("/zyn/sprache/taste", { was: "halten" }); return; }
       knopf = true;
       if (!E.an) { E.an = true; merken(); zeichnen(); zeige(gespeichert() ? W("⏳ Sprachmodell wird vorbereitet (liegt schon auf diesem Rechner) …", "⏳ Preparing the speech model (already on this computer) …") : W("⏳ Sprachmodell wird geladen (≈ 46 MB, nur beim ersten Mal) …", "⏳ Loading the speech model (≈ 46 MB, first time only) …"), true); }
       Promise.all([modellHolen(), mikroHolen()]).then(() => { vorbereiten(); if (knopf) druck().then(() => { if (!knopf) los(); }); else zeige(W("✓ Bereit – jetzt gedrückt halten und sprechen", "✓ Ready – now hold and speak")); })
         .catch(() => zeige(W("⚠ Mikrofon oder Sprachmodell nicht verfügbar – bitte das Mikrofon im Browser erlauben.", "⚠ Microphone or speech model unavailable – please allow the microphone in your browser.")));
     },
-    loslassen() { knopf = false; los(); },
+    loslassen() { if (bruecke) { post("/zyn/sprache/taste", { was: "los" }); return; } knopf = false; los(); },
     get hoert() { return hoert; }
   };
 })();
