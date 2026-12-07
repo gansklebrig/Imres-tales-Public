@@ -11767,10 +11767,20 @@ Object.assign(ZUS_ICON, {"hexe": ["M2.5 19h19M6 19L11.2 3.5l3 7.5 3.8 1.2-1.5 6.
   /* ---------- Sprachsteuerung (nur am Rechner): Taste halten, Stichwort sagen – Kulisse, Zusatz, Stimmung oder Effekt startet ---------- */
   const amRechner = () => { try { return matchMedia("(pointer: fine)").matches && matchMedia("(hover: hover)").matches; } catch (_) { return false; } };
   let spracheGeladen = false;
+  /* „Jetzige Mischung als Satz“ (Zynthian): was gerade läuft, als Aktionen für einen eigenen Satz */
+  function sprachZustand() {
+    const t = [], WS = { 1: "niesel", 2: "regen", 3: "gewitter" };
+    if (kulisseLaeuft() && S.kulisse && S.kulisse !== "keine") t.push(["kulisse", S.kulisse]);
+    if (WS[leben.wetter]) t.push(["wetter", WS[leben.wetter]]);
+    if (["tag", "daemmerung", "nacht"].includes(leben.zeit)) t.push(["zeit", leben.zeit]);
+    Object.keys(zusWahl || {}).forEach(id => t.push(["zusatz", id]));
+    if (laeuft && S.stimmung) t.push(["stimmung", S.stimmung]);
+    return t;
+  }
   /* 🎙-Knopf: lädt die Sprachsteuerung bei Bedarf (auch am Handy) und hört zu, solange er gedrückt ist */
   function spracheLaden(dann) {
     const fertig = () => { if (!spracheGeladen) { spracheGeladen = true; window.ImresSprache.einrichten({ ort: root.querySelector(".lw-sprache-ort") || document.createElement("div"), befehle: sprachBefehle,
-      quelle: document.documentElement.classList.contains("zyn") ? "bruecke" : undefined, aktion: (art, id) => sprachBefehle.aktion ? sprachBefehle.aktion(art, id) : false, arten: ["welt", "kulisse", "wetter", "zeit", "spannung", "gehen", "stille", "stimmung", "zusatz", "begleiter", "geraeusch", "einschlag", "aus"] }); } dann(); };
+      quelle: document.documentElement.classList.contains("zyn") ? "bruecke" : undefined, aktion: (art, id) => sprachBefehle.aktion ? sprachBefehle.aktion(art, id) : false, arten: ["welt", "kulisse", "wetter", "zeit", "spannung", "gehen", "stille", "stimmung", "zusatz", "begleiter", "geraeusch", "einschlag", "aus"], zustandHolen: sprachZustand }); } dann(); };
     if (window.ImresSprache) { fertig(); return; }
     const sk = document.createElement("script"); sk.src = ambBasis.replace(/amb\/$/, "sprache/") + "sprache.js?v=10"; sk.onload = fertig; document.head.appendChild(sk);
   }
@@ -11818,7 +11828,7 @@ Object.assign(ZUS_ICON, {"hexe": ["M2.5 19h19M6 19L11.2 3.5l3 7.5 3.8 1.2-1.5 6.
   function spracheOrt() {
     if (hoerer || !amRechner()) return;
     const el = root.querySelector(".lw-sprache-ort"); if (!el) return;
-    if (window.ImresSprache) { if (!spracheGeladen) { spracheGeladen = true; window.ImresSprache.einrichten({ ort: el, befehle: sprachBefehle, aktion: (art, id) => sprachBefehle.aktion ? sprachBefehle.aktion(art, id) : false, arten: ["welt", "kulisse", "wetter", "zeit", "spannung", "gehen", "stille", "stimmung", "zusatz", "begleiter", "geraeusch", "einschlag", "aus"] }); } else window.ImresSprache.ort(el); return; }
+    if (window.ImresSprache) { if (!spracheGeladen) { spracheGeladen = true; window.ImresSprache.einrichten({ ort: el, befehle: sprachBefehle, aktion: (art, id) => sprachBefehle.aktion ? sprachBefehle.aktion(art, id) : false, arten: ["welt", "kulisse", "wetter", "zeit", "spannung", "gehen", "stille", "stimmung", "zusatz", "begleiter", "geraeusch", "einschlag", "aus"], zustandHolen: sprachZustand }); } else window.ImresSprache.ort(el); return; }
     if (spracheOrt.laedt) return; spracheOrt.laedt = true;
     const sk = document.createElement("script"); sk.src = ambBasis.replace(/amb\/$/, "sprache/") + "sprache.js?v=10"; sk.onload = () => spracheOrt(); document.head.appendChild(sk);
   }
@@ -11878,8 +11888,9 @@ Object.assign(ZUS_ICON, {"hexe": ["M2.5 19h19M6 19L11.2 3.5l3 7.5 3.8 1.2-1.5 6.
     const SFX = { g_tuer: "tuer", g_tuerzu: "tuer", g_schwert: "schwert", g_klingen: "schwert", g_wuerfel: "wuerfel", g_zauber: "zauber", g_geschoss: "zauber", g_segen: "zauber",
       g_drache: "drache", g_signalhorn: "horn", g_krug: "jubel", donner: "donner", schrei: "schrei", horn: "horn", bruellen: "drache", zauber: "zauber" };
     const aktion = sprachBefehle.aktion = (art, id) => {
-      if (art === "welt") { const z = (ABB.welt || {})[id]; if (!z || !KULISSEN.includes(z[0])) return false; kulWahl(z[0])(); z.slice(1).forEach(([a, i]) => aktion(a, i)); return true; }
-      if (art === "kulisse") { if (!KULISSEN.includes(id) || id === "keine") return false; kulWahl(id)(); return true; }
+      const ortHin = k => { if (S.kulisse !== k || !kulisseLaeuft()) kulWahl(k)(); };   /* läuft schon: nicht neu starten */
+      if (art === "welt") { const z = (ABB.welt || {})[id]; if (!z || !KULISSEN.includes(z[0])) return false; ortHin(z[0]); z.slice(1).forEach(([a, i]) => aktion(a, i)); return true; }
+      if (art === "kulisse") { if (!KULISSEN.includes(id) || id === "keine") return false; ortHin(id); return true; }
       if (art === "wetter") { const w = (ABB.wetter || {})[id]; if (!w) return false; lebenSetz(() => { leben.schauer = false; leben.wetter = w.stufe; })(); if (w.zusatz && ZUSATZ[w.zusatz]) zusSchalt(w.zusatz, true)(); return true; }
       if (art === "zeit") { if (!["tag", "daemmerung", "nacht"].includes(id)) return false; lebenSetz(() => { leben.zeit = id; if (kul) kul.zeitAb = ctx.currentTime; })(); return true; }
       if (art === "spannung") { if (!(id in SP)) return false; lebenSetz(() => { leben.spannung = SP[id]; })(); return true; }

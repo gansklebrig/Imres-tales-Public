@@ -1564,7 +1564,9 @@ h2.abschnitt small{font-family:var(--fb);font-size:.8rem;color:var(--mute);flex:
       }
     });
   }
+  let letztesGer = null;   /* fürs „Jetzige Mischung als Satz“: ein Geräusch der letzten 30 s kommt mit */
   function geraeusch(id, vonFern) {
+    letztesGer = { id, t: Date.now() };
     const d = GERAEUSCHE.find(x => x.id === id); if (!d) return;
     const bus = gerBus(); if (stumm) stumm.play().catch(() => {});
     const el = document.querySelector('[data-ger="' + id + '"]');
@@ -2933,7 +2935,7 @@ h2.abschnitt small{font-family:var(--fb);font-size:.8rem;color:var(--mute);flex:
     const SW = Object.assign({}, SPRACH_WELT, (window.ImresWortschatz || {}).welt || {}); /* gemeinsamer Wortschatz (sprache/wortschatz-buehne.js) hat Vorrang */
     WELTEN.forEach(w => add([w.name].concat(SW[w.id] || []), "Welt " + w.name, () => weltStarten(w), weltWeg(w), w.name + " verlassen", "welt", w.id));
     const SWW = (window.ImresWortschatz || {}).wetter || {};
-    WETTER.forEach(x => add(["wetter " + x.name, x.name].concat(SWW[x.id] || []), "Wetter " + x.name, () => wetterSetzen(x.id), () => wetterSetzen(""), "Wetter aus", "wetter", x.id));
+    WETTER.forEach(x => add(["wetter " + x.name, x.name].concat(SWW[x.id] || []), "Wetter " + x.name, () => { if (merk.wetter !== x.id) wetterSetzen(x.id); }, () => wetterSetzen(""), "Wetter aus", "wetter", x.id));
     SZENEN.forEach(z => add([z.name, "szene " + z.name], "Szene " + z.name, () => szeneSchalten(z.id, true), () => szeneSchalten(z.id, false), "Szene " + z.name + " aus", "szene", z.id));
     EINSCHLAEGE.forEach(a => add([a.name], a.name, () => ausloesen(a.id), undefined, undefined, "einschlag", a.id));
     const SWG = (window.ImresWortschatz || {}).geraeusch || {};
@@ -2948,16 +2950,16 @@ h2.abschnitt small{font-family:var(--fb);font-size:.8rem;color:var(--mute);flex:
     const abb = ((window.ImresWortschatz || {}).abbild || {}).welt || {};
     sprachBefehle.aktion = (art, id) => {
       const finde = l => l.find(x => x.id === id);
-      if (art === "welt") { const w = finde(WELTEN); if (!w) return false; weltStarten(w); return true; }
+      if (art === "welt") { const w = finde(WELTEN); if (!w) return false; if (!aktiv || aktiv.welt !== w) weltStarten(w); return true; }
       if (art === "kulisse") { const w = WELTEN.find(x => (abb[x.id] || [])[0] === id); if (!w) return false; weltStarten(w); return true; }
-      if (art === "wetter") { if (!finde(WETTER)) return false; wetterSetzen(id); return true; }
+      if (art === "wetter") { if (!finde(WETTER)) return false; if (merk.wetter !== id) wetterSetzen(id); return true; }   /* wetterSetzen schaltet um – schon an: lassen */
       if (art === "szene" || art === "szene_aus") { if (!finde(SZENEN)) return false; szeneSchalten(id, art === "szene"); return true; }
       if (art === "geraeusch") { if (!finde(GERAEUSCHE)) return false; geraeusch(id); return true; }
       if (art === "einschlag") { if (!finde(EINSCHLAEGE)) return false; ausloesen(id); return true; }
       if (art === "zeit") { if (!["tag", "daemmerung", "nacht"].includes(id)) return false; bel(() => { belebt.zeit = id; if (aktiv && ctx) aktiv.zeitAb = ctx.currentTime; })(); return true; }
       if (art === "gehen") { bel(() => { belebt.gehen = id === "an"; })(); return true; }
       if (art === "stille") { stilleStart(id === "lang" ? 20 : 5); return true; }
-      if (art === "aus") { if (id === "alles") notAus(); else if (id === "welt") stoppen(); else if (id === "wetter") wetterSetzen(""); else return false; return true; }
+      if (art === "aus") { if (id === "alles") notAus(); else if (id === "welt") stoppen(); else if (id === "wetter") { if (merk.wetter) wetterSetzen(""); } else return false; return true; }
       return false;   /* Stimmung, Spannung, Zusätze: gibt es nur im Bühnen-Pult */
     };
     return raus;
@@ -2969,7 +2971,9 @@ h2.abschnitt small{font-family:var(--fb);font-size:.8rem;color:var(--mute);flex:
     const ort = $("sprache-ort") || document.createElement("div");
     const sk = document.createElement("script"); sk.src = "sprache/sprache.js?v=10";
     sk.onload = () => window.ImresSprache && window.ImresSprache.einrichten({ ort, befehle: sprachBefehle, quelle: zyn ? "bruecke" : undefined,
-      aktion: (art, id) => sprachBefehle.aktion ? sprachBefehle.aktion(art, id) : false, arten: ["welt", "kulisse", "wetter", "szene", "szene_aus", "geraeusch", "einschlag", "zeit", "gehen", "stille", "aus"] });
+      aktion: (art, id) => sprachBefehle.aktion ? sprachBefehle.aktion(art, id) : false, arten: ["welt", "kulisse", "wetter", "szene", "szene_aus", "geraeusch", "einschlag", "zeit", "gehen", "stille", "aus"],
+      zustandHolen: () => { const t = []; if (aktiv) t.push(["welt", aktiv.welt.id]); if (merk.wetter) t.push(["wetter", merk.wetter]); if (["tag", "daemmerung", "nacht"].includes(belebt.zeit)) t.push(["zeit", belebt.zeit]);
+        laufend.forEach((_, id) => t.push(["szene", id])); if (letztesGer && Date.now() - letztesGer.t < 30000) t.push(["geraeusch", letztesGer.id]); return t; } });
     document.head.appendChild(sk);
   }, 300);
   function infoZeile() {

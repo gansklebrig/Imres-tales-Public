@@ -833,6 +833,7 @@ html.zyn-welten body { padding-bottom: 90px; }
   }
   function taste(name, art) {
     if (EH && !["REC", "STOP", "ALT"].includes(name)) { ehTaste(name, art); ledsMelden(); return; }
+    if (MSATZ && !["REC", "STOP", "ALT"].includes(name)) { msTaste(name, art); return; }
     if (name === "SEL" && SPR && SPR.vorschlaege.length && !$(".zyn-menue")) { if (art === "kurz") sprVorschlagNehmen(SPR.vorschlaege.length - 1); return; }
     if (PULT && name !== "ALT") {
       if (zpWeck === name) { if (art === "los") zpWeck = null; return; }   /* die Taste, die geweckt hat, bewirkt sonst nichts */
@@ -996,7 +997,7 @@ html.zyn-welten body { padding-bottom: 90px; }
     if (menueOffen) menueLeds(f);
     zgLeds(f);
     if (!(PULT && zpRuhe)) recLed(f);
-    if (EH) ehLeds(f);
+    if (EH || MSATZ) ehLeds(f);
     /* nichts bleibt ganz dunkel (außer leeren Kacheln im Pult und den Balken im Ruhebild): warme Glut */
     if (!PULT) Object.keys(f).forEach(k => { if (f[k] === "#000000") f[k] = "#1a0c03"; });
     const hl = ledHell(); if (hl < .999) Object.keys(f).forEach(k => { f[k] = dimmHex(f[k], hl); });
@@ -2112,8 +2113,56 @@ html.zg-leiste-an .zgs { top: 52px; }
     f.SEL = "#78705a"; f.BACK = "#a05a28"; f.STOP = "#501010";
     f.REC = SPR.spricht ? "#30d050" : SPR.e && SPR.e.zuhoeren !== "dauernd" ? "#0c3010" : "#000000";
   }
-  ehEl.addEventListener("click", e => { const b = e.target.closest("[data-eh]"); if (!b || !EH) return; const w = b.dataset.eh;
+  ehEl.addEventListener("click", e => { const b = e.target.closest("[data-eh]"); if (b && MSATZ) { msTaste(b.dataset.eh === "weiter" ? "SEL" : "BACK", "kurz"); if (b.dataset.eh === "pause") msFertig(true); return; } if (!b || !EH) return; const w = b.dataset.eh;
     if (w === "pause") einhoerenPause(false); else ehTaste(w === "weiter" ? "SEL" : "BACK", "kurz"); });
+
+
+  /* ===================== ➕ Jetzige Mischung als Satz (seit 1.20) =====================
+     Was gerade läuft (Ort, Wetter, Tageszeit, Szenen, Zusätze, Stimmung …) wird zu einem eigenen Satz: zweimal sagen
+     (REC halten oder einfach reden), gespeichert wird, was der freie Erkenner gehört hat. Ändern/Löschen am Handy. */
+  var MSATZ = null;
+  function mischungAlsSatz() {
+    if (!window.ImresSprache || !window.ImresSprache.bruecke) { zeige("➕ " + W("Sprache noch nicht bereit", "Speech not ready yet")); return; }
+    const tun = window.ImresSprache.mischung();
+    if (!tun.length) { zeige("➕ " + W("Gerade läuft nichts, was man merken könnte", "Nothing is playing that could be stored"), null, W("erst Ort, Wetter oder Stimmung wählen", "pick a place, weather or mood first")); return; }
+    menueZu();
+    MSATZ = { tun, texte: [], uhr: setTimeout(() => msFertig(), ehZeit(40)) };
+    ehEl.hidden = false;
+    ehQ(".eh-kopf").textContent = "➕ " + W("Jetzige Mischung als Satz", "Current mix as a sentence");
+    ehQ(".eh-balken b").style.width = "0%";
+    ehQ(".eh-wort").className = "eh-wort lang";
+    ehQ(".eh-wort").textContent = tun.map(([a, i]) => a + ": " + i).join(" · ");
+    ehQ(".eh-punkte").textContent = "○ ○";
+    ehStand((SPR.e && SPR.e.zuhoeren === "dauernd" ? W("Den Satz sagen", "Say the sentence") : W("REC halten und den Satz sagen", "Hold REC and say the sentence")) + " (1/2)");
+    window.ImresSprache.einhoeren(true, m => {
+      if (!MSATZ || !m.frei) return;
+      const t = ehNorm(m.text); if (!t) return;
+      MSATZ.texte.push(t);
+      ehQ(".eh-punkte").textContent = MSATZ.texte.length >= 2 ? "● ●" : "● ○";
+      ehQ(".eh-balken b").style.width = MSATZ.texte.length * 50 + "%";
+      if (MSATZ.texte.length >= 2) msFertig(); else ehStand("„" + t + "“ – " + W("noch einmal sagen (2/2)", "say it once more (2/2)"), "ok");
+    });
+    ledsMelden();
+  }
+  function msFertig(abbruch) {
+    if (!MSATZ) return;
+    const m = MSATZ; MSATZ = null; clearTimeout(m.uhr);
+    window.ImresSprache.einhoeren(false);
+    ehEl.hidden = true; ledsMelden();
+    if (abbruch) { zeige("➕ " + W("abgebrochen", "cancelled")); return; }
+    const fass = [...new Set(m.texte)].slice(0, 2);
+    if (!fass.length) { zeige("➕ " + W("nichts verstanden – nichts gespeichert", "nothing understood – nothing stored")); return; }
+    window.ImresSprache.satzSpeichern(fass, m.tun).then(j => {
+      if (j && j.ok) echoZeigen("➕", "„" + fass[0] + "“ → " + m.tun.map(([a, i]) => i).join(" · "), "#3dd68c");
+      else zeige("➕ " + W("nicht gespeichert", "not stored"), null, (j && j.fehler) || "");
+    });
+  }
+  function msTaste(name, art) {
+    if (art !== "kurz" && art !== "lang") return;
+    if (name === "SEL") msFertig();
+    else if (name === "BACK" && alt) msFertig(true);
+    else if (name === "BACK") { MSATZ.texte = []; ehQ(".eh-punkte").textContent = "○ ○"; ehQ(".eh-balken b").style.width = "0%"; ehStand(W("Nochmal von vorn (1/2)", "Again from the start (1/2)")); }
+  }
 
   /* ===================== ✅ Auftritts-Check · 🔒 Bühnen-Sperre · 📜 Abend-Ablauf ===================== */
   let midiPulsZeit = 0, midiPulsBpm = 0;

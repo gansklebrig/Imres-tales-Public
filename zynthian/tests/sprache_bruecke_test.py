@@ -131,6 +131,15 @@ pruefe(B.sprache_anfrage("/zyn/sprache/einhoeren", {"was": "start", "stimme": "s
 os.remove(os.environ["ZS_AUFTRITT"])
 pruefe("/zyn/sprache/einhoeren" in B.DAUERTEST_GESPERRT, "Einhör-Runde im Dauertest gesperrt")
 
+# --- Satz testen (Handy): schickt die Aktionen an die Seite, prüft sie vorher ---
+gesendet = []
+alt_senden = B.senden
+B.senden = lambda e: gesendet.append(e)
+r = B.sprache_anfrage("/zyn/sprache/test", {"tun": [["welt", "lagerfeuer"], ["zeit", "nacht"]]})
+pruefe(r["ok"] and gesendet and gesendet[-1].get("unterart") == "test" and gesendet[-1]["tun"] == [["welt", "lagerfeuer"], ["zeit", "nacht"]], "Testen schickt die Aktionen an die Seite")
+pruefe(B.sprache_anfrage("/zyn/sprache/test", {"tun": [["boese", "x"]]})["ok"] is False, "unsinnige Aktion wird nicht getestet")
+B.senden = alt_senden
+
 # --- Grammatik und Taste gehen an den Hör-Dienst (nicht blockierend, auch ohne Dienst) ---
 r = B.sprache_anfrage("/zyn/sprache/grammatik", {"woerter": ["wald", "[unk]"]})
 pruefe(r["ok"] and B.HOEREN["grammatik"] == ["wald", "[unk]"], "Grammatik gemerkt (für den nächsten Start)")

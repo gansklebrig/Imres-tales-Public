@@ -1329,6 +1329,12 @@ def sprache_anfrage(p, d):
         return {"ok": False}
     if p == "/zyn/sprache/einhoeren":
         return einhoeren_anfrage(d)
+    if p == "/zyn/sprache/test":
+        s = _satz_pruefen({"s": ["test"], "tun": d.get("tun")})
+        if not s or len(s["tun"]) != len(d.get("tun") or []):
+            return {"ok": False, "fehler": "Aktion ungültig"}
+        senden({"typ": "sprache", "unterart": "test", "tun": s["tun"]})    # die Seite führt aus (wie ein gesprochener Satz)
+        return {"ok": True}
     if p == "/zyn/sprache/protokoll":
         e = d.get("eintrag")
         if isinstance(e, dict):

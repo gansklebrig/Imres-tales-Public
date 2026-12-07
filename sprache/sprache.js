@@ -470,6 +470,7 @@
   function vonBruecke(m) {
     if (!m || !bruecke) return;
     if (m.unterart === "stand") { standLaden(); return; }
+    if (m.unterart === "test") { if (Array.isArray(m.tun) && !(st.nurProtokoll && st.nurProtokoll())) ausfuehren({ b: { ueber: true, tun: m.tun, text: "Test" } }); return; }   /* „Testen“ am Handy */
     if (m.unterart !== "satz") return;
     if (m.frei) { freiHoerer.forEach(f => { try { f(m); } catch (_) {} }); if (lernen && lernen.text) lernAuswerten({ text: m.text }); return; }
     satzHoerer.forEach(f => { try { f(m); } catch (_) {} });
@@ -497,10 +498,13 @@
     karte() { if (!K && window.ImresAuswerten && st) try { karteBauen(); } catch (_) {} return K; },
     sprechform: k => sprechform(norm(k)),
     neuLaden: () => standLaden(),
+    /* „Jetzige Mischung als Satz“: was gerade läuft, als Aktionen (die Seite liefert es) */
+    mischung() { return (st && st.zustandHolen && st.zustandHolen()) || []; },
+    satzSpeichern(texte, tun) { return post("/zyn/sprache/saetze", { neu: { s: texte, tun } }); },
     /* nur für Tests: einen erkannten Satz direkt auswerten, ohne Mikrofon */
     _probe(satz) { if (!st || !window.ImresAuswerten) return; if (!karte) karteBauen(); const w = String(satz).toLowerCase().split(/\s+/).filter(Boolean); auswerten({ text: w.join(" "), result: w.map(word => ({ word, conf: 1 })) }); return letzte; },
     einrichten(o) {
-      st = { ort: o.ort, befehle: o.befehle, listeAuf: false, aktion: o.aktion, arten: o.arten, kontext: o.kontext, vorschlag: o.vorschlag, protokoll: o.protokoll, eigene: o.eigene, grammatik: o.grammatik, ohneNachlernTipp: o.ohneNachlernTipp };
+      st = { ort: o.ort, befehle: o.befehle, listeAuf: false, aktion: o.aktion, arten: o.arten, zustandHolen: o.zustandHolen, kontext: o.kontext, vorschlag: o.vorschlag, protokoll: o.protokoll, eigene: o.eigene, grammatik: o.grammatik, ohneNachlernTipp: o.ohneNachlernTipp };
       datenLaden();
       if (o.quelle === "bruecke" || zynDa()) { brueckeAn(); return; }
       karte = null; zeichnen();

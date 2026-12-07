@@ -186,12 +186,70 @@ with sync_playwright() as pw:
     s.wait_for_timeout(400)
     pruefe(s.evaluate("() => document.querySelector('.zyn-einhoeren').hidden"), "SEL schließt das Ergebnis")
 
+    # ---- Wetter: „es regnet“ zweimal lässt den Regen an (wetterSetzen schaltet sonst um) ----
+    wetter = lambda: s.evaluate("() => { try { return window.ImresWelten.mix().wetter; } catch (e) { return 'fehler'; } }")
+    satz("es regnet", halten=True); s.wait_for_timeout(900)
+    satz("es regnet", halten=True); s.wait_for_timeout(900)
+    pruefe(wetter() == "regen", "„es regnet“ zweimal: Regen bleibt an (%s)" % wetter())
+
+    # ---- Handy: eigener Satz anlegen, am Gerät sprechen ----
+    h = br.new_page(viewport={"width": 390, "height": 800})
+    h.on("pageerror", lambda e: fehler_js.append("Handy: " + str(e)))
+    h.goto(basis + "/zyn/fern#saetze")
+    h.wait_for_timeout(1500)
+    pruefe(h.locator("#sp").count() == 1, "Handy: Bereich „Sätze & Gehört“ da")
+    h.locator('[data-sp-tab="neu"]').click()
+    h.fill("#sp-text", "Unser Lager / unser lagerplatz")
+    h.select_option("#sp-art", "welt")
+    h.select_option("#sp-ziel", "lagerfeuer")
+    h.locator('[data-sp="dazu"]').click()
+    h.select_option("#sp-art", "geraeusch")
+    h.select_option("#sp-ziel", "g_eule")
+    h.locator('[data-sp="dazu"]').click()
+    h.locator('[data-sp="speichern"]').click()
+    h.wait_for_timeout(800)
+    eig = B.sprache_laden()["eigene"]
+    pruefe(any(x["s"] == ["unser lager", "unser lagerplatz"] and x["tun"] == [["welt", "lagerfeuer"], ["geraeusch", "g_eule"]] for x in eig), "Handy: Satz mit zwei Fassungen und zwei Aktionen gespeichert (%s)" % eig[-1:])
+    h.locator('[data-sp-tab="liste"]').click()
+    h.wait_for_timeout(600)
+    pruefe("unser lager" in h.locator("#sp-liste").inner_text(), "Handy: Liste zeigt den Satz")
+    breit = h.evaluate("() => document.scrollingElement.scrollWidth")
+    klein = h.evaluate("() => [...document.querySelectorAll('#sp button')].filter(b => b.offsetParent && b.getBoundingClientRect().height < 40).length")
+    pruefe(breit <= 392 and klein == 0, "Handy: nichts scrollt seitlich (%d px), Tipp-Flächen ≥ 40 px (%d zu klein)" % (breit, klein))
+    h.screenshot(path=os.path.join(tmp, "handy-saetze.png"), full_page=True)
+    satz("ab in die taverne", halten=True)
+    s.wait_for_timeout(1200)
+    satz("das ist unser lagerplatz", halten=True)
+    s.wait_for_timeout(1500)
+    pruefe(welt() == "lagerfeuer", "Gerät: eigener Satz „unser lagerplatz“ → Lagerfeuer (%s)" % welt())
+    h.locator("[data-sp-test]").first.click()
+    h.wait_for_timeout(300)
+    h.close()
+
+    # ---- am Gerät: Jetzige Mischung als Satz ----
+    hw("MENU", "druck"); hw("MENU", "kurz"); hw("MENU", "los")
+    s.wait_for_timeout(400)
+    if s.locator('.zyn-menue [data-zm="sprache"]').count():
+        s.locator('.zyn-menue [data-zm="sprache"]').click()
+        s.wait_for_timeout(400)
+    s.locator('.zyn-menue [data-zm="s:satz"]').click()
+    s.wait_for_timeout(400)
+    pruefe(not s.evaluate("() => document.querySelector('.zyn-einhoeren').hidden"), "Mischung als Satz: Anzeige offen")
+    for t in ("hier ist es gemütlich", "hier ist es gemütlich"):
+        post("/zyn/test/sse", {"typ": "sprache", "unterart": "satz", "frei": True, "text": t, "woerter": []})
+        s.wait_for_timeout(400)
+    s.wait_for_timeout(600)
+    eig = B.sprache_laden()["eigene"]
+    neu = [x for x in eig if x["s"] == ["hier ist es gemütlich"]]
+    pruefe(neu and ["welt", "lagerfeuer"] in neu[0]["tun"] and ["wetter", "regen"] in neu[0]["tun"], "Mischung als Satz: Ort und Wetter gespeichert (%s)" % (neu[0]["tun"] if neu else eig[-1:]))
+
     # ---- Dauertest: nichts ausführen ----
     post("/zyn/test/sse", {"typ": "sprache", "unterart": "zustand", "hoert": False, "dauertest": True})
     s.wait_for_timeout(300)
+    vorher = welt()
     satz("wir gehen in die bibliothek", halten=True)
     s.wait_for_timeout(1200)
-    pruefe(welt() == "taverne", "Dauertest: Satz wird nur protokolliert (%s)" % welt())
+    pruefe(welt() == vorher, "Dauertest: Satz wird nur protokolliert (%s → %s)" % (vorher, welt()))
     post("/zyn/test/sse", {"typ": "sprache", "unterart": "zustand", "hoert": False, "dauertest": False})
     pruefe(not fehler_js, "keine JavaScript-Fehler %s" % (fehler_js[:2] or ""))
 
