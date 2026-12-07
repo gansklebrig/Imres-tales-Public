@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 echo "== Python übersetzen"; for f in *.py tests/*.py; do python3 -c "import ast, sys; ast.parse(open(sys.argv[1], encoding=\"utf-8\").read(), sys.argv[1])" "$f"; done
 echo "== Shell-Skripte"; for f in install.sh kiosk.sh ton.sh imres-modus; do bash -n "$f"; done
 echo "== Sprach-Daten"; if command -v node >/dev/null; then node tests/sprache_daten_test.js; fi
+echo "== Sprach-Auswertung"; if command -v node >/dev/null; then node tests/sprache_auswerten_test.js; fi
 echo "== zyn.js"; if command -v node >/dev/null; then node --check zyn.js; else echo "(node fehlt – übersprungen)"; fi
 echo "== Bild bleibt für immer an"; python3 tests/bild_an_test.py
 echo "== WLAN-Wache"; python3 tests/wlan_test.py

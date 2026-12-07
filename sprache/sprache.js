@@ -15,6 +15,15 @@
   "use strict";
   if (window.ImresSprache) return;
   const BASIS = (() => { const s = document.currentScript && document.currentScript.src; return s ? s.replace(/sprache\.js.*$/, "") : "sprache/"; })();
+  /* gemeinsame Daten und die Auswertung (auch in Node testbar): Überleitungen, großer Wortschatz, planen() */
+  const DATEN = ["auswerten.js", "ueberleitungen.js", "wortschatz-buehne.js"];
+  let datenLaeuft = null;
+  function datenLaden() {
+    if (window.ImresAuswerten && window.ImresUeberleitungen && window.ImresWortschatz) return Promise.resolve();
+    if (!datenLaeuft) datenLaeuft = Promise.all(DATEN.map(d => new Promise(res => { const s = document.createElement("script"); s.src = BASIS + d + "?v=1"; s.onload = res; s.onerror = res; document.head.appendChild(s); })))
+      .then(() => { karte = null; });
+    return datenLaeuft;
+  }
   const MODELL = BASIS + "vosk-model-small-de-0.15.tar.gz", BIBLIOTHEK = BASIS + "vosk.js", WORTSCHATZ = BASIS + "wortschatz.gz", HELFER = "ws://127.0.0.1:47321";
   const EN = (() => { try { return localStorage.getItem("imres-lang") === "en"; } catch (_) { return false; } })();
   const W = (de, en) => EN ? en : de;
@@ -130,18 +139,14 @@
   const FUELLER = "und oder aber dann denn doch noch schon jetzt gleich bald hier da dort so also ja nein nicht kein keine okay ok gut genau ich du er sie es wir ihr mich dich uns euch ihn ihm ihnen mein dein sein unser euer der die das den dem des ein eine einen einem einer eines dies diese dieser dieses jener in im an am auf aus bei von vom zu zum zur nach vor hinter über unter neben zwischen durch gegen ohne um bis seit ist sind war waren wird werden wurde hat haben hatte hatten kann können muss müssen soll sollen will wollen darf geht gehen ging kommt kommen kam sieht sehen sah steht stehen stand liegt liegen sitzt sitzen läuft laufen betritt betreten betreten öffnet öffnen schließt schließen hört hören hörte riecht spürt erreicht erreichen macht machen tut tun gibt geben nimmt nehmen findet finden sucht suchen kämpft kämpfen zieht ziehen langsam schnell plötzlich leise laut weit nah ganz sehr etwas viel viele wenig alle alles nichts helden gruppe abenteurer party leute mann frau kind wirt gast weg raum halle tür treppe straße ort stadt land zeit moment augenblick mal bitte danke also äh ähm hm naja eigentlich vielleicht wieder weiter wo wie was wer warum wann welche welcher neu alt groß klein dunkel hell kalt warm dunklen dunkle dunkler dunkles großen große großer großes kleinen kleine kleiner kleines alten alte alter altes neuen neue neuer langen lange langer kurzen kurze hohen hohe tiefen tiefe engen enge breiten breite stillen stille kalten kalte warmen warme nun endlich zusammen allein vorsichtig leise drinnen draußen oben unten hinein heraus herein hinaus hinauf hinunter vorbei sagt sagen fragt fragen antwortet ruft rufen spricht sprechen erzählt erzählen meint denkt glaubt weiß wissen merkt merken bemerkt bemerken beginnt beginnen fängt fangen endet enden passiert passieren bleibt bleiben wartet warten folgt folgen führt führen bringt bringen trägt tragen hält spielt spielen spielt nimm lass lasst mach macht gib geht los komm kommt schau seht nächste nächsten erste ersten letzte letzten andere anderen ihre ihren ihrem seine seinen seinem meine meinen deine unsere eure heute morgen abend nacht tag stunde minute".split(" ");
   /* Vor- und Nachwörter, die die Bedeutung des nächsten (bzw. vorigen) Stichworts umdrehen:
      „verlassen Taverne“, „ohne Regen“, „keine Tiere mehr“ → aus; „Tiere aus“, „Wölfe weg“ → aus; „dazu“, „wieder an“ → an */
-  const NEG_VOR = new Set("verlassen verlasse verlässt beende beenden beendet stopp stoppe stoppen stoppt halt ohne kein keine keinen schluss genug weg".split(" "));
-  const NEG_NACH = new Set("aus weg stopp raus verstummen verstummt verschwinden verschwindet beenden beendet still ruhig schluss nicht".split(" "));
-  const POS_WORT = new Set("an dazu mit plus wieder starte starten startet spiel spiele spielt betreten betrete betritt zurück her".split(" "));
+  let K = null; /* zuletzt gebaute Karte (ImresAuswerten.karteBauen) */
   function karteBauen() {
-    karte = new Map(); gesprochen = new Map();
-    const befehle = st.befehle() || [];
-    /* angelernte Wendungen zuerst – die eigene Aussprache hat Vorrang */
-    befehle.forEach(b => (E.gelernt[b.text] || []).forEach(a => { const g = norm(a); if (g && !karte.has(g)) { karte.set(g, b); gesprochen.set(g, "🎓 " + g); } }));
-    befehle.forEach(b => (b.p || []).forEach(p => { const k = norm(p), g = k && sprechform(k); if (g && !karte.has(g)) { karte.set(g, b); gesprochen.set(g, k); } }));
-    const fueller = wortschatz ? FUELLER.concat([...NEG_VOR, ...NEG_NACH, ...POS_WORT, "mehr"]).filter(w => wortschatz.has(w) && !karte.has(w)) : [];
-    const g = JSON.stringify([...karte.keys()].concat([...new Set(fueller)], ["[unk]"]));
-    if (g !== grammatik) { grammatik = g; if (erkenner) { try { erkenner.remove(); } catch (_) {} erkenner = null; } }
+    const A = window.ImresAuswerten;
+    const fueller = wortschatz ? FUELLER.concat([...A.NEG_VOR, ...A.NEG_NACH, ...A.POS_WORT, "mehr"]).filter(w => wortschatz.has(w)) : [];
+    K = A.karteBauen(st.befehle() || [], window.ImresUeberleitungen || [], (st.eigene && st.eigene()) || [], { sprechform, gelernt: E.gelernt, fueller });
+    karte = K.karte; gesprochen = K.gesprochen;
+    const g = JSON.stringify(K.grammatik);
+    if (g !== grammatik) { grammatik = g; if (erkenner) { try { erkenner.remove(); } catch (_) {} erkenner = null; } if (st.grammatik) try { st.grammatik(K.grammatik); } catch (_) {} }
   }
   function befehlsListe() {
     if (!karte) karteBauen();
@@ -161,7 +166,7 @@
     const da = gespeichert();
     stand(da ? W("⏳ Sprachmodell wird aus dem Speicher dieses Rechners geholt (kein Download) …", "⏳ Loading the speech model from this computer's storage (no download) …")
       : W("⏳ Sprachmodell wird geladen (≈ 46 MB, nur beim ersten Mal) …", "⏳ Loading speech model (≈ 46 MB, first time only) …"));
-    modellLaedt = Promise.all([skriptLaden(BIBLIOTHEK).then(() => window.Vosk.createModel(MODELL, -1)), wortschatzHolen()]).then(([m]) => { modell = m; karte = null; try { localStorage.setItem("imres-sprachmodell", MODELL); } catch (_) {} stand(W("✅ Bereit – ", "✅ Ready – ") + W("Taste ", "key ") + tastenName(E.taste) + W(" halten und sprechen", " hold and speak")); return m; })
+    modellLaedt = Promise.all([skriptLaden(BIBLIOTHEK).then(() => window.Vosk.createModel(MODELL, -1)), wortschatzHolen(), datenLaden()]).then(([m]) => { modell = m; karte = null; try { localStorage.setItem("imres-sprachmodell", MODELL); } catch (_) {} stand(W("✅ Bereit – ", "✅ Ready – ") + W("Taste ", "key ") + tastenName(E.taste) + W(" halten und sprechen", " hold and speak")); return m; })
       .catch(e => { modellLaedt = null; stand(W("⚠ Sprachmodell konnte nicht geladen werden.", "⚠ Could not load the speech model.")); throw e; });
     return modellLaedt;
   }
@@ -275,45 +280,47 @@
     wartet = () => { clearTimeout(ruhe); ruhe = setTimeout(fertig, 260); };
     try { endeAnfordern(r); } catch (_) {}
   }
-  function auswerten(r) {
+  /* Kontext fürs Entscheiden: die Seite kann ihn liefern (Zynthian: dauernd, Empfindlichkeit, Profil …), sonst Taste halten */
+  const kontextStd = { modus: "halten", empf: 50, verhalten: "selbst", abstandS: 20, zweiterHinweis: true, letzterOrtswechsel: 0, offeneHinweise: new Map(), profil: {} };
+  function kontext() { const k = (st.kontext && st.kontext()) || kontextStd; k.jetzt = Date.now(); if (!k.offeneHinweise) k.offeneHinweise = new Map(); return k; }
+  /* einen Fund ausführen: Stichwort → sein tun/aus; Überleitung → jede Aktion über die Seite (st.aktion) oder den passenden Befehl */
+  function ausfuehren(f) {
+    if (!f.b.ueber) { f.neg ? f.b.aus() : f.b.tun(); return; }
+    const befehle = st.befehle() || [];
+    (f.tun || f.b.tun).forEach(([art, id]) => {
+      if (st.aktion && st.aktion(art, id) !== false) return;
+      const b = befehle.find(x => x.art === art && x.id === id); if (b) b.tun();
+    });
+  }
+  const zielText = f => f.b.ueber ? (f.tun || f.b.tun).map(([a, i]) => { const b = (st.befehle() || []).find(x => x.art === a && x.id === i); return b ? b.text : a + " " + i; }).join(" · ") : (f.neg ? (f.b.ausText || f.b.text + W(" aus", " off")) : f.b.text);
+  const wortVon = f => (gesprochen.get(f.k) || f.k) + (f.neg ? W(" (aus)", " (off)") : "");
+  function auswerten(r, quelle) {
     const woerter = ((r && r.result) || []).filter(w => w.word && w.word !== "[unk]"), text = norm(((r && r.text) || "").replace(/\[unk\]/g, " "));
     if (letzterVersuch) letzterVersuch.gehoert = text;
-    const nachlernTipp = W(" – „Falsch verstanden?“ im Bedienfeld lernt diese Aufnahme an", " – “Misheard?” in the panel trains this recording");
-    if (!text) { zeige(W("? Nicht verstanden", "? Not understood") + nachlernTipp, false, 3800); zeichnen(); return; }
-    /* ganze Sätze: von vorn nach hinten jeweils die längste bekannte Wendung nehmen, Füllwörter überspringen */
-    const maxL = Math.max(1, ...[...karte.keys()].map(k => k.split(" ").length)), funde = [];
-    const sucheAb = i => { for (let L = Math.min(maxL, woerter.length - i); L > 0; L--) { const k = woerter.slice(i, i + L).map(w => w.word).join(" "); if (karte.has(k)) return L; } return 0; };
-    let neg = false;
-    for (let i = 0; i < woerter.length;) {
-      const L = sucheAb(i), w = woerter[i].word;
-      if (!L) {
-        /* Nachwort: dreht das gerade gefundene Stichwort um („Tiere aus“) */
-        if (NEG_NACH.has(w) && funde.length && funde[funde.length - 1].ende === i && !funde[funde.length - 1].neg && !(w === "nicht" && i + 1 < woerter.length && sucheAb(i + 1))) funde[funde.length - 1].neg = true;
-        else if (NEG_VOR.has(w)) neg = true;
-        else if (POS_WORT.has(w)) neg = false;
-        i++; continue;
-      }
-      /* ein Befehlswort, das hier nur Vorwort ist („stopp Musik“): umdrehen statt ausführen */
-      if (L === 1 && NEG_VOR.has(w) && i + 1 < woerter.length && sucheAb(i + 1)) { neg = true; i++; continue; }
-      const teil = woerter.slice(i, i + L), k = teil.map(x => x.word).join(" ");
-      funde.push({ k, b: karte.get(k), neg, ende: i + L, sicher: teil.reduce((a, x) => a + (x.conf == null ? 1 : x.conf), 0) / L }); neg = false; i += L;
+    const nachlernTipp = st.ohneNachlernTipp ? "" : W(" – „Falsch verstanden?“ im Bedienfeld lernt diese Aufnahme an", " – “Misheard?” in the panel trains this recording");
+    const leise = quelle === "dauernd"; /* dauerndes Zuhören: Unverstandenes nicht anzeigen, sonst blinkt es bei jedem Gespräch */
+    if (!text) { if (!leise) zeige(W("? Nicht verstanden", "? Not understood") + nachlernTipp, false, 3800); zeichnen(); return null; }
+    if (!K) karteBauen();
+    const kx = kontext(), p = window.ImresAuswerten.planen(woerter, K, kx);
+    if (st.protokoll) try { st.protokoll(text, p); } catch (_) {}
+    if (!p.tun.length && !p.vorschlag.length) {
+      const uns = p.verworfen.filter(f => f.grund === "unsicher");
+      if (!leise) zeige(uns.length ? W("? Unsicher: „", "? Unsure: “") + uns.map(wortVon).join(", ") + W("“ – bitte nochmal", "” – please repeat") + nachlernTipp
+        : W("? „", "? “") + text + W("“ – kein Stichwort", "” – not a keyword") + nachlernTipp, false, 3800);
+      zeichnen(); return p;
     }
-    if (!funde.length) { zeige(W("? „", "? “") + text + W("“ – kein Stichwort", "” – not a keyword") + nachlernTipp, false, 3800); zeichnen(); return; }
-    /* ein einzelnes Stichwort muss sicherer sein als eines mitten im Satz (dort hilft der Zusammenhang der Füllwörter) */
-    const grenze = funde.length === 1 && woerter.length <= 3 ? .7 : .62;
-    const gut = [], unsicher = [];
-    funde.forEach(f => { if (f.sicher < grenze) unsicher.push(f); else if (!gut.some(g => g.b === f.b && g.neg === f.neg)) gut.push(f); });
-    const wort = f => (gesprochen.get(f.k) || f.k) + (f.neg ? W(" (aus)", " (off)") : "");
-    /* umgedreht, aber ohne Aus-Fassung: lieber nichts tun als das Gegenteil */
-    const ohneAus = gut.filter(f => f.neg && typeof f.b.aus !== "function");
-    ohneAus.forEach(f => gut.splice(gut.indexOf(f), 1));
-    if (!gut.length) { zeige(W("? „", "? “") + ohneAus.map(f => gesprochen.get(f.k) || f.k).join(", ") + W("“ lässt sich nicht ausschalten", "” can't be switched off"), false, 3200); zeichnen(); return; }
-    const was = f => f.neg ? (f.b.ausText || f.b.text + W(" aus", " off")) : f.b.text;
-    if (!gut.length) { zeige(W("? Unsicher: „", "? Unsure: “") + unsicher.map(wort).join(", ") + W("“ – bitte nochmal", "” – please repeat") + nachlernTipp, false, 3800); zeichnen(); return; }
-    letzte = "🎙 " + gut.map(f => wort(f) + " → " + was(f)).join(" · ");
-    zeige("✓ " + gut.map(f => wort(f) + " → " + was(f)).join("  ·  ") + (unsicher.length ? W("   (unsicher, ausgelassen: ", "   (unsure, skipped: ") + unsicher.map(wort).join(", ") + ")" : ""), false, 2600 + 900 * gut.length);
-    /* nacheinander ausführen – manche Befehle bauen die Oberfläche neu */
-    gut.forEach((f, i) => setTimeout(() => { try { f.neg ? f.b.aus() : f.b.tun(); } catch (e) { console.warn(e); } if (i === gut.length - 1) zeichnen(); }, i * 160));
+    if (p.tun.length) {
+      /* geteilte Überleitungen (Ort + Rest) als eine Zeile zeigen */
+      const zeilen = new Map(); p.tun.forEach(f => { const w = wortVon(f); zeilen.set(w, (zeilen.has(w) ? zeilen.get(w) + " · " : "") + zielText(f)); });
+      const txt = [...zeilen].map(([w, z]) => w + " → " + z);
+      letzte = "🎙 " + txt.join(" · ");
+      zeige("✓ " + txt.join("  ·  "), false, 2600 + 900 * txt.length);
+      if (p.tun.some(f => f.ort)) kx.letzterOrtswechsel = kx.jetzt;
+      /* nacheinander ausführen – manche Befehle bauen die Oberfläche neu */
+      p.tun.forEach((f, i) => setTimeout(() => { try { ausfuehren(f); } catch (e) { console.warn(e); } if (i === p.tun.length - 1) zeichnen(); }, i * 160));
+    }
+    if (p.vorschlag.length && st.vorschlag) try { st.vorschlag(p.vorschlag.map(f => ({ text: wortVon(f) + " → " + zielText(f), grund: f.grund || "", tun: () => { ausfuehren(f); if (f.ort) kx.letzterOrtswechsel = Date.now(); } }))); } catch (_) {}
+    return p;
   }
   function lernAuswerten(r) {
     if (!lernen) return;
@@ -398,9 +405,10 @@
   });
   window.ImresSprache = {
     /* nur für Tests: einen erkannten Satz direkt auswerten, ohne Mikrofon */
-    _probe(satz) { if (!st) return; if (!karte) karteBauen(); const w = String(satz).toLowerCase().split(/\s+/).filter(Boolean); auswerten({ text: w.join(" "), result: w.map(word => ({ word, conf: 1 })) }); return letzte; },
+    _probe(satz) { if (!st || !window.ImresAuswerten) return; if (!karte) karteBauen(); const w = String(satz).toLowerCase().split(/\s+/).filter(Boolean); auswerten({ text: w.join(" "), result: w.map(word => ({ word, conf: 1 })) }); return letzte; },
     einrichten(o) {
-      st = { ort: o.ort, befehle: o.befehle, listeAuf: false };
+      st = { ort: o.ort, befehle: o.befehle, listeAuf: false, aktion: o.aktion, kontext: o.kontext, vorschlag: o.vorschlag, protokoll: o.protokoll, eigene: o.eigene, grammatik: o.grammatik, ohneNachlernTipp: o.ohneNachlernTipp };
+      datenLaden();
       karte = null; zeichnen();
       /* hier wird nichts geladen – erst der Knopf „Sprachsteuerung“ holt Bibliothek und Modell.
          Ausnahme: Ist die Sprachsteuerung an und das Modell schon auf dem Rechner, wird es still im Hintergrund vorbereitet,
