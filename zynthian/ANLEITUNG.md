@@ -6,6 +6,17 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.21 – 💾 Gelerntes mitnehmen
+
+- **Gelerntes speichern und laden:** Am Handy unter Fernbedienung → Sätze → Gehört → „🎓 Gelernt“ die Stimme wählen,
+  dann „💾 Gelerntes speichern“ (eine Datei) oder „📂 Gelerntes laden“.
+  - Beim Laden kommen die Zuordnungen dazu („so hört die Bühne dich“), Schwellen und Vorsicht kommen aus der Datei.
+  - Eine kaputte oder fremde Datei ändert nichts und wird gemeldet.
+- **Auch auf der Webseite anlernen:** Am PC gibt es im Sprach-Feld jetzt „🎤 Stimme anlernen (ca. 12 min)“ –
+  dieselben Wörter, Sätze und dieselbe Rechnung wie am Zynthian.
+  - Die Datei passt in beide Richtungen: am PC angelernt → auf dem Zynthian laden, und umgekehrt.
+- Die Störprobe zählt einen Satz nur noch einmal, auch wenn er einen Ort und Weiteres zugleich auslöst.
+
 ## Neu in 1.20 – 🎙 Die Bühne hört zu
 
 - **Sprechen statt tippen:** Sätze wie „Wir schlagen das Lager auf“, „Würfelt Initiative“ oder „Ein Gewitter zieht auf,

@@ -75,6 +75,13 @@ pruefe(B.sprache_anfrage("/zyn/sprache/profil", {"stimme": "stimme1", "profil": 
 B.sprache_anfrage("/zyn/sprache/profil", {"stimme": "stimme1", "profil": {"tor": {"ruhe_db": -60, "sprache_db": -30}, "schwelle": {"wald": .6}}})
 pruefe(datei()["profile"]["stimme1"]["schwelle"]["wald"] == .6, "Profil aus der Einhör-Runde wird gespeichert")
 pruefe(B.sprache_anfrage("/zyn/sprache/profil", {"stimme": "boese", "profil": {}})["ok"] is False, "unbekannte Stimme abgelehnt")
+# Datei vom Handy (Gelerntes laden): Unsinn wird abgelehnt, der alte Stand bleibt
+for schlecht in ({"zuordnung": {"walt": 5}}, {"zuordnung": ["walt"]}, {"schwelle": {"wald": 3}}, {"schwelle": {"wald": "hoch"}}, {"vorsicht": {"wald": -1}}, {"zuordnung": {"x" * 80: "wald"}}):
+    pruefe(B.sprache_anfrage("/zyn/sprache/profil", {"stimme": "stimme1", "profil": schlecht})["ok"] is False, "Profil-Datei mit Unsinn abgelehnt (%s)" % list(schlecht.items())[0][0])
+pruefe(datei()["profile"]["stimme1"]["schwelle"]["wald"] == .6, "nach abgelehnten Dateien: alter Stand unverändert")
+pruefe(B.sprache_anfrage("/zyn/sprache/profil", {"stimme": "stimme3", "profil": {"zuordnung": {"tafern": "taverne"}, "schwelle": {"taverne": .66}, "vorsicht": {"wald": .1}}})["ok"],
+       "gültige Profil-Datei angenommen")
+pruefe(datei()["profile"]["stimme3"]["zuordnung"] == {"tafern": "taverne"}, "Datei-Profil gespeichert")
 
 # --- Auftritts-Modus: Profile nur im Speicher, beim Ausschalten auf die Karte ---
 open(os.environ["ZS_AUFTRITT"], "w").close()

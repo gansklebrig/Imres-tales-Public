@@ -153,7 +153,11 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--mute);font-size:13px;
     <p class="hinweis" id="sp-meldung"></p>
   </div>
   <div data-sp-teil="gehoert" hidden><div id="sp-gehoert"><p class="sp-leer">…</p></div>
-    <h2><span>🎓 Gelernt (so hört die Bühne dich)</span></h2><div id="sp-gelernt"></div></div>
+    <h2><span>🎓 Gelernt (so hört die Bühne dich)</span></h2>
+    <div class="sp-wahl"><select id="sp-profil-stimme"><option value="alle">alle Stimmen</option><option value="stimme1">Stimme 1 · Barradin</option><option value="stimme2">Stimme 2 · Friedrich</option><option value="stimme3">Stimme 3 · Echo</option><option value="stimme4">Stimme 4 · Ezekiel</option></select></div>
+    <div class="sp-zeile"><button data-sp="profil_speichern">💾 Gelerntes speichern</button><button data-sp="profil_laden">📂 Gelerntes laden</button><input type="file" id="sp-profil-datei" accept=".json,application/json" hidden></div>
+    <p class="hinweis" id="sp-profil-meldung">Als Datei sichern oder mitnehmen – auch zwischen Zynthian und Webseite (dort im Sprach-Feld).</p>
+    <div id="sp-gelernt"></div></div>
 </div>
 
 <h2><span>Optionen</span></h2>
@@ -368,6 +372,30 @@ status(); setInterval(() => { if (!document.hidden) status(); }, 1500);
   const ziele = art => FEST[art] || Object.entries((WS && WS[art]) || {}).map(([id, l]) => [id, gross(l[0] || id)]);
   const name = (art, id) => { const z = ziele(art).find(x => x[0] === id); return z ? z[1] : id; };
   const kurz = tun => tun.map(([a, i]) => name(a, i)).join(" · ");
+  const pk = document.createElement("script"); pk.src = "/sprache/profil.js?v=1"; document.head.appendChild(pk);
+  const profilMeldung = t => { $s("#sp-profil-meldung").textContent = t; };
+  function profilSpeichern() {
+    if (!window.ImresProfil) return;
+    const st = $s("#sp-profil-stimme").value, p = ((stand && stand.profile) || {})[st] || {};
+    const d = window.ImresProfil.datei(p, "Zynthian · " + $s("#sp-profil-stimme").selectedOptions[0].textContent);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 1)], { type: "application/json" }));
+    a.download = "imres-stimmprofil-" + st + "-" + d.stand.slice(0, 10) + ".json"; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    profilMeldung("💾 gespeichert: " + Object.keys(p.zuordnung || {}).length + " Zuordnungen, " + Object.keys(p.schwelle || {}).length + " Schwellen");
+  }
+  $s("#sp-profil-datei").addEventListener("change", async ev => {
+    const f = ev.target.files && ev.target.files[0]; ev.target.value = ""; if (!f || !window.ImresProfil) return;
+    if (f.size > 2000000) { profilMeldung("⚠ Datei zu groß – nichts geändert"); return; }
+    const j = window.ImresProfil.ausDatei(await f.text());
+    if (!j.ok) { profilMeldung("⚠ " + j.fehler + " – nichts geändert"); return; }
+    const st = $s("#sp-profil-stimme").value, alt = ((stand && stand.profile) || {})[st] || {};
+    const neu = window.ImresProfil.mischen(alt, j.profil), senden = {};
+    ["zuordnung", "schwelle", "vorsicht", "tor", "ergebnis"].forEach(k => { if (neu[k] != null) senden[k] = neu[k]; });
+    senden.stand = j.stand || ""; senden.name = j.name || "";
+    const r = await fetch("/zyn/sprache/profil", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stimme: st, profil: senden }) }).then(x => x.json()).catch(() => null);
+    profilMeldung(r && r.ok ? "📂 geladen" + (j.name ? " (" + j.name + ")" : "") + ": " + Object.keys(j.profil.zuordnung).length + " Zuordnungen" : "⚠ " + ((r && r.fehler) || "ging nicht") + " – nichts geändert");
+    laden();
+  });
   const sk = document.createElement("script"); sk.src = "/sprache/wortschatz-buehne.js?v=1";
   sk.onload = () => { WS = window.ImresWortschatz; artFuellen(); zeichnen(); }; document.head.appendChild(sk);
   function artFuellen() { $s("#sp-art").innerHTML = ARTEN.map(([k, n]) => '<option value="' + k + '">' + n + "</option>").join(""); zielFuellen(); }
@@ -399,6 +427,8 @@ status(); setInterval(() => { if (!document.hidden) status(); }, 1500);
     if (b.dataset.spTab) { tab(b.dataset.spTab); return; }
     if (b.dataset.spWeg != null) { chips.splice(+b.dataset.spWeg, 1); chipsZeichnen(); return; }
     if (b.dataset.spAus != null) { $s("#sp-text").value = b.dataset.spAus; tab("neu"); return; }
+    if (b.dataset.sp === "profil_speichern") { profilSpeichern(); return; }
+    if (b.dataset.sp === "profil_laden") { $s("#sp-profil-datei").click(); return; }
     if (b.dataset.spVergiss) { const [st, g] = b.dataset.spVergiss.split("\u0001"); await post("/zyn/sprache/profil", { stimme: st, vergessen: g }); laden(); return; }
     if (b.dataset.spTest) { const x = (stand.eigene || []).find(y => y.id === b.dataset.spTest); if (x) post("/zyn/sprache/test", { tun: x.tun }); return; }
     if (b.dataset.spLoesch) { await post("/zyn/sprache/saetze", { loeschen: b.dataset.spLoesch }); geloescht = true; laden(); return; }

@@ -1425,6 +1425,13 @@ def sprache_anfrage(p, d):
             if tor is not None and not (isinstance(tor, dict) and all(isinstance(tor.get(k), (int, float)) and not isinstance(tor.get(k), bool) and -150 <= tor[k] <= 20
                                                                         for k in ("ruhe_db", "sprache_db"))):
                 return {"ok": False, "fehler": "Tor ungültig"}
+            zahl = lambda x, hi: isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x <= hi
+            text = lambda x: isinstance(x, str) and 0 < len(x.strip()) <= 60
+            if "zuordnung" in neu and not (isinstance(neu["zuordnung"], dict) and len(neu["zuordnung"]) <= 2000 and all(text(k) and text(v) for k, v in neu["zuordnung"].items())):
+                return {"ok": False, "fehler": "Zuordnung ungültig"}
+            for k, hi in (("schwelle", 1), ("vorsicht", 0.5)):
+                if k in neu and not (isinstance(neu[k], dict) and len(neu[k]) <= 2000 and all(text(w) and zahl(v, hi) for w, v in neu[k].items())):
+                    return {"ok": False, "fehler": k.capitalize() + " ungültig"}
 
             def setzen(st):
                 pr = st["profile"].setdefault(stimme, {})

@@ -199,7 +199,7 @@ with sync_playwright() as pw:
     pruefe(wetter() == "regen", "„es regnet“ zweimal: Regen bleibt an (%s)" % wetter())
 
     # ---- Handy: eigener Satz anlegen, am Gerät sprechen ----
-    h = br.new_page(viewport={"width": 390, "height": 800})
+    h = br.new_page(viewport={"width": 390, "height": 800}, accept_downloads=True)
     h.on("pageerror", lambda e: fehler_js.append("Handy: " + str(e)))
     h.goto(basis + "/zyn/fern#saetze")
     # breiteste übliche Schrift (DejaVu Sans, wie in der CI), damit der Platz-Test überall gleich streng ist
@@ -221,6 +221,35 @@ with sync_playwright() as pw:
     h.locator('[data-sp-tab="liste"]').click()
     h.wait_for_timeout(600)
     pruefe("unser lager" in h.locator("#sp-liste").inner_text(), "Handy: Liste zeigt den Satz")
+    # Gelerntes als Datei: Stimmprofil speichern und laden (auch eine Datei von der Webseite)
+    B.sprache_anfrage("/zyn/sprache/profil", {"stimme": "alle", "profil": {"zuordnung": {"walt": "wald"}, "schwelle": {"wald": .6}}})
+    h.locator('[data-sp-tab="gehoert"]').click()
+    h.wait_for_timeout(500)
+    with h.expect_download() as dl:
+        h.locator('[data-sp="profil_speichern"]').click()
+    d = json.load(open(dl.value.path(), encoding="utf-8"))
+    pruefe(d.get("art") == "imres-stimmprofil" and d["profil"]["zuordnung"] == {"walt": "wald"} and d["profil"]["schwelle"] == {"wald": .6},
+           "Handy: Stimmprofil als Datei gespeichert (%s)" % dl.value.suggested_filename)
+    pfad = os.path.join(tmp, "web.json")
+    json.dump({"art": "imres-stimmprofil", "version": 1, "name": "Webseite", "stand": "2026-12-07 21:00", "profil": {"zuordnung": {"tafern": "taverne"}, "schwelle": {"taverne": .7}, "vorsicht": {}}}, open(pfad, "w"))
+    h.set_input_files("#sp-profil-datei", pfad)
+    h.wait_for_timeout(800)
+    zu = B.sprache_laden()["profile"]["alle"]["zuordnung"]
+    pruefe(zu == {"walt": "wald", "tafern": "taverne"}, "Handy: Datei von der Webseite geladen, Zuordnungen vereint (%s)" % zu)
+    pruefe("tafern" in h.locator("#sp-gelernt").inner_text(), "Handy: Gelerntes zeigt die geladene Zuordnung")
+    kaputt = os.path.join(tmp, "kaputt.json"); open(kaputt, "w").write("{kaputt")
+    h.set_input_files("#sp-profil-datei", kaputt)
+    h.wait_for_timeout(500)
+    pruefe(B.sprache_laden()["profile"]["alle"]["zuordnung"] == zu and "nichts geändert" in h.locator("#sp-profil-meldung").inner_text(), "Handy: kaputte Datei → Meldung, nichts geändert")
+    # die Brücke lehnt ab (z. B. Dauertest) → keine Erfolgsmeldung
+    echt = B.sprache_anfrage
+    B.sprache_anfrage = lambda p, d: {"ok": False, "fehler": "im Dauertest gesperrt"} if p == "/zyn/sprache/profil" else echt(p, d)
+    h.set_input_files("#sp-profil-datei", pfad)
+    h.wait_for_timeout(600)
+    B.sprache_anfrage = echt
+    pruefe("gesperrt" in h.locator("#sp-profil-meldung").inner_text(), "Handy: Ablehnung der Brücke wird gemeldet (%s)" % h.locator("#sp-profil-meldung").inner_text())
+    h.locator('[data-sp-tab="liste"]').click()
+    h.wait_for_timeout(400)
     breit = h.evaluate("() => document.scrollingElement.scrollWidth")
     klein = h.evaluate("() => [...document.querySelectorAll('#sp button')].filter(b => b.offsetParent && b.getBoundingClientRect().height < 40).length")
     if breit > 392:
