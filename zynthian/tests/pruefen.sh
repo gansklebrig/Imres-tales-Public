@@ -8,6 +8,7 @@ echo "== Shell-Skripte"; for f in install.sh kiosk.sh ton.sh imres-modus; do bas
 echo "== Sprach-Daten"; if command -v node >/dev/null; then node tests/sprache_daten_test.js; fi
 echo "== Sprach-Auswertung"; if command -v node >/dev/null; then node tests/sprache_auswerten_test.js; fi
 echo "== Hör-Dienst (Pegel-Tor, Attrappe)"; if python3 -c "import numpy" 2>/dev/null; then python3 tests/hoeren_test.py; else echo "(numpy fehlt – übersprungen)"; fi
+echo "== Sprache in der Brücke"; python3 tests/sprache_bruecke_test.py
 echo "== zyn.js"; if command -v node >/dev/null; then node --check zyn.js; else echo "(node fehlt – übersprungen)"; fi
 echo "== Bild bleibt für immer an"; python3 tests/bild_an_test.py
 echo "== WLAN-Wache"; python3 tests/wlan_test.py

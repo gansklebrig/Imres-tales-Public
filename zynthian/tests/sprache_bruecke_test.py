@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Test: Sprache in der Brücke – Einstellungen mit Grenzen, eigene Sätze (gleichzeitig, Papierkorb, rückgängig),
+Stimmprofile (Weiterlernen, Auftritts-Modus schreibt nicht), Dauertest sperrt, Hör-Dienst-Wächter (Neustart-Grenze)."""
+import importlib.util
+import json
+import os
+import sys
+import tempfile
+import threading
+
+HIER = os.path.dirname(os.path.abspath(__file__))
+ZYN = os.path.dirname(HIER)
+tmp = tempfile.mkdtemp(prefix="imres-sprache-")
+os.makedirs(os.path.join(tmp, "seite"))
+os.environ["ZS_AUFTRITT"] = os.path.join(tmp, "auftritt-modus")
+sys.argv = ["imres-bruecke.py", "--seite", os.path.join(tmp, "seite"), "--zyn", ZYN, "--kein-midi", "--test"]
+spec = importlib.util.spec_from_file_location("bruecke", os.path.join(ZYN, "imres-bruecke.py"))
+B = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(B)
+
+fehler = []
+
+
+def pruefe(ok, text):
+    print(("✓ " if ok else "✗ ") + text)
+    if not ok:
+        fehler.append(text)
+
+
+def datei():
+    try:
+        with open(B.SPRACHE_DATEI, encoding="utf-8") as f:
+            return json.load(f)
+    except OSError:
+        return {}
+
+
+# --- Einstellungen: Grundwerte, Grenzen, unbekannte Schlüssel ---
+e = B.sprache_anfrage("/zyn/sprache", {})["einstellungen"]
+pruefe(e == B.SPRACHE_STANDARD, "Grundwerte wie in der Spec (%s)" % e)
+r = B.sprache_anfrage("/zyn/sprache", {"einstellungen": {"empf": 300, "abstandS": 35, "zuhoeren": "laut", "verhalten": "vorschlagen", "boese": 1}})
+pruefe(r["einstellungen"]["empf"] == 50 and r["einstellungen"]["abstandS"] == 35, "Werte außerhalb der Grenzen werden verworfen")
+pruefe(r["einstellungen"]["zuhoeren"] == "dauernd" and r["einstellungen"]["verhalten"] == "vorschlagen", "nur erlaubte Auswahlwerte")
+pruefe("boese" not in datei().get("einstellungen", {}), "unbekannte Schlüssel kommen nicht in die Datei")
+
+# --- eigene Sätze: zwei gleichzeitig, beide bleiben ---
+def neu(text):
+    B.sprache_anfrage("/zyn/sprache/saetze", {"neu": {"s": [text], "tun": [["welt", "lagerfeuer"]]}})
+
+
+fs = [threading.Thread(target=neu, args=("satz %d" % i,)) for i in range(12)]
+[f.start() for f in fs]
+[f.join() for f in fs]
+eigene = B.sprache_anfrage("/zyn/sprache", {})["eigene"]
+pruefe(len(eigene) == 12, "12 gleichzeitig gespeicherte Sätze sind alle da (%d)" % len(eigene))
+pruefe(all(x.get("id") for x in eigene), "jeder Satz hat eine Kennung")
+r = B.sprache_anfrage("/zyn/sprache/saetze", {"neu": {"s": ["<b>" * 80], "tun": [["welt", "x" * 50]]}})
+pruefe(not r["ok"], "unsinnige Sätze werden abgelehnt")
+weg = eigene[0]["id"]
+B.sprache_anfrage("/zyn/sprache/saetze", {"loeschen": weg})
+pruefe(len(B.sprache_anfrage("/zyn/sprache", {})["eigene"]) == 11, "Löschen nimmt den Satz heraus")
+pruefe(any(x["id"] == weg for x in datei().get("papierkorb", [])), "… und legt ihn in den Papierkorb")
+B.sprache_anfrage("/zyn/sprache/saetze", {"zurueck": True})
+pruefe(any(x["id"] == weg for x in B.sprache_anfrage("/zyn/sprache", {})["eigene"]), "Rückgängig holt ihn zurück")
+
+# --- Stimmprofile: Weiterlernen nebenbei (ab 2× gleich fest) ---
+B.sprache_anfrage("/zyn/sprache/profil", {"stimme": "alle", "lernen": {"gehoert": "walt", "gemeint": "wald"}})
+pruefe("walt" not in B.sprache_anfrage("/zyn/sprache", {})["profile"].get("alle", {}).get("zuordnung", {}), "einmal falsch verstanden: noch keine Zuordnung")
+B.sprache_anfrage("/zyn/sprache/profil", {"stimme": "alle", "lernen": {"gehoert": "walt", "gemeint": "wald"}})
+pruefe(B.sprache_anfrage("/zyn/sprache", {})["profile"]["alle"]["zuordnung"].get("walt") == "wald", "zweimal gleich: feste Zuordnung")
+B.sprache_anfrage("/zyn/sprache/profil", {"stimme": "stimme1", "profil": {"tor": {"ruhe_db": -60, "sprache_db": -30}, "schwelle": {"wald": .6}}})
+pruefe(datei()["profile"]["stimme1"]["schwelle"]["wald"] == .6, "Profil aus der Einhör-Runde wird gespeichert")
+pruefe(B.sprache_anfrage("/zyn/sprache/profil", {"stimme": "boese", "profil": {}})["ok"] is False, "unbekannte Stimme abgelehnt")
+
+# --- Auftritts-Modus: Profile nur im Speicher, beim Ausschalten auf die Karte ---
+open(os.environ["ZS_AUFTRITT"], "w").close()
+vorher = datei()
+B.sprache_anfrage("/zyn/sprache/profil", {"stimme": "stimme2", "profil": {"schwelle": {"taverne": .7}}})
+pruefe("stimme2" not in datei().get("profile", {}), "im Auftritts-Modus wird das Profil nicht geschrieben")
+pruefe("stimme2" in B.sprache_anfrage("/zyn/sprache", {})["profile"], "… ist aber sofort wirksam")
+os.remove(os.environ["ZS_AUFTRITT"])
+B.sprache_nachschreiben()
+pruefe("stimme2" in datei().get("profile", {}), "nach dem Auftritts-Modus landet es auf der Karte")
+
+# --- Dauertest sperrt Schreiben ---
+B.dauertest_laeuft = lambda: True
+pruefe(B.sprache_anfrage("/zyn/sprache/saetze", {"neu": {"s": ["x y"], "tun": [["welt", "taverne"]]}})["ok"] is False, "Dauertest: keine Sätze speichern")
+pruefe(B.sprache_anfrage("/zyn/sprache/profil", {"stimme": "alle", "lernen": {"gehoert": "a", "gemeint": "b"}})["ok"] is False, "Dauertest: kein Profil")
+pruefe("/zyn/sprache/saetze" in B.DAUERTEST_GESPERRT and "/zyn/sprache/profil" in B.DAUERTEST_GESPERRT, "Pfade in DAUERTEST_GESPERRT")
+B.dauertest_laeuft = lambda: False
+
+# --- Protokoll: höchstens 200 Einträge ---
+for i in range(230):
+    B.sprache_anfrage("/zyn/sprache/protokoll", {"eintrag": {"text": "satz %d" % i, "tun": ["welt/taverne"]}})
+p = B.sprache_anfrage("/zyn/sprache", {})["protokoll"]
+pruefe(len(p) == 200 and p[-1]["text"] == "satz 229", "Protokoll hält die letzten 200")
+
+# --- Wächter: Neustart nach 5 s, höchstens 3× in 5 min, dann „pausiert“ ---
+B.HOEREN_BEFEHL = [sys.executable, "-c", "pass"]       # endet sofort
+B.hoeren_soll = lambda: True
+starts = []
+alt = B.hoeren_starten
+B.hoeren_starten = lambda: (starts.append(1), alt())[1]
+t = 1000.0
+for i in range(40):
+    B.hoeren_waechter_schritt(t)
+    t += 2.0
+    if B.HOEREN["proc"] is not None:
+        B.HOEREN["proc"].wait(5)
+pruefe(len(starts) == 3, "drei Starts, dann Schluss (%d)" % len(starts))
+pruefe(B.HOEREN["zustand"].get("fehler") == "pausiert", "Zustand „pausiert“")
+B.hoeren_starten = alt
+B.HOEREN.update(pausiert=False, starts=[], tot_seit=None)
+B.hoeren_soll = lambda: False
+B.hoeren_waechter_schritt(t)
+pruefe(B.HOEREN["proc"] is None, "nicht gewollt: kein Hör-Dienst")
+
+# --- Grammatik und Taste gehen an den Hör-Dienst (nicht blockierend, auch ohne Dienst) ---
+r = B.sprache_anfrage("/zyn/sprache/grammatik", {"woerter": ["wald", "[unk]"]})
+pruefe(r["ok"] and B.HOEREN["grammatik"] == ["wald", "[unk]"], "Grammatik gemerkt (für den nächsten Start)")
+pruefe(B.sprache_anfrage("/zyn/sprache/taste", {"was": "halten"})["ok"], "Taste ohne laufenden Dienst: kein Fehler, kein Hänger")
+
+if fehler:
+    print("%d Fehler" % len(fehler))
+    sys.exit(1)
+print("Sprache in der Brücke in Ordnung")

@@ -29,6 +29,7 @@ import re
 import subprocess
 import threading
 import signal
+import socket
 import sys
 import time
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -321,6 +322,7 @@ def diagnose():
     lauf("Ton", "jack_lsp 2>&1 | grep -E 'system:(capture|playback)' | tr '\\n' ' '; echo; amixer scontents 2>/dev/null | grep -E \"Simple mixer|Capture.*\\[|Playback.*\\[\" | head -12", 14)
     lauf("WLAN", "nmcli radio wifi 2>&1 | sed 's/^/Funk: /'; nmcli -t -f DEVICE,STATE,CONNECTION dev 2>&1 | grep -i wl; tail -5 '%s' 2>/dev/null" % WLAN_LOG, 10)
     teile[-1] += "\ngemerkt: " + (", ".join(_wlan_lesen().keys()) or "–")
+    lauf("Zuhören", "tail -6 '%s' 2>/dev/null" % os.path.join(SPRACHE_ORDNER, "hoeren.log"), 6)
     lauf("Update", "tail -4 %s 2>/dev/null; ls -d %s/seite.alt-* 2>/dev/null | wc -l | sed 's/^/alte Versionen: /'" % (UPDATE_LOG, os.path.dirname(UPDATE_LOG)))
     return {"ok": True, "text": "\n\n".join(teile)}
 
@@ -812,7 +814,7 @@ zustand = {"seite": None, "modus": None, "text": "", "zeit": 0, "fern": None}
 # drückt er wahllos Tasten. Dann darf nichts passieren, was über die Bühne hinausgeht.
 DAUERTEST_GESPERRT = ("/zyn/system", "/zyn/audio", "/zyn/netz", "/zyn/bluetooth", "/zyn/grafik", "/zyn/aufnahme", "/zyn/tasten",
                       "/zyn/optionen", "/zyn/sicherung", "/zyn/sperre",
-                      "/zyn/midiweg", "/zyn/check", "/zyn/auftritt")
+                      "/zyn/midiweg", "/zyn/check", "/zyn/auftritt", "/zyn/sprache/saetze", "/zyn/sprache/profil")
 
 
 def dauertest_laeuft():
@@ -876,6 +878,374 @@ def buehne_laeuft():
     """Nur dann hört die Brücke MIDI mit. Im Mischpult, DJ-Pult usw. gehört MIDI allein dem jeweiligen Programm –
     die Bühne spielt dort nicht mit, und das Mitlesen jeder MIDI-Clock kostete nebenher Rechenzeit."""
     return bool(ARGS.test) or os.path.exists(BUEHNE_MARKE)
+
+
+# ---------- Sprache: Hör-Dienst, eigene Sätze, Stimmprofile (seit 1.20) ----------
+# Die Bühne hört zu: imres_hoeren.py läuft als Kindprozess (gedrosselt, eigener Kern), solange die Bühne vorne ist und
+# Zuhören an ist. Er schickt erkannte Sätze hierher, die Brücke reicht sie per SSE an die Seite (art "sprache").
+# Alles, was Gerät, Handy und Zentrale teilen (Einstellungen, eigene Sätze, Profile), liegt in einer Datei sprache.json.
+SPRACHE_DATEI = os.environ.get("IMRES_SPRACHE", os.path.join(os.path.dirname(os.path.abspath(OPT_DATEI)), "sprache.json"))
+SPRACHE_ORDNER = os.environ.get("IMRES_SPRACHE_ORDNER", os.path.join(os.path.dirname(os.path.abspath(OPT_DATEI)), "sprache"))
+SPRACHE_STANDARD = {"zuhoeren": "dauernd", "eingang": "", "empf": 50, "verhalten": "selbst", "abstandS": 20,
+                    "zweiterHinweis": True, "gehoertZeigen": True, "stimme": "alle", "ducken": False}
+SPRACHE_BEREICH = {"empf": (10, 100), "abstandS": (0, 120)}
+SPRACHE_WAHL = {"zuhoeren": ("aus", "halten", "dauernd"), "verhalten": ("selbst", "vorschlagen"),
+                "stimme": ("alle", "stimme1", "stimme2", "stimme3", "stimme4")}
+STIMMEN = SPRACHE_WAHL["stimme"]
+AKTIONS_ARTEN = ("welt", "kulisse", "wetter", "zeit", "szene", "szene_aus", "geraeusch", "einschlag", "stimmung",
+                 "spannung", "gehen", "stille", "zusatz", "begleiter", "aus")
+sprache_sperre = threading.Lock()
+SPRACHE = {"stand": None, "nachschreiben": False}      # Stand im Speicher (auch im Auftritts-Modus aktuell)
+sprache_protokoll = []                                  # nur Arbeitsspeicher: die letzten 200 Äußerungen
+HOEREN_BRUECKE = os.environ.get("IMRES_HOEREN_SOCK", "/tmp/imres-hoeren-bruecke.sock")
+HOEREN_STEUER = os.environ.get("IMRES_HOEREN_STEUER", "/tmp/imres-hoeren-steuer.sock")
+HOEREN_BEFEHL = None                                    # Tests setzen hier einen eigenen Befehl
+HOEREN = {"proc": None, "starts": [], "tot_seit": None, "pausiert": False, "grammatik": None,
+          "zustand": {"hoert": False, "fehler": None, "laeuft": False}, "gestartet": 0.0}
+
+
+def sprache_laden():
+    """Stand aus sprache.json (fehlende Teile mit Grundwerten), danach aus dem Speicher"""
+    if SPRACHE["stand"] is not None:
+        return SPRACHE["stand"]
+    d = {}
+    try:
+        with open(SPRACHE_DATEI, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        d = {}
+    if not isinstance(d, dict):
+        d = {}
+    e = dict(SPRACHE_STANDARD)
+    e.update(_sprache_pruefen(d.get("einstellungen") or {}, e))
+    stand = {"einstellungen": e, "eigene": [x for x in d.get("eigene") or [] if isinstance(x, dict)],
+             "papierkorb": [x for x in d.get("papierkorb") or [] if isinstance(x, dict)][-20:],
+             "profile": {k: v for k, v in (d.get("profile") or {}).items() if k in STIMMEN and isinstance(v, dict)},
+             "uebernommen": bool(d.get("uebernommen"))}
+    SPRACHE["stand"] = stand
+    return stand
+
+
+def _sprache_schreiben(stand):
+    os.makedirs(os.path.dirname(os.path.abspath(SPRACHE_DATEI)), exist_ok=True)
+    neu = SPRACHE_DATEI + ".neu"
+    with open(neu, "w", encoding="utf-8") as f:
+        json.dump(stand, f, ensure_ascii=False, indent=1)
+    os.replace(neu, SPRACHE_DATEI)
+
+
+def sprache_speichern(aenderung, nur_profil=False):
+    """lesen, ändern, ganz schreiben (atomar, unter Sperre). Profile im Auftritts-Modus nur im Speicher –
+    auf die Karte kommen sie, sobald der Modus aus ist (sprache_nachschreiben)."""
+    with sprache_sperre:
+        stand = sprache_laden()
+        aenderung(stand)
+        if nur_profil and auftritt_an():
+            SPRACHE["nachschreiben"] = True
+            return stand
+        try:
+            _sprache_schreiben(stand)
+        except OSError as e:
+            print("sprache.json:", e, flush=True)
+        return stand
+
+
+def sprache_nachschreiben():
+    with sprache_sperre:
+        if SPRACHE["nachschreiben"] and not auftritt_an() and SPRACHE["stand"] is not None:
+            try:
+                _sprache_schreiben(SPRACHE["stand"])
+                SPRACHE["nachschreiben"] = False
+            except OSError:
+                pass
+
+
+def _sprache_pruefen(neu, alt):
+    """nur bekannte Schlüssel, Zahlen in ihren Grenzen, Auswahlen aus der Liste"""
+    raus = {}
+    for k, v in (neu or {}).items():
+        if k not in SPRACHE_STANDARD:
+            continue
+        std = SPRACHE_STANDARD[k]
+        if k in SPRACHE_WAHL:
+            if v in SPRACHE_WAHL[k]:
+                raus[k] = v
+        elif isinstance(std, bool):
+            if isinstance(v, bool):
+                raus[k] = v
+        elif isinstance(std, int):
+            lo, hi = SPRACHE_BEREICH.get(k, (-10 ** 9, 10 ** 9))
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and lo <= v <= hi:
+                raus[k] = int(v)
+        elif isinstance(v, str) and len(v) <= 80:
+            raus[k] = v
+    return raus
+
+
+def _satz_pruefen(s):
+    """eigener Satz: Fassungen (Text) und Aktionen [art, id]"""
+    if not isinstance(s, dict):
+        return None
+    fassungen = [" ".join(str(x).lower().split())[:80] for x in (s.get("s") or []) if isinstance(x, str) and x.strip()][:8]
+    fassungen = [f for f in fassungen if re.fullmatch(r"[a-zäöüß0-9 ]{2,80}", f)]
+    tun = [[a, i] for a, i in ([t[0], t[1]] for t in (s.get("tun") or []) if isinstance(t, (list, tuple)) and len(t) >= 2)
+           if a in AKTIONS_ARTEN and isinstance(i, str) and re.fullmatch(r"[a-z0-9_]{1,30}", i)][:12]
+    if not fassungen or not tun:
+        return None
+    return {"s": fassungen, "tun": tun}
+
+
+def hoeren_senden(nachricht):
+    """an den Hör-Dienst, nie blockierend – läuft er nicht, geht die Nachricht verloren (Grammatik wird beim Start nachgeschickt)"""
+    try:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        s.setblocking(False)
+        s.sendto(json.dumps(nachricht, ensure_ascii=False).encode("utf-8"), HOEREN_STEUER)
+        s.close()
+        return True
+    except OSError:
+        return False
+
+
+def hoeren_eingerichtet():
+    return os.path.exists(os.path.join(SPRACHE_ORDNER, "venv", "bin", "python")) and os.path.isdir(os.path.join(SPRACHE_ORDNER, "modell"))
+
+
+def hoeren_soll():
+    e = sprache_laden()["einstellungen"]
+    return buehne_laeuft() and not ARGS.test and e.get("zuhoeren") != "aus" and hoeren_eingerichtet()
+
+
+def _hoeren_einstellen():
+    """Modus, Grammatik und Tor (aus dem gewählten Stimmprofil) an den Hör-Dienst"""
+    st = sprache_laden()
+    hoeren_senden({"art": "modus", "wert": st["einstellungen"].get("zuhoeren", "dauernd")})
+    if HOEREN["grammatik"]:
+        hoeren_senden({"art": "grammatik", "woerter": HOEREN["grammatik"]})
+    tor = (st["profile"].get(st["einstellungen"].get("stimme", "alle")) or {}).get("tor")
+    if isinstance(tor, dict) and "ruhe_db" in tor and "sprache_db" in tor:
+        hoeren_senden({"art": "tor", "ruhe_db": tor["ruhe_db"], "sprache_db": tor["sprache_db"]})
+
+
+def hoeren_starten():
+    befehl = HOEREN_BEFEHL or [os.path.join(SPRACHE_ORDNER, "venv", "bin", "python"), os.path.join(ZYN, "imres_hoeren.py"),
+                               "--sock", HOEREN_BRUECKE, "--ein", HOEREN_STEUER, "--modell", os.path.join(SPRACHE_ORDNER, "modell"),
+                               "--modus", sprache_laden()["einstellungen"].get("zuhoeren", "dauernd")]
+    eingang = sprache_laden()["einstellungen"].get("eingang")
+    if eingang and not HOEREN_BEFEHL:
+        befehl += ["--port", eingang]
+    try:
+        os.makedirs(SPRACHE_ORDNER, exist_ok=True)
+        log = open(os.path.join(SPRACHE_ORDNER, "hoeren.log"), "ab")
+        if log.tell() > 1024 * 1024:
+            log.close()
+            os.replace(os.path.join(SPRACHE_ORDNER, "hoeren.log"), os.path.join(SPRACHE_ORDNER, "hoeren.log.1"))
+            log = open(os.path.join(SPRACHE_ORDNER, "hoeren.log"), "ab")
+        log.write(("%s Start\n" % time.strftime("%Y-%m-%d %H:%M:%S")).encode())
+        log.flush()
+        HOEREN["proc"] = subprocess.Popen(befehl, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+        log.close()
+    except OSError as e:
+        HOEREN["proc"] = None
+        HOEREN["zustand"].update(fehler="Start: %s" % e, laeuft=False)
+        return
+    HOEREN["gestartet"] = time.monotonic()
+    HOEREN["zustand"].update(laeuft=True, fehler=None)
+
+    def nachschicken():  # Grammatik & Co., sobald der Dienst seinen Steuer-Socket hat
+        for _ in range(100):
+            if os.path.exists(HOEREN_STEUER):
+                _hoeren_einstellen()
+                return
+            time.sleep(0.1)
+    threading.Thread(target=nachschicken, daemon=True).start()
+
+
+def hoeren_beenden():
+    p = HOEREN["proc"]
+    HOEREN["proc"] = None
+    HOEREN["zustand"].update(laeuft=False, hoert=False)
+    if p is None or p.poll() is not None:
+        return
+    hoeren_senden({"art": "ende"})
+    try:
+        p.wait(2)
+    except subprocess.TimeoutExpired:
+        p.kill()
+
+
+def hoeren_waechter_schritt(jetzt):
+    """ein Blick des Wächters (alle 2 s): starten, beenden, nach Absturz neu starten – höchstens 3× in 5 min"""
+    p = HOEREN["proc"]
+    if not hoeren_soll():
+        if p is not None:
+            hoeren_beenden()
+        HOEREN["tot_seit"] = None
+        return
+    if p is not None and p.poll() is None:
+        return
+    if HOEREN["pausiert"]:
+        return
+    if p is not None:            # gerade beendet / abgestürzt
+        HOEREN["proc"] = None
+        HOEREN["zustand"].update(laeuft=False, hoert=False)
+        HOEREN["tot_seit"] = jetzt
+    if HOEREN["tot_seit"] is not None and jetzt - HOEREN["tot_seit"] < 5:
+        return
+    HOEREN["starts"] = [t for t in HOEREN["starts"] if jetzt - t < 300]
+    if len(HOEREN["starts"]) >= 3:
+        HOEREN["pausiert"] = True
+        HOEREN["zustand"].update(fehler="pausiert", laeuft=False)
+        senden({"art": "sprache", "unterart": "zustand", "hoert": False, "fehler": "pausiert"})
+        print("Hör-Dienst: 3 Abstürze in 5 Minuten – Zuhören pausiert (siehe %s)" % os.path.join(SPRACHE_ORDNER, "hoeren.log"), flush=True)
+        return
+    HOEREN["starts"].append(jetzt)
+    HOEREN["tot_seit"] = None
+    hoeren_starten()
+
+
+def _hoeren_waechter():
+    while True:
+        try:
+            hoeren_waechter_schritt(time.monotonic())
+            sprache_nachschreiben()
+        except Exception as e:
+            print("Hör-Wächter:", e, flush=True)
+        time.sleep(2)
+
+
+def _hoeren_empfang():
+    """Meldungen des Hör-Dienstes → Seite (SSE). Nur weiterreichen, keine Arbeit hier."""
+    try:
+        os.unlink(HOEREN_BRUECKE)
+    except OSError:
+        pass
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    s.bind(HOEREN_BRUECKE)
+    while True:
+        try:
+            d = json.loads(s.recv(1 << 20).decode("utf-8"))
+        except (OSError, ValueError):
+            time.sleep(0.05)
+            continue
+        if not isinstance(d, dict):
+            continue
+        if d.get("art") == "zustand":
+            HOEREN["zustand"].update(hoert=bool(d.get("hoert")), fehler=d.get("fehler"), last=d.get("last"))
+        d["unterart"] = d.get("art")
+        d["art"] = "sprache"
+        senden(d)
+
+
+def sprache_anfrage(p, d):
+    """alle /zyn/sprache…-Anfragen (GET mit d = {})"""
+    d = d if isinstance(d, dict) else {}
+    schreibt = p in ("/zyn/sprache/saetze", "/zyn/sprache/profil") or (p == "/zyn/sprache" and d.get("einstellungen"))
+    if schreibt and dauertest_laeuft():
+        return {"ok": False, "fehler": "Dauertest läuft – BACK lange halten beendet ihn"}
+    if p == "/zyn/sprache":
+        if d.get("einstellungen"):
+            alt = dict(sprache_laden()["einstellungen"])
+            st = sprache_speichern(lambda s: s["einstellungen"].update(_sprache_pruefen(d["einstellungen"], s["einstellungen"])))
+            e = st["einstellungen"]
+            if e.get("zuhoeren") != alt.get("zuhoeren"):
+                hoeren_senden({"art": "modus", "wert": e["zuhoeren"]})
+            if e.get("stimme") != alt.get("stimme"):
+                _hoeren_einstellen()
+            if e.get("eingang") != alt.get("eingang") and HOEREN["proc"] is not None:
+                hoeren_beenden()      # der Wächter startet ihn mit dem neuen Eingang
+        st = sprache_laden()
+        return {"ok": True, "einstellungen": st["einstellungen"], "eigene": st["eigene"], "profile": st["profile"],
+                "uebernommen": st["uebernommen"], "protokoll": list(sprache_protokoll),
+                "zustand": dict(HOEREN["zustand"], eingerichtet=hoeren_eingerichtet(), pausiert=HOEREN["pausiert"])}
+    if p == "/zyn/sprache/grammatik":
+        w = [str(x)[:60] for x in (d.get("woerter") or []) if isinstance(x, str)][:6000]
+        HOEREN["grammatik"] = w
+        hoeren_senden({"art": "grammatik", "woerter": w})
+        return {"ok": True, "anzahl": len(w)}
+    if p == "/zyn/sprache/taste":
+        was = d.get("was")
+        if was == "halten":
+            hoeren_senden({"art": "halten"})
+        elif was == "los":
+            hoeren_senden({"art": "los", "verwerfen": bool(d.get("verwerfen"))})
+        elif was in ("frei_an", "frei_aus"):
+            hoeren_senden({"art": "frei", "an": was == "frei_an"})
+        elif was in ("pegel_an", "pegel_aus"):
+            hoeren_senden({"art": "pegel", "an": was == "pegel_an"})
+        elif was == "neu_versuchen":
+            HOEREN.update(pausiert=False, starts=[], tot_seit=None)
+            HOEREN["zustand"]["fehler"] = None
+        return {"ok": True}
+    if p == "/zyn/sprache/saetze":
+        if "neu" in d:
+            s = _satz_pruefen(d["neu"])
+            if not s:
+                return {"ok": False, "fehler": "Satz oder Aktion ungültig"}
+            s["id"] = "e%d" % int(time.time() * 1000)
+
+            def neu(st):
+                while any(x.get("id") == s["id"] for x in st["eigene"]):
+                    s["id"] += "x"
+                st["eigene"].append(s)
+                st["eigene"] = st["eigene"][-300:]
+            sprache_speichern(neu)
+            return {"ok": True, "id": s["id"]}
+        if "loeschen" in d:
+            def weg(st):
+                for x in [x for x in st["eigene"] if x.get("id") == d["loeschen"]]:
+                    st["eigene"].remove(x)
+                    st["papierkorb"] = (st["papierkorb"] + [x])[-20:]
+            sprache_speichern(weg)
+            return {"ok": True}
+        if d.get("zurueck"):
+            def zurueck(st):
+                if st["papierkorb"]:
+                    st["eigene"].append(st["papierkorb"].pop())
+            sprache_speichern(zurueck)
+            return {"ok": True}
+        return {"ok": False}
+    if p == "/zyn/sprache/profil":
+        stimme = d.get("stimme")
+        if stimme not in STIMMEN:
+            return {"ok": False, "fehler": "unbekannte Stimme"}
+        if isinstance(d.get("lernen"), dict):
+            g = " ".join(str(d["lernen"].get("gehoert", "")).lower().split())[:60]
+            m = " ".join(str(d["lernen"].get("gemeint", "")).lower().split())[:60]
+            if not g or not m or g == m:
+                return {"ok": False}
+
+            def lernen(st):
+                pr = st["profile"].setdefault(stimme, {})
+                z = pr.setdefault("zaehler", {})
+                k = g + "→" + m
+                z[k] = z.get(k, 0) + 1
+                if z[k] >= 2:
+                    pr.setdefault("zuordnung", {})[g] = m
+            sprache_speichern(lernen, nur_profil=True)
+            return {"ok": True}
+        if isinstance(d.get("profil"), dict):
+            neu = {k: v for k, v in d["profil"].items() if k in ("tor", "schwelle", "vorsicht", "zuordnung", "name", "stand", "ergebnis")}
+
+            def setzen(st):
+                pr = st["profile"].setdefault(stimme, {})
+                pr.update(neu)
+                if stimme == "alle" and d.get("uebernommen"):
+                    st["uebernommen"] = True
+            sprache_speichern(setzen, nur_profil=True)
+            if stimme == sprache_laden()["einstellungen"].get("stimme"):
+                _hoeren_einstellen()
+            return {"ok": True}
+        return {"ok": False}
+    if p == "/zyn/sprache/protokoll":
+        e = d.get("eintrag")
+        if isinstance(e, dict):
+            e = {k: e[k] for k in ("text", "tun", "vorschlag", "verworfen", "quelle") if k in e}
+            e["t"] = time.strftime("%H:%M:%S")
+            sprache_protokoll.append(e)
+            del sprache_protokoll[:-200]
+        return {"ok": True}
+    return {"ok": False, "fehler": "unbekannt"}
 
 
 # ---- Seiten-Wächter: stürzt der Teil von Chromium ab, der die Seite zeichnet, bleibt der Browser offen und zeigt nur
@@ -1116,6 +1486,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.json_antwort(update_stand())
         if p == "/zyn/diagnose":
             return self.json_antwort(diagnose())
+        if p == "/zyn/sprache":
+            return self.json_antwort(sprache_anfrage(p, {}))
         if p in ("/zyn/imres_midi.py", "/zyn/imres-bruecke.py"):
             return self.send_error(404)
         if p == "/zyn/leds":
@@ -1205,6 +1577,8 @@ class Handler(SimpleHTTPRequestHandler):
             ok = bool(daten) and spur_schreiben((q.get("spur") or ["Spur"])[0], sr, max(1, min(2, ch)), daten)
             return self.json_antwort({"ok": ok})
         d = self.koerper(8 * 1024 * 1024 if p == "/zyn/sicherung" else 65536)
+        if p.startswith("/zyn/sprache"):
+            return self.json_antwort(sprache_anfrage(p, d))
         if p in DAUERTEST_GESPERRT and dauertest_laeuft():
             # Dauertest (ZynSimple): es werden wahllos Tasten gedrückt – nichts schalten, was über die Bühne hinausgeht
             return self.json_antwort({"ok": False, "fehler": "Dauertest läuft – BACK lange halten beendet ihn"})
@@ -2408,6 +2782,10 @@ def main():
     _hg_laden()
     threading.Thread(target=_hg_system, daemon=True).start()
     threading.Thread(target=_mw_wache, daemon=True, name="midiweg").start()
+    if not ARGS.test:
+        threading.Thread(target=_hoeren_empfang, daemon=True, name="hoeren-empfang").start()
+        threading.Thread(target=_hoeren_waechter, daemon=True, name="hoeren-waechter").start()
+        atexit.register(hoeren_beenden)
     srv = ThreadingHTTPServer(("0.0.0.0", ARGS.port), Handler)
     srv.daemon_threads = True
     print("Imres-Brücke auf Port", ARGS.port, "– Seite:", SEITE)
