@@ -6,6 +6,56 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.20 – 🎙 Die Bühne hört zu
+
+- **Sprechen statt tippen:** Sätze wie „Wir schlagen das Lager auf“, „Würfelt Initiative“ oder „Ein Gewitter zieht auf,
+  irgendwo heult ein Wolf“ schalten Ort, Wetter, Tageszeit, Geräusche und (im Bühnen-Pult) die Stimmung auf einmal.
+  - Über **150 Überleitungen** sind eingebaut (Reise, Rast, Wetter, Kampf, Unheimliches, Stadt, Wasser, Tiefe, Magie, Abschied).
+  - Jeder Ort, jedes Wetter und viele Geräusche verstehen deutlich mehr Wörter als vorher.
+  - Lockere Sätze gehen auch: „Wir schlagen hier schnell unser Lager auf“.
+- **REC halten = sprechen.** Beim Loslassen wird ausgewertet. Die Taste leuchtet grün, solange zugehört wird.
+  - Die Aufnahme bleibt **ADMIN + REC 5 s**. REC kurz antippen tut nichts.
+  - ALT + REC = Stille bleibt.
+  - Im Beat-Builder bleibt REC die Live-Aufnahme.
+- **Dauernd zuhören:** Sobald ein Mikro dran ist, hört die Bühne auch ohne Taste zu. Erkannt wird in einem eigenen,
+  gedrosselten Programm auf einem Rechenkern. Es rechnet nur, wenn jemand spricht. Fällt es aus, läuft der Ton weiter.
+  Ohne Internet.
+  - Damit Gespräche am Tisch nicht ständig umschalten:
+    - **Wechsel-Empfindlichkeit**
+    - **Mindestabstand** zwischen Ortswechseln (früher kommt nur ein Vorschlag)
+    - unsichere Orte erst beim **zweiten Hinweis**
+  - Wahlweise **„nur vorschlagen“**: Der Vorschlag erscheint oben, SEL übernimmt.
+  - Per REC gesprochene Sätze wirken immer sofort.
+- **Stimme anlernen (Einhör-Runde, ca. 12 min, unterbrechbar)** in vier Teilen:
+  1. Raum messen
+  2. ca. 80 Stichwörter je zweimal
+  3. 30 Überleitungen
+  4. Störprobe: eine Minute frei erzählen
+
+  Danach versteht die Bühne deine Aussprache, kennt deine Lautstärke und ist bei Wörtern vorsichtiger, die beim freien
+  Erzählen fälschlich ausgelöst haben. Das Profil wird nur übernommen, wenn es besser ist. Vier Stimmen sind möglich.
+  Zusätzlich lernt sie nebenbei: Wählst du kurz nach einem falsch verstandenen Ort von Hand den richtigen, merkt sie sich das.
+- **Eigene Sätze:**
+  - am Gerät: MENU → 🎙 Zuhören → **„Jetzige Mischung als Satz“**, dann den Satz zweimal sagen
+  - am Handy (Fernbedienung, Bereich „🎙 Sätze & Gehört“) und in der Zentrale (**🎙 Sätze & Stimme**): eintippen,
+    Aktionen wählen, testen, löschen (rückgängig möglich)
+  - Dort steht auch, was die Bühne zuletzt gehört hat, mit „daraus Satz machen“.
+- **Einmal einrichten:** MENU → 🎙 Zuhören → „⬇ Zuhören einrichten“ (≈ 60 MB, braucht einmal Internet, mit Fortschritt).
+  Per SSH: `imres-modus sprache-einrichten`. `imres-modus pruefen` zeigt den Stand unter „Zuhören“.
+- 🎙 in der Leiste oben:
+  - grün = hört gerade
+  - matt = bereit
+  - rot = Problem (antippen öffnet das Menü)
+- Regler: „halten + drehen“ kann **🎙 Empfindlichkeit** und **🎙 Abstand Ortswechsel** auf jeden Regler legen.
+  Drücken = Grundwert (50 % / 20 s).
+- **Fehler behoben:** „Es regnet“ bei schon laufendem Regen schaltete ihn in den Klangwelten aus.
+- Auftritts-Modus: Zuhören läuft weiter, Einrichten und Einhör-Runde sind gesperrt, Gelerntes wird erst danach gespeichert.
+  Im Dauertest wird nichts ausgeführt, nur mitgeschrieben.
+- Tests:
+  - `tests/hoeren_test.py`, `sprache_bruecke_test.py`, `sprach_profil_test.py`, `sprache_einrichten_test.py`
+  - `sprache_daten_test.js`, `sprache_auswerten_test.js`
+  - `sprache_web_test.py`: echte Klangwelten- und Pult-Seite, Handy, Einhör-Runde
+
 ## Neu in 1.19 – 🖼 Eingefrorenes Bild repariert sich selbst
 
 - **Fehler (06.12.):** In den Klangwelten stand plötzlich das Bild. Musik, Tasten und Regler liefen weiter, aber nichts
@@ -105,7 +155,7 @@ Ist ein Menü offen – das Menü (MENU), eine Unterliste (Modus, Optionen, Eins
 | MENU | dem Menü | kurz = schließen · lang = Menü (wie bisher) |
 | F1–F4, ALT + F1–F4 | der Seite | Kacheln wie im letzten Modus (im Menü kein Favorit per 1,5 s halten) |
 | PLAY, STOP (lang: Panik), TEMPO, PAD | der Seite | wie im letzten Modus |
-| REC | der Seite | Aufnahme nur nach **5 s halten** (Fortschritt steht oben im Tasten-Echo) |
+| REC | der Seite | **gehalten = 🎙 sprechen** (seit 1.20); Aufnahme nur **ADMIN + REC 5 s** (Fortschritt steht oben im Tasten-Echo) |
 | MIXER | der Seite | Reglerbänke A → B → FX … |
 | Regler 2–4 | der Seite | drehen, drücken (Grundwert), gedrückt drehen (umbelegen), ALT + drücken (Regler-Loop) |
 | ALT | der Seite | zweite Belegung wie immer |
@@ -149,7 +199,7 @@ Barden Beats nutzt jetzt **zyngemeinsam** (API 2), die gemeinsame Bibliothek all
 
 | Taste | neu | vorher |
 |---|---|---|
-| **REC** | ⏺ **Aufnahme an/aus – nur 5 s halten** | 🤫 Stille |
+| **REC** | 🎙 **gehalten: sprechen** (seit 1.20) · ⏺ Aufnahme nur mit ADMIN + REC 5 s | 🤫 Stille |
 | ALT + REC | 🤫 **Stille** (Klangwelten: zufällige Szene) | ⏺ Aufnahme |
 | **BACK 3 s** | ⚙ System-Menü (10 s: Notausgang ins Mischpult) | MENU lang |
 | MENU lang | Menü (wie kurz) | System bzw. Sperre |

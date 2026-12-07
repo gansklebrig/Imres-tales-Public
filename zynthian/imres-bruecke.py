@@ -814,7 +814,8 @@ zustand = {"seite": None, "modus": None, "text": "", "zeit": 0, "fern": None}
 # drückt er wahllos Tasten. Dann darf nichts passieren, was über die Bühne hinausgeht.
 DAUERTEST_GESPERRT = ("/zyn/system", "/zyn/audio", "/zyn/netz", "/zyn/bluetooth", "/zyn/grafik", "/zyn/aufnahme", "/zyn/tasten",
                       "/zyn/optionen", "/zyn/sicherung", "/zyn/sperre",
-                      "/zyn/midiweg", "/zyn/check", "/zyn/auftritt", "/zyn/sprache/saetze", "/zyn/sprache/profil", "/zyn/sprache/einhoeren")
+                      "/zyn/midiweg", "/zyn/check", "/zyn/auftritt", "/zyn/sprache/saetze", "/zyn/sprache/profil", "/zyn/sprache/einhoeren",
+                      "/zyn/sprache/einrichten")
 
 
 def dauertest_laeuft():
@@ -1015,7 +1016,52 @@ def hoeren_senden(nachricht):
 
 
 def hoeren_eingerichtet():
-    return os.path.exists(os.path.join(SPRACHE_ORDNER, "venv", "bin", "python")) and os.path.isdir(os.path.join(SPRACHE_ORDNER, "modell"))
+    return os.path.exists(os.path.join(SPRACHE_ORDNER, "venv", "bin", "python")) and os.path.exists(os.path.join(SPRACHE_ORDNER, "modell", ".fertig"))
+
+
+# „Zuhören einrichten“ (imres-modus sprache-einrichten): losgelöst starten, Fortschritt aus dem Protokoll lesen
+EINRICHTEN = {"proc": None}
+
+
+def einrichten_stand(text, laeuft):
+    zeilen = [z.strip() for z in (text or "").splitlines() if z.strip()]
+    schritt, von, titel = 0, 3, ""
+    for z in zeilen:
+        m = re.match(r"SCHRITT (\d+)/(\d+) (.*)", z)
+        if m:
+            schritt, von, titel = int(m.group(1)), int(m.group(2)), m.group(3)
+    fertig = any(z.startswith("Fertig!") for z in zeilen)
+    letzte = zeilen[-1] if zeilen else ""
+    fehler = "" if (laeuft or fertig or not zeilen or letzte.startswith("SCHRITT")) else letzte
+    anteil = 1.0 if fertig else max(0.0, (schritt - 1) / float(von)) if schritt else 0.0
+    return {"schritt": schritt, "von": von, "text": titel, "anteil": round(anteil, 3), "laeuft": bool(laeuft), "fertig": fertig, "fehler": fehler}
+
+
+def einrichten_anfrage(starten):
+    log = os.path.join(SPRACHE_ORDNER, "einrichten.log")
+    p = EINRICHTEN["proc"]
+    laeuft = p is not None and p.poll() is None
+    if starten and not laeuft:
+        if auftritt_an():
+            return {"ok": False, "fehler": "Auftritts-Modus ist an"}
+        try:
+            os.makedirs(SPRACHE_ORDNER, exist_ok=True)
+            with open(log, "w") as f:
+                EINRICHTEN["proc"] = subprocess.Popen([MODUS_BEFEHL, "sprache-einrichten"], stdout=f, stderr=subprocess.STDOUT,
+                                                      stdin=subprocess.DEVNULL, start_new_session=True,
+                                                      env=dict(os.environ, IMRES_SPRACHE_ORDNER=SPRACHE_ORDNER))
+            laeuft = True
+        except OSError as e:
+            return {"ok": False, "fehler": str(e)}
+    try:
+        with open(log, encoding="utf-8", errors="replace") as f:
+            text = f.read()[-4000:]
+    except OSError:
+        text = ""
+    st = einrichten_stand(text, laeuft)
+    if st["fertig"]:
+        HOEREN.update(pausiert=False, starts=[], tot_seit=None)   # der Wächter startet den Hör-Dienst
+    return dict(st, ok=True, eingerichtet=hoeren_eingerichtet())
 
 
 def hoeren_soll():
@@ -1230,7 +1276,8 @@ def einhoeren_anfrage(d):
 def sprache_anfrage(p, d):
     """alle /zyn/sprache…-Anfragen (GET mit d = {})"""
     d = d if isinstance(d, dict) else {}
-    schreibt = p in ("/zyn/sprache/saetze", "/zyn/sprache/profil", "/zyn/sprache/einhoeren") or (p == "/zyn/sprache" and d.get("einstellungen"))
+    schreibt = p in ("/zyn/sprache/saetze", "/zyn/sprache/profil", "/zyn/sprache/einhoeren") or (p == "/zyn/sprache/einrichten" and d.get("starten")) or \
+        (p == "/zyn/sprache" and d.get("einstellungen"))
     if schreibt and dauertest_laeuft():
         return {"ok": False, "fehler": "Dauertest läuft – BACK lange halten beendet ihn"}
     if p == "/zyn/sprache":
@@ -1329,6 +1376,8 @@ def sprache_anfrage(p, d):
         return {"ok": False}
     if p == "/zyn/sprache/einhoeren":
         return einhoeren_anfrage(d)
+    if p == "/zyn/sprache/einrichten":
+        return einrichten_anfrage(bool(d.get("starten")))
     if p == "/zyn/sprache/test":
         s = _satz_pruefen({"s": ["test"], "tun": d.get("tun")})
         if not s or len(s["tun"]) != len(d.get("tun") or []):

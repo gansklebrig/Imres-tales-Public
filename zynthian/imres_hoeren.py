@@ -379,7 +379,7 @@ class Dienst:
                 if not self.laeuft:
                     return
                 self.eingang(roh[i:i + schritt], rate)
-                time.sleep(0.025)
+                time.sleep(0.1 if self.args.echtzeit else 0.025)
         threading.Thread(target=lauf, daemon=True).start()
 
     def aus_jack(self, port):
@@ -427,6 +427,7 @@ def main():
     ap.add_argument("--port", default="")
     ap.add_argument("--datei", default="")
     ap.add_argument("--attrappe", action="store_true")
+    ap.add_argument("--echtzeit", action="store_true", help="Test-Datei in echter Geschwindigkeit (Messen)")
     ap.add_argument("--modus", default="dauernd", choices=("dauernd", "halten", "aus"))
     args = ap.parse_args()
     # gedrosselt: der Ton hat Vorrang

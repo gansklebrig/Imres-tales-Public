@@ -1894,6 +1894,20 @@ html.zg-leiste-an .zgs { top: 52px; }
     const m = menue(h, a); menueArt = "sprache";
     if (fokusK) { const b = m.querySelector('[data-zm="s:' + fokusK + '"]'); if (b) fokusSetzen(b); }
   }
+  /* „Zuhören einrichten“: imres-modus sprache-einrichten in der Brücke, Fortschritt im Bild (Musik spielt weiter) */
+  function sprEinrichten() {
+    if (SPERRE) { gesperrt(); return; }
+    menueZu();
+    sprPost("/zyn/sprache/einrichten", { starten: true }).then(j => {
+      if (!j || !j.ok) { zeige("🎙 " + ((j && j.fehler) || W("Einrichten geht gerade nicht", "Setup not possible right now"))); return; }
+      const t = setInterval(() => sprPost("/zyn/sprache/einrichten", {}).then(k => {
+        if (!k || !k.ok) return;
+        if (k.fertig) { clearInterval(t); SPR.eingerichtet = true; zeige("🎙 " + W("Zuhören ist eingerichtet", "Listening is set up"), 1, W("REC halten = sprechen · MENU → 🎙 Zuhören → Stimme anlernen", "hold REC = speak · MENU → 🎙 Listening → train voice")); sprLaden(); return; }
+        if (!k.laeuft) { clearInterval(t); zeige("⚠ " + (k.fehler || W("Einrichten abgebrochen", "Setup stopped")), null, W("MENU → 🎙 Zuhören → nochmal einrichten", "MENU → 🎙 Listening → set up again")); return; }
+        zeige("⬇ " + W("Zuhören einrichten", "Setting up listening") + " · " + (k.text || "…"), k.anteil, k.schritt ? W("Schritt ", "Step ") + k.schritt + "/" + k.von : "");
+      }), 1000);
+    });
+  }
   function sprProtokoll() {
     fetch("/zyn/sprache", { cache: "no-store" }).then(r => r.json()).then(j => {
       const l = (j.protokoll || []).slice(-40).reverse();

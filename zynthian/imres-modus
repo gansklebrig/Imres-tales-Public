@@ -1,5 +1,5 @@
 #!/bin/bash
-# imres-modus aufraeumen|imres|zynthian|dj|zynsimple-update|zynthian-update|neustart|aus|aktualisieren|einrichten|pruefen|start-imres|start-zynthian|boot
+# imres-modus aufraeumen|imres|zynthian|dj|zynsimple-update|zynthian-update|neustart|aus|aktualisieren|einrichten|sprache-einrichten|pruefen|start-imres|start-zynthian|boot
 HIER="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 # Datenordner: neben der Seite – oder fest, wenn dieses Skript als Kopie in /usr/local/bin liegt
 case "$HIER" in */seite/zynthian) DATEN="$(dirname "$(dirname "$HIER")")" ;; *) DATEN="${IMRES_DATEN:-/zynthian/zynthian-my-data/imres}" ;; esac
@@ -226,6 +226,31 @@ PY
     echo "Imres ist eingerichtet und auf dem neuesten Stand."
     systemctl restart imres-bruecke.service
     ;;
+  sprache-einrichten)
+    # 🎙 Zuhören (seit 1.20): Spracherkenner fürs Gerät – Modell entpacken (liegt schon in der Seite), eigene Programm-Umgebung
+    # mit vosk, numpy und JACK-Client (≈ 15 MB, braucht Internet). Fortschritt als SCHRITT n/3; ein zweiter Lauf tut nichts.
+    SP="${IMRES_SPRACHE_ORDNER:-$DATEN/sprache}"; mkdir -p "$SP"
+    if [ -e "${ZS_AUFTRITT:-/zynthian/zynthian-my-data/auftritt-modus}" ]; then echo "Auftritts-Modus ist an – Zuhören bitte danach einrichten."; exit 1; fi
+    FREI=$(df -Pm "$SP" 2>/dev/null | awk 'NR==2{print $4}')
+    if [ "${FREI:-0}" -lt "${IMRES_MIN_FREI_MB:-300}" ]; then echo "Zu wenig Platz auf der Karte: ${FREI:-?} MB frei, ${IMRES_MIN_FREI_MB:-300} MB nötig."; exit 1; fi
+    MODELL="$S/../sprache/vosk-model-small-de-0.15.tar.gz"
+    echo "SCHRITT 1/3 Sprachmodell entpacken"
+    if [ ! -f "$SP/modell/.fertig" ]; then
+      # erst in modell.teil, dann umbenennen: bricht der Strom ab, bleibt nichts Halbes als „fertig“ liegen
+      rm -rf "$SP/modell.teil" "$SP/modell"; mkdir -p "$SP/modell.teil"
+      tar xzf "$MODELL" -C "$SP/modell.teil" || { echo "Sprachmodell ließ sich nicht entpacken."; rm -rf "$SP/modell.teil"; exit 1; }
+      INNEN=$(ls -d "$SP/modell.teil"/*/ 2>/dev/null | head -1)
+      [ -n "$INNEN" ] && mv "$INNEN" "$SP/modell" && rm -rf "$SP/modell.teil" && touch "$SP/modell/.fertig" || { echo "Sprachmodell unvollständig."; exit 1; }
+    fi
+    echo "SCHRITT 2/3 Programm-Umgebung anlegen"
+    if [ ! -x "$SP/venv/bin/python" ]; then python3 -m venv --system-site-packages "$SP/venv" || { echo "Programm-Umgebung ließ sich nicht anlegen."; exit 1; }; fi
+    echo "SCHRITT 3/3 Spracherkenner laden (≈ 15 MB, braucht Internet)"
+    if [ -z "$IMRES_KEIN_PIP" ]; then
+      "$SP/venv/bin/python" -c "import vosk, numpy, jack" 2>/dev/null || "$SP/venv/bin/python" -m pip install -q --disable-pip-version-check vosk numpy JACK-Client || { echo "Laden fehlgeschlagen – kein Internet?"; exit 1; }
+      "$SP/venv/bin/python" -c "import vosk, numpy, jack" 2>/dev/null || { echo "Spracherkenner fehlt nach dem Laden."; exit 1; }
+    fi
+    echo "Fertig! Zuhören ist eingerichtet."
+    ;;
   pruefen)
     export DISPLAY=:0
     echo "== Bildschirm =="; xrandr 2>&1 | grep " connected"
@@ -239,6 +264,9 @@ PY
     echo "== Log =="; journalctl -u imres-buehne -n 60 --no-pager 2>&1 | grep -i -E "alsa|audio|jack|pulse|error|Imres:" | tail -10
     echo "== Tasten & LEDs =="; journalctl -u imres-buehne -n 400 --no-pager 2>&1 | grep -i -E "LED|zyncore|zyncontrol|Tasten" | tail -6
     for k in /zynthian/venv/bin/python3 /usr/bin/python3; do [ -x "$k" ] && echo "$k: $("$k" -c 'import board, neopixel_spi; print("LED-Bibliotheken ok")' 2>&1 | tail -1)"; done
+    echo "== Zuhören =="; SP="$DATEN/sprache"; [ -f "$SP/modell/.fertig" ] && echo "Modell: ok" || echo "Modell: fehlt (MENU → 🎙 Zuhören → einrichten)"
+    [ -x "$SP/venv/bin/python" ] && echo "Spracherkenner: $("$SP/venv/bin/python" -c 'import vosk, numpy, jack; print("ok")' 2>&1 | tail -1)" || echo "Spracherkenner: fehlt"
+    tail -4 "$SP/hoeren.log" 2>/dev/null
     ;;
   # Was beim Einschalten startet
   # Ist ZynSimple installiert, entscheidet ZynSimple (Einstellung „Nach dem Einschalten“, Standard: zuletzt offenes Programm).
