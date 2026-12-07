@@ -33,5 +33,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: numpy für den Hör-Dienst-Test
+        run: python3 -m pip install --break-system-packages -q numpy || python3 -m pip install -q numpy
       - name: Prüfungen
         run: bash zynthian/tests/pruefen.sh
