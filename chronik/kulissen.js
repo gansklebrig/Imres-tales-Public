@@ -1575,6 +1575,39 @@
         return s;
       },
       teilchen: [{ t: "sporen", n: 12, farbe: ["#b890f0", "#f0b060"] }, { t: "glitzer", n: 6, farbe: ["#d0b0ff"] }, { t: "staub", n: 6 }]
+    },
+    edelsteinhoehle: {
+      name: { de: "Die Höhle der Edelsteine", en: "The Cave of Gems" },
+      himmel: "radial-gradient(ellipse 40% 35% at 15% 45%, rgba(220,90,120,.16), transparent 70%), radial-gradient(ellipse 40% 35% at 85% 35%, rgba(240,190,90,.14), transparent 70%), radial-gradient(ellipse 45% 40% at 50% 80%, rgba(170,120,230,.12), transparent 70%), linear-gradient(180deg, #09080b 0%, #0f0d12 55%, #141116 100%)",
+      farben: { fern: "#16131a", fern2: "#1d1922", licht: "#f0b060", licht2: "#d870a0" },
+      fern: (b, W, H, c) => FERN.hoehle(b, W, H, c),
+      decke: true,
+      links(b) {
+        const s2 = "#070608", s1 = "#0f0d12";
+        /* Felswand voller Edelsteine: als hätte jemand die Sterne eingesammelt */
+        let s = '<path fill="' + s1 + '" d="M-10 1010 L-10 160 Q140 220 190 400 Q240 600 330 760 Q400 900 380 1010Z"/>';
+        const farben = ["#e86a8a", "#f0c060", "#b890f0", "#80d0a0", "#f09060"];
+        for (let i = 0; i < 26; i++) {
+          const x = b.z(10, 300), y = b.z(240, 960), c = farben[i % 5], g = b.z(4, 9);
+          s += '<path fill="' + c + '" fill-opacity=".75" d="M' + r1(x) + " " + r1(y - g) + " l" + r1(g * .7) + " " + r1(g) + " l" + r1(-g * .7) + " " + r1(g) + " l" + r1(-g * .7) + " " + r1(-g) + 'z"' + b.anim("kl-funkeln", b.z(3, 8)) + "/>";
+        }
+        s += b.kristall(120, 1004, 1.1, s2, "#e86a8a") + b.kristall(300, 1008, .8, s2, "#f0c060");
+        s += b.boden(995, s2, 5);
+        return s;
+      },
+      rechts(b) {
+        const s2 = "#070608", s1 = "#100e13";
+        /* die Tempelruine: drei Plattformen, außen eine Treppe, oben der schwarze Obelisk */
+        let s = b.licht(330, 300, 150, "#f0b060", .14, "kl-puls");
+        s += '<path fill="' + s1 + '" d="M110 1010 V820 H550 V1010Z M170 820 V660 H500 V820Z M230 660 V520 H450 V660Z"/>';
+        s += '<path fill="none" stroke="' + s2 + '" stroke-width="5" d="M550 1000 l-24 -30 l-24 -30 l-24 -30 l-24 -30 M500 812 l-20 -26 l-20 -26 l-20 -26 l-20 -26 l-20 -26"/>';
+        s += '<path fill="#050406" d="M318 520 L326 230 L340 196 L354 230 L362 520Z"/><path fill="#e0c0f0" fill-opacity=".14" d="M326 230 L340 196 L344 230 L340 520 L330 520Z"' + b.anim("kl-glanz", 7) + "/>";
+        if (!this.leer) s += b.figur("zwerg", 270, 520, .9, "#0b0a0d") + b.figur("zwerg", 410, 520, .85, "#0b0a0d", "", true);
+        s += b.kristall(70, 1004, .9, s2, "#b890f0");
+        s += b.boden(1000, s2, 4);
+        return s;
+      },
+      teilchen: [{ t: "glitzer", n: 14, farbe: ["#f0c060", "#e86a8a", "#d0b0ff"] }, { t: "staub", n: 6, farbe: ["#d8c0a0"] }]
     }
   };
   /* Varianten */
@@ -1591,7 +1624,13 @@
     teilchen: [{ t: "nebel", n: 3, farbe: ["#7a8a70"] }, { t: "staub", n: 6, farbe: ["#c8c8a8"] }] });
   ORTE["klingenmarkt-ruhig"] = Object.assign({}, ORTE.klingenmarkt, { ohneRiese: true, teilchen: [{ t: "staub", n: 10, farbe: ["#c8a888"] }, { t: "funken", n: 5, zone: "links" }] });
   ORTE["themberchaud-lied"] = Object.assign({}, ORTE.themberchaud, { lied: true, teilchen: [{ t: "glut", n: 12 }, { t: "noten", n: 12, farbe: ["#ffd88a"] }, { t: "glitzer", n: 8, farbe: ["#ffe0a0"] }] });
-  ORTE["schenke-rotroben"] = Object.assign({}, ORTE.schenke, { name: { de: "Die Schenke – Besuch in Rot", en: "The Tavern – Visitors in Red" }, gestalten: "rotroben" });
+  ORTE.edelsteinsturm = Object.assign({}, ORTE.edelsteinhoehle, { name: { de: "Ein Sturm unter der Erde", en: "A Storm Underground" },
+    himmel: "radial-gradient(ellipse 50% 40% at 60% 20%, rgba(240,230,200,.16), transparent 70%), radial-gradient(ellipse 40% 35% at 15% 45%, rgba(220,90,120,.14), transparent 70%), linear-gradient(180deg, #0c0b0f 0%, #121016 55%, #141116 100%)",
+    teilchen: [{ t: "tropfen", n: 22 }, { t: "glitzer", n: 16, farbe: ["#fff0c0", "#f0c060", "#e86a8a"] }] });
+  ORTE.obelisk = Object.assign({}, ORTE.edelsteinhoehle, { leer: true, name: { de: "Der schwarze Obelisk", en: "The Black Obelisk" },
+    himmel: "radial-gradient(ellipse 40% 45% at 62% 30%, rgba(200,190,210,.1), transparent 70%), linear-gradient(180deg, #08080a 0%, #0d0c10 55%, #111014 100%)",
+    teilchen: [{ t: "staub", n: 10, farbe: ["#b8b0c0"] }, { t: "glitzer", n: 5, farbe: ["#d0c8e0"] }] });
+  ORTE["schenke-rotroben"] =Object.assign({}, ORTE.schenke, { name: { de: "Die Schenke – Besuch in Rot", en: "The Tavern – Visitors in Red" }, gestalten: "rotroben" });
 
   /* Stichwörter, falls ein neuer Abschnitt noch keine Kulisse hat (erst Titel, dann Text) */
   const RATEN = [
