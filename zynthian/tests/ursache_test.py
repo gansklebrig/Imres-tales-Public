@@ -42,7 +42,9 @@ def pruefe(ok, text):
         fehler.append(text)
 
 
-INIT = ("try{sessionStorage.setItem('imres-logo','1');localStorage.setItem('imres-zyn-modus','welten');localStorage.setItem('imres-zyn-pult','0');"
+INIT = ("(function(){const ES=window.EventSource;window.__esListe=[];window.EventSource=function(u,o){const es=new ES(u,o);window.__esListe.push(es);return es;};"
+        "window.EventSource.prototype=ES.prototype;})();"
+        "try{sessionStorage.setItem('imres-logo','1');localStorage.setItem('imres-zyn-modus','welten');localStorage.setItem('imres-zyn-pult','0');"
         "localStorage.setItem('imres-zp-ruhe','0');localStorage.setItem('imres-welten-tour','1')}catch(e){};window.__hgSofort=true;")
 with sync_playwright() as pw:
     try:
@@ -72,6 +74,18 @@ with sync_playwright() as pw:
         pruefe("schwereArbeitImTest" in i or "testlast.js" in i, "nennt Funktion oder Skript")
         pruefe(gefunden.get("ms") and gefunden["ms"] >= 1000, "mit Dauer (%s ms)" % gefunden.get("ms"))
         pruefe(gefunden.get("art") == "info", "zählt nicht doppelt als Ruckler (art info)")
+    # Stillstand im Ereignis-Empfang (Taste von der Brücke): das Ereignis steht dabei (Dauertest 8.12.2026: 2× fast 2 s in
+    # „EventSource.onmessage“, ohne dass man wusste, welche Taste) – die Last hängt die Seite hier selbst an den Empfang
+    s.evaluate("""() => { window.__esListe.forEach(es => es.addEventListener('message', m => {
+        if (m.data.includes('TESTLAST')) { const a = performance.now(); while (performance.now() - a < 1200) {} } })); }""")
+    vorher_ev = len([e for e in B.haenger_stand()["alle"] if "Ereignis:" in (e.get("info") or "")])
+    B.senden({"typ": "taste", "name": "TESTLAST", "art": "kurz"})
+    ev = None
+    ende = time.time() + 12
+    while time.time() < ende and not ev:
+        time.sleep(0.5)
+        ev = [e for e in B.haenger_stand()["alle"] if "Ereignis:" in (e.get("info") or "")][vorher_ev:]
+    pruefe(bool(ev) and "Ereignis: taste TESTLAST kurz" in ev[0]["info"], "Stillstand beim Empfang nennt das Ereignis (%s)" % (ev[0]["info"] if ev else None))
     # kurze Last (300 ms) wird nicht gemeldet
     vorher = len([e for e in B.haenger_stand()["alle"] if "Ursache" in (e.get("info") or "")])
     s.evaluate("() => { const ab = performance.now(); while (performance.now() - ab < 300) {} }")

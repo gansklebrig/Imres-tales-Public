@@ -3250,7 +3250,11 @@ html.zg-leiste-an .zgs { top: 52px; }
           (x.sourceFunctionName || x.invoker || "?") + " (" + String(x.sourceURL || "").replace(/^.*\//, "").replace(/\?.*$/, "") + " " + Math.round(x.duration) + " ms)");
         const skript = (e.scripts || []).reduce((a, x) => a + x.duration, 0);
         const rest = Math.round(e.duration - skript);
+        /* Was löste es aus? Bei „EventSource.onmessage“ (Taste/Regler von der Brücke) das Ereignis nennen – im Dauertest
+           8.12.2026 stand dort zweimal fast 2 s, ohne dass man wusste, welche Taste (seit 1.24) */
+        const ev = HG.ereignis && HG.ereignis.t >= e.startTime - 20 && HG.ereignis.t <= e.startTime + e.duration ? HG.ereignis.text : "";
         hgMerken("info", e.duration, "Ursache Stillstand: " + (sk.length ? sk.join(", ") : "kein Skript") +
+          (ev ? " · Ereignis: " + ev : "") +
           (rest > 500 ? " · " + rest + " ms ohne Skript (Zeichnen/Warten)" : "") + " · " + hgLage());
       })).observe({ type: "long-animation-frame", buffered: false });
     }
@@ -5272,6 +5276,7 @@ html.zyn-ruhe .zp-ruhe { display: block; }
     let es; try { es = new EventSource("/zyn/ereignisse"); } catch (_) { return; }
     es.onmessage = m => {
       let e; try { e = JSON.parse(m.data); } catch (_) { return; }
+      if (e.typ !== "midi") HG.ereignis = { t: performance.now(), text: [e.typ, e.name || e.id || e.nr, e.art || e.an || e.d].filter(x => x !== undefined && x !== "").join(" ") };
       try {
         if (e.typ === "taste") taste(e.name, e.art);
         else if (e.typ === "dreh") dreh(e.nr, e.d);

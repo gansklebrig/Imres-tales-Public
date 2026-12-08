@@ -6,6 +6,12 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.24 – Stockung nennt auch die auslösende Taste
+
+- Stand die Bedienung über 1 s, während eine Taste oder ein Regler vom Gerät ankam („EventSource.onmessage“), steht jetzt
+  dabei, **welches Ereignis** es war (z. B. „Ereignis: taste F2 kurz“). Im Dauertest vom 8.12. stand die Bedienung so
+  zweimal fast 2 s, ohne dass man sah, welche Taste das auslöste. Nur fürs Protokoll – an der Bedienung ändert sich nichts.
+
 ## Neu in 1.23 – Auftritts-Modus vorerst abgeschaltet
 
 - Er ging ständig aus Versehen an. Bis auf Weiteres tut Einschalten nichts (hier wie im Mischpult, DJ-Pult und in der
