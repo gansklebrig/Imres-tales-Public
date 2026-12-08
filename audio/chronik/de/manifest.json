@@ -1132,6 +1132,131 @@
     "i": 1,
     "datei": "audio/chronik/de/II/001-0f612b0a08.mp3",
     "titel": false
+   },
+   {
+    "i": 2,
+    "datei": "audio/chronik/de/II/002-a5d2fc2b48.mp3",
+    "titel": true
+   },
+   {
+    "i": 4,
+    "datei": "audio/chronik/de/II/004-8208e35b72.mp3",
+    "titel": false
+   },
+   {
+    "i": 5,
+    "datei": "audio/chronik/de/II/005-7ff9bf826c.mp3",
+    "titel": false
+   },
+   {
+    "i": 6,
+    "datei": "audio/chronik/de/II/006-77546d18f3.mp3",
+    "titel": false
+   },
+   {
+    "i": 7,
+    "datei": "audio/chronik/de/II/007-bdf1dcdfb8.mp3",
+    "titel": false
+   },
+   {
+    "i": 8,
+    "datei": "audio/chronik/de/II/008-681d7a86fa.mp3",
+    "titel": false
+   },
+   {
+    "i": 9,
+    "datei": "audio/chronik/de/II/009-9b14cf2da8.mp3",
+    "titel": false
+   },
+   {
+    "i": 10,
+    "datei": "audio/chronik/de/II/010-d5cc1ca2e2.mp3",
+    "titel": true
+   },
+   {
+    "i": 11,
+    "datei": "audio/chronik/de/II/011-2dde5db410.mp3",
+    "titel": false
+   },
+   {
+    "i": 12,
+    "datei": "audio/chronik/de/II/012-188f076866.mp3",
+    "titel": false
+   },
+   {
+    "i": 13,
+    "datei": "audio/chronik/de/II/013-97d1ba500a.mp3",
+    "titel": false
+   },
+   {
+    "i": 14,
+    "datei": "audio/chronik/de/II/014-e6fd083361.mp3",
+    "titel": false
+   },
+   {
+    "i": 15,
+    "datei": "audio/chronik/de/II/015-ba0eacc963.mp3",
+    "titel": false
+   },
+   {
+    "i": 16,
+    "datei": "audio/chronik/de/II/016-230a96eda3.mp3",
+    "titel": false
+   },
+   {
+    "i": 17,
+    "datei": "audio/chronik/de/II/017-b57b4a72bd.mp3",
+    "titel": false
+   },
+   {
+    "i": 19,
+    "datei": "audio/chronik/de/II/019-8ab1499b0a.mp3",
+    "titel": false
+   },
+   {
+    "i": 20,
+    "datei": "audio/chronik/de/II/020-f5f996bbf7.mp3",
+    "titel": false
+   },
+   {
+    "i": 21,
+    "datei": "audio/chronik/de/II/021-e2a13e2b87.mp3",
+    "titel": false
+   },
+   {
+    "i": 22,
+    "datei": "audio/chronik/de/II/022-2ff13dbe90.mp3",
+    "titel": false
+   },
+   {
+    "i": 23,
+    "datei": "audio/chronik/de/II/023-f2a57d5e1e.mp3",
+    "titel": true
+   },
+   {
+    "i": 24,
+    "datei": "audio/chronik/de/II/024-c61c4ceaa8.mp3",
+    "titel": false
+   },
+   {
+    "i": 25,
+    "datei": "audio/chronik/de/II/025-108775e505.mp3",
+    "titel": false
+   },
+   {
+    "i": 26,
+    "datei": "audio/chronik/de/II/026-1d2e236c90.mp3",
+    "titel": false
+   },
+   {
+    "i": 27,
+    "datei": "audio/chronik/de/II/027-78ae073fc2.mp3",
+    "titel": false
+   },
+   {
+    "i": 28,
+    "datei": "audio/chronik/de/II/028-85f222f3ca.mp3",
+    "titel": false
    }
   ]
  }
