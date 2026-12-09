@@ -887,24 +887,13 @@ window.INHALT = {
         text: "Der König hat uns Gastrecht gewährt, doch ganz geheuer war uns die Stadt nie. Inzwischen liegt sie hinter uns, ein paar Fragen sind geblieben.",
         hinweise: ["Die Luft hier unten zehrt an uns, vor allem an Echo.", "Ein Riese griff uns an, getrieben von Stimmen in seinem Kopf.", "Ein zweiter Riese lud uns ein, mit dem Steinsprecher zu reden."],
         kapitel: "II", abschnitt: "Der Thron im Glutlicht" },
-      { id: "kardal", skizze: "krone", x: 57.5, y: 67.5, b: 13, dreh: 5,
-        kurz: "Prinz Kardal",
-        label: "Aufgeklärt", titel: "Prinz Kardal",
-        text: "Wir fanden ihn gefesselt mitten im Chaos der Kuo-Toa, und er gab sich als einfacher Späher seiner Stadt aus. In Gracklstugh salutierten dann vier Soldaten vor ihm: Kardal ist der Sohn des Königs.",
-        hinweise: ["Entkam mit uns im Boot über den See.", "Seinetwegen ließen uns die Wachen in die Stadt.", "Sein Vater ist König Horga Stahl V."],
-        kapitel: "II", abschnitt: "Kleine Lügen" },
-      { id: "riese", bild: "skizze-riese.webp", zeichnung: true, format: "4/5", pos: "50% 8%", x: 79.7, y: 53.2, b: 12, dreh: -3,
-        kurz: "Stimmen im Kopf?",
-        label: "Rätselhaft", titel: "Stimmen im Kopf",
-        text: "Ein Riese griff uns mitten in Gracklstugh an. Ein zweiter Riese konnte sich den Ausfall nicht erklären, offenbar hatten ihn Stimmen in seinem Kopf getrieben. Wessen Stimmen?",
-        kapitel: "II", abschnitt: "Ärger auf dem Markt" },
       { id: "blingdenstone", x: 18, y: 55, b: 15, dreh: -3,
         kurz: "Der Arm<small>nach Blingdenstone!</small>",
         label: "Auftrag", titel: "Der Arm für Blingdenstone",
         text: "Auf Buppidos Altar fanden wir einen abgetrennten Arm mit einem Ring. Der Geist eines Tiefengnoms erschien und bat uns, wenigstens ein Stück von ihm heimzubringen, nach Blingdenstone, in die Stadt der Svirfneblin. Wir haben es versprochen.",
         hinweise: ["Der Ring steckt noch am Finger.", "Echo sieht ihn sehr oft an.", "Blingdenstone liegt irgendwo tiefer im Unterreich, und genau dorthin sind wir unterwegs."],
         kapitel: "III", abschnitt: "Ein Ring und ein Arm" },
-      { id: "friedrich", x: 19, y: 76, b: 13, dreh: 3,
+      { id: "friedrich", x: 74, y: 52, b: 13, dreh: 3,
         kurz: "Friedrich &amp; Rex<small>im Obelisken?</small>",
         label: "Verschollen", titel: "Wo sind Friedrich und Rex?",
         text: "Friedrich berührte in der Tempelruine einen schwarzen Obelisken, und der Stein sog ihn und Rex einfach ein. Seitdem fehlt von beiden jede Spur.",
@@ -915,22 +904,17 @@ window.INHALT = {
     faeden: [
       { von: "nezna", nach: "spinne", a1: [0.03, 0.144], a2: [0.488, 0.034], grund: "sprach ebenfalls von der Spinne." },
       { von: "ilvara", nach: "spinne", a1: [0.856, 0.061], a2: [0.06, 0.432], grund: "rief bei ihrer Flucht: „Die Spinne wird euch alle kriegen!“" },
-      { von: "gracklstugh", nach: "riese", farbe: "gelb", grund: "der Angriff geschah mitten in der Stadt." },
       { von: "spinne", nach: "glasstab", schnur: false, grund: "diente der Spinne und sprach mit seinem letzten Atemzug von ihr." },
-      { von: "kardal", nach: "demogorgon", schnur: false, grund: "Kardal war mitten im Chaos, als Demogorgon kam." },
       { von: "nezna", nach: "ilvara", schnur: false, grund: "beide Drow, beide Gestaltwandlerinnen. Zufall?" },
       { von: "glasstab", nach: "nezna", schnur: false, grund: "beide sprachen von der Spinne." },
-      { von: "kardal", nach: "gracklstugh", schnur: false, grund: "Kardal ist der Sohn des Königs von Gracklstugh." },
       { von: "ilvara", nach: "demogorgon", schnur: false, grund: "beim Ausbruch aus ihrem Kerker tauchten wie aus dem Nichts Dämonen auf." },
       { von: "blingdenstone", nach: "gracklstugh", schnur: false, grund: "den Arm fanden wir in den Tunneln unter Gracklstugh." }
     ],
     /* Gelbe Randnotizen, nur zur Deko (nicht anklickbar). gross: true = große Schrift. */
     notizen: [
       { text: "beide:<br>„die Spinne“!", x: 11.4, y: 15.2, b: 10, dreh: 7 },
-      { text: "???", gross: true, x: 8, y: 80, b: 7, dreh: -6 },
-      { text: "Einladung zum Stein&shy;sprecher!", x: 89.3, y: 79.1, b: 10, dreh: -8 },
-      { text: "!!!", gross: true, x: 92.3, y: 10.9, b: 7, dreh: 10 },
-      { text: "was verbirgt KARDAL?", x: 63.3, y: 86.1, b: 11, dreh: 5 }
+      { text: "???", gross: true, x: 88, y: 60, b: 7, dreh: -6 },
+      { text: "!!!", gross: true, x: 92.3, y: 10.9, b: 7, dreh: 10 }
     ]
   },
 
