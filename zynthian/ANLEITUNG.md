@@ -6,6 +6,16 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.25 – Kein Browser-Rauswurf mehr direkt nach einem Neustart der Brücke
+
+- Dauertest 9.12.: dreimal „Seite schwieg ? s“ – die Brücke (Webserver der Bühne) war neu angelaufen, und der
+  Seiten-Wächter zählte die Stille ab dem Start der Bühne statt ab dem Start der Brücke. So warf er Chromium Sekunden
+  nach dem Neustart hinaus, bevor die Seite sich neu melden konnte (einmal danach 170 s nicht bedienbar). Jetzt hat die
+  Seite nach einem Brücken-Neustart dieselbe Anlaufzeit wie beim Start der Bühne.
+- Die Meldung sagt jetzt, ob die Seite eine Zeit lang schwieg oder sich seit dem Start der Brücke nie gemeldet hat.
+- Bricht die Brücke hart ab, stehen die Stapel aller Fäden in ihrem Protokoll; jeder Start der Brücke steht mit PID darin.
+  Der Dauertest (ZynSimple 11.56) zählt Neustarts der Brücke und zeigt ihr Protokoll.
+
 ## Neu in 1.24 – Stockung nennt auch die auslösende Taste
 
 - Stand die Bedienung über 1 s, während eine Taste oder ein Regler vom Gerät ankam („EventSource.onmessage“), steht jetzt

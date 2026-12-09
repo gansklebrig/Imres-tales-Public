@@ -26,6 +26,11 @@ faelle = [
     (B.seite_still(t, t - 300, t - 50, 0), "Seite schweigt 50 s → neu starten"),
     (B.seite_still(t, t - 100, None, 0), "Seite meldete sich nie → neu starten"),
     (not B.seite_still(t, t - 300, t - 50, t - 30), "gerade erst neu gestartet → abwarten"),
+    # Dauertest 9.12.2026 19:36: Brücke lief neu an, die Bühne war schon 3 min vorne → Chromium wurde sofort hinausgeworfen
+    (not B.seite_still(t, t - 180, None, 0, t - 8), "Brücke eben neu gestartet → der Seite Zeit lassen, sich neu zu melden"),
+    (not B.seite_still(t, t - 180, None, 0, t - 50), "Brücke 50 s alt → noch in der Anlaufzeit"),
+    (B.seite_still(t, t - 180, None, 0, t - 120), "Brücke 2 min alt, Seite meldete sich nie → neu starten"),
+    (B.seite_still(t, t - 300, t - 50, 0, t - 3000), "alte Brücke, Seite schweigt 50 s → neu starten"),
 ]
 # Bild-Wächter: erst nur der Grafik-Teil, nach 3 Versuchen in 10 min der ganze Browser, nie in Dauerschleife
 faelle += [

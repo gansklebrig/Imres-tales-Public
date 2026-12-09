@@ -1488,11 +1488,22 @@ PROFIL = os.environ.get("IMRES_PROFIL", "/zynthian/zynthian-my-data/imres/profil
 seiten_waechter = {"neustarts": 0, "zuletzt": 0.0}
 
 
-def seite_still(jetzt, buehne_seit, seite_zeit, zuletzt_neu):
-    """Soll Chromium neu starten? buehne_seit = seit wann die Bühne vorne ist (None = nicht vorne)."""
-    if buehne_seit is None or jetzt - buehne_seit < SEITE_ANLAUF_S or jetzt - zuletzt_neu < SEITE_NEU_ABSTAND_S:
+# Seit wann diese Brücke läuft. Dauertest 9.12.2026: 3× „Seite schwieg ? s – Browser neu gestartet“; das „?“ hieß, die Brücke
+# selbst war neu angelaufen und hatte von der Seite noch nie gehört. Gezählt wurde die Stille aber ab dem Start der Bühne –
+# so warf der Wächter Chromium wenige Sekunden nach einem Brücken-Neustart hinaus, bevor die Seite sich neu melden konnte
+# (19:36: danach 170 s nicht bedienbar). Jetzt zählt die Stille frühestens ab dem Start der Brücke.
+BRUECKE_START = time.time()
+
+
+def seite_still(jetzt, buehne_seit, seite_zeit, zuletzt_neu, bruecke_start=0.0):
+    """Soll Chromium neu starten? buehne_seit = seit wann die Bühne vorne ist (None = nicht vorne);
+    bruecke_start = seit wann diese Brücke läuft (vorher kann die Seite sich bei ihr nicht gemeldet haben)."""
+    if buehne_seit is None:
         return False
-    return jetzt - max(seite_zeit or 0, buehne_seit) > SEITE_STILL_S
+    bezug = max(buehne_seit, bruecke_start or 0.0)
+    if jetzt - bezug < SEITE_ANLAUF_S or jetzt - zuletzt_neu < SEITE_NEU_ABSTAND_S:
+        return False
+    return jetzt - max(seite_zeit or 0, bezug) > SEITE_STILL_S
 
 
 def seite_alter():
@@ -1506,9 +1517,12 @@ def _seiten_waechter():
         try:
             seit = os.path.getmtime(BUEHNE_MARKE) if os.path.exists(BUEHNE_MARKE) else None
             jetzt = time.time()
-            if seite_still(jetzt, seit, zustand.get("zeit"), seiten_waechter["zuletzt"]):
+            if seite_still(jetzt, seit, zustand.get("zeit"), seiten_waechter["zuletzt"], BRUECKE_START):
                 alt = seite_alter()
-                haenger_merken("ui", None, f"Seite schwieg {alt or '?'} s (Chromium-Absturz der Seite?) – Browser neu gestartet")
+                wie = (f"Seite schwieg {alt} s" if alt is not None else
+                       f"Seite meldete sich nie, seit die Brücke läuft ({jetzt - BRUECKE_START:.0f} s) bzw. die Bühne vorne ist "
+                       f"({jetzt - seit:.0f} s)")
+                haenger_merken("ui", None, f"{wie} (Chromium-Absturz der Seite oder nie geladen?) – Browser neu gestartet")
                 print("Seiten-Wächter: die Seite schweigt – Chromium wird neu gestartet", flush=True)
                 subprocess.run(["pkill", "-f", "--", "--user-data-dir=" + PROFIL], timeout=5)
                 seiten_waechter["zuletzt"] = jetzt
@@ -2975,6 +2989,19 @@ def thru_kanaele():
 
 
 def main():
+    # Bricht die Brücke hart ab, stehen die Stapel aller Fäden im Protokoll (journalctl -u imres-bruecke – der Dauertest
+    # holt es sich seit ZynSimple 11.56). Jeder Start steht mit Zeit darin, damit man Neustarts sieht.
+    try:
+        import faulthandler
+        faulthandler.enable(all_threads=True)
+    except Exception:
+        pass
+    try:
+        with open(os.path.join(ZYN, "VERSION"), encoding="utf-8") as f:
+            _v = f.read().strip()
+    except OSError:
+        _v = "?"
+    print(f"Brücke gestartet (PID {os.getpid()}, Barden Beats {_v})", flush=True)
     if not os.path.isdir(SEITE):
         print("Seite nicht gefunden:", SEITE)
     global takt, din
