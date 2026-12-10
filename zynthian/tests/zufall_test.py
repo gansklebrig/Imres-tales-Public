@@ -233,7 +233,7 @@ with sync_playwright() as pw:
         n_soll = N if attrappe else N_ECHT
         z = ctx.new_page()
         js, konsole, leds = [], [], []
-        z.on("pageerror", lambda e: js.append(str(e)[:300]))
+        z.on("pageerror", lambda e: js.append(" | ".join(str(getattr(e, "stack", "") or e).split("\n")[:5])[:600]))
         z.on("console", lambda m: konsole.append(m.text[:300]) if m.type in ("warning", "error") and FEHLER_MUSTER.search(m.text) else None)
         z.on("request", lambda r: leds.append(r.post_data) if r.url.endswith("/zyn/leds") and r.method == "POST" else None)
         z.add_init_script(SAMMLER + "try{" + "".join("if(!sessionStorage.getItem('zufall-start'))localStorage.setItem(%s,%s);" % (json.dumps(k), json.dumps(v)) for k, v in speicher.items())
