@@ -202,9 +202,12 @@ ABSPIELEN = r"""(f) => { const Z = window.ImresZyn, aus = { fehler: [], lang: []
     aus.n++;
   }
   return aus; }"""
+# wie start.html auf dem Gerät: keine Einführung der Webseite (imres-lw-intro / -rundgang). Ohne das lief im Test die
+# Einführung von lautenwerk.js mit – zwei schnelle Tipps auf ihr Ziel werfen dort „undefined is not iterable“ (introSchritt
+# über das Ende hinaus; Fehler der Webseite, am Gerät nicht erreichbar).
 SAMMLER = ("window.__unb = []; addEventListener('unhandledrejection', e => { const r = e.reason; window.__unb.push(String(r && r.stack ? r.stack : r).slice(0, 300)); });"
            "try{sessionStorage.setItem('imres-logo','1');"
-           "['imres-zp-tour-buehne','imres-zp-tour-welten','imres-welten-tour','imres-lw-tour'].forEach(k=>{if(localStorage.getItem(k)==null)localStorage.setItem(k,'1')});"
+           "['imres-zp-tour-buehne','imres-zp-tour-welten','imres-welten-tour','imres-lw-tour','imres-lw-intro','imres-lw-rundgang'].forEach(k=>{if(localStorage.getItem(k)==null)localStorage.setItem(k,'1')});"
            "if(localStorage.getItem('imres-zp-ruhe')==null)localStorage.setItem('imres-zp-ruhe','0');}catch(e){}")
 FEHLER_MUSTER = re.compile(r"\b(Type|Reference|Range|Syntax)Error\b|is not a function|is not defined|Cannot read|Cannot set|Maximum call stack")
 LAEUFE = [("Bühnen-Pult", "/index.html?zyn=1#buehne", {"imres-zyn-pult": "1", "imres-zyn-modus": "buehne"}, False),
