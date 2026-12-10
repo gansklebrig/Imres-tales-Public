@@ -1119,12 +1119,19 @@ class MidiNoten(threading.Thread):
                 if not self.plan or self.plan[0][0] > time.monotonic() + 0.002:
                     continue
                 _, _, x = self.heapq.heappop(self.plan)
-            k, z = x.get("k", 0), x.get("z")
-            if "pc" in x:
-                self.senden(PROGRAMM, k, 0, x["pc"], z)
-            elif "cc" in x:
-                self.senden(REGLER, k, x["cc"], x.get("w", 0), z)
-            elif x.get("v", 0) > 0:
-                self.senden(NOTE_AN, k, x.get("n", 60), x["v"], z)
-            else:
-                self.senden(NOTE_AUS, k, x.get("n", 60), 0, z)
+            try:
+                k, z = x.get("k", 0), x.get("z")
+                if "pc" in x:
+                    self.senden(PROGRAMM, k, 0, x["pc"], z)
+                elif "cc" in x:
+                    self.senden(REGLER, k, x["cc"], x.get("w", 0), z)
+                elif x.get("v", 0) > 0:
+                    self.senden(NOTE_AN, k, x.get("n", 60), x["v"], z)
+                else:
+                    self.senden(NOTE_AUS, k, x.get("n", 60), 0, z)
+            except Exception as e:
+                # ein kaputtes Ereignis (Text statt Zahl …) kostet nur sich selbst – vorher endete hier der Faden: keine
+                # Begleitung mehr bis zum Neustart, und ein schon gesendeter Ton bekam sein „aus“ nie (hängende Note)
+                if time.monotonic() - getattr(self, "fehler_zeit", 0) > 10:
+                    self.fehler_zeit = time.monotonic()
+                    print("Begleitung: Ereignis übergangen:", type(e).__name__, e, flush=True)

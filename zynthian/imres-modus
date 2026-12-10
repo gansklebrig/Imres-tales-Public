@@ -9,6 +9,12 @@ if [ ! -d "$DATEN/seite" ]; then
   if [ -d "$DATEN/seite.neu" ] && [ -f "$DATEN/seite.neu/zynthian/imres-modus" ]; then mv "$DATEN/seite.neu" "$DATEN/seite"
   else ALT=$(ls -d "$DATEN"/seite.alt-* 2>/dev/null | sort | tail -1); [ -n "$ALT" ] && mv "$ALT" "$DATEN/seite"; fi
 fi
+# … oder (seit 1.26) der Tausch des bisherigen Update-Wegs brach ab, als die Git-Verwaltung schon in seite.neu lag, „seite“
+# aber noch die alte war: dann fand kein weiteres Update mehr statt („Imres-Ordner nicht gefunden“). Git-Verwaltung
+# zurückholen, den Rest wegräumen – nur wenn gerade kein Update läuft (Sperre frei).
+if [ -d "$DATEN/seite" ] && [ ! -e "$DATEN/seite/.git" ] && [ -d "$DATEN/seite.neu/.git" ]; then
+  ( flock -n 7 || exit 0; mv "$DATEN/seite.neu/.git" "$DATEN/seite/.git" && rm -rf "$DATEN/seite.neu" ) 7>"$DATEN/.update.lock"
+fi
 case "$1" in
   imres)       systemctl stop zynthian; systemctl start imres-buehne ;;
   zynthian)    systemctl stop imres-buehne zynsimple-dj 2>/dev/null; systemctl start zynthian ;;

@@ -6,6 +6,73 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.26 – 👻 Geister grünlich · Fehlersuche für die Bühne: nichts bleibt hängen, nichts legt das Pult lahm
+
+**Farbe**
+- **Geister-Orchester fahl mintgrün statt hellblau** („niemals Blau“): Füllung 196, 238, 200 · Linie 208, 242, 210 ·
+  Lichtschein der Empore 200, 240, 204 – Deckkraft und Leuchten wie bisher. Dazu das Aufblitzen des Paukers und der Schein
+  der Geister-Gäste. Nur im Pult auf dem Gerät; die Webseite bleibt, wie sie ist.
+- **Übrige blaue Bedien-Farben** der Webseite, die auf dem Gerät zu sehen sind (alte Ansicht / Beat-Builder, Klangwelten):
+  Strophe im Ablauf grün, Schlaf-Uhr violett, Übergangs-Regler und Raumklang-Knopf gold. Motive im Bühnenbild
+  (Nachthimmel, Meer, Kristalle, Kleidung der Figuren) bleiben, wie sie sind.
+
+**Bedienung steht nicht mehr so lange**
+- **Klangwelt starten:** die Seite forderte in einem einzigen Tastendruck alle Aufnahmen der Welt an (gemessen 324
+  Anfragen) – die Bedienung stand dafür 0,9 s am PC, am Gerät deutlich länger (Dauertest: „EventSource.onmessage 1,9 s“).
+  Jetzt gehen die Anfragen gestaffelt hinaus, die Teppiche zuerst; ein einzelnes Geräusch wartet nie. Tastendruck jetzt
+  gut ein Fünftel der Zeit.
+- **Menü öffnen** erzwingt kein sofortiges Layout der ganzen Seite mehr (halbe Zeit).
+- **Verstecktes Spott-Duell der Webseite:** sein Zeitgeber erzwang auf der Bühne alle 2,6 s ein Layout der ganzen Seite,
+  obwohl das Spiel dort nie zu sehen ist (Dauertest: Stillstand 3,3 s in `spott.js`) – er läuft auf dem Gerät nicht mehr.
+
+**Nichts bleibt hängen**
+- **Verlorenes Loslassen:** Kam das Loslassen einer Taste nicht an (Brücke startet neu, Tasten-Helfer kommt nicht durch,
+  die Seite stand, Handy der Fernbedienung weg), blieben ALT, ein gehaltener Effekt (Stotter, Filter zu …) oder
+  ADMIN + REC für immer „unten“. Jetzt meldet die Brücke bzw. der Tasten-Helfer „verloren“, und das Pult lässt alles
+  Gehaltene los – ebenso nach jeder Neuverbindung zur Brücke.
+- **Gehaltene Effekte** teilen sich einen Grundstand: doppeltes Drücken (Taste + Hotkey + Handy) oder zwei
+  Filter-Effekte überlappend ließen den Filter nach dem Loslassen zu.
+- **Tasten-Helfer:** schickt Ereignisse in einem eigenen Faden (das Abfragen der Tasten wartete sonst bis zu 1 s auf die
+  Brücke), wiederholt nur, was sicher nicht ankam (nie doppelt auslösen), aufgestaute Tastendrücke verfallen.
+  Stürzt ein Faden oder der ganze Helfer ab, startet er neu – vorher waren dann alle Tasten und LEDs tot.
+  Eine beschädigte Tastenbelegung oder Hotkey-Datei führt zur Standard-Belegung statt zu toten Tasten.
+- **Ereignis-Strom bewacht:** Die Brücke schickt alle 15 s ein Lebenszeichen; bleibt 50 s alles aus, verbindet sich die
+  Seite neu (eine halb tote Verbindung merkte sie bisher nie – dann kam keine Taste mehr an).
+- **Tastenlicht** wird nach einer Neuverbindung und alle ~10 s neu gesendet (nach einem Neustart der Brücke blieben die
+  LEDs dunkel, bis sich etwas änderte).
+
+**Fehler legen nichts lahm – und stehen im Protokoll**
+- Jede Ausnahme im Pult (Ereignis-Handler, Zeitgeber, unbehandelte Zusagen) wird gefangen **und** ins Hänger-Protokoll
+  geschrieben (⚠ „Fehler im Pult (läuft weiter)“ mit Ort) – bisher stand sie nur in der Konsole, die am Gerät niemand sieht.
+- **Brücke:** keine Anfrage bringt sie aus dem Tritt (kaputte Eingaben, falsche Typen, fehlende Werkzeuge) – jede bekommt
+  eine Antwort, Fehler stehen im Protokoll. Warteschlange für Verbindungen 128 statt 5 (bei einem Schwung Anfragen wurden
+  Verbindungen abgewiesen – ein Tastendruck kam dann nicht an).
+- **optionen.json:** jeder Wert wird beim Laden geprüft; ist die Datei kaputt oder leer, gilt die Sicherung
+  `optionen.json.sicher` (wird bei jeder Änderung mitgeschrieben, beides erst ganz auf die Karte, dann getauscht).
+  Beschädigte `ablauf.json` / `haenger.json` stören nicht mehr.
+
+**Aufnahme**
+- **Volle Karte / voller Stick:** unter 300 MB frei startet keine Aufnahme (mit Meldung); wird es während der Aufnahme
+  knapp (unter 120 MB), wird sie sauber beendet und gespeichert.
+- Endet die Aufnahme von selbst (Ton-Server neu gestartet, Stick gezogen), merkt das Pult es: Meldung im Bild, REC blinkt
+  nicht weiter. Zwei Starts zugleich (Taste + Handy) ergeben genau eine Aufnahme. Einzelspuren: nimmt die Brücke die
+  Pakete nicht ab, staut sich nichts mehr im Arbeitsspeicher.
+
+**Nach einem Absturz**
+- **Browser-Absturz beim Spielen:** Chromium startet wie bisher neu – und spielt jetzt **von selbst weiter** (gleiche
+  Stimmung, gleicher Ort, gleiche Klangwelt), statt stumm zu bleiben, bis jemand eine Taste drückt. Nur in derselben
+  Bühnen-Sitzung und kurz danach (3 min) – nicht nach einem Programmwechsel, nicht nach dem Einschalten, nicht nach STOP.
+- **Ton-Wächter:** hält Chromium den Ton-Kontext an, wird er wieder angestoßen (steht im Protokoll).
+- **Begleitung (Noten an den Synth):** ein kaputtes Noten-Ereignis beendete den Sende-Faden – danach keine Begleitung
+  mehr bis zum Neustart, und ein schon gesendeter Ton bekam sein „aus“ nie (hängende Note). Jetzt kostet es nur sich selbst.
+- **Update (bisheriger Weg ohne Bibliothek):** brach der Tausch ab, als die Git-Verwaltung schon in `seite.neu` lag,
+  ging danach kein Update mehr („Imres-Ordner nicht gefunden“) – das repariert sich jetzt beim nächsten Aufruf.
+
+**Tests** (`bash zynthian/tests/pruefen.sh`): neuer verschärfter Zufallstest auf den echten Seiten und Modi mit
+gebremstem Prozessor (`zufall_test.py`: gehaltene Ebenen, verlorenes Loslassen, MIDI, Fernbedienung, Fingertipps;
+keine Ausnahme, kein Stillstand, keine Sackgasse, nichts hängt, LEDs stimmig, kein Speicherleck), `robust_test.py`
+(Brücke und Tasten-Helfer mit kaputten Dateien, kaputten Eingaben, gleichzeitigen Anfragen, voller Karte) und
+`robust_web_test.py` (Fehler im Pult, Neuverbindung, Wiederanlauf, Geisterfarbe, kein Blau im Pult).
 ## Neu in 1.25 – Kein Browser-Rauswurf mehr direkt nach einem Neustart der Brücke
 
 - Dauertest 9.12.: dreimal „Seite schwieg ? s“ – die Brücke (Webserver der Bühne) war neu angelaufen, und der

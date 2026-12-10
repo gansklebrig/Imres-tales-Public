@@ -38,7 +38,10 @@ for k in /zynthian/venv/bin/python3 /zynthian/venv/bin/python /usr/local/bin/pyt
   [ -x "$k" ] && "$k" -c "import board, neopixel_spi" 2>/dev/null && { PY="$k"; break; }
 done
 echo "Imres: Tasten/LEDs mit $PY"
-"$PY" "$HIER/imres-tasten.py" &
+# Der Tasten-Helfer wird bewacht (seit 1.26): endet er (Absturz, vom System beendet), startet er nach 1 s neu –
+# vorher lief er nur einmal, und danach waren alle Tasten und LEDs bis zum nächsten Programmwechsel tot.
+( KIND=""; trap '[ -n "$KIND" ] && kill "$KIND" 2>/dev/null; exit 0' TERM INT HUP
+  while true; do "$PY" "$HIER/imres-tasten.py" & KIND=$!; wait "$KIND"; sleep 1; done ) &
 TASTEN=$!
 # Marke für die Brücke: nur solange die Bühne läuft, hört sie MIDI mit
 touch /run/imres-buehne.laeuft 2>/dev/null

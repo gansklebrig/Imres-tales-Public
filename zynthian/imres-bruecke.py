@@ -80,16 +80,67 @@ OPT_ERLAUBT = {
 opt_lock = threading.Lock()
 
 
+def _opt_wert(k, v):
+    """→ (gültig, Wert): derselbe Maßstab beim Laden der Datei und beim Setzen (Typ, Bereich, erlaubte Wörter)"""
+    if k not in OPT_STANDARD:
+        return False, None
+    std = OPT_STANDARD[k]
+    if isinstance(std, bool):
+        return True, bool(v)
+    if isinstance(std, int):
+        try:
+            v = int(v)
+        except (TypeError, ValueError, OverflowError):
+            return False, None
+        if k in OPT_BEREICH and not (OPT_BEREICH[k][0] <= v <= OPT_BEREICH[k][1]):
+            return False, None
+        return True, v
+    if not isinstance(v, (str, int, float)):
+        return False, None
+    v = str(v)
+    if k in OPT_ERLAUBT and v not in OPT_ERLAUBT[k]:
+        return False, None
+    return True, v
+
+
+OPT_GELADEN = {"aus": "standard"}     # woher die Optionen kamen: datei | sicherung | standard
+
+
 def opt_laden():
+    """optionen.json lesen. Ist sie kaputt oder leer (Stromausfall beim Schreiben, volle Karte), gilt die Sicherung
+    optionen.json.sicher (seit 1.26) – erst wenn auch die fehlt, der Standard. Jeder Wert wird geprüft: ein falscher
+    Typ oder ein Wert außerhalb des Bereichs fällt einzeln auf den Standard zurück, statt später zu stören."""
     o = dict(OPT_STANDARD)
-    try:
-        with open(OPT_DATEI, encoding="utf-8") as f:
-            d = json.load(f)
-        if isinstance(d, dict):
-            o.update({k: v for k, v in d.items() if k in OPT_STANDARD})
-    except Exception:
-        pass
+    for pfad, name in ((OPT_DATEI, "datei"), (OPT_DATEI + ".sicher", "sicherung")):
+        try:
+            with open(pfad, encoding="utf-8") as f:
+                d = json.load(f)
+        except Exception:
+            continue
+        if not isinstance(d, dict):
+            continue
+        for k, v in d.items():
+            ok, w = _opt_wert(k, v)
+            if ok:
+                o[k] = w
+        OPT_GELADEN["aus"] = name
+        if name == "sicherung":
+            print("optionen.json fehlt oder ist kaputt – Sicherung optionen.json.sicher übernommen", flush=True)
+        break
     return o
+
+
+def _atomar_schreiben(pfad, text):
+    """erst vollständig in eine Nachbardatei (bis auf die Karte: fsync), dann tauschen – nie eine halbe Datei"""
+    tmp = pfad + ".neu"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+        f.flush()
+        try:
+            os.fsync(f.fileno())
+        except OSError:
+            pass
+    os.replace(tmp, pfad)
 
 
 OPT = opt_laden()
@@ -197,36 +248,24 @@ def opt_setzen(neu):
                 print("MIDI-Weg nicht schreibbar – Optionen allein:", e, flush=True)
         neu = {k: v for k, v in neu.items() if k != "takt"}
     with opt_lock:
-        for k, v in (neu or {}).items():
-            if k not in OPT_STANDARD:
-                continue
-            std = OPT_STANDARD[k]
-            if isinstance(std, bool):
-                v = bool(v)
-            elif isinstance(std, int):
+        vorher = dict(OPT)
+        for k, v in (neu if isinstance(neu, dict) else {}).items():
+            ok, w = _opt_wert(k, v)
+            if ok:
+                OPT[k] = w
+        if OPT != vorher or not os.path.exists(OPT_DATEI):
+            text = json.dumps(OPT, ensure_ascii=False, indent=1)
+            for pfad in (OPT_DATEI, OPT_DATEI + ".sicher"):      # die Sicherung zuletzt: eine von beiden ist immer heil
                 try:
-                    v = int(v)
-                except (TypeError, ValueError):
-                    continue
-                if k in OPT_BEREICH and not (OPT_BEREICH[k][0] <= v <= OPT_BEREICH[k][1]):
-                    continue
-            else:
-                v = str(v)
-                if k in OPT_ERLAUBT and v not in OPT_ERLAUBT[k]:
-                    continue
-            OPT[k] = v
-        try:
-            tmp = OPT_DATEI + ".neu"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(OPT, f, ensure_ascii=False, indent=1)
-            os.replace(tmp, OPT_DATEI)
-        except OSError:
-            pass
+                    _atomar_schreiben(pfad, text)
+                except OSError as e:
+                    print("Optionen nicht schreibbar (%s): %s" % (os.path.basename(pfad), e), flush=True)
         return dict(OPT)
 
 # ---------- Ereignisse an alle verbundenen Seiten ----------
 hoerer = set()
 hoerer_lock = threading.Lock()
+LEBT_S = 15         # so oft bekommt eine stille Verbindung ein Lebenszeichen
 
 
 VORHANG_CSS = (
@@ -273,7 +312,29 @@ def senden(ereignis):
             try:
                 q.put_nowait(daten)
             except queue.Full:
-                pass
+                # die Seite kam nicht hinterher (stand über Sekunden): hier fehlt jetzt womöglich ein Loslassen. Sobald die
+                # Warteschlange leer ist, bekommt die Seite „verloren“ und lässt alles Gehaltene los (seit 1.26).
+                q.verloren = True
+
+
+def anfrage_fehler(pfad, e):
+    """eine Anfrage ist an einem Fehler gescheitert: kurz ins Protokoll (höchstens alle 30 s je Pfad), die Brücke läuft weiter"""
+    jetzt = time.monotonic()
+    k = str(pfad).split("?")[0][:60]
+    if jetzt - _anfrage_fehler.get(k, -1e9) < 30:
+        return
+    if len(_anfrage_fehler) > 200:
+        _anfrage_fehler.clear()
+    _anfrage_fehler[k] = jetzt
+    text = "Brücke %s: %s: %s" % (k, type(e).__name__, str(e)[:80])
+    print(text, flush=True)
+    try:
+        haenger_merken("fehler", info=text)
+    except Exception:
+        pass
+
+
+_anfrage_fehler = {}
 
 
 # ---------- MIDI ----------
@@ -406,16 +467,25 @@ def spur_schreiben(name, sr, ch, daten):
     if not aufnahme.get("spuren") or not aufnahme.get("ordner") or not (aufnahme_laeuft() or aufnahme.get("seit")):
         return False
     name = "".join(c for c in str(name) if c.isalnum() or c in "-_")[:24] or "Spur"
+    sr = max(8000, min(192000, int(sr)))
     with spur_lock:
-        sd = spur_dateien.get(name)
-        if not sd:
-            pfad = os.path.join(aufnahme["ordner"], name + ".wav")
-            f = open(pfad, "w+b")
-            _wav_kopf(f, sr, ch, 0)
-            sd = spur_dateien[name] = {"f": f, "sr": sr, "ch": ch, "n": 0, "pfad": pfad}
-        sd["f"].seek(0, 2)
-        sd["f"].write(daten)
-        sd["n"] += len(daten)
+        try:
+            sd = spur_dateien.get(name)
+            if not sd:
+                if len(spur_dateien) >= 12:          # die Bühne hat vier Spuren – mehr ist ein Irrtum
+                    return False
+                pfad = os.path.join(aufnahme["ordner"], name + ".wav")
+                f = open(pfad, "w+b")
+                _wav_kopf(f, sr, ch, 0)
+                sd = spur_dateien[name] = {"f": f, "sr": sr, "ch": ch, "n": 0, "pfad": pfad}
+            sd["f"].seek(0, 2)
+            sd["f"].write(daten)
+            sd["n"] += len(daten)
+        except (OSError, ValueError) as e:           # Stick gezogen, Karte voll: die Gesamt-Aufnahme läuft weiter
+            if not aufnahme.get("spur_fehler"):
+                aufnahme["spur_fehler"] = True
+                print("Einzelspur nicht schreibbar:", e, flush=True)
+            return False
     return True
 
 
@@ -674,20 +744,21 @@ def ablauf_lesen():
         with open(ABLAUF_DATEI, encoding="utf-8") as f:
             d = json.load(f)
         if isinstance(d, dict):
-            d.setdefault("an", False)
-            d.setdefault("szenen", [])
-            d.setdefault("jetzt", -1)
-            return d
+            # von Hand bearbeitet oder beschädigt: jedes Feld einzeln prüfen (seit 1.26), sonst scheitert jede Anfrage daran
+            szenen = [x for x in (d.get("szenen") if isinstance(d.get("szenen"), list) else []) if isinstance(x, dict)][:80]
+            jetzt = d.get("jetzt")
+            jetzt = jetzt if isinstance(jetzt, int) and not isinstance(jetzt, bool) else -1
+            return {"an": bool(d.get("an", False)), "szenen": szenen, "jetzt": max(-1, min(len(szenen) - 1, jetzt))}
     except (OSError, ValueError):
         pass
     return {"an": False, "szenen": [], "jetzt": -1}
 
 
 def ablauf_schreiben(d):
-    tmp = ABLAUF_DATEI + ".neu"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(d, f, ensure_ascii=False)
-    os.replace(tmp, ABLAUF_DATEI)
+    try:
+        _atomar_schreiben(ABLAUF_DATEI, json.dumps(d, ensure_ascii=False))
+    except OSError as e:        # volle Karte: der Ablauf gilt weiter im Speicher der Seite, die Brücke antwortet trotzdem
+        print("Abend-Ablauf nicht schreibbar:", e, flush=True)
 
 
 def ablauf_szene_saeubern(x):
@@ -744,7 +815,63 @@ def aufnahme_stand():
             "datei": os.path.basename(aufnahme.get("datei") or ""), "ziel": aufnahme.get("ziel") or aufnahme_ziel()[1], "stick": bool(usb_sticks())}
 
 
+AUFNAHME_MIN_MB = int(os.environ.get("IMRES_AUFNAHME_MIN_MB", "300"))     # so viel muss zum Starten frei sein
+AUFNAHME_STOPP_MB = int(os.environ.get("IMRES_AUFNAHME_STOPP_MB", "120"))  # darunter wird sauber beendet
+aufnahme_sperre = threading.RLock()
+
+
+def frei_mb(ordner):
+    """freier Platz in MB dort, wo der Ordner liegt (None = nicht messbar)"""
+    p = ordner
+    while p and not os.path.exists(p):
+        p = os.path.dirname(p)
+    try:
+        st = os.statvfs(p or "/")
+        return st.f_bavail * st.f_frsize / 1e6
+    except (OSError, AttributeError):
+        return None
+
+
 def aufnahme_schalten(an, einzelspuren=False):
+    """Zwei Anfragen zugleich (Taste am Gerät + Handy) starten nie zwei Aufnahmen: eine nach der anderen (seit 1.26)."""
+    with aufnahme_sperre:
+        return _aufnahme_schalten(an, einzelspuren)
+
+
+def aufnahme_wache_schritt():
+    """Alle paar Sekunden, solange aufgenommen wird (seit 1.26): Ist jack_capture von selbst zu Ende gegangen (JACK neu
+    gestartet, Stick gezogen, Karte voll) oder wird der Platz knapp, die Aufnahme sauber abschließen und es der Seite
+    sagen – vorher blinkte REC weiter, obwohl nichts mehr aufgenommen wurde, bzw. lief die Karte restlos voll."""
+    with aufnahme_sperre:
+        p = aufnahme["proc"]
+        if p is None or not aufnahme.get("seit"):
+            return None
+        grund = None
+        if p.poll() is not None:
+            grund = "Aufnahme ist abgebrochen (Ton-Server neu gestartet oder Speicher weg) – bis dahin gespeichert"
+        else:
+            frei = frei_mb(os.path.dirname(aufnahme.get("datei") or "") or "/")
+            if frei is not None and frei < AUFNAHME_STOPP_MB:
+                grund = "Speicher fast voll (%d MB frei) – Aufnahme beendet und gespeichert" % frei
+        if not grund:
+            return None
+        erg = _aufnahme_schalten(False)
+    haenger_merken("info", info=grund)
+    print(grund, flush=True)
+    senden({"typ": "aufnahme", "an": False, "datei": os.path.basename(erg.get("datei") or ""), "ziel": erg.get("ziel", ""), "spuren": False, "fehler": grund})
+    return grund
+
+
+def _aufnahme_wache():
+    while True:
+        time.sleep(4)
+        try:
+            aufnahme_wache_schritt()
+        except Exception as e:
+            print("Aufnahme-Wache:", e, flush=True)
+
+
+def _aufnahme_schalten(an, einzelspuren=False):
     p = aufnahme["proc"]
     if not an:
         if p and p.poll() is None:
@@ -756,7 +883,7 @@ def aufnahme_schalten(an, einzelspuren=False):
         dauer = round(time.time() - aufnahme["seit"]) if aufnahme.get("seit") else 0
         time.sleep(0.6)  # die letzten Spur-Pakete der Bühne abwarten
         spuren = spuren_schliessen()
-        aufnahme.update(proc=None, seit=0, spuren=False)
+        aufnahme.update(proc=None, seit=0, spuren=False, spur_fehler=False)
         try:
             os.sync()   # damit der Stick gleich herausgezogen werden kann
         except Exception:
@@ -769,12 +896,22 @@ def aufnahme_schalten(an, einzelspuren=False):
         os.makedirs(ordner, exist_ok=True)
     except OSError:
         ordner, ziel = ARGS.aufnahmen, "Zynthian"
-        os.makedirs(ordner, exist_ok=True)
+        try:
+            os.makedirs(ordner, exist_ok=True)
+        except OSError as e:
+            return {"an": False, "fehler": "Aufnahme-Ordner nicht anlegbar: " + str(e)[:80]}
+    # volle Karte / voller Stick: gar nicht erst anfangen (eine Stunde Gesamt-Aufnahme braucht etwa 1 GB)
+    frei = frei_mb(ordner)
+    if frei is not None and frei < AUFNAHME_MIN_MB:
+        return {"an": False, "ziel": ziel, "fehler": "Zu wenig Speicher für eine Aufnahme (%s: %d MB frei, nötig %d MB)" % (ziel, frei, AUFNAHME_MIN_MB)}
     stempel = time.strftime("BardenBeats_%Y-%m-%d_%H-%M-%S")
     if einzelspuren:
         # eigener Ordner: Gesamt.wav (alles, auch Zynthian-Synths) + je Spur eine Datei
         ordner = os.path.join(ordner, stempel)
-        os.makedirs(ordner, exist_ok=True)
+        try:
+            os.makedirs(ordner, exist_ok=True)
+        except OSError as e:
+            return {"an": False, "fehler": "Aufnahme-Ordner nicht anlegbar: " + str(e)[:80]}
         datei = os.path.join(ordner, "Gesamt.wav")
     else:
         datei = os.path.join(ordner, stempel + ".wav")
@@ -808,6 +945,53 @@ leds_lock = threading.Condition()
 
 # ---------- Zustand für die Fernbedienung ----------
 zustand = {"seite": None, "modus": None, "text": "", "zeit": 0, "fern": None}
+
+# ---------- Wiederanlauf nach einem Browser-Absturz (seit 1.26) ----------
+# Stürzt Chromium mitten im Spielen ab, startet kiosk.sh ihn neu (bzw. der Seiten-Wächter nach 40 s Stille) – die neue
+# Seite war bisher stumm, bis jemand eine Taste drückte. Die Brücke überlebt den Absturz und weiß aus den Meldungen der
+# Seite, ob gerade Musik/Kulisse lief: Die neue Seite fragt einmal nach (/zyn/wiederanlauf) und spielt dann weiter.
+# Nur innerhalb derselben Bühnen-Sitzung (Marke von kiosk.sh älter als die letzte Meldung – also nicht nach einem
+# Programmwechsel oder dem Einschalten), nur kurz danach (WIEDER_S) und nicht, wenn zuletzt „aus“ gemeldet wurde.
+WIEDER_S = 180
+WIEDER = {"seite": None, "laeuft": False, "hg": False, "zeit": 0.0, "zusage": None}
+
+
+def wieder_merken(d):
+    """aus einer Meldung der Seite (/zyn/zustand): was lief zuletzt?"""
+    f = d.get("fern") if isinstance(d.get("fern"), dict) else {}
+    laeuft, hg = bool(f.get("laeuft")), bool(f.get("hg"))
+    if laeuft or hg:
+        WIEDER.update(seite=str(d.get("seite", ""))[:20], laeuft=laeuft, hg=hg, zeit=time.time(), zusage=None)
+    elif d.get("gefragt") and not WIEDER.get("zusage"):   # die Seite hat schon nachgefragt und meldet „aus“: wirklich angehalten
+        WIEDER.update(seite=None, laeuft=False, hg=False, zeit=0.0)
+
+
+def wieder_anfrage(seite, jetzt=None, marke=None):
+    """→ {"weiter": bool, "laeuft", "hg"}; gilt genau einmal – außer die Seite lädt in den nächsten 30 s noch einmal neu
+    (ein frisches Browser-Profil holt erst die Einstellungen von der Karte und lädt dann neu): dann dieselbe Antwort"""
+    jetzt = time.time() if jetzt is None else jetzt
+    z = WIEDER.get("zusage")
+    if z and z[1] == seite and 0 <= jetzt - z[0] <= 30 and not WIEDER["zeit"]:
+        return dict(z[2])
+    w = dict(WIEDER)
+    WIEDER.update(seite=None, laeuft=False, hg=False, zeit=0.0, zusage=None)
+    if not w["zeit"] or w["seite"] != seite or not (0 <= jetzt - w["zeit"] <= WIEDER_S):
+        return {"weiter": False}
+    if marke is None:
+        try:
+            marke = os.path.getmtime(BUEHNE_MARKE)
+        except OSError:
+            marke = None
+    if marke is None and not ARGS.test:
+        return {"weiter": False}            # keine Bühnen-Sitzung (Seite am PC geöffnet): nie von selbst spielen
+    if marke is not None and marke > w["zeit"]:
+        return {"weiter": False}            # neue Sitzung (Programmwechsel, Einschalten)
+    if dauertest_laeuft():
+        return {"weiter": False}
+    haenger_merken("info", info="Browser neu gestartet – spielt weiter (%s)" % ", ".join(x for x in ("Musik" if w["laeuft"] else "", "Kulisse" if w["hg"] else "") if x))
+    antwort = {"weiter": True, "laeuft": w["laeuft"], "hg": w["hg"]}
+    WIEDER["zusage"] = (jetzt, seite, antwort)
+    return dict(antwort)
 
 
 # Dauertest von ZynSimple (dj/dauertest.py): solange seine Marke frisch ist (alle 10 s erneuert, zählt 90 s),
@@ -985,7 +1169,7 @@ def sprache_nachschreiben():
 def _sprache_pruefen(neu, alt):
     """nur bekannte Schlüssel, Zahlen in ihren Grenzen, Auswahlen aus der Liste"""
     raus = {}
-    for k, v in (neu or {}).items():
+    for k, v in (neu if isinstance(neu, dict) else {}).items():
         if k not in SPRACHE_STANDARD:
             continue
         std = SPRACHE_STANDARD[k]
@@ -1552,6 +1736,8 @@ def bild_entscheiden(jetzt, gpu_zeiten, browser_zuletzt):
 
 
 def bild_steht(sekunden):
+    if sekunden < 3:        # die Seite meldet erst ab 5 s – alles darunter ist ein Irrtum und startet nichts neu
+        return {"ok": True, "getan": "abwarten"}
     jetzt = time.time()
     bild_waechter["meldungen"] += 1
     was = bild_entscheiden(jetzt, bild_waechter["gpu"], bild_waechter["browser"])
@@ -1582,6 +1768,16 @@ def modus_jetzt():
         return "imres" if z[:1] == ["active"] else "zynthian"
     except Exception:
         return "unbekannt"
+
+
+class _Server(ThreadingHTTPServer):
+    """Warteschlange für neue Verbindungen: 128 statt 5 (seit 1.26). Bei einem Schwung gleichzeitiger Anfragen (Seite lädt
+    Klänge, Tasten-Helfer, Handy) wies das System sonst Verbindungen ab – ein Tastendruck kam dann nicht an."""
+    request_queue_size = 128
+    daemon_threads = True
+
+
+ThreadingHTTPServer = _Server      # auch die Tests bauen den Server unter diesem Namen
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -1622,16 +1818,42 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(b)
 
     def koerper(self, grenze=65536):
-        n = int(self.headers.get("Content-Length") or 0)
+        """der JSON-Körper als dict – bei allem anderen (kaputt, zu groß, Liste, Zahl …) ein leeres dict"""
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return {}
         if n <= 0 or n > grenze:
             return {}
         try:
-            return json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+            d = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
         except Exception:
             return {}
+        return d if isinstance(d, dict) else {}
+
+    # Keine Anfrage bringt die Brücke aus dem Tritt (seit 1.26): ein Fehler in einem Endpunkt wird gefangen, protokolliert
+    # und als {"ok": false} beantwortet – vorher riss die Verbindung ohne Antwort ab (Handy-Fernbedienung, kaputte Eingaben).
+    def _sicher(self, f):
+        try:
+            return f()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, TimeoutError):
+            return None
+        except Exception as e:
+            anfrage_fehler(self.path, e)
+            try:
+                self.json_antwort({"ok": False, "fehler": "Brücke: " + type(e).__name__}, 500)
+            except Exception:
+                pass
+            return None
+
+    def do_GET(self):
+        return self._sicher(self._get)
+
+    def do_POST(self):
+        return self._sicher(self._post)
 
     # ---- GET ----
-    def do_GET(self):
+    def _get(self):
         u = urlparse(self.path)
         p = u.path
         if p == "/zyn/ereignisse":
@@ -1694,6 +1916,8 @@ class Handler(SimpleHTTPRequestHandler):
         if p == "/zyn/optionen":
             mw_abgleich()
             return self.json_antwort(dict(OPT))
+        if p == "/zyn/wiederanlauf":
+            return self.json_antwort(wieder_anfrage((parse_qs(u.query).get("seite") or [""])[0][:20]))
         if p == "/zyn/startmodus":
             # womit das Gerät nach dem Einschalten startet (ZynSimple entscheidet, falls installiert)
             wahl = "letztes"
@@ -1782,9 +2006,16 @@ class Handler(SimpleHTTPRequestHandler):
 
     def ereignisse(self):
         q = queue.Queue(maxsize=200)
+        q.verloren = False
         with hoerer_lock:
             hoerer.add(q)
         try:
+            # nimmt die Seite nichts mehr ab (Browser hängt oder ist weg, ohne die Verbindung zu schließen), endet dieser
+            # Faden nach 30 s, statt für immer im Schreiben zu stehen
+            try:
+                self.connection.settimeout(30)
+            except OSError:
+                pass
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Cache-Control", "no-cache")
@@ -1794,25 +2025,35 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.flush()
             while True:
                 try:
-                    d = q.get(timeout=15)
+                    d = q.get(timeout=LEBT_S)
                     self.wfile.write(("data: " + d + "\n\n").encode("utf-8"))
+                    if q.verloren and q.empty():
+                        q.verloren = False
+                        self.wfile.write(b'data: {"typ": "verloren"}\n\n')
                 except queue.Empty:
-                    self.wfile.write(b": lebt\n\n")
+                    # Lebenszeichen als echtes Ereignis (seit 1.26): bleibt es aus, verbindet sich die Seite selbst neu
+                    self.wfile.write(b'data: {"typ": "lebt"}\n\n')
                 self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError, OSError):
             pass
         finally:
+            # die Verbindung wirklich schließen: wegen „Connection: keep-alive“ oben wartete der Faden sonst auf eine weitere
+            # Anfrage, und die Seite merkte nie, dass ihr Ereignis-Strom zu Ende ist
+            self.close_connection = True
             with hoerer_lock:
                 hoerer.discard(q)
 
     # ---- POST ----
-    def do_POST(self):
+    def _post(self):
         u0 = urlparse(self.path)
         p = u0.path
         if p == "/zyn/spur":
             # rohes PCM (int16 little endian) einer Einzelspur
             q = parse_qs(u0.query)
-            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                n = 0
             daten = self.rfile.read(n) if 0 < n <= 8 * 1024 * 1024 else b""
             try:
                 sr = int((q.get("sr") or ["48000"])[0]); ch = int((q.get("ch") or ["2"])[0])
@@ -1866,12 +2107,12 @@ class Handler(SimpleHTTPRequestHandler):
             # Fernbedienung: wie eine echte Taste
             name = str(d.get("name", ""))[:20]
             if name:
-                senden({"typ": "taste", "name": name, "art": d.get("art", "kurz"), "fern": True})
+                senden({"typ": "taste", "name": name, "art": str(d.get("art", "kurz"))[:10], "fern": True})
             return self.json_antwort({"ok": True})
         if p == "/zyn/dreh":
             try:
-                senden({"typ": "dreh", "nr": int(d.get("nr", 0)), "d": max(-20, min(20, int(d.get("d", 0)))), "fern": True})
-            except (TypeError, ValueError):
+                senden({"typ": "dreh", "nr": max(0, min(3, int(d.get("nr", 0)))), "d": max(-20, min(20, int(d.get("d", 0)))), "fern": True})
+            except (TypeError, ValueError, OverflowError):
                 pass
             return self.json_antwort({"ok": True})
         if p == "/zyn/leds":
@@ -1888,6 +2129,7 @@ class Handler(SimpleHTTPRequestHandler):
             zustand.update({"seite": str(d.get("seite", ""))[:20], "modus": str(d.get("modus", ""))[:20], "text": str(d.get("text", ""))[:200], "zeit": time.time()})
             if isinstance(d.get("fern"), dict):
                 zustand["fern"] = d["fern"]
+            wieder_merken(d)
             return self.json_antwort({"ok": True})
         if p == "/zyn/bild-steht":
             try:
@@ -1909,12 +2151,20 @@ class Handler(SimpleHTTPRequestHandler):
         if p == "/zyn/fern":
             # Fernbedienung: Regler setzen, Aktionen, Kacheln, Seiten
             typ = str(d.get("typ", ""))
-            if typ == "wert":
-                senden({"typ": "wert", "k": str(d.get("k", ""))[:30], "v": float(d.get("v", 0)), "fern": True})
+            try:
+                if typ == "wert":
+                    v = float(d.get("v", 0))
+                    if v != v or v in (float("inf"), float("-inf")):
+                        raise ValueError("keine Zahl")
+                    senden({"typ": "wert", "k": str(d.get("k", ""))[:30], "v": v, "fern": True})
+                elif typ in ("kachel", "blatt"):
+                    senden({"typ": typ, "i": max(-100, min(100, int(d.get("i", 0)))), "fern": True})
+            except (TypeError, ValueError, OverflowError):
+                return self.json_antwort({"ok": False, "fehler": "ungültiger Wert"}, 400)
+            if typ in ("wert", "kachel", "blatt"):
+                pass
             elif typ == "aktion":
                 senden({"typ": "aktion", "id": str(d.get("id", ""))[:30], "art": str(d.get("art", "kurz"))[:10], "fern": True})
-            elif typ in ("kachel", "blatt"):
-                senden({"typ": typ, "i": int(d.get("i", 0)), "fern": True})
             elif typ == "seite":
                 senden({"typ": "seite", "id": str(d.get("id", ""))[:30], "fern": True})
             else:
@@ -1950,8 +2200,12 @@ class Handler(SimpleHTTPRequestHandler):
             if takt:
                 try:
                     b = d.get("bisSchlag")
-                    takt.abgleich(float(d.get("bpm") or 0), bool(d.get("laeuft")), float(b) if b is not None else None, float(OPT.get("versatzMs", 0)))
-                except (TypeError, ValueError):
+                    bpm = float(d.get("bpm") or 0)
+                    b = float(b) if b is not None else None
+                    # nur endliche Zahlen: „unendlich“ als Zeit bis zum Schlag ließ die Clock nie wieder anlaufen
+                    if bpm == bpm and abs(bpm) != float("inf") and (b is None or (b == b and abs(b) < 60000)):
+                        takt.abgleich(bpm, bool(d.get("laeuft")), b, float(OPT.get("versatzMs", 0)))
+                except (TypeError, ValueError, OverflowError):
                     pass
             return self.json_antwort({"ok": True})
         if p == "/zyn/sperre":
@@ -1987,10 +2241,13 @@ class Handler(SimpleHTTPRequestHandler):
                 n = len(a["szenen"])
                 if not n:
                     return self.json_antwort({"ok": False, "fehler": "noch keine Szenen"})
-                if d.get("schritt") is not None:
-                    i = a["jetzt"] + int(d.get("schritt") or 0)
-                else:
-                    i = int(d.get("i", 0))
+                try:
+                    if d.get("schritt") is not None:
+                        i = int(a["jetzt"]) + int(d.get("schritt") or 0)
+                    else:
+                        i = int(d.get("i", 0))
+                except (TypeError, ValueError, OverflowError):
+                    return self.json_antwort({"ok": False, "fehler": "ungültiger Schritt"}, 400)
                 i = max(0, min(n - 1, i))
                 a["jetzt"] = i
                 ablauf_schreiben(a)
@@ -2122,14 +2379,22 @@ def _hg_laden():
         with open(HAENGER_DATEI, encoding="utf-8") as f:
             d = json.load(f)
         if isinstance(d, list):
-            haenger = d[-300:]
+            haenger = [e for e in d[-300:] if isinstance(e, dict) and _zahl(e.get("t")) is not None]
     except (OSError, ValueError):
         haenger = []
 
 
+def _zahl(x):
+    """→ endliche Zahl oder None (die Seite schickt, was sie will)"""
+    if isinstance(x, bool) or not isinstance(x, (int, float)) or x != x or x in (float("inf"), float("-inf")):
+        return None
+    return x
+
+
 def haenger_merken(art, ms=None, info="", t=None):
+    ms, t = _zahl(ms), _zahl(t)
     with haenger_sperre:
-        haenger.append({"t": round(t or time.time(), 2), "art": art, "ms": None if ms is None else round(ms), "info": str(info)[:160],
+        haenger.append({"t": round(t or time.time(), 2), "art": str(art)[:12], "ms": None if ms is None else round(max(0, min(ms, 3.6e6))), "info": str(info)[:160],
                         "cpu": _hg_sys.get("kern"), "temp": _hg_sys.get("temp"), "drossel": _hg_sys.get("drossel", "")})
         del haenger[:-300]
         _hg_geaendert[0] = True
@@ -3040,12 +3305,16 @@ def main():
         threading.Thread(target=_hg_xruns, daemon=True).start()
         threading.Thread(target=_seiten_waechter, daemon=True, name="seiten-waechter").start()
     _hg_laden()
+    threading.Thread(target=_aufnahme_wache, daemon=True, name="aufnahme-wache").start()
     threading.Thread(target=_hg_system, daemon=True).start()
     threading.Thread(target=_mw_wache, daemon=True, name="midiweg").start()
     if not ARGS.test or os.environ.get("IMRES_HOEREN_IMMER"):
         if not ARGS.test:
             # ein verwaister Hör-Dienst der vorigen Brücke (Absturz) beendet sich selbst – zur Sicherheit auch hier
-            subprocess.run(["pkill", "-f", "imres_hoeren.py --sock " + HOEREN_BRUECKE], timeout=5)
+            try:
+                subprocess.run(["pkill", "-f", "imres_hoeren.py --sock " + HOEREN_BRUECKE], timeout=5)
+            except (OSError, subprocess.SubprocessError) as e:      # fehlt pkill oder hängt es, startet die Brücke trotzdem
+                print("pkill (alter Hör-Dienst):", e, flush=True)
         threading.Thread(target=_hoeren_empfang, daemon=True, name="hoeren-empfang").start()
         threading.Thread(target=_hoeren_waechter, daemon=True, name="hoeren-waechter").start()
         atexit.register(hoeren_beenden)

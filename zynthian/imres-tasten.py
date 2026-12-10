@@ -13,6 +13,7 @@ Tasten und LEDs wieder der Zynthian-Oberfläche.
 
 Zynthian V5 / V5.1: Tasten-Nummern wie in zynthian_envars (CUSTOM_SWITCH_01 … 20), Drehregler 0 … 3.
 """
+import collections
 import ctypes
 import json
 import os
@@ -21,6 +22,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -41,13 +43,106 @@ BACK_LANG_MS = 3000          # BACK 3 s halten = System-Menü (wie in ZynSimple 
 MITTEL_MS = int(os.environ.get("ZYNTHIAN_UI_SWITCH_BOLD_MS", "300") or 300)
 
 
-def schicken(ereignis):
+def _post(ereignis):
+    """→ "ok" · "weg" (Brücke nimmt nichts an: nichts ist angekommen, später nochmal) · "unklar" (Zeit um: vielleicht angekommen)"""
     try:
         req = urllib.request.Request(BRUECKE + "/zyn/hw", data=json.dumps(ereignis).encode("utf-8"),
                                      headers={"Content-Type": "application/json"}, method="POST")
         urllib.request.urlopen(req, timeout=1).read()
+        return "ok"
+    except urllib.error.URLError as e:
+        return "weg" if isinstance(getattr(e, "reason", None), (ConnectionRefusedError, ConnectionResetError, FileNotFoundError)) else "unklar"
+    except (ConnectionRefusedError, ConnectionResetError):
+        return "weg"
     except Exception:
-        pass
+        return "unklar"
+
+
+class Sender:
+    """Ereignisse der Reihe nach an die Brücke – in einem eigenen Faden (seit 1.26). Vorher wartete das Abfragen der Tasten
+    bei jedem Ereignis bis zu 1 s auf die Brücke, und was nicht ankam, war still verloren: Ging so ein Loslassen verloren
+    (Brücke startet gerade neu), blieb ALT oder ein gehaltener Effekt für immer „unten“.
+    Jetzt: Kommt etwas nicht an, wird es kurz wiederholt (nur wenn sicher nichts ankam – nie doppelt auslösen); was älter
+    als VERFALL_S ist, verfällt (keine aufgestauten Tastendrücke, wenn die Brücke zurückkommt). Nach jedem Verlust geht
+    als Erstes {"typ": "verloren"} hinaus: die Seite lässt dann alles Gehaltene los."""
+    VERFALL_S = 1.5
+
+    def __init__(self, post=None, uhr=None, faden=True):
+        self.post = post or _post
+        self.uhr = uhr or time.monotonic
+        self.schlange = collections.deque()
+        self.da = threading.Event()
+        self.verloren = False
+        self.zahl_verloren = 0
+        if faden:
+            threading.Thread(target=self.lauf, daemon=True, name="tasten-sender").start()
+
+    def __call__(self, ereignis):
+        if len(self.schlange) >= 300:           # die Brücke ist lange weg: das Älteste verfällt
+            self.schlange.popleft()
+            self._weg()
+        self.schlange.append((self.uhr(), ereignis))
+        self.da.set()
+
+    def _weg(self):
+        self.verloren = True
+        self.zahl_verloren += 1
+
+    def schritt(self):
+        """ein Durchgang → True, wenn nichts mehr wartet"""
+        while self.schlange:
+            t, e = self.schlange[0]
+            if self.uhr() - t > self.VERFALL_S:
+                self.schlange.popleft()
+                self._weg()
+                continue
+            if self.verloren:
+                if self.post({"typ": "verloren"}) != "ok":
+                    return False
+                self.verloren = False
+            erg = self.post(e)
+            if erg == "weg":
+                return False                    # sicher nicht angekommen: gleich nochmal
+            self.schlange.popleft()
+            if erg != "ok":
+                self._weg()                     # vielleicht angekommen: nicht doppelt schicken, aber Gehaltenes lösen
+        if self.verloren and self.post({"typ": "verloren"}) == "ok":
+            self.verloren = False
+        return not self.verloren
+
+    def lauf(self):
+        while True:
+            self.da.wait(1.0)
+            self.da.clear()
+            try:
+                while not self.schritt():
+                    time.sleep(0.15)
+            except Exception as e:              # nie den Sender verlieren
+                print("Tasten-Sender:", e, flush=True)
+                time.sleep(0.5)
+
+
+_sender = None
+
+
+def schicken(ereignis):
+    global _sender
+    if _sender is None:
+        _sender = Sender()
+    _sender(ereignis)
+
+
+def immer(f, *a):
+    """Ein Faden, der nie still stirbt (seit 1.26): wirft die Arbeit einen unerwarteten Fehler (kaputte Tastenbelegung,
+    Socket weg …), steht er im Protokoll und es geht nach 1 s weiter – vorher waren dann alle Tasten oder alle LEDs
+    bis zum Neustart tot, ohne jede Meldung. Kehrt die Arbeit von selbst zurück (zyncore fehlt), bleibt es dabei."""
+    while True:
+        try:
+            return f(*a)
+        except Exception:
+            import traceback
+            print("Tasten-Helfer: %s abgestürzt – startet neu\n%s" % (getattr(f, "__name__", "?"), traceback.format_exc(limit=4)), flush=True)
+            time.sleep(1)
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -258,21 +353,35 @@ def gemeinsam_tasten(zg):
     proc, start = None, 0.0
     befehl, umgebung = helfer_befehl(zg)
     print("Tasten: gemeinsamer Helfer (zyngemeinsam %s)" % zg.version(), flush=True)
-    while True:
-        jetzt = time.monotonic()
-        if (proc is None or proc.poll() is not None) and jetzt - start > 3:
-            start = jetzt
+    fehler_zeit = 0.0
+    try:
+        while True:
+            jetzt = time.monotonic()
+            if (proc is None or proc.poll() is not None) and jetzt - start > 3:
+                start = jetzt
+                try:
+                    proc = subprocess.Popen(befehl, env=umgebung, stdin=subprocess.DEVNULL)
+                except Exception as e:
+                    print("Tasten-Helfer startet nicht:", e, flush=True)
             try:
-                proc = subprocess.Popen(befehl, env=umgebung, stdin=subprocess.DEVNULL)
-            except Exception as e:
-                print("Tasten-Helfer startet nicht:", e, flush=True)
+                try:
+                    v.zeile(s.recv(512).decode("utf-8", "replace"), time.monotonic())
+                except socket.timeout:
+                    pass
+                except OSError:
+                    time.sleep(0.01)
+                v.tick(time.monotonic(), notausgang_hier=False)
+            except Exception as e:      # ein Fehler in der Auswertung (Belegung, Hotkeys) kostet nur dieses eine Ereignis
+                if time.monotonic() - fehler_zeit > 10:
+                    fehler_zeit = time.monotonic()
+                    print("Tasten-Auswertung:", type(e).__name__, e, flush=True)
+    finally:                            # nie zwei Helfer zugleich an den Tasten (immer() startet diese Funktion neu)
         try:
-            v.zeile(s.recv(512).decode("utf-8", "replace"), time.monotonic())
-        except socket.timeout:
+            s.close()
+            if proc is not None and proc.poll() is None:
+                proc.terminate()
+        except Exception:
             pass
-        except OSError:
-            time.sleep(0.01)
-        v.tick(time.monotonic(), notausgang_hier=False)
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -343,11 +452,11 @@ def leds_gemeinsam(zg):
 if __name__ == "__main__":
     zg = zg_laden(2)
     if zg is not None:
-        teile = [threading.Thread(target=gemeinsam_tasten, args=(zg,), daemon=True),
-                 threading.Thread(target=leds_gemeinsam, args=(zg,), daemon=True)]
+        teile = [threading.Thread(target=immer, args=(gemeinsam_tasten, zg), daemon=True),
+                 threading.Thread(target=immer, args=(leds_gemeinsam, zg), daemon=True)]
     else:
         print("Tasten: eigener Weg (keine gemeinsame Bibliothek)", flush=True)
-        teile = [threading.Thread(target=f, daemon=True) for f in (hardware, leds)]
+        teile = [threading.Thread(target=immer, args=(f,), daemon=True) for f in (hardware, leds)]
     for t in teile:
         t.start()
     try:

@@ -121,8 +121,11 @@ def karte(modus):
 
 def _karte(modus):
     k = {t: t for t in TASTEN.get(modus, [])}
-    for phys, log_ in (laden().get(modus) or {}).items():
-        if phys in k and log_ in k:
+    eigene = laden().get(modus)
+    if not isinstance(eigene, dict):      # beschädigte Datei (Liste, Text …): Standard – nie eine Ausnahme bis zum Tasten-Helfer
+        eigene = {}
+    for phys, log_ in eigene.items():
+        if isinstance(log_, str) and phys in k and log_ in k:
             k[phys] = log_
     # Sicherheitsnetz: jede Funktion genau einmal, sonst Standard
     if sorted(k.values()) != sorted(k.keys()):
@@ -150,6 +153,11 @@ def _speichern(modus, k):
     tmp = DATEI + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(d, f, ensure_ascii=False, indent=1)
+        f.flush()
+        try:
+            os.fsync(f.fileno())          # erst ganz auf der Karte, dann tauschen – nach Stromausfall nie eine leere Datei
+        except OSError:
+            pass
     os.replace(tmp, DATEI)
     _cache.update(mt=None, t=0.0, karten={})
 

@@ -213,9 +213,13 @@ def gueltig(eintrag, ids=None):
 def laden(programm):
     """Die gültigen Kombinationen eines Programms."""
     erg = []
-    for e in (alle().get(programm) or []):
-        if isinstance(e, dict) and gueltig(e) is None:
-            erg.append({"tasten": list(e["tasten"]), "aktion": str(e["aktion"])})
+    eigene = alle().get(programm)
+    for e in (eigene if isinstance(eigene, list) else []):     # beschädigte Datei: keine eigenen Hotkeys statt einer Ausnahme
+        try:
+            if isinstance(e, dict) and gueltig(e) is None:
+                erg.append({"tasten": [str(x) for x in e["tasten"]], "aktion": str(e["aktion"])})
+        except Exception:                                      # verschachtelte Listen o. Ä. in einem Eintrag: nur der entfällt
+            continue
     return erg
 
 

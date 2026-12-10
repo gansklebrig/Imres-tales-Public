@@ -31,6 +31,41 @@
     };
   } catch (_) {}
 
+  /* Klänge gestaffelt holen (seit 1.26): Startet eine Klangwelt, fordert die Seite in EINEM Zug alle ihre Aufnahmen an –
+     gemessen 324 fetch()-Aufrufe in einem Tastendruck, die Bedienung stand dafür 0,9 s (am PC; Dauertest am Gerät:
+     „EventSource.onmessage 1,9 s“). Hier gehen je Zug die ersten vier sofort hinaus (ein einzelnes Geräusch wartet nie,
+     auch nicht hinter einer noch laufenden Staffel), der Rest in kleinen Scheiben von höchstens 6 ms mit Luft dazwischen –
+     in derselben Reihenfolge, also die Teppiche zuerst.
+     Die Seite merkt davon nichts (gleiche Zusage, gleiche Antwort). */
+  const KLANG_HOLEN = { wartet: [], sofort: 0, laeuft: false, max: 0, n: 0 };
+  try {
+    const roh = window.fetch, KLANG = /^(?:\.?\/)?(?:amb|klang|audio)\/[^?#]+\.(?:mp3|ogg|wav|m4a|webm)$/i, K = KLANG_HOLEN;
+    const pumpe = () => {
+      const t0 = performance.now(); let n = 0;
+      while (K.wartet.length && (n < 2 || performance.now() - t0 < 6)) { const [ich, args, ok, nein] = K.wartet.shift(); n++; try { roh.apply(ich, args).then(ok, nein); } catch (e) { nein(e); } }
+      if (K.wartet.length) setTimeout(pumpe, 0); else K.laeuft = false;
+    };
+    if (roh) window.fetch = function (...args) {
+      if (typeof args[0] !== "string" || args.length > 1 || !KLANG.test(args[0])) return roh.apply(this, args);
+      K.n++;
+      if (K.sofort < 4) { if (!K.sofort) setTimeout(() => { K.sofort = 0; }, 0); K.sofort++; return roh.apply(this, args); }
+      return new Promise((ok, nein) => { K.wartet.push([this, args, ok, nein]); if (K.wartet.length > K.max) K.max = K.wartet.length; if (!K.laeuft) { K.laeuft = true; setTimeout(pumpe, 0); } });
+    };
+  } catch (_) {}
+
+  /* Verstecktes Spiel der Webseite stilllegen (seit 1.26): spott.js (das Spott-Duell in der Taverne) fragt alle 2,6 s
+     „bin ich zu sehen?“ (offsetParent) – das erzwingt jedes Mal sofort ein Layout der ganzen Seite, auch auf der Bühne, wo
+     das Spiel nie zu sehen ist (Dauertest: Stillstand 3,3 s in spott.js). Dieses Skript läuft vor den nachgeladenen der
+     Seite: Zeitgeber, die spott.js auf der Bühnen-Seite anmeldet, werden gar nicht erst gestartet. */
+  const STILLGELEGT = { n: 0 };
+  try {
+    if (!/ambient\.html$/.test(location.pathname)) { const roh = window.setInterval;
+      window.setInterval = function (f, ms, ...rest) {
+        if (typeof f === "function" && ms >= 1000) { let wer = ""; try { wer = String(new Error().stack || ""); } catch (_) {}
+          if (/\/spott\.js/.test(wer)) { STILLGELEGT.n++; return 0; } }
+        return roh.call(window, f, ms, ...rest); }; }
+  } catch (_) {}
+
   const EN = (() => { try { return localStorage.getItem("imres-lang") === "en"; } catch (_) { return false; } })();
   const W = (de, en) => EN ? en : de;
   const SEITE = /ambient\.html$/.test(location.pathname) ? "welten" : "buehne";
@@ -93,8 +128,22 @@ html.zyn { scroll-behavior: auto !important; }
    Linie 0,55 → 0,41, Orgelpfeifen 0,4 → 0,3, Lichtschein × 0,75). Sieht gleich aus (Unterschied nur, wo Linie und Füllung sich
    decken: ≤ 0,02 Deckkraft), aber Chromium muss die Ebene nicht mehr in jedem Bild als eigenes Zwischenbild zusammensetzen
    (gemessen: ein Fünftel weniger Zeit fürs Zusammensetzen im Bühnenbild). */
-html.zyn .lw-buehne .lw-geister { opacity: 1; fill: rgba(190,222,255,.12); stroke: rgba(205,230,255,.4125); }
-html.zyn .lw-buehne .lw-geister .g-pfeifen { stroke: rgba(205,230,255,.3); }
+html.zyn .lw-buehne .lw-geister { opacity: 1; fill: rgba(196,238,200,.12); stroke: rgba(208,242,210,.4125); }
+html.zyn .lw-buehne .lw-geister .g-pfeifen { stroke: rgba(208,242,210,.3); }
+/* Geister fahl mintgrün statt hellblau (seit 1.26, „niemals Blau“) – nur hier im Pult, die Webseite bleibt wie sie ist:
+   Lichtschein der Empore, Aufblitzen des Paukers, Schein der Geister-Gäste und ihrer Namens-Chips */
+html.zyn #lwb-geistlicht stop { stop-color: #c8f0cc; }
+html.zyn .lw-gast.geist { filter: saturate(.5) brightness(1.25) drop-shadow(0 0 6px rgba(170,236,180,.9)); }
+html.zyn .lw-gchip.geist.spielt { box-shadow: 0 0 0 1px #b4eec0, 0 0 10px rgba(170,236,180,.5); }
+/* übrige blaue Bedien-Farben der Webseite (zu sehen in der alten Ansicht / im Beat-Builder und unter dem Klangwelten-Pult):
+   auf dem Gerät Glut-Farben (seit 1.26) – Strophe im Ablauf grün statt blau, Schlaf-Uhr violett, Übergangs-Regler und
+   Raumklang-Knopf gold, Kürzel-Hinweise gedämpft. Motive im Bühnenbild (Nachthimmel, Meer …) bleiben. */
+html.zyn .lw-teil.r-s { --rf: #3dd68c; }
+html.zyn .lw-uebergang input { accent-color: #e8b04a; }
+html.zyn .lw-schlaf.an, html.zyn .ll-schlaf.an, html.zyn .schlaf-knopf[aria-pressed="true"] { border-color: #b04ad0; background: rgba(176,74,208,.25); }
+html.zyn .raum3d-knopf[aria-pressed="true"] { border-color: #e8b04a; background: rgba(232,176,74,.28); }
+html.zyn .lw-zkurz { color: #c9bba6; }
+html.zyn .welt.ep .nm::after { color: #c070e0; }
 html.zyn .lw-buehne .lw-geister .g-schein { opacity: calc(var(--orch, 0) * (.25 + var(--blech, 0) * .75) * .75); }
 html.zyn body { overscroll-behavior: none; }
 html.zyn ::-webkit-scrollbar { width: 6px; height: 6px; } html.zyn ::-webkit-scrollbar-thumb { background: rgba(224,160,70,.35); border-radius: 3px; }
@@ -305,12 +354,14 @@ html.zyn-welten body { padding-bottom: 90px; }
     const offen = $(".zyn-menue"); const r = offen || document;
     return $$(BEDIENBAR, r).filter(el => sichtbar(el) && !el.disabled && !el.closest(".zyn-osd, .zyn-leiste") && (offen || !el.closest(".zyn-menue"))).filter(el => { const b = el.getBoundingClientRect(); return b.width > 4 && b.height > 4; });
   }
-  function fokusSetzen(el) {
+  function fokusSetzen(el, schonImBild) {
     if (fokus) fokus.classList.remove("zyn-fokus");
     if (fokusRegler && el !== fokusRegler) fokusRegler = null;
     fokus = el; if (!el) return;
     el.classList.add("zyn-fokus");
-    try { el.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (_) {}
+    /* scrollIntoView erzwingt sofort ein Layout der ganzen Seite (gemessen: über die Hälfte der Zeit beim Öffnen eines Menüs) –
+       beim frisch gebauten Menü steht der erste Knopf ohnehin im Bild (seit 1.26) */
+    if (!schonImBild) try { el.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (_) {}
     const n = kurzName(el); if (n) zeige("➤ " + n);
   }
   function bewegen(richtung) {
@@ -407,7 +458,7 @@ html.zyn-welten body { padding-bottom: 90px; }
       if (b.tagName === "BUTTON") fokusSetzen(b);
       const f = aktionen[b.dataset.zm]; if (f) { f(); return; }
       if (aktionen[b.dataset.zm + ":stufe"] || (typeof audioAktionen !== "undefined" && audioAktionen && audioAktionen[b.dataset.zm + ":stufe"])) zeige("◀ ▶ " + W("zum Ändern", "to change"), null, (b.querySelector("span") || b).textContent.trim().slice(0, 60)); });
-    const erster = m.querySelector("button.an") || m.querySelector("button"); fokusSetzen(erster);
+    const erster = m.querySelector("button.an") || m.querySelector("button"); fokusSetzen(erster, !!erster && erster === m.querySelector("button, input, select, a[href]"));
     ledsMelden();
     return m;
   }
@@ -783,11 +834,15 @@ html.zyn-welten body { padding-bottom: 90px; }
   }
   function spurSchicken(sp) {
     if (!sp.puffer.length) return sp.kette;
+    /* Stau (seit 1.26): nimmt die Brücke die Spur-Pakete nicht ab (Stick langsam, Brücke weg), wuchs die Kette ohne Grenze
+       (1,5 MB je Sekunde für vier Spuren) – jetzt höchstens 8 Pakete je Spur unterwegs, der Rest dieser Sekunde entfällt */
+    if ((sp.offen || 0) >= 8) { sp.puffer = []; if (!sp.stauGemeldet) { sp.stauGemeldet = true; hgMerken("info", 0, "Einzelspur " + sp.name + ": Brücke nimmt nichts ab – Lücke in der Spur"); } return sp.kette; }
+    sp.offen = (sp.offen || 0) + 1;
     const teile = sp.puffer; sp.puffer = [];
     let n = 0; teile.forEach(([l]) => l.forEach(b => n += b.length));
     const pcm = new Int16Array(n * 2); let o = 0;
     teile.forEach(([l, r]) => l.forEach((bl, bi) => { const br = r[bi]; for (let q = 0; q < bl.length; q++) { const a = Math.max(-1, Math.min(1, bl[q])), b = Math.max(-1, Math.min(1, br[q])); pcm[o++] = a < 0 ? a * 32768 : a * 32767; pcm[o++] = b < 0 ? b * 32768 : b * 32767; } }));
-    sp.kette = sp.kette.then(() => fetch("/zyn/spur?spur=" + sp.name + "&sr=" + Math.round(sp.sr) + "&ch=2", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: pcm.buffer })).catch(() => {});
+    sp.kette = sp.kette.then(() => fetch("/zyn/spur?spur=" + sp.name + "&sr=" + Math.round(sp.sr) + "&ch=2", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: pcm.buffer })).catch(() => {}).then(() => { sp.offen = Math.max(0, (sp.offen || 1) - 1); });
     return sp.kette;
   }
   async function spurenStopp(senden) {
@@ -1013,7 +1068,9 @@ html.zyn-welten body { padding-bottom: 90px; }
     fensterLeds(f);
   }
   function fensterLeds(f) { ["PLAY", "STOP", "PAD", "REC", "TEMPO", "ZS3", "CTRL"].forEach(n => { if (fensterTaste(n)) f[n] = "#1e0f04"; }); }
-  setInterval(() => { try { ledsMelden(); } catch (_) {} }, 700);
+  let ledRunde = 0;
+  setInterval(() => { try { if (++ledRunde % 15 === 0) ledMerk = "";   /* alle ~10 s alles neu senden: Brücke oder Tasten-Helfer können neu gestartet sein (seit 1.26) */
+    ledsMelden(); } catch (_) {} }, 700);
   /* was gerade läuft – für die Fernbedienung am Handy (mit allen Reglern, Kacheln und Tasten) */
   function fernBericht() {
     const f = {};
@@ -1042,11 +1099,31 @@ html.zyn-welten body { padding-bottom: 90px; }
     else if (z) text = (z.laeuft ? "🎵 " + stimmName(z.stimmung) : "🎵 –") + " · " + (z.kulLaeuft ? "🌲 " + kulName(z.kulisse) : "🌲 –");
     let fern = null; try { fern = fernBericht(); } catch (_) {}
     /* nur schicken, wenn sich etwas geändert hat (sonst alle 10 s ein Lebenszeichen) */
-    const body = JSON.stringify({ seite: SEITE, modus, text, fern }), j = Date.now();
+    if (!WIEDER.gefragt) return;      /* erst fragen, ob nach einem Browser-Absturz weitergespielt wird – dann melden */
+    const body = JSON.stringify({ seite: SEITE, modus, text, fern, gefragt: true }), j = Date.now();
     if (body === fernLetzt && j - fernLetztT < 10000) return; fernLetzt = body; fernLetztT = j;
     fetch("/zyn/zustand", { method: "POST", headers: { "Content-Type": "application/json" }, body }).catch(() => {});
   }
   let fernLetzt = "", fernLetztT = 0;
+  /* Wiederanlauf (seit 1.26): Stürzt Chromium beim Spielen ab, startet er neu – und blieb bisher stumm, bis jemand eine
+     Taste drückte. Die Brücke weiß, ob gerade Musik/Kulisse lief (nur dieselbe Bühnen-Sitzung, nur kurz danach): dann hier
+     von selbst weiterspielen, sobald die Seite bereit ist. Stimmung, Ort und Klangwelt merkt sich die Seite ohnehin. */
+  const WIEDER = { gefragt: false, tat: null };
+  function wiederSpielen(j, versuch) {
+    versuch = versuch || 0;
+    const bereit = SEITE === "welten" ? !!(window.ImresWelten && $("#spielen")) : !!(window.ImresPult && pz() && $(".lw-play"));
+    if (!bereit) { if (versuch < 60) setTimeout(() => wiederSpielen(j, versuch + 1), 500); return; }
+    try {
+      if (SEITE === "welten") { if (!window.ImresWelten.laeuft) klick($("#spielen")); }
+      else { const z = pz(); if (j.laeuft && !z.laeuft) musikSpielen(); if (j.hg && !z.kulLaeuft) pultKlick("data-aktion", "kulumschalt"); }
+      WIEDER.tat = { laeuft: !!j.laeuft, hg: !!j.hg };
+      setTimeout(() => { fernLetzt = ""; fernMelden(); }, 200);     /* der Brücke gleich sagen, dass es wieder läuft */
+      zeige("↻ " + W("Browser neu gestartet – es spielt weiter", "Browser restarted – playing on"), null, W("STOP hält an", "STOP halts"));
+    } catch (err) { fehlerMerken("Wiederanlauf", err); }
+  }
+  fetch("/zyn/wiederanlauf?seite=" + SEITE, { cache: "no-store" }).then(r => r.json()).then(j => { WIEDER.gefragt = true; if (j && j.weiter) setTimeout(() => wiederSpielen(j), 1200); })
+    .catch(() => { WIEDER.gefragt = true; });
+  setTimeout(() => { WIEDER.gefragt = true; }, 5000);
   /* Bild-Wächter (seit 1.19): Kommt requestAnimationFrame nicht mehr, obwohl diese Uhr hier weiterläuft, zeichnet der
      Grafik-Teil von Chromium nicht mehr – das Bild steht, Musik und Tasten laufen weiter. Dann der Brücke melden: sie
      startet nur den Grafik-Teil neu (die Musik läuft weiter). */
@@ -2799,23 +2876,32 @@ html.zg-leiste-an .zgs { top: 52px; }
   function bankWeiter(s) { const n = SEITE === "welten" ? 2 : BANKEN.length; bank = (bank + (s || 1) + n) % n; weltenMischBereit(); zeige("⟲ " + W("Reglerbank ", "Knob bank ") + (SEITE === "welten" ? (bank ? "B" : "A") : bankName()), null, zpRegler().map(r => r.name).join(" · ")); zpZeichnen(true); ledsMelden(); }
   /* Aktionen auf Tasten */
   const fxSetz = (k, v) => { if (window.ImresPult && window.ImresPult.fx) window.ImresPult.fx(k, v); };
-  const haltenMerk = {};
+  /* Gehaltene Effekte teilen sich EINEN Grundstand (seit 1.26): vorher merkte sich jeder Effekt beim Drücken den Stand –
+     kam ein Drücken doppelt (Taste + Hotkey + Handy, verlorenes Loslassen) oder wurden zwei Filter-Effekte überlappend
+     gehalten, galt der schon verstellte Stand als „vorher“ und der Filter blieb nach dem Loslassen zu. */
+  const haltenMerk = {}; let haltenGrund = null;
+  function haltAnwenden(id, g) {
+    if (id === "stotter" || id === "rueckwaerts" || id === "bandstop") fxSetz(id, 1);
+    if (id === "crushhalt") { fxSetz("crush", 85); fxSetz("rate", 45); }
+    if (id === "filterzu") { fxSetz("filter", -88); fxSetz("reso", Math.max(g.reso || 0, 40)); }
+    if (id === "filterhoch") { fxSetz("filter", 80); fxSetz("reso", Math.max(g.reso || 0, 35)); }
+    if (id === "echowurf") { fxSetz("echo", 90); fxSetz("rueck", 72); }
+  }
   function zpHalten(id, an) {
-    const w = PFX(); if (!w) return;
+    const w = PFX(); if (!w || !HALTEN[id]) return;
     if (an) {
-      haltenMerk[id] = { filter: w.filter, reso: w.reso, echo: w.echo, rueck: w.rueck, crush: w.crush, rate: w.rate };
-      if (id === "stotter" || id === "rueckwaerts" || id === "bandstop") fxSetz(id, 1);
-      if (id === "crushhalt") { fxSetz("crush", 85); fxSetz("rate", 45); }
-      if (id === "filterzu") { fxSetz("filter", -88); fxSetz("reso", Math.max(w.reso, 40)); }
-      if (id === "filterhoch") { fxSetz("filter", 80); fxSetz("reso", Math.max(w.reso, 35)); }
-      if (id === "echowurf") { fxSetz("echo", 90); fxSetz("rueck", 72); }
+      if (haltenMerk[id]) return;                    /* schon gehalten: den Grundstand nicht mit dem verstellten überschreiben */
+      if (!Object.keys(haltenMerk).length || !haltenGrund) haltenGrund = { filter: w.filter, reso: w.reso, echo: w.echo, rueck: w.rueck, crush: w.crush, rate: w.rate };
+      haltenMerk[id] = true; haltAnwenden(id, haltenGrund);
       zeige(ZP_AKT[id][0]);
     } else {
-      const m = haltenMerk[id]; if (!m) return; delete haltenMerk[id];
-      if (id === "echowurf") { fxSetz("echo", m.echo); setTimeout(() => fxSetz("rueck", m.rueck), 1500); }
+      if (!haltenMerk[id]) return; delete haltenMerk[id];
+      const m = haltenGrund || {};
+      if (id === "echowurf") { fxSetz("echo", m.echo); setTimeout(() => { if (!haltenMerk.echowurf) fxSetz("rueck", m.rueck); }, 1500); }
       else if (id === "stotter" || id === "rueckwaerts" || id === "bandstop") fxSetz(id, 0);
       else if (id === "crushhalt") { fxSetz("crush", m.crush); fxSetz("rate", m.rate); }
       else { fxSetz("filter", m.filter); fxSetz("reso", m.reso); }
+      Object.keys(haltenMerk).forEach(k => haltAnwenden(k, m));   /* was noch gehalten wird, gilt weiter */
     }
     zpZeichnen(true);
   }
@@ -3217,7 +3303,10 @@ html.zg-leiste-an .zgs { top: 52px; }
   document.addEventListener("animationstart", e => { try { const ziel = e.target, l = ziel.getAnimations ? ziel.getAnimations() : [];
     for (const a of l) if (a.animationName === e.animationName) btNeu(a); } catch (_) {} }, true);
   if (window.Element && Element.prototype.animate) { const roh = Element.prototype.animate;
-    Element.prototype.animate = function (...x) { const a = roh.apply(this, x); btNeu(a); return a; }; }
+    /* Aufblitzen des Geister-Paukers: fahl mintgrün statt hellblau (seit 1.26, nur im Pult – die Webseite bleibt) */
+    const GEIST_BLAU = /#cfe6ff/gi, mint = k => (k && typeof k.filter === "string" && /#cfe6ff/i.test(k.filter) ? Object.assign({}, k, { filter: k.filter.replace(GEIST_BLAU, "#d2f2d6") }) : k);
+    Element.prototype.animate = function (...x) { try { if (Array.isArray(x[0]) && this.closest && this.closest(".lw-geister")) x[0] = x[0].map(mint); } catch (_) {}
+      const a = roh.apply(this, x); btNeu(a); return a; }; }
   function btStart() { if (!BT.t && bildtakt()) { BT.letzt = 0; btSchritt(); } }
   btStart();
   /* ===================== Auslastung des Pi ===================== */
@@ -3259,6 +3348,30 @@ html.zg-leiste-an .zgs { top: 52px; }
       })).observe({ type: "long-animation-frame", buffered: false });
     }
   } catch (_) {}
+  /* Fehler im Pult (seit 1.26): jede gefangene Ausnahme, jeder ungefangene Fehler und jede unbehandelte Zurückweisung
+     landet mit Ort und erster Zeile der Aufrufkette im Hänger-Protokoll (Art „fehler“) – gleiche Meldung höchstens alle 60 s,
+     höchstens 40 je Sitzung. Das Pult läuft weiter. */
+  const FEHLER = { zuletzt: {}, n: 0 };
+  function fehlerMerken(wo, err) {
+    try {
+      const text = (err && err.message ? err.message : String(err)).slice(0, 90), ort = err && err.stack ? (String(err.stack).split("\n").find(z => /:\d+:\d+/.test(z)) || "").trim().replace(/^at /, "").replace(/https?:\/\/[^/]+\//g, "").slice(0, 60) : "";
+      const k = wo + "|" + text, j = Date.now();
+      if (FEHLER.n >= 40 || (FEHLER.zuletzt[k] && j - FEHLER.zuletzt[k] < 60000)) return;
+      FEHLER.zuletzt[k] = j; FEHLER.n++;
+      HG.neu.push({ t: j / 1000, art: "fehler", ms: 0, info: (wo + ": " + text + (ort ? " @ " + ort : "")).slice(0, 158) }); if (HG.neu.length > 60) HG.neu.shift();
+    } catch (_) {}
+  }
+  window.addEventListener("error", e => { if (e && (e.error || e.message)) fehlerMerken("Skript " + String(e.filename || "").replace(/^.*\//, "").replace(/\?.*$/, "") + ":" + (e.lineno || "?"), e.error || e.message); });
+  window.addEventListener("unhandledrejection", e => { fehlerMerken("Zusage", e && e.reason); });
+  /* Ton-Wächter (seit 1.26): Hält Chromium den Ton-Kontext an („suspended“/„interrupted“ – etwa wenn das Ausgabegerät kurz
+     weg war), obwohl die Seite sichtbar ist, wieder anstoßen und festhalten. Die Bühne selbst tat das nur beim Start. */
+  let tonGemeldet = 0;
+  setInterval(() => {
+    if (document.hidden) return;
+    MESSER.forEach(a => { const c = a.context; if (!c || c.state === "running" || c.state === "closed") return;
+      try { const p = c.resume(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
+      if (performance.now() - tonGemeldet > 30000) { tonGemeldet = performance.now(); hgMerken("info", 0, "Ton-Kontext war „" + c.state + "“ – wieder angestoßen"); } });
+  }, 3000);
   function hgMerken(art, ms, info) { if (performance.now() < HG.ab) return; HG.neu.push({ t: Date.now() / 1000, art, ms: Math.round(ms), info: info || hgLage() }); if (HG.neu.length > 60) HG.neu.shift(); }
   setInterval(() => {
     /* Uhr des Tons gegen die echte Zeit */
@@ -3269,7 +3382,7 @@ html.zg-leiste-an .zgs { top: 52px; }
   }, 1000);
   setInterval(() => { if (!HG.neu.length) return; const neu = HG.neu.splice(0); fetch("/zyn/haenger", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ neu }) }).catch(() => {}); }, 5000);
   const HG_ART = { xrun: ["🔊", W("Audio-Aussetzer (JACK)", "Audio dropout (JACK)")], ton: ["🎵", W("Ton im Browser stockte", "Browser audio stalled")], ui: ["🖐", W("Bedienung hing", "Controls froze")],
-    kern: ["🔥", W("Prozessor voll", "CPU maxed")], pi: ["🌡", W("Pi", "Pi")], info: ["·", ""] };
+    kern: ["🔥", W("Prozessor voll", "CPU maxed")], pi: ["🌡", W("Pi", "Pi")], info: ["·", ""], fehler: ["⚠", W("Fehler im Pult (läuft weiter)", "Console error (still running)")] };
   function haengerMenue() {
     const zz = (id, t, u) => '<button type="button" data-zm="' + id + '">' + t + (u ? "<small>" + u + "</small>" : "") + "</button>";
     menue('<h3>⏱ ' + W("Hänger-Protokoll", "Hang log") + '</h3><div class="zyn-hg">⏳</div><div class="reihe">' + zz("neu", "🔄 " + W("Aktualisieren", "Refresh")) + zz("leeren", "🧹 " + W("Protokoll leeren", "Clear log"), W("danach neu beobachten", "then watch again")) + zz("zu", "✕ " + W("Schließen", "Close")) + "</div>",
@@ -5272,10 +5385,37 @@ html.zyn-ruhe .zp-ruhe { display: block; }
   }
 
   /* ---------- Verbindung zur Brücke ---------- */
+  /* Der Ereignis-Strom wird bewacht (seit 1.26): Die Brücke schickt alle 15 s ein Lebenszeichen. Bleibt 50 s alles aus,
+     obwohl die Verbindung „offen“ aussieht (halb tote Verbindung – EventSource merkt das von selbst nie, und dann kämen
+     keine Tasten mehr an), wird neu verbunden. Nur wenn diese Brücke Lebenszeichen kennt (ältere tun es nicht). */
+  const STROM = { es: null, zuletzt: 0, kenntLebt: false, neu: 0, schonOffen: false, still: 50000 };
+  setInterval(() => {
+    if (!STROM.es || !STROM.kenntLebt || performance.now() - STROM.zuletzt < STROM.still) return;
+    STROM.neu++; hgMerken("info", 0, "Ereignis-Strom still – neu verbunden");
+    try { STROM.es.close(); } catch (_) {}
+    verbinden();
+  }, 5000);
   function verbinden() {
     let es; try { es = new EventSource("/zyn/ereignisse"); } catch (_) { return; }
-    es.onmessage = m => {
-      let e; try { e = JSON.parse(m.data); } catch (_) { return; }
+    STROM.es = es; STROM.zuletzt = performance.now();
+    es.onmessage = m => { STROM.zuletzt = performance.now(); let e; try { e = JSON.parse(m.data); } catch (_) { return; }
+      if (e && e.typ === "lebt") { STROM.kenntLebt = true; return; } ereignis(e); };
+    es.onerror = () => { /* EventSource verbindet sich selbst neu */ };
+    es.onopen = () => {   /* neu verbunden (Brücke neu gestartet): Zuhören wieder einrichten, ohne die Seite neu zu laden */
+      STROM.zuletzt = performance.now();
+      if (!STROM.schonOffen) { STROM.schonOffen = true; return; }
+      /* während der Lücke kann ein Loslassen verloren gegangen sein (seit 1.26): nichts bleibt gehalten */
+      try { alleLos("Brücke neu verbunden"); } catch (err) { fehlerMerken("alleLos", err); }
+      /* die neue Brücke weiß nichts mehr: Tastenlicht (sonst bleiben alle LEDs dunkel, bis sich etwas ändert), Stand der
+         Aufnahme, Optionen und „was läuft“ neu abgleichen */
+      try { ledMerk = ""; fernLetzt = ""; ledsMelden(); aufnahmeHolen(); fetch("/zyn/optionen").then(r => r.json()).then(o => optSetzen(o, true)).catch(() => {}); } catch (_) {}
+      try { if (window.ImresSprache && window.ImresSprache.grammatikSenden) window.ImresSprache.grammatikSenden(); sprLaden(); } catch (_) {}
+    };
+  }
+  /* Ein Ereignis der Brücke (Taste, Regler, MIDI, Fernbedienung …). Ein Fehler darin legt nie das Pult lahm: er wird gefangen
+     UND ins Hänger-Protokoll geschrieben (seit 1.26 – vorher stand er nur in der Konsole, die am Gerät niemand sieht). */
+  function ereignis(e) {
+      if (!e || typeof e !== "object") return;
       if (e.typ !== "midi") HG.ereignis = { t: performance.now(), text: [e.typ, e.name || e.id || e.nr, e.art || e.an || e.d].filter(x => x !== undefined && x !== "").join(" ") };
       try {
         if (e.typ === "taste") taste(e.name, e.art);
@@ -5286,22 +5426,33 @@ html.zyn-ruhe .zp-ruhe { display: block; }
         else if (e.typ === "neu-laden") location.reload();
         else if (e.typ === "optionen") optSetzen(e.optionen || {}, true);
         else if (e.typ === "notausgang") { zeige("⏏ " + W("Notausgang: zurück ins Mischpult …", "Emergency exit: back to the mixer …")); }
-        else if (e.typ === "aufnahme") { const war = aufnahmeAn; aufnahmeStand(e); if (!e.an && SPUR.an) spurenStopp(true); if (e.an && e.spuren && !SPUR.an) spurenStart().catch(() => {}); if (e.an && !war) aufSeit = Date.now(); leisteZeichnen(); if (PULT) zpZeichnen(true); }
+        else if (e.typ === "aufnahme") { const war = aufnahmeAn; aufnahmeStand(e); if (!e.an && SPUR.an) spurenStopp(true); if (e.an && e.spuren && !SPUR.an) spurenStart().catch(() => {}); if (e.an && !war) aufSeit = Date.now(); leisteZeichnen(); if (PULT) zpZeichnen(true);
+          if (e.fehler) zeige("⚠ " + esc2(e.fehler), null, W("Aufnahme beendet", "recording stopped")); }
         else if (e.typ === "sprache") sprEreignis(e);
         else if (e.typ === "spieler") spielerEreignis(e);
         else if (e.typ === "szene") szeneAnwenden(e);
         else if (e.typ === "ablauf") { ablaufStand.an = !!e.an; ablaufStand.n = e.n; ablaufStand.jetzt = e.jetzt; if (PULT) zpZeichnen(true); }
         else if (e.typ === "sperre") { if (!!e.an !== SPERRE) { SPERRE = !!e.an; schreib("imres-zp-sperre", SPERRE ? "1" : "0"); if (PULT) zpZeichnen(true); } }
         else if (e.typ === "wert" || e.typ === "aktion" || e.typ === "kachel" || e.typ === "blatt" || e.typ === "seite") fernBefehl(e);
-      } catch (err) { console.warn("zyn", err); }
-      if (e.typ !== "dreh") ledsMelden();
-    };
-    es.onerror = () => { /* EventSource verbindet sich selbst neu */ };
-    let ersteVerbindung = true;
-    es.onopen = () => {   /* neu verbunden (Brücke neu gestartet): Zuhören wieder einrichten, ohne die Seite neu zu laden */
-      if (ersteVerbindung) { ersteVerbindung = false; return; }
-      try { if (window.ImresSprache && window.ImresSprache.grammatikSenden) window.ImresSprache.grammatikSenden(); sprLaden(); } catch (_) {}
-    };
+        else if (e.typ === "verloren") alleLos("Ereignisse gingen verloren");   /* Brücke: Warteschlange lief über oder der Tasten-Helfer kam nicht durch */
+      } catch (err) { console.warn("zyn", err); fehlerMerken("Ereignis " + (HG.ereignis && e.typ !== "midi" ? HG.ereignis.text : "midi " + (e.art || "")), err); }
+      try { if (e.typ !== "dreh") ledsMelden(); } catch (err) { fehlerMerken("LEDs", err); }
+  }
+  /* Nichts bleibt gehalten (seit 1.26): geht ein Loslassen verloren (Brücke startet neu, Tasten-Helfer kommt nicht durch,
+     Handy der Fernbedienung weg), blieben sonst ALT, gehaltene Effekte (Stotter, Filter zu …), ADMIN + REC oder ein
+     gedrückter Regler für immer „unten“. */
+  function alleLos(grund) {
+    const war = alt || adminUnten || recUnten || Object.keys(gehalten).length || Object.keys(haltenMerk).length || (recHalt && recHalt.laeuft);
+    alt = false; adminUnten = false; adminBenutzt = false; recUnten = false; zpWeck = null;
+    try { recHaltAbbruch(true); } catch (_) {}
+    try { if (SPR && SPR.spricht) sprAbbruch(); } catch (_) {}
+    Object.keys(gehalten).forEach(k => delete gehalten[k]);
+    Object.keys(haltenMerk).forEach(id => { try { zpHalten(id, false); } catch (_) {} delete haltenMerk[id]; });
+    [0, 1, 2, 3].forEach(nr => { clearTimeout(mxHalt[nr]); drehGedrueckt[nr] = false; drehGedreht[nr] = false; });
+    Object.keys(favTimer).forEach(k => { clearTimeout(favTimer[k]); delete favTimer[k]; }); Object.keys(favVerbraucht).forEach(k => delete favVerbraucht[k]);
+    BC.mod = null; BC.modBenutzt = false;
+    if (war && grund) hgMerken("info", 0, "Gehaltenes losgelassen: " + grund);
+    try { leisteZeichnen(); if (PULT && zpEl) zpZeichnen(true); ledsMelden(); } catch (_) {}
   }
   verbinden();
 
@@ -5330,7 +5481,7 @@ html.zyn-ruhe .zp-ruhe { display: block; }
   /* Sperre gilt auch für die Brücke (Handy-Fernbedienung, System-Befehle); Abend-Ablauf-Stand holen, Liste der Stimmungen/Orte fürs Handy */
   ablaufHolen(); setTimeout(katalogMelden, 6000); setTimeout(katalogMelden, 30000);
   leisteZeichnen(); ledsMelden();
-  window.ImresZyn = { _test: { ruhe: () => zpRuheAn(), bildtakt: () => Object.assign({ fps: bildtakt() }, BT.stat, { namen: Object.assign({}, BT.stat.namen) }),
+  window.ImresZyn = { _test: { klangHolen: KLANG_HOLEN, stillgelegt: STILLGELEGT, strom: STROM, get wieder() { return WIEDER; }, ereignis, alleLos, fehlerMerken, gehalten: () => ({ alt, tasten: Object.keys(gehalten).concat(Object.keys(haltenMerk)), rec: !!(recHalt && recHalt.laeuft) || adminUnten || recUnten, regler: [0, 1, 2, 3].filter(n => drehGedrueckt[n]), fx: PFX() ? Object.assign({}, PFX()) : null }), ruhe: () => zpRuheAn(), bildtakt: () => Object.assign({ fps: bildtakt() }, BT.stat, { namen: Object.assign({}, BT.stat.namen) }),
     /* die zuletzt bewegten Animationen: Name, animierte Eigenschaften, Ziel – für den Budget-Test (Paint-lastige Eigenschaften) */
     bildtaktListe: () => (BT.letzte || []).map(a => { const p = new Set(); try { a.effect.getKeyframes().forEach(k => Object.keys(k).forEach(x => { if (!["offset", "computedOffset", "easing", "composite"].includes(x)) p.add(x); })); } catch (_) {}
       const z = a.effect && a.effect.target; let ende = Infinity; try { ende = a.effect.getComputedTiming().endTime; } catch (_) {}

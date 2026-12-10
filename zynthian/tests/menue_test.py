@@ -296,8 +296,10 @@ with sync_playwright() as pw:
                         t = rnd.choice(TASTEN)
                     folge.append(["T", t, rnd.choice(["kurz", "kurz", "kurz", "lang"])])
             try:
-                z.evaluate("""(f) => { const Z = window.ImresZyn; for (const [a, x, y] of f) {
-                    if (a === 'D') Z.dreh(x, y); else { Z.taste(x, 'druck'); Z.taste(x, y); Z.taste(x, 'los'); } } }""", folge)
+                # jede Ausnahme in taste()/dreh() fangen UND melden (bis 1.24 verschluckte der Test sie mit dem Neuladen)
+                zf.extend(z.evaluate("""(f) => { const Z = window.ImresZyn, aus = []; for (const [a, x, y] of f) { try {
+                    if (a === 'D') Z.dreh(x, y); else { Z.taste(x, 'druck'); Z.taste(x, y); Z.taste(x, 'los'); } }
+                    catch (e) { aus.push(a + ' ' + x + ' ' + y + ': ' + (e && e.stack ? String(e.stack).split('\\n').slice(0, 2).join(' | ') : e)); } } return aus; }""", folge))
             except Exception:
                 pass                       # Seite lädt gerade neu (Moduswechsel) – das ist erlaubt
             gesendet += len(folge)

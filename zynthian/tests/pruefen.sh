@@ -21,6 +21,7 @@ echo "== Seiten-Wächter (Chromium zeigt „Da ist etwas schiefgelaufen“)"; py
 echo "== Bluetooth (Attrappe für ZynSimples bluetooth.py)"; python3 tests/bluetooth_test.py
 echo "== DIN-Buchse direkt und MIDI-Thru"; python3 tests/din_test.py
 echo "== Gemeinsame Bibliothek (MIDI-Weg, Leiste, Bühnen-Check, Auftritt, REC halten, Rückfall)"; python3 tests/gemeinsam_test.py
+echo "== Robustheit: kaputte Dateien und Eingaben, gleichzeitige Anfragen, volle Karte, Tasten-Helfer ohne Brücke"; python3 tests/robust_test.py
 PY_BILD=python3
 if [ -n "$CI" ] && ! python3 -c "import playwright" 2>/dev/null; then
   # nur in der GitHub-Action: Playwright in eine eigene Umgebung holen, Chrome ist dort schon installiert
@@ -29,6 +30,8 @@ if [ -n "$CI" ] && ! python3 -c "import playwright" 2>/dev/null; then
 fi
 echo "== Oberfläche ohne Bildschirm (nur wenn Playwright da ist)"; $PY_BILD tests/bild_test.py
 echo "== Hotkeys im Menü + Zufallstest (nur wenn Playwright da ist)"; $PY_BILD tests/menue_test.py
+echo "== Robustheit im Browser: Fehler im Pult, verlorenes Loslassen, Neuverbindung, Wiederanlauf, Geisterfarbe (nur wenn Playwright da ist)"; $PY_BILD tests/robust_web_test.py
+echo "== Verschärfter Zufallstest: echte Seiten, alle Modi, gebremster Prozessor (nur wenn Playwright da ist)"; $PY_BILD tests/zufall_test.py
 echo "== Ursache von Stillständen (nur wenn Playwright da ist)"; $PY_BILD tests/ursache_test.py
 echo "== Zuhören auf dem Gerät: Überleitungen, Vorschläge, REC halten, Menü (nur wenn Playwright da ist)"; $PY_BILD tests/sprache_web_test.py
 echo "== Stimme anlernen auf der Webseite, Gelerntes als Datei (nur wenn Playwright da ist)"; $PY_BILD tests/sprache_website_test.py
