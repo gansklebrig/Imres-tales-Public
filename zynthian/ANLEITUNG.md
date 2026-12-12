@@ -6,6 +6,33 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.27 – 📝 Probe mitschreiben: Barden Beats schreibt mit
+
+Im Mischpult, im DJ-Pult und in der Zentrale gibt es den Schalter **„Probe mitschreiben“** (seit ZynSimple 11.61): bei
+einer echten Probe schreibt der Zynthian mit, was gespielt und was weitergeleitet wird, und sagt danach am Gerät, wo die
+Kette hakt. Jetzt schreibt auch Barden Beats mit – **solange eine Probe läuft und die Bühne vorne ist**. Es wird kein
+Ton aufgenommen.
+
+- **Schalter:** System-Menü (BACK 3 s) → **📝 Probe mitschreiben**. Ein Tipp (oder SEL) schaltet, ohne Rückfrage; die
+  Zeile zeigt „aus“ oder „läuft seit 19:02 (12:40)“ und wie lange es höchstens noch läuft. Es ist derselbe Schalter wie
+  im Mischpult und in der Zentrale: eine Marke fürs ganze Gerät, sie übersteht Programmwechsel und Neustart und endet
+  nach höchstens 2 Stunden von selbst. Im Dauertest ist er gesperrt.
+- **Was mitgeschrieben wird:** Tasten und Fernbedienung (Regler höchstens eine Zeile je Sekunde) · MIDI-Eingang je
+  Anschluss und Kanal, Thru an die DIN-Buchse, Takt (Clock) und Tempo · Noten der Begleitung (Zahl) · Seitenwechsel,
+  Modus und was gerade läuft (Klangwelt-Start) · spielt/steht, Tonart, Pegel-Spitze · Ereignisse von Ton- und
+  Seiten-Wächter (Ton stockte, JACK-Aussetzer, Bild stand) · Fehler im Pult und in der Brücke.
+- **Wo man es liest:** Mischpult → **Probe-Bericht** (PAD dreimal) und Zentrale → MIDI-Weg → Probe; ab ZynSimple 11.65
+  mit einer eigenen Zeile im Klartext, z. B. „✓ Barden Beats: Handpan-Noten kamen an: 212 auf Kanal 1 · Clock von
+  „usb:tr-8s“: ja, 124 BPM · weitergegeben an DIN: 212 Noten · Ton: Seite spielt über JACK, 0 Lücken, Spitze −6 dB“.
+- **Kostet nichts, wenn keine Probe läuft:** Die Brücke schaut dann nur alle 5 s nach der Marke – und nur, solange die
+  Bühne vorne ist. Mit Probe zählt sie im Arbeitsspeicher; geschrieben wird allein in einem eigenen Faden (höchstens
+  alle 2 s eine kleine Zeile). Läuft die Probe im Mischpult und die Bühne ist nicht vorne, schreibt Barden Beats nichts.
+- Ohne die gemeinsame Bibliothek ab ZynSimple 11.61 erscheint die Zeile nicht, und alles ist wie in 1.26.
+
+Technik: `imres-bruecke.py` (`/zyn/probe`, `probe_ereignis`, `_probe_faden`), `zyn.js` (Zeile im System-Menü, nur ihr
+Text ändert sich). Test: `tests/probe_test.py` gegen die Bibliothek, wie sie am Gerät installiert ist
+(`tests/zyngemeinsam_aktuell`, unveränderte Kopie aus ZynSimple 11.65).
+
 ## Neu in 1.26 – 👻 Geister grünlich · Fehlersuche für die Bühne: nichts bleibt hängen, nichts legt das Pult lahm
 
 **Farbe**

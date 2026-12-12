@@ -513,6 +513,25 @@ html.zyn-welten body { padding-bottom: 90px; }
   let startWahl = "letztes", startWahlZeit = 0;
   const startWahlName = () => ({ letztes: W("zuletzt offenes Programm", "last open app"), imres: "Barden Beats", zynthian: W("Mischpult", "Mixing desk"), bardhero: "Bard Hero", tekk: W("Tekk-Maschine", "Tekk machine"), dj: W("DJ-Pult", "DJ deck") })[startWahl] || startWahl;
   function startWahlHolen() { if (Date.now() - startWahlZeit < 5000) return; fetch("/zyn/startmodus").then(r => r.json()).then(j => { if (j && j.wahl && j.wahl !== startWahl) { startWahl = j.wahl; if (menueArt === "system") systemMenue(); } }).catch(() => {}); }
+  /* ----- 📝 Probe mitschreiben (seit 1.27): derselbe Schalter wie im Mischpult – eine Marke fürs ganze Gerät (zyngemeinsam.probe,
+     höchstens 2 Stunden, kein Ton wird aufgenommen). Die Zeile im System-Menü zeigt „läuft seit …“; ohne die gemeinsame
+     Bibliothek (vor ZynSimple 11.61) gibt es sie nicht. Nur der Text der einen Zeile ändert sich – das Menü baut sich nicht neu. */
+  const PROBE = { da: false, an: false, seit_uhr: "", dauer: "", rest_min: 0 };
+  function probeKnopf() {
+    return "📝 " + W("Probe mitschreiben: ", "Log rehearsal: ") + "<b>" + (PROBE.an ? W("läuft seit ", "running since ") + esc2(PROBE.seit_uhr) + " (" + esc2(PROBE.dauer) + ")" : W("aus", "off")) + "</b><small>" +
+      (PROBE.an ? W("noch höchstens ", "at most ") + PROBE.rest_min + W(" min · antippen = beenden · Bericht im Mischpult (PAD dreimal) und in der Zentrale", " min left · tap = stop · report in the mixing desk and the Zentrale")
+        : W("schreibt mit, was gespielt und weitergeleitet wird – kein Ton wird aufgenommen · höchstens 2 Stunden", "logs what is played and passed on – no audio is recorded · 2 hours at most")) + "</small>";
+  }
+  function probeSetzen(j) {
+    if (!j) return;
+    PROBE.da = !!j.da; PROBE.an = !!j.an; PROBE.seit_uhr = String(j.seit_uhr || ""); PROBE.dauer = String(j.dauer || ""); PROBE.rest_min = +j.rest_min || 0;
+    const b = document.getElementById("zm-probe"); if (!b) return;
+    const h = probeKnopf(); if (b.dataset.stand !== h) { b.innerHTML = h; b.dataset.stand = h; }
+  }
+  function probeHolen() {
+    fetch("/zyn/probe", { cache: "no-store" }).then(r => r.json()).then(j => { probeSetzen(j); if (j && j.an && menueArt === "system") setTimeout(() => { if (menueArt === "system" && document.getElementById("zm-probe")) probeHolen(); }, 5000); }).catch(() => {});
+  }
+  setTimeout(probeHolen, 2500);              /* einmal nach dem Laden: gibt es den Probe-Modus auf diesem Gerät? */
   function systemMenue() {
     startWahlHolen();
     if (SPERRE) { sperrMenue(); return; }     /* Auftritts-Modus: ganz oben steht „ausschalten“ */
@@ -527,6 +546,7 @@ html.zyn-welten body { padding-bottom: 90px; }
       '<button type="button" data-zm="auf" data-halten="aufnahme">' + (aufnahmeAn ? "⏹ " + W("Aufnahme beenden", "Stop recording") : "⏺ " + W("Aufnahme starten", "Start recording")) + "<small>" + (aufnahmeAn && aufSeit ? "⏺ " + zeitText((Date.now() - aufSeit) / 1000) + " · " : "") + W("5 s gedrückt halten · alles, was rauskommt – als WAV ", "hold 5 s · everything you hear – as WAV ") + (aufStick ? W("auf den USB-Stick (Ordner BardenBeats)", "to the USB stick (folder BardenBeats)") : W("in den Zynthian-Ordner „capture“ · USB-Stick stecken = dorthin", "to the Zynthian capture folder · plug a USB stick to record there")) + "</small></button>" +
       '<button type="button" data-zm="aufart">🎚 ' + W("Aufnahme als: ", "Record as: ") + "<b>" + (spurenWahl ? W("Einzelspuren", "separate tracks") : W("kompletter Mix", "full mix")) + "</b><small>" + (spurenWahl ? W("eigener Ordner: Gesamt + Band, Kulisse, Live, Effekte je als WAV", "own folder: full mix + band, ambience, live, effects as WAVs") : W("eine WAV-Datei mit allem · SEL = Einzelspuren", "one WAV with everything · SEL = separate tracks")) + "</small></button>" +
       '<button type="button" data-zm="start">🔌 ' + W("Beim Einschalten: ", "At power-on: ") + "<b>" + startWahlName() + "</b><small>" + W("SEL = umschalten · Notausgang: BACK 10 s halten = Mischpult", "SEL = change · emergency exit: hold BACK 10 s = mixer") + "</small></button>" +
+      (PROBE.da ? '<button type="button" data-zm="probe" id="zm-probe">' + probeKnopf() + "</button>" : "") +
       '<button type="button" data-zm="btzs">🎧 Bluetooth<small>' + W("Musik zusätzlich an eine Box oder Anlage – der Kabelausgang spielt weiter", "music also to a speaker – the cable output keeps playing") + "</small></button>" +
       '<button type="button" data-zm="neu">🔄 ' + W("Seite neu laden", "Reload page") + "</button>" +
       '<button type="button" data-zm="gpu">🖥 ' + W("Grafikchip zum Zeichnen: ", "Draw with the GPU: ") + "<b>" + (GPU.an ? W("an (Test)", "on (test)") : W("aus", "off")) + "</b><small>" + esc2(GPU.text) + "</small></button>" +
@@ -553,8 +573,10 @@ html.zyn-welten body { padding-bottom: 90px; }
       aufart: () => { if (aufnahmeAn) { zeige("⏺ " + W("Erst Aufnahme beenden", "Stop recording first")); return; } spurenWahl = !spurenWahl; schreib("imres-zp-spuren", spurenWahl ? "1" : "0"); systemMenue(); },
       start: () => { const l = ["letztes", "imres", "zynthian"]; startWahl = l[(l.indexOf(startWahl) + 1) % l.length]; startWahlZeit = Date.now(); post("start-" + startWahl); zeige("🔌 " + W("Beim Einschalten: ", "At power-on: ") + startWahlName()); systemMenue(); },
       auftrittaus: () => { post("auftritt-aus"); zeige("🎤 " + W("Auftritts-Modus aus – Updates sind wieder möglich", "Performance mode off – updates possible again")); menueZu(); },
+      probe: () => { zgPost("/zyn/probe", { was: "umschalten" }).then(j => { if (j && j.stand) probeSetzen(j.stand); zeige("📝 " + (j && (j.text || j.fehler) || "")); }).catch(() => zeige("📝 " + W("Brücke nicht erreichbar", "bridge unreachable"))); },
       neu: () => location.reload(), neustart: () => post("neustart"), aus: () => { zeige("⏻ " + W("Fährt herunter …", "Shutting down …")); post("aus"); }, zu: menueZu });
     menueArt = "system";
+    probeHolen();
     /* Auftritts-Modus an (im Mischpult eingeschaltet, gilt für alle Programme)? Dann steht ganz oben, wie man ihn ausschaltet */
     fetch("/zyn/status", { cache: "no-store" }).then(r => r.json()).then(j => {
       const r = $(".zyn-menue .reihe"); if (!j.auftritt || menueArt !== "system" || !r || r.querySelector('[data-zm="auftrittaus"]')) return;

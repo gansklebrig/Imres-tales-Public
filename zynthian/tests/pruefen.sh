@@ -21,6 +21,7 @@ echo "== Seiten-Wächter (Chromium zeigt „Da ist etwas schiefgelaufen“)"; py
 echo "== Bluetooth (Attrappe für ZynSimples bluetooth.py)"; python3 tests/bluetooth_test.py
 echo "== DIN-Buchse direkt und MIDI-Thru"; python3 tests/din_test.py
 echo "== Gemeinsame Bibliothek (MIDI-Weg, Leiste, Bühnen-Check, Auftritt, REC halten, Rückfall)"; python3 tests/gemeinsam_test.py
+echo "== Probe mitschreiben (nur während einer Probe und nur vorne, /zyn/probe, Zeile im Bericht, Rückfall)"; python3 tests/probe_test.py
 echo "== Robustheit: kaputte Dateien und Eingaben, gleichzeitige Anfragen, volle Karte, Tasten-Helfer ohne Brücke"; python3 tests/robust_test.py
 PY_BILD=python3
 if [ -n "$CI" ] && ! python3 -c "import playwright" 2>/dev/null; then

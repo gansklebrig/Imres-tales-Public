@@ -158,7 +158,9 @@ if ARGS.test:
                    ("ZG_ALT_BB", OPT_DATEI), ("ZS_AUFTRITT", os.path.join(_zg_test, "auftritt-modus")),
                    ("ZG_MIDI_AKTIV", os.path.join(_zg_test, "aktiv.json")), ("ZG_UPDATESPERRE", os.path.join(_zg_test, "updatesperre")),
                    ("ZG_CHECK_LOG", os.path.join(_zg_test, "buehnen-check.log")), ("ZS_DT_MARKE", os.path.join(_zg_test, "dauertest")),
-                   ("ZS_SPIELT", os.path.join(_zg_test, "spielt")), ("ZG_AUSSETZER_LOG", os.path.join(_zg_test, "aussetzer.log"))):
+                   ("ZS_SPIELT", os.path.join(_zg_test, "spielt")), ("ZG_AUSSETZER_LOG", os.path.join(_zg_test, "aussetzer.log")),
+                   ("ZG_PROBE", os.path.join(_zg_test, "probe")), ("ZG_PROBE_HALTER", os.path.join(_zg_test, "probe-geraet")),
+                   ("ZG_MIDI_WEG", os.path.join(_zg_test, "midi-weg.json"))):
         os.environ.setdefault(_k, _v)
     os.makedirs(os.environ["ZG_DATEN"], exist_ok=True)
 
@@ -188,6 +190,17 @@ if zg is not None:
     except Exception as e:  # pragma: no cover – kaputte Bibliothek: lieber der alte Weg
         print("zyngemeinsam unvollständig – bisheriger Weg:", e)
         zg = zg_mw = zg_zu = zg_au = zg_bu = zg_midi = None
+# „Probe mitschreiben“ (zyngemeinsam.probe, ab API 2.12 – kommt mit ZynSimple 11.61; die Ersatzkopie ist älter): fehlt es,
+# bleibt zg_pr None, und Barden Beats schreibt nichts mit (alles wie bis 1.26).
+zg_pr = None
+if zg is not None and getattr(zg, "HAT_PROBE", False):
+    try:
+        from zyngemeinsam import probe as zg_pr
+        if not (getattr(zg_pr, "HAT_PROBE", False) and hasattr(zg_pr, "Mitschreiber") and isinstance(getattr(zg_pr, "_st", None), dict)):
+            zg_pr = None
+    except Exception as e:  # pragma: no cover
+        print("zyngemeinsam.probe nicht nutzbar:", e)
+        zg_pr = None
 print("Gemeinsame Bibliothek:", ("zyngemeinsam %s (API %s) aus %s" % (zg.version(), zg.API_VERSION, os.path.dirname(os.path.dirname(zg.__file__))))
       if zg else "keine – bisheriger eigener Weg", flush=True)
 
@@ -997,7 +1010,7 @@ def wieder_anfrage(seite, jetzt=None, marke=None):
 # Dauertest von ZynSimple (dj/dauertest.py): solange seine Marke frisch ist (alle 10 s erneuert, zählt 90 s),
 # drückt er wahllos Tasten. Dann darf nichts passieren, was über die Bühne hinausgeht.
 DAUERTEST_GESPERRT = ("/zyn/system", "/zyn/audio", "/zyn/netz", "/zyn/bluetooth", "/zyn/grafik", "/zyn/aufnahme", "/zyn/tasten",
-                      "/zyn/optionen", "/zyn/sicherung", "/zyn/sperre",
+                      "/zyn/optionen", "/zyn/sicherung", "/zyn/sperre", "/zyn/probe",
                       "/zyn/midiweg", "/zyn/check", "/zyn/auftritt", "/zyn/sprache/saetze", "/zyn/sprache/profil", "/zyn/sprache/einhoeren",
                       "/zyn/sprache/einrichten")
 
@@ -1071,6 +1084,123 @@ def auftritt_info():
 
 
 BUEHNE_MARKE = "/run/imres-buehne.laeuft"     # legt kiosk.sh an, solange die Bühne im Vollbild läuft
+
+
+# ---------- „Probe mitschreiben“ (zyngemeinsam.probe, seit 1.27) ----------
+# Im Mischpult, DJ-Pult und in der Zentrale gibt es den Schalter „Probe mitschreiben“ (eine Marke fürs ganze Gerät, höchstens
+# 2 Stunden, übersteht Programmwechsel und Neustart; kein Ton wird aufgenommen). Solange eine Probe läuft UND die Bühne vorne
+# ist, schreibt auch Barden Beats mit: Tasten und Fernbedienung, MIDI-Eingang (zählt die Bibliothek selbst über
+# midiweg.aktivitaet / den DinLeser), Begleitung, Takt, Seite/Modus/was läuft, Ereignisse von Ton- und Seiten-Wächter,
+# Fehler im Pult. Die Brücke läuft immer – darum taktet sie den Mitschreiber selbst: nur solange die Bühne vorne ist (und,
+# einmal dabei, bis zum Ende der Probe). Ohne Probe: ein Dateiblick alle 5 s, und nur während die Bühne läuft. Die Anfragen
+# (Tasten, MIDI) sehen nur in den Arbeitsspeicher; geschrieben wird allein in diesem Faden.
+PROBE = {"vorn": False, "dabei": False, "noten": 0, "luecken": 0, "ruckler": 0, "dreh": {}, "weck": threading.Event(), "fehler": ""}
+
+
+def probe_an():
+    """Läuft eine Probe und schreibt Barden Beats gerade mit? Nur ein Blick in den Speicher."""
+    return zg_pr is not None and PROBE["vorn"] and bool(zg_pr._st["an"])
+
+
+def probe_ereignis(art, text):
+    """Eine kurze Zeile für die Mitschrift (nur Speicher; „taste“ drosselt die Bibliothek auf 40 je Minute)."""
+    if probe_an():
+        try:
+            zg_pr.ereignis(art, str(text)[:160])
+        except Exception:
+            pass
+
+
+def probe_dreh(nr, fern=False):
+    """Drehregler: höchstens eine Zeile je Regler und Sekunde (eine Drehung sind viele Rasten)."""
+    if not probe_an():
+        return
+    jetzt = time.monotonic()
+    if jetzt - PROBE["dreh"].get(nr, 0.0) >= 1.0:
+        PROBE["dreh"][nr] = jetzt
+        probe_ereignis("taste", ("Fernbedienung: " if fern else "") + "Regler %s gedreht" % (nr + 1))
+
+
+def _probe_zustand():
+    """Läuft im Probe-Faden (alle 2 s, nur während einer Probe): was die Brücke ohnehin weiß – nichts wird gemessen oder verstellt."""
+    alter = seite_alter()
+    fest = {"seite": str(zustand.get("seite") or "?"), "modus": str(zustand.get("modus") or "?"), "laeuft": str(zustand.get("text") or "")[:120],
+            "takt": {"slave": "von außen (MIDI-Clock)", "master": "Barden Beats führt", "aus": "aus"}.get(OPT.get("takt"), str(OPT.get("takt"))),
+            "thru_bb": ("an · rein %s → raus %s" % (OPT.get("thruKanalEin") or "alle", OPT.get("thruKanalAus") or "wie gekommen")) if OPT.get("midiThru", True) else "aus",
+            "clock": "kommt" if time.monotonic() - MIDI_CLOCK["zeit"] < 3.0 and MIDI_CLOCK["zeit"] else "kommt nicht",
+            "aufnahme": "läuft" if aufnahme_laeuft() else "aus", "din_buchse_bb": "offen" if (din is not None and din.offen()) else "zu"}
+    spielt, ton_ = _seiten_wert("spielt", 10), _seiten_wert("ton", 10)
+    if spielt is not None:
+        fest["spielt"] = "ja" if spielt else "nein"
+    tonart = _seiten_wert("tonart", 30)
+    if tonart:
+        fest["tonart"] = str(tonart)
+    if alter is None or alter > 40:
+        fest["ton"] = "weg – die Seite meldet sich nicht" + ("" if alter is None else " (seit %d s)" % alter)
+    elif ton_ is False:
+        fest["ton"] = "weg – die Seite meldet: kein Ton"
+    else:
+        fest["ton"] = "Seite spielt über JACK"
+    mess = {"summe_db": _db(_seiten_wert("pegel")), "eingang_db": _db(_seiten_wert("eingang"))}
+    tempo = _seiten_wert("tempo", 10)
+    if isinstance(tempo, (int, float)) and not isinstance(tempo, bool) and 20 < tempo < 400:
+        mess["tempo_bpm"] = round(float(tempo), 1)
+    return {"fest": fest, "mess": mess,
+            "zaehler": {"luecken": PROBE["luecken"], "ruckler_bild": PROBE["ruckler"], "begleitung_noten": PROBE["noten"],
+                        "seite_neustarts": int(seiten_waechter.get("neustarts", 0))}}
+
+
+def _probe_faden():
+    m = zg_pr.Mitschreiber(APP_NAME, zustand=_probe_zustand)   # nicht als Faden gestartet: getaktet wird hier
+    while True:
+        vorn = buehne_laeuft()
+        dabei = PROBE["dabei"]
+        if vorn or dabei:
+            try:
+                dabei = bool(m.schritt())
+            except Exception as e:                              # ein Fehler hier darf die Brücke nie stören
+                dabei, PROBE["fehler"] = False, repr(e)[:200]
+        PROBE["vorn"], PROBE["dabei"] = vorn, dabei
+        PROBE["weck"].wait(zg_pr.TAKT_AN_S if dabei else zg_pr.TAKT_AUS_S)
+        PROBE["weck"].clear()
+
+
+def probe_stand():
+    """GET /zyn/probe – für die Zeile im System-Menü: läuft eine Probe, seit wann, wie lange noch."""
+    if zg_pr is None:
+        return {"da": False, "an": False, "grund": "braucht die gemeinsame Bibliothek ab ZynSimple 11.61"}
+    try:
+        s = zg_pr.stand()
+        return {"da": True, "an": bool(s["an"]), "seit": s["seit"], "dauer": s["dauer_text"], "rest_min": (int(s["rest_s"]) + 59) // 60,
+                "seit_uhr": time.strftime("%H:%M", time.localtime(s["seit"])) if s["an"] else "", "von": s["von"],
+                "max_min": zg_pr.MAX_S // 60, "schreibt": bool(PROBE["dabei"])}
+    except Exception as e:
+        return {"da": False, "an": False, "grund": str(e)[:80]}
+
+
+def probe_befehl(d):
+    """POST /zyn/probe {was: umschalten | an | aus} – derselbe gemeinsame Schalter wie im Mischpult. Kehrt sofort zurück."""
+    if zg_pr is None:
+        return {"ok": False, "fehler": "braucht die gemeinsame Bibliothek ab ZynSimple 11.61"}
+    if dauertest_laeuft():
+        return {"ok": False, "fehler": "Dauertest läuft – gesperrt", "stand": probe_stand()}
+    was = str(d.get("was", "umschalten"))
+    if was not in ("umschalten", "an", "aus"):
+        return {"ok": False, "fehler": "unbekannter Befehl"}
+    try:
+        an = zg_pr.an()
+        if was == "aus" or (was == "umschalten" and an):
+            zg_pr.beenden(APP_NAME)
+            text = "Probe beendet – der Bericht steht im Mischpult (PAD dreimal) und in der Zentrale"
+        elif an:
+            text = "Probe läuft schon"
+        else:
+            zg_pr.starten(APP_NAME)
+            text = "Probe wird mitgeschrieben – höchstens %d Stunden, kein Ton wird aufgenommen" % (zg_pr.MAX_S // 3600)
+    except Exception as e:
+        return {"ok": False, "fehler": str(e)[:80]}
+    PROBE["weck"].set()
+    return {"ok": True, "text": text, "stand": probe_stand()}
 
 
 def buehne_laeuft():
@@ -1877,6 +2007,8 @@ class Handler(SimpleHTTPRequestHandler):
         if p == "/zyn/midiweg":
             mw_abgleich()
             return self.json_antwort(midiweg_stand())
+        if p == "/zyn/probe":
+            return self.json_antwort(probe_stand())
         if p == "/zyn/zustand":
             mw_abgleich()
             return self.json_antwort(zustand_felder())
@@ -2101,17 +2233,27 @@ class Handler(SimpleHTTPRequestHandler):
                     except OSError:
                         pass
                     return self.json_antwort({"ok": True})
+                if probe_an():                                  # Probe läuft: Bedienung als kurze Zeile (nur Speicher)
+                    if d.get("typ") == "taste":
+                        probe_ereignis("taste", "%s %s" % (str(d.get("name", ""))[:20], str(d.get("art", ""))[:10]))
+                    elif d.get("typ") == "dreh":
+                        try:
+                            probe_dreh(int(d.get("nr", 0)))
+                        except (TypeError, ValueError, OverflowError):
+                            pass
                 senden(d)
             return self.json_antwort({"ok": True})
         if p == "/zyn/taste":
             # Fernbedienung: wie eine echte Taste
             name = str(d.get("name", ""))[:20]
             if name:
+                probe_ereignis("taste", "Fernbedienung: %s %s" % (name, str(d.get("art", "kurz"))[:10]))
                 senden({"typ": "taste", "name": name, "art": str(d.get("art", "kurz"))[:10], "fern": True})
             return self.json_antwort({"ok": True})
         if p == "/zyn/dreh":
             try:
                 senden({"typ": "dreh", "nr": max(0, min(3, int(d.get("nr", 0)))), "d": max(-20, min(20, int(d.get("d", 0)))), "fern": True})
+                probe_dreh(max(0, min(3, int(d.get("nr", 0)))), fern=True)
             except (TypeError, ValueError, OverflowError):
                 pass
             return self.json_antwort({"ok": True})
@@ -2124,8 +2266,13 @@ class Handler(SimpleHTTPRequestHandler):
                         leds["nr"] += 1
                         leds_lock.notify_all()
             return self.json_antwort({"ok": True})
+        if p == "/zyn/probe":
+            return self.json_antwort(probe_befehl(d if isinstance(d, dict) else {}))
         if p == "/zyn/zustand":
             # die Seite meldet, was gerade läuft – für die Fernbedienung
+            if probe_an() and (str(d.get("seite", ""))[:20] != zustand.get("seite") or str(d.get("modus", ""))[:20] != zustand.get("modus")):
+                probe_ereignis("seite", "%s · %s%s" % (str(d.get("seite", ""))[:20], str(d.get("modus", ""))[:20],
+                                                      " · " + str(d.get("text", ""))[:80] if d.get("text") else ""))
             zustand.update({"seite": str(d.get("seite", ""))[:20], "modus": str(d.get("modus", ""))[:20], "text": str(d.get("text", ""))[:200], "zeit": time.time()})
             if isinstance(d.get("fern"), dict):
                 zustand["fern"] = d["fern"]
@@ -2162,10 +2309,13 @@ class Handler(SimpleHTTPRequestHandler):
             except (TypeError, ValueError, OverflowError):
                 return self.json_antwort({"ok": False, "fehler": "ungültiger Wert"}, 400)
             if typ in ("wert", "kachel", "blatt"):
-                pass
+                if typ != "wert":
+                    probe_ereignis("taste", "Fernbedienung: %s %s" % ("Kachel" if typ == "kachel" else "Blatt", d.get("i", 0)))
             elif typ == "aktion":
+                probe_ereignis("taste", "Fernbedienung: Aktion %s" % str(d.get("id", ""))[:30])
                 senden({"typ": "aktion", "id": str(d.get("id", ""))[:30], "art": str(d.get("art", "kurz"))[:10], "fern": True})
             elif typ == "seite":
+                probe_ereignis("seite", "Fernbedienung: Seite %s" % str(d.get("id", ""))[:30])
                 senden({"typ": "seite", "id": str(d.get("id", ""))[:30], "fern": True})
             else:
                 return self.json_antwort({"fehler": "unbekannt"})
@@ -2188,6 +2338,8 @@ class Handler(SimpleHTTPRequestHandler):
                 liste = d.get("ev")
                 if isinstance(liste, list):
                     noten.planen([x for x in liste if isinstance(x, dict)])
+                    if probe_an():
+                        PROBE["noten"] += len(liste)
             return self.json_antwort({"ok": bool(noten and noten.seq)})
         if p == "/zyn/audio":
             return self.json_antwort(audio(d if isinstance(d, dict) else {}))
@@ -2393,6 +2545,13 @@ def _zahl(x):
 
 def haenger_merken(art, ms=None, info="", t=None):
     ms, t = _zahl(ms), _zahl(t)
+    if art != "info" and probe_an():                           # Probe läuft: Ton-/Seiten-Wächter und Fehler im Pult stehen auch dort
+        if art in ("xrun", "ton"):                              # (Lücken im Ton: JACK-Aussetzer, der Ton im Browser stockte)
+            PROBE["luecken"] += 1
+        elif art == "ui":
+            PROBE["ruckler"] += 1
+        probe_ereignis("fehler" if art == "fehler" else "waechter",
+                       "%s%s · %s" % (art, "" if not ms else " %d ms" % ms, str(info)[:120]))
     with haenger_sperre:
         haenger.append({"t": round(t or time.time(), 2), "art": str(art)[:12], "ms": None if ms is None else round(max(0, min(ms, 3.6e6))), "info": str(info)[:160],
                         "cpu": _hg_sys.get("kern"), "temp": _hg_sys.get("temp"), "drossel": _hg_sys.get("drossel", "")})
@@ -3308,6 +3467,8 @@ def main():
     threading.Thread(target=_aufnahme_wache, daemon=True, name="aufnahme-wache").start()
     threading.Thread(target=_hg_system, daemon=True).start()
     threading.Thread(target=_mw_wache, daemon=True, name="midiweg").start()
+    if zg_pr is not None:
+        threading.Thread(target=_probe_faden, daemon=True, name="zg-probe").start()
     if not ARGS.test or os.environ.get("IMRES_HOEREN_IMMER"):
         if not ARGS.test:
             # ein verwaister Hör-Dienst der vorigen Brücke (Absturz) beendet sich selbst – zur Sicherheit auch hier
