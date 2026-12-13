@@ -6,6 +6,18 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.28 – 🛠 Brücke stürzt nach einem JACK-Neustart nicht mehr ab
+
+Der Nacht-Dauertest vom 12./13.12.2026 zeigte: die Brücke (`imres-bruecke`) stürzte in 8 Stunden **9× mit
+Speicherzugriffsfehler (SIGSEGV)** ab – jedes Mal kurz nach dem Wechsel DJ-Pult → Barden Beats. Das DJ-Pult läuft ohne
+den Ton-Server JACK; kommt JACK zurück, legte der Hänger-Rekorder einen neuen JACK-Client an, und Python räumte dabei
+den alten auf. Das Aufräumen rief `jack_client_close()` für einen Client, dessen Server längst weg war – und fasste so
+den Speicher des **neuen** Ton-Servers an. Folgen in derselben Nacht: 118 JACK-Aussetzer am Stück und eine
+Tekk-Maschine, die 16 s lang keinen Ton-Server fand, bis JACK neu startete.
+
+Jetzt wird ein toter JACK-Client nie mehr geschlossen, sondern nur „begraben“ (Zeiger gelöscht, Objekt aufgehoben).
+Das kostet je JACK-Neustart ein paar hundert Byte. Test: `tests/jack_neustart_test.py`.
+
 ## Neu in 1.27 – 📝 Probe mitschreiben: Barden Beats schreibt mit
 
 Im Mischpult, im DJ-Pult und in der Zentrale gibt es den Schalter **„Probe mitschreiben“** (seit ZynSimple 11.61): bei

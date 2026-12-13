@@ -2630,6 +2630,7 @@ def _hg_xruns():
         print("Hänger-Rekorder: Python-Modul jack fehlt – Xruns werden nicht mitgezählt")
         return
     while True:
+        cl = None
         try:
             cl = jack.Client("imres-xrun", no_start_server=True)
             letzt = [0.0]
@@ -2648,7 +2649,28 @@ def _hg_xruns():
             haenger_merken("info", info="JACK neu gestartet")
         except Exception as e:
             print("Hänger-Rekorder (JACK):", e)
+        if cl is not None:
+            _jack_client_begraben(cl)
         time.sleep(20)
+
+
+# Ein JACK-Client, dessen Server weg ist, darf NIE geschlossen oder vom Garbage Collector aufgeräumt werden:
+# jack_client_close() (auch aus Client.__del__) fasst dann den gemeinsamen Speicher an, den inzwischen der NEUE
+# Ton-Server angelegt hat → Speicherzugriffsfehler. Dauertest 12./13.12.2026: die Brücke stürzte 9× in 8 h mit
+# SIGSEGV ab, jedes Mal kurz nach dem Wechsel DJ-Pult (ohne JACK) → Barden Beats, also genau, wenn der neue Client
+# den alten ablöste. Darum: Zeiger löschen (dann schließt __del__ nichts mehr) und das Objekt samt seiner
+# Rückrufe aufheben – libjack könnte sie noch einmal aufrufen. Je JACK-Neustart bleiben so ein paar hundert Byte liegen.
+_jack_friedhof = []
+
+
+def _jack_client_begraben(cl):
+    try:
+        import jack
+        cl._ptr = jack._ffi.NULL
+    except Exception:
+        pass
+    _jack_friedhof.append(cl)
+    del _jack_friedhof[:-200]   # nie unbegrenzt – 200 Neustarts reichen für Wochen; Ältere hat libjack längst vergessen
 
 
 # Was zählt als „Ruckler“? Nur, was man sieht oder hört: die Bedienung stand (ui), der Ton im Browser stockte (ton),
