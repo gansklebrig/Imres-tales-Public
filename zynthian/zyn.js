@@ -3358,7 +3358,13 @@ html.zg-leiste-an .zgs { top: 52px; }
       new PerformanceObserver(l => l.getEntries().forEach(e => {
         if (e.duration < 1000) return;
         const sk = (e.scripts || []).slice().sort((a, b) => b.duration - a.duration).slice(0, 2).map(x =>
-          (x.sourceFunctionName || x.invoker || "?") + " (" + String(x.sourceURL || "").replace(/^.*\//, "").replace(/\?.*$/, "") + " " + Math.round(x.duration) + " ms)");
+          /* seit 1.29 dazu: die Stelle im Skript (Zeichen-Nummer – namenlose Funktionen hießen sonst nur „setTimeout“), wie viel
+             davon reines Warten war (blockierender Aufruf) und wie viel erzwungenes Layout – Dauertest 13.12.2026:
+             „lautenwerk.js 6513 ms“ bei 22 % Last ließ sich so nicht zuordnen */
+          (x.sourceFunctionName || x.invoker || "?") + (x.sourceCharPosition >= 0 ? " @" + x.sourceCharPosition : "") +
+          " (" + String(x.sourceURL || "").replace(/^.*\//, "").replace(/\?.*$/, "") + " " + Math.round(x.duration) + " ms" +
+          (x.pauseDuration > 100 ? ", davon " + Math.round(x.pauseDuration) + " ms gewartet" : "") +
+          (x.forcedStyleAndLayoutDuration > 100 ? ", " + Math.round(x.forcedStyleAndLayoutDuration) + " ms Layout" : "") + ")");
         const skript = (e.scripts || []).reduce((a, x) => a + x.duration, 0);
         const rest = Math.round(e.duration - skript);
         /* Was löste es aus? Bei „EventSource.onmessage“ (Taste/Regler von der Brücke) das Ereignis nennen – im Dauertest
@@ -4467,7 +4473,7 @@ html.zg-leiste-an .zgs { top: 52px; }
   }
   /* Pad-Ansicht: 8 Pads zum Einspielen, darunter das Raster klein – was wann spielt, antippen nimmt es raus */
   BC.pads = lies("imres-zb-pads", "1") === "1";
-  const PAD_FARBE = { trommel: "#ffc830", ketten: "#f0dca0", klopf: "#ff7a20", schelle: "#fff8ec", bass: "#ff2a5a", melodie: "#30ff70", floete: "#ff9a80", rex: "#c040ff" };
+  const PAD_FARBE = { trommel: "#ffc830", ketten: "#f0dca0", klopf: "#ff7a20", schelle: "#fff8ec", bass: "#ff2a5a", melodie: "#30ff70", floete: "#ff9a80", rex: "#b04ad0" };
   /* Blitz: zwei Klassen im Wechsel starten die Animation neu – ohne erzwungenes Layout (void offsetWidth kostete bei jedem Schritt) */
   function padBlitz(r) { const el = zpEl && zpEl.querySelector('[data-zb-pad="' + r + '"]'); if (!el) return; const b = el.classList.contains("blitz") ? "blitz2" : "blitz"; el.classList.remove("blitz", "blitz2"); el.classList.add(b); }
   function padsUmschalten() { BC.pads = !BC.pads; schreib("imres-zb-pads", BC.pads ? "1" : "0"); zpZeichnen(true); ledsMelden(); }
@@ -4619,7 +4625,7 @@ html.zg-leiste-an .zgs { top: 52px; }
           "<strong>" + esc2(leer ? "–" : r.name) + "</strong><em>" + esc2(leer ? "" : w.text) + "</em></div>"; }).join("") + "</div>";
   }
   const dimm = (h, f) => { const n = parseInt(String(h).slice(1, 7), 16) || 0, c = x => Math.round(x * f).toString(16).padStart(2, "0"); return "#" + c((n >> 16) & 255) + c((n >> 8) & 255) + c(n & 255); };
-  const ALT_FARBE = "#c040ff";
+  const ALT_FARBE = "#b04ad0";   /* wärmeres Violett (176, 74, 208) wie im Bild – #c040ff war blaustichig (Regel: kein Blau) */
   /* Farbe einer Tasten-Aktion – dieselbe wie auf dem Bildschirm */
   function aktFarbe(id) {
     const i = ZP_SEITEN.findIndex(x => x.id === zpSeite);
@@ -4633,7 +4639,7 @@ html.zg-leiste-an .zgs { top: 52px; }
     if (id === "loop") return "#ff9a80";
     if (id === "drop") return "#ff9a40";
     return { play: "#30ff70", stop: "#ff1a30", passiert: "#ff6a10", stille: "#fff4e0", neubesetzen: "#ffc830", sprechen: "#f0dca0", zuhoeren: "#30d050", vorschlag_weg: "#ffc830", mischung_als_satz: "#3dd68c", aufnahme: "#ff1a30", takt: "#d8d0c0", hg: "#80ffb0", fx_aus: "#fff8ec",
-      filterzu: BANK_FARBE.FX, filterhoch: BANK_FARBE.FX, echowurf: BANK_FARBE.FX, stotter: BANK_FARBE.GLITCH, rueckwaerts: BANK_FARBE.GLITCH, bandstop: BANK_FARBE.GLITCH, crushhalt: BANK_FARBE.GLITCH, tap: "#ffc830", autopilot: "#c040ff", set_weiter: "#ffe0a0", set_zurueck: "#ffe0a0" }[id] || "#000000";
+      filterzu: BANK_FARBE.FX, filterhoch: BANK_FARBE.FX, echowurf: BANK_FARBE.FX, stotter: BANK_FARBE.GLITCH, rueckwaerts: BANK_FARBE.GLITCH, bandstop: BANK_FARBE.GLITCH, crushhalt: BANK_FARBE.GLITCH, tap: "#ffc830", autopilot: "#b04ad0", set_weiter: "#ffe0a0", set_zurueck: "#ffe0a0" }[id] || "#000000";
   }
   function aktAktiv(id) {
     const z = pz() || {};
@@ -5195,7 +5201,7 @@ html.zyn-ruhe .zp-ruhe { display: block; }
 .zyn-menue .zt-reihe .zt-breit { flex: 4 1 0 !important; } .zyn-menue .zt-reihe .zt-ok { flex: 2 1 0 !important; background: #3a5a20 !important; }
 .zb-vars { display: flex; align-items: center; gap: 4px; color: #a99d8c; font-size: 11px; }
 .zb-var { width: 26px; height: 22px; border-radius: 5px; border: 1px solid #5a4a6a !important; color: #c8bba6 !important; font-size: 13px !important; }
-.zb-var.voll { border-color: #c040ff !important; } .zb-var.an { background: #c040ff !important; color: #140e06 !important; } .zb-var.vor { animation: zpblink .6s steps(2) infinite; }
+.zb-var.voll { border-color: #b04ad0 !important; } .zb-var.an { background: #b04ad0 !important; color: #140e06 !important; } .zb-var.vor { animation: zpblink .6s steps(2) infinite; }
 .zb-leer { display: flex; align-items: center; justify-content: center; color: #c8bba6; }
 .zp-blatt em { font-style: normal; font-size: 12px; color: #c8bba6; min-width: 46px; text-align: center; }
 .zp-gruppe small { text-transform: none; letter-spacing: 0; color: #776d60; font-size: 10.5px; margin-left: 6px; }

@@ -6,6 +6,16 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.29 – ALT leuchtet in warmem Violett · Stockungen nennen die Stelle im Skript
+
+- **ALT-Taste und ALT-Belegungen (F1–F4 mit ALT, Varianten-Knöpfe, Pad „Rex“, Taste „Autopilot“)** leuchten jetzt im wärmeren Violett
+  (176, 74, 208) wie im Bild. Das bisherige #c040ff war blaustichig – Regel: nirgends Blau.
+- **Ursache von Stockungen genauer.** Der Dauertest vom 13.12.2026 meldete dreimal „lautenwerk.js“ mit 2,5–6,5 s
+  Stillstand bei ausgeschalteter Musik und nur 14–31 % Last – also kein Rechnen, sondern Warten. Welche Stelle das
+  ist, ließ sich aus „setTimeout“ nicht ablesen. Die Meldung nennt jetzt die Zeichen-Nummer im Skript („@123456“),
+  wie viel der Zeit reines Warten war und wie viel erzwungenes Layout. Nach dem nächsten Dauertest ist die Stelle
+  damit eindeutig. (An der Musik ändert das nichts; es kostet nur etwas, wenn die Bedienung ohnehin über 1 s stand.)
+
 ## Neu in 1.28 – 🛠 Brücke stürzt nach einem JACK-Neustart nicht mehr ab
 
 Der Nacht-Dauertest vom 12./13.12.2026 zeigte: die Brücke (`imres-bruecke`) stürzte in 8 Stunden **9× mit

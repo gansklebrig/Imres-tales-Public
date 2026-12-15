@@ -13,6 +13,8 @@ echo "== Sprache in der Brücke"; python3 tests/sprache_bruecke_test.py
 echo "== Einhör-Runde: Profil-Rechnung"; python3 tests/sprach_profil_test.py
 echo "== Zuhören einrichten (Modell entpacken, Umgebung, ohne pip)"; python3 tests/sprache_einrichten_test.py
 echo "== zyn.js"; if command -v node >/dev/null; then node --check zyn.js; else echo "(node fehlt – übersprungen)"; fi
+echo "== Tastenlicht: ALT in warmem Violett (176, 74, 208), nirgends das blaustichige #c040ff"; if grep -qi 'c040ff"' zyn.js || grep -qi "#c040ff !important" zyn.js || ! grep -q 'ALT_FARBE = "#b04ad0"' zyn.js; then echo "FEHLER: ALT-/Pad-Farbe ist noch blaustichig"; exit 1; fi
+echo "== Ursache von Stillständen nennt die Stelle im Skript"; grep -q 'sourceCharPosition' zyn.js || { echo "FEHLER: Stelle im Skript fehlt"; exit 1; }
 echo "== Bild bleibt für immer an"; python3 tests/bild_an_test.py
 echo "== WLAN-Wache"; python3 tests/wlan_test.py
 echo "== Ruckler-Zählung"; python3 tests/haenger_test.py
