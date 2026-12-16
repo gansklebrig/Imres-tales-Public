@@ -6,6 +6,22 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.30 – Nach jedem Update wird aufgeräumt: nur noch eine vorige Fassung
+
+Wunsch vom 16.12.: alte Installationsdateien sollen von selbst verschwinden, „abgesehen von den letzten beiden
+Versionen“.
+
+- Nach jedem Update bleiben die laufende Fassung und **EINE** vorige (`seite.alt-<Datum>`) statt fünf.
+  „Zurück zur vorherigen Version“ geht genau wie bisher.
+- Der Schalter dafür liegt in der gemeinsamen Bibliothek und gilt für alle Programme: am Zynthian unter
+  Einstellungen → System → „Nach Updates aufräumen“ (Grundwert an) bzw. in der Zentrale unter Updates. Aus = das
+  bisherige Verhalten (die letzten 5). `imres-modus aufraeumen-schnell` fragt den Stand über
+  `imres_update.py --behalten` ab; fehlt die Bibliothek, bleibt es bei 5.
+- Das Laden selbst (Git-Weg der Bibliothek) läuft jetzt leise auf der Karte (`nice`/`ionice`), damit ein Update dem,
+  was gerade spielt, nicht den Takt nimmt. Am 15.12. stieg die Last beim Laden von Barden Beats von 1,6 auf 6,4.
+- Behoben (in der Bibliothek): Zwei Updates in derselben Sekunde bekamen fast denselben Namen für die alte Fassung –
+  danach hätte „Zurück zur vorherigen Version“ die vorletzte Fassung zurückgeholt. Jetzt zählt die Änderungszeit.
+
 ## Neu in 1.29 – ALT leuchtet in warmem Violett · Stockungen nennen die Stelle im Skript
 
 - **ALT-Taste und ALT-Belegungen (F1–F4 mit ALT, Varianten-Knöpfe, Pad „Rex“, Taste „Autopilot“)** leuchten jetzt im wärmeren Violett
@@ -383,7 +399,7 @@ Barden Beats nutzt jetzt **zyngemeinsam** (API 2), die gemeinsame Bibliothek all
 **Unter der Haube**
 - **DIN-Buchse:** gelesen von `zyngemeinsam.midi.DinLeser` (ein Leser für alle Programme: richtige Geschwindigkeit, wartet, solange ttymidi die Buchse hat, Running Status, Thru mit Kanal-Umschreiben, „Note aus“ folgt „Note an“, Wiederöffnen). Die Lämpchen im MIDI-Weg kommen über `midiweg.aktivitaet` / `gesendet` – so sehen auch Zentrale und andere Programme, was ankommt. Ohne Bibliothek liest die Brücke wie bisher selbst (`imres_midi.DinBuchse`).
 - **Tasten:** `imres-tasten.py` startet den Tasten-Helfer der Bibliothek (`python3 -m zyngemeinsam.tasten --name imres --dienst imres-buehne`, er setzt auch die LEDs und kennt den Notausgang) und übersetzt seine Meldungen mit Tastenbelegung und Hotkeys wie bisher. Rückfall: eigene Abfrage über libzyncore.
-- **Update:** `imres-modus aktualisieren` nimmt den Git-Weg der Bibliothek (`update.GitWeg(seite, "gansklebrig/Imres-tales-Public", "main")`, Helfer `imres_update.py`): neue Fassung daneben, erst vollständig tauschen, alte als `seite.alt-<Datum>` (die letzten 5), halber Tausch repariert sich, Platz wird geprüft, **im Auftritts-Modus kein Update**. Rückfall: der bisherige Weg.
+- **Update:** `imres-modus aktualisieren` nimmt den Git-Weg der Bibliothek (`update.GitWeg(seite, "gansklebrig/Imres-tales-Public", "main")`, Helfer `imres_update.py`): neue Fassung daneben, erst vollständig tauschen, alte als `seite.alt-<Datum>` (mit automatischem Aufräumen nur die letzte, sonst die letzten 5), halber Tausch repariert sich, Platz wird geprüft, **im Auftritts-Modus kein Update**. Rückfall: der bisherige Weg.
 - **Bluetooth:** über `python3 -m zyngemeinsam.bluetooth` (gleiche Befehle und Antworten wie ZynSimples `bluetooth.py`, das ohne Bibliothek weiter benutzt wird).
 - Neue Endpunkte der Brücke (Port 8790): `GET /zyn/midiweg` (bild_daten + zeilen) · `POST /zyn/midiweg {was: "weiter", schluessel, zurueck}` · `GET /zyn/check` (mit `buehne`) · `POST /zyn/check {was: "start" | "antwort", klingt}` · `GET /zyn/zustand` (Felder der Leiste) · `POST /zyn/melden {werte: {spielt, tempo, tonart, pegel}}` · `GET/POST /zyn/auftritt`. Während des Dauertests ändern die POSTs nichts.
 - Tests: `tests/gemeinsam_test.py` (Endpunkte, Rückfall ohne Bibliothek, ALT + TEMPO, REC 4,9 s / 5 s, Tasten-Helfer, DinLeser, Git-Update) und `tests/bild_test.py` (Oberfläche im echten Chrome, wenn Playwright da ist).

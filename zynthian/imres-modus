@@ -137,7 +137,10 @@ case "$1" in
     ;;
   aufraeumen-schnell)
     # nach jedem Update: die letzten $BEHALTEN alten Versionen behalten, Git-Verwaltung schlank halten, Rest im Hintergrund
-    BEHALTEN=5
+    # Wie viele es sind, sagt die gemeinsame Einstellung „Nach Updates automatisch aufräumen“ (Standard an → nur die
+    # vorige Fassung, „Zurück zur vorherigen Version“ geht weiter); ohne Bibliothek bleibt es bei 5 wie bisher.
+    BEHALTEN=$(python3 "$S/imres_update.py" --behalten 2>/dev/null)
+    case "$BEHALTEN" in 1|5) ;; *) BEHALTEN=5 ;; esac
     ls -d "$DATEN"/seite.alt-* 2>/dev/null | sort | head -n -$BEHALTEN | while read -r X; do echo "Lösche alte Version $(basename "$X")"; rm -rf "$X"; done
     ls -d "$DATEN"/seite.verworfen-* 2>/dev/null | sort | head -n -2 | while read -r X; do rm -rf "$X"; done
     G="$DATEN/seite"; find "$G" -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null

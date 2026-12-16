@@ -44,7 +44,24 @@ def melden(schritt, n, text):
     print("SCHRITT %d/%d %s …" % (schritt, SCHRITTE, text), flush=True)
 
 
+def behalten():
+    """Wie viele alte Fassungen bleiben? Die gemeinsame Einstellung „Nach Updates automatisch aufräumen“ (Standard an)
+    gilt für alle Programme: an = nur die vorige Fassung, aus = wie bisher die letzten 5. imres-modus fragt das für
+    „aufraeumen-schnell“ ab (`imres_update.py --behalten`); ohne Bibliothek bleibt es bei 5."""
+    zg = zg_laden(2)
+    if zg is None:
+        return 5
+    try:
+        from zyngemeinsam import update
+        return 1 if update.auto_aufraeumen_an() else 5
+    except Exception:
+        return 5
+
+
 def main(argv):
+    if len(argv) > 1 and argv[1] == "--behalten":
+        print(behalten())
+        return 0
     daten = argv[1] if len(argv) > 1 else os.environ.get("IMRES_DATEN", "/zynthian/zynthian-my-data/imres")
     zg = zg_laden(2)
     if zg is None:
@@ -65,7 +82,10 @@ def main(argv):
             return 4
     except Exception:
         pass
-    weg = update.GitWeg(os.path.join(daten, "seite"), REPO, ZWEIG)
+    try:
+        weg = update.GitWeg(os.path.join(daten, "seite"), REPO, ZWEIG, name="Barden Beats")
+    except TypeError:                     # ältere Bibliothek (Ersatzkopie neben der Brücke) kennt „name“ noch nicht
+        weg = update.GitWeg(os.path.join(daten, "seite"), REPO, ZWEIG)
     erg = weg.aktualisieren(melden)
     text = str(erg.get("text", ""))
     if not erg.get("ok"):
