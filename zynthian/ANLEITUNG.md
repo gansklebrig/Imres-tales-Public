@@ -6,6 +6,17 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.32 – Bühne bleibt stehen: weniger Stillstand beim Bedienen
+
+- **Dauertest 15./16.12.2026:** Die Bedienung stand mehrmals 1 bis 4 s. Die größte Ursache: Bei fast jeder Taste und jedem
+  Ortswechsel zeichnete die Bühne ihr ganzes Bild neu (rund 2700 Elemente) – auch hinter dem Pult, wo man sie gar nicht
+  sieht. Der Browser musste dafür jedes Mal Stil und Layout neu rechnen und alle Animationen neu anwerfen
+  („lautenwerk.js 3852 ms, davon 3811 ms Layout“).
+- **Jetzt** bleibt die Bühne beim Neuzeichnen stehen; nur ihre Merkmale (Instrument, Ort, Publikum) werden angeglichen und
+  nur das Drumherum wird neu gesetzt. Gemessen am PC mit sechsfach gebremstem Prozessor bei 150 s Zufallsbedienung:
+  vorher 32 Stockungen durch das Neuzeichnen, zusammen 6,7 s (längste 0,47 s) – jetzt 3, zusammen 0,4 s.
+- Die Webseite imrestales.de zeichnet wie bisher; die Änderung greift nur am Zynthian.
+
 ## Neu in 1.31 – Ruhebild der Klangwelten: ruhig = Stille, Bewegung = Klang
 
 - **Ist die Klangwelt still**, steht ihre Landschaft im Ruhebild fast still: Glut, Funken, Glühwürmchen und Nebel treiben

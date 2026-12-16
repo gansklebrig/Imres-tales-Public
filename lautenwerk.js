@@ -8812,6 +8812,33 @@ Object.assign(ZUS_ICON, {"hexe": ["M2.5 19h19M6 19L11.2 3.5l3 7.5 3.8 1.2-1.5 6.
     '" data-kul="' + esc(KUL_BILD[S.kulisse] || S.kulisse) + '" data-pub="' + publikumArt() + '"';
   const buehneHTML = klein => '<div class="lw-buehne' + (klein ? " lw-buehne-klein" : "") + (leicht() ? " spar" : "") + '"' + buehneAttr() + '><div class="lw-szene">' +
     BUEHNE_HINTEN + BUEHNE_FIG + GAESTE_HTML + BUEHNE_VORNE + "</div></div>";
+  /* Am Zynthian die Bühne beim Neuzeichnen behalten: Ihr Bild ist bis auf ein paar Merkmale immer gleich (rund 2700 Elemente),
+     wurde aber bei jedem Neuzeichnen des Pults (jede Taste, jeder Ortswechsel) verworfen und neu aufgebaut – samt Stil, Layout
+     und allen neu startenden Animationen. Dauertest 15./16.12.2026: die Bedienung stand dadurch bis zu 3,9 s („lautenwerk.js
+     3852 ms, 3811 ms Layout“). Jetzt bleibt die vorhandene Bühne an ihrem Platz, nur ihre Merkmale werden angeglichen, und
+     nur das Drumherum wird neu gesetzt. Auf der Webseite bleibt alles wie bisher. */
+  const BUEHNE_PLATZ = "<!--lw-buehne-platz-->";
+  const buehneTeil = klein => document.documentElement.classList.contains("zyn") ? BUEHNE_PLATZ + (klein ? "k" : "g") : buehneHTML(klein);
+  function rootSetzen(html) {
+    const i = html.indexOf(BUEHNE_PLATZ);
+    if (i < 0) { root.innerHTML = html; return; }
+    const klein = html.charAt(i + BUEHNE_PLATZ.length) === "k", vor = html.slice(0, i), nach = html.slice(i + BUEHNE_PLATZ.length + 1);
+    const alt = Array.prototype.find.call(root.children, e => e.classList.contains("lw-buehne"));
+    if (!alt) { root.innerHTML = vor + buehneHTML(klein) + nach; return; }
+    /* Merkmale angleichen wie bei einer frisch gezeichneten Bühne (Klassen, die andere Teile setzen – spielt, orch-an … –, bleiben) */
+    const muster = document.createElement("template");
+    muster.innerHTML = '<div class="lw-buehne' + (klein ? " lw-buehne-klein" : "") + (leicht() ? " spar" : "") + '"' + buehneAttr() + "></div>";
+    const neu = muster.content.firstChild;
+    alt.classList.toggle("lw-buehne-klein", klein); alt.classList.toggle("spar", neu.classList.contains("spar"));
+    let figurNeu = false;
+    for (const a of neu.attributes) if (a.name !== "class" && alt.getAttribute(a.name) !== a.value) { alt.setAttribute(a.name, a.value); if (a.name === "data-mel" || a.name === "data-fl") figurNeu = true; }
+    /* alles andere neu: Teile vor und nach der Bühne */
+    Array.from(root.childNodes).forEach(n => { if (n !== alt) root.removeChild(n); });
+    const tv = document.createElement("template"), tn = document.createElement("template");
+    tv.innerHTML = vor; tn.innerHTML = nach;
+    root.insertBefore(tv.content, alt); root.appendChild(tn.content);
+    if (figurNeu) { figurCache = {}; try { armeSetzen(); } catch (_) {} }
+  }
 
   /* ---------- Bühne lebt: Pegel, Geister-Orchester, Publikum, Effekte ---------- */
   let pegelMesser = null, pegelDaten = null, pegelGlatt = 0, orchGlatt = 0, blechGlatt = 0, strBis = 0, blechBis = 0, strZiel = 0, fxBis = 0, malt = false, bildZaehler = 0;
@@ -11925,15 +11952,15 @@ Object.assign(ZUS_ICON, {"hexe": ["M2.5 19h19M6 19L11.2 3.5l3 7.5 3.8 1.2-1.5 6.
   }
   function pultZeichnen(T) {
     if (einfach && !hoerer) {
-      root.innerHTML = '<p class="label">' + T.label + "</p><h3>" + T.titel + "</h3>" + buehneHTML(true) + einfachZeichnen(T) + '<div class="lw-fuss"><span class="lw-status" aria-live="polite"></span></div>';
+      rootSetzen('<p class="label">' + T.label + "</p><h3>" + T.titel + "</h3>" + buehneTeil(true) + einfachZeichnen(T) + '<div class="lw-fuss"><span class="lw-status" aria-live="polite"></span></div>');
       root.classList.toggle("lw-erklaert", wasIst);
       spalten = []; aktiv = -1; figurCache = {};
       setTimeout(() => { try { introBeobachten(); kopfKleben(); } catch (_) {} }, 0);
       return;
     }
-    root.innerHTML =
+    rootSetzen(
       '<p class="label">' + T.label + "</p><h3>" + T.titel + '</h3><p class="tav-info">' + T.pultTipp + "</p>" +
-      buehneHTML(true) +
+      buehneTeil(true) +
       '<div class="lw-pult">' +
         '<div class="lw-pult-kopf"><button type="button" class="lw-play lw-play-gross">' + (laeuft ? T.stopp : T.spielen) + "</button>" +
           '<button type="button" class="lw-ausklang" data-aktion="ausklang" title="' + esc(T.ausklangTipp) + '"' + (laeuft ? "" : " hidden") + ">" + T.ausklang + "</button>" +
@@ -11944,7 +11971,7 @@ Object.assign(ZUS_ICON, {"hexe": ["M2.5 19h19M6 19L11.2 3.5l3 7.5 3.8 1.2-1.5 6.
         konsole(T, false) +
         werkstatt(T, true) +
       "</div>" +
-      '<div class="lw-fuss"><span class="lw-status" aria-live="polite"></span></div>';
+      '<div class="lw-fuss"><span class="lw-status" aria-live="polite"></span></div>');
     spalten = []; aktiv = -1; figurCache = {};
     setTimeout(() => { try { spracheOrt(); } catch (_) {} }, 0);
   }
