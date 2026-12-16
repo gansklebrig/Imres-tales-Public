@@ -6,6 +6,16 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.31 – Ruhebild der Klangwelten: ruhig = Stille, Bewegung = Klang
+
+- **Ist die Klangwelt still**, steht ihre Landschaft im Ruhebild fast still: Glut, Funken, Glühwürmchen und Nebel treiben
+  nur noch ganz sacht, die Lichtbänder liegen beinahe glatt, Regen, Schnee, Wind und Blitze ruhen.
+- **Läuft die Welt**, wird alles in gut einer Sekunde wieder lebendig (ohne Sprung) – so sieht man auf einen Blick, ob
+  gerade etwas klingt. Gemessen: Bildänderung je Bild still etwa 0,08, mit laufender Welt etwa 0,44 (vorher in beiden
+  Fällen etwa 0,44).
+- Das Bühnenbild (Bühnen-Pult) machte es schon so: ohne Musik ruhen Kulisse und Publikum.
+- Gleich gemacht in der Tekk-Maschine (1.50, dort mit Party und Sternschnuppen) und im Mischpult-Teich (ZynSimple 11.74).
+
 ## Neu in 1.30 – Nach jedem Update wird aufgeräumt: nur noch eine vorige Fassung
 
 Wunsch vom 16.12.: alte Installationsdateien sollen von selbst verschwinden, „abgesehen von den letzten beiden

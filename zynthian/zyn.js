@@ -4881,7 +4881,10 @@ html.zg-leiste-an .zgs { top: 52px; }
   }
   /* ===================== 🌄 Ruhebild der Klangwelten: eine kleine lebende Landschaft je Welt =====================
      Jede Schicht der Welt ist ein Lichtband, das mit ihrem Pegel atmet; dazu Glut, Glühwürmchen, Funken, Blasen … je nach Welt
-     und das Wetter darüber. Läuft nur, solange das Ruhebild zu sehen ist (30 Bilder/s, alles Statische vorgezeichnet). */
+     und das Wetter darüber. Läuft nur, solange das Ruhebild zu sehen ist (30 Bilder/s, alles Statische vorgezeichnet).
+     Ruhig = Stille, Bewegung = Klang (1.31): Ist die Welt still, läuft die Landschaft nur mit WB_RUHE (Teilchen treiben kaum,
+     die Bänder liegen fast glatt, kein Wetter, keine Blitze); startet die Welt, wird alles in gut einer Sekunde lebendig. */
+  const WB_RUHE = .12;
   const WB_TH = {
     innen: { h: ["#140a06", "#2a160a", "#3a2010"], land: "innen", lf: "#0b0604", licht: "#ffa040", lp: [.5, .6], teil: "staub", tf: "#ffd890" },
     feuer: { h: ["#0c0612", "#1e0e1e", "#3a1a10"], land: "wald", lf: "#070305", licht: "#ff6a10", lp: [.5, .9], teil: "glut", tf: "#ffb040", sterne: 1 },
@@ -4988,7 +4991,10 @@ html.zg-leiste-an .zgs { top: 52px; }
     const m = wMix() || {}, id = m.welt ? m.welt.id : "_still", th = WB_TH[WB_WELT[id]] || (m.welt && m.welt.episch ? WB_TH.kampf : WB_TH.berge);
     /* Animationszeit statt Uhrzeit: rückt je Bild höchstens dt (≤ 0,1 s) vor – nach einem Hänger springen die Lichtbänder
        nicht (früher t = Uhrzeit: nach 2 s Stillstand sprang ein lautes Band bis zu ~70 px) */
-    const t = WB.ta = (WB.ta || jetzt / 1000) + dt;
+    const klingt = !!m.laeuft || WB.gesamt > .06;
+    const zielLauf = klingt ? 1 : WB_RUHE; if (WB.lauf == null) WB.lauf = zielLauf;
+    WB.lauf += (zielLauf - WB.lauf) * (1 - Math.exp(-dt / 1.2));          /* weicher Übergang still ↔ Klang */
+    const t = WB.ta = (WB.ta || jetzt / 1000) + dt * WB.lauf;
     if (WB.bgKey !== id + w + "x" + h) { WB.bg = wbHintergrund(th, id, w, h); WB.bgKey = id + w + "x" + h; WB.teile = []; WB.th = th; }
     let p = null; try { const a = WA(); p = a && a.pegel ? a.pegel() : null; } catch (_) {}
     const lv = v => Math.max(0, Math.min(1, ((v > 1e-5 ? 20 * Math.log10(v) : -90) + 54) / 48));
@@ -5010,12 +5016,12 @@ html.zg-leiste-an .zgs { top: 52px; }
     /* Teilchen */
     const ziel = { glut: 60, funken: 50, staub: 50, gluehw: 26, pollen: 40, tropfen: 6, blase: 26, sporen: 40, nebel: 10 }[th.teil] || 30;
     while (WB.teile.length < ziel) WB.teile.push(wbTeilchen(th, w, h));
-    const spr = wbSprite(th.tf), schub = 1 + WB.gesamt * 1.5;
+    const spr = wbSprite(th.tf), schub = WB.lauf * (1 + WB.gesamt * 1.5), tdt = dt * WB.lauf;
     for (const q of WB.teile) {
-      q.l += dt; if (q.l > q.max || q.y < -60 || q.y > h + 60 || q.x < -120 || q.x > w + 120) { wbTeilchen(th, w, h, q); continue; }
-      if (th.teil === "funken" || th.teil === "tropfen") q.vy += (th.teil === "funken" ? 120 : 260) * dt;
-      if (th.teil === "glut" || th.teil === "sporen" || th.teil === "blase") q.vx += Math.sin(t * 2 + q.ph) * 8 * dt;
-      if (th.teil === "gluehw" || th.teil === "staub") { q.vx += (Math.random() - .5) * 20 * dt; q.vy += (Math.random() - .5) * 20 * dt; q.vx *= .99; q.vy *= .99; }
+      q.l += tdt; if (q.l > q.max || q.y < -60 || q.y > h + 60 || q.x < -120 || q.x > w + 120) { wbTeilchen(th, w, h, q); continue; }
+      if (th.teil === "funken" || th.teil === "tropfen") q.vy += (th.teil === "funken" ? 120 : 260) * tdt;
+      if (th.teil === "glut" || th.teil === "sporen" || th.teil === "blase") q.vx += Math.sin(t * 2 + q.ph) * 8 * tdt;
+      if (th.teil === "gluehw" || th.teil === "staub") { q.vx += (Math.random() - .5) * 20 * tdt; q.vy += (Math.random() - .5) * 20 * tdt; q.vx *= .99; q.vy *= .99; }
       q.x += q.vx * dt * schub; q.y += q.vy * dt * schub;
       const leben = Math.min(1, q.l / .4, (q.max - q.l) / .8);
       let al = leben * (th.teil === "gluehw" ? Math.max(0, Math.sin(t * 2.2 + q.ph)) : th.teil === "nebel" ? .14 : .75);
@@ -5024,7 +5030,7 @@ html.zg-leiste-an .zgs { top: 52px; }
       x.globalAlpha = al; const d = q.g * 4; x.drawImage(spr, q.x - d / 2, q.y - d / 2, d, d);
     }
     /* Wetter */
-    const wt = m.wetter, regen = { niesel: 40, regen: 110, gewitter: 160, sturm: 140 }[wt] || 0, schnee = wt === "schnee" ? 90 : 0, wind = wt === "wind" ? 18 : wt === "sturm" ? 10 : 0;
+    const wt = klingt ? m.wetter : null, regen = { niesel: 40, regen: 110, gewitter: 160, sturm: 140 }[wt] || 0, schnee = wt === "schnee" ? 90 : 0, wind = wt === "wind" ? 18 : wt === "sturm" ? 10 : 0;
     const wz = regen || schnee || wind; while (WB.wetter.length < wz) WB.wetter.push({ x: Math.random() * w, y: Math.random() * h, v: .6 + Math.random() * .6 }); if (WB.wetter.length > wz) WB.wetter.length = wz;
     if (wz) {
       const schraeg = wt === "sturm" ? .55 : wt === "wind" ? 1 : .12; x.lineWidth = schnee ? 0 : 1;
