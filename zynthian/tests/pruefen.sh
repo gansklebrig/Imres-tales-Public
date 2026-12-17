@@ -38,6 +38,7 @@ echo "== Hotkeys im Menü + Zufallstest (nur wenn Playwright da ist)"; $PY_BILD 
 echo "== Robustheit im Browser: Fehler im Pult, verlorenes Loslassen, Neuverbindung, Wiederanlauf, Geisterfarbe (nur wenn Playwright da ist)"; $PY_BILD tests/robust_web_test.py
 echo "== Verschärfter Zufallstest: echte Seiten, alle Modi, gebremster Prozessor (nur wenn Playwright da ist)"; $PY_BILD tests/zufall_test.py
 echo "== Ursache von Stillständen (nur wenn Playwright da ist)"; $PY_BILD tests/ursache_test.py
+echo "== Großer Schub Brücken-Meldungen blockiert den Haupt-Faden nicht am Stück (nur wenn Playwright da ist)"; $PY_BILD tests/schub_test.py
 echo "== Zuhören auf dem Gerät: Überleitungen, Vorschläge, REC halten, Menü (nur wenn Playwright da ist)"; $PY_BILD tests/sprache_web_test.py
 echo "== Stimme anlernen auf der Webseite, Gelerntes als Datei (nur wenn Playwright da ist)"; $PY_BILD tests/sprache_website_test.py
 echo "== Zuhören Ende zu Ende: echter Erkenner, Brücken-Absturz und Neustart (nur mit Vosk-Modell)"; $PY_BILD tests/sprache_e2e_test.py

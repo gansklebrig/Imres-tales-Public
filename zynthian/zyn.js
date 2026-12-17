@@ -225,17 +225,25 @@ html.zyn-welten body { padding-bottom: 90px; }
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const sichtbar = el => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
   const klick = el => { if (!el) return false; try { el.click(); } catch (_) { return false; } return true; };
-  /* einen Knopf des Pults auslösen, auch wenn er gerade nicht im Bild ist: ein kurzer Stellvertreter im Pult */
-  /* Ort wählen: ein einzelner Druck wirkt sofort; wer schnell weiterschaltet, bekommt erst den Ort, bei dem er stehen bleibt */
-  let ortLetzt = 0, ortT = 0;
-  function ortWaehlen(k) {
-    const j = performance.now(), schnell = j - ortLetzt < 900; ortLetzt = j; clearTimeout(ortT);
-    if (!schnell) { pultKlick("data-kulisse", k); return; }
-    ortT = setTimeout(() => pultKlick("data-kulisse", k), 350);
+  /* Schnell hintereinander Gewähltes zusammenfassen: der erste Druck wirkt sofort, wer gleich weiterschaltet, bekommt
+     nur noch das, wobei er stehen bleibt. Sonst rechnet die Bühne jede Zwischenstation ganz durch – und das kostet
+     am Pi bis zu Sekunden. Bis 1.32 galt das nur für den Ort, seit 1.33 auch für die Stimmung. */
+  const FOLGE = {};
+  function knappFolge(k, fn, warte, ms) {
+    const f = FOLGE[k] || (FOLGE[k] = { t: 0, id: 0 });
+    const j = performance.now(), schnell = j - f.t < (ms || 900); f.t = j; clearTimeout(f.id);
+    if (!schnell) { fn(); return; }
+    f.id = setTimeout(fn, warte || 350);
   }
+  /* einen Knopf des Pults auslösen, auch wenn er gerade nicht im Bild ist: ein kurzer Stellvertreter im Pult */
+  function ortWaehlen(k) { knappFolge("ort", () => pultKlick("data-kulisse", k)); }
   function pultKlick(attr, wert) {
     const root = $("#lautenwerk"); if (!root) return false;
-    const echt = $$("[" + attr + '="' + wert + '"]', root).find(sichtbar) || $("[" + attr + '="' + wert + '"]', root);
+    const l = $$("[" + attr + '="' + wert + '"]', root);
+    /* „Sichtbar?“ fragt den Browser nach Maßen und erzwingt damit mitten im Tastendruck ein volles Layout der Bühne
+       (rund 2700 Elemente) – gemessen 196 ms von 1450 ms bei 24 Tastendrücken, obwohl es jeden Knopf nur einmal gibt.
+       Seit 1.33 wird nur noch nachgefragt, wenn es den Knopf wirklich mehrfach gibt (volle und schmale Ansicht). */
+    const echt = l.length > 1 ? l.find(sichtbar) || l[0] : l[0];
     if (echt) return klick(echt);
     const b = document.createElement("button"); b.type = "button"; b.setAttribute(attr, wert); b.hidden = true; root.appendChild(b); b.click(); b.remove(); return true;
   }
@@ -334,15 +342,17 @@ html.zyn-welten body { padding-bottom: 90px; }
   /* textContent statt innerText: innerText zwingt den Browser, die ganze Seite neu zu vermessen (auf dem Pi spürbar) */
   const kurzName = el => (el && (el.getAttribute("title") || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40)) || "";
   function waehle(art, i) {
-    if (art === "stimmung") { const k = platz(art, i); if (k) { pultKlick("data-vorlage", k); zeige("🎵 " + stimmName(k)); } return; }
+    if (art === "stimmung") { const k = platz(art, i); if (k) { stimmungWaehlen(k); zeige("🎵 " + stimmName(k)); } return; }
     if (art === "kulisse") { const k = platz(art, i); if (k) { ortWaehlen(k); zeige("🌲 " + kulName(k)); } return; }
     const el = platz(art, i); if (el) { klick(el); zeige((art === "welt" ? "🌿 " : art === "einschlag" ? "⚡ " : "✨ ") + kurzName(el)); }
   }
+  /* Stimmung wählen: wie der Ort – ein einzelner Druck wirkt sofort, schnelles Weiterblättern nur am Ende */
+  function stimmungWaehlen(k) { knappFolge("stimmung", () => pultKlick("data-vorlage", k)); }
   const stimmName = k => { const el = $('[data-vorlage="' + k + '"]'); return el ? kurzName(el) : k; };
   const kulName = k => { const el = $('[data-kulisse="' + k + '"]'); return el ? kurzName(el) : k; };
   function weiter(art, schritt) {
     const z = pz();
-    if (art === "stimmung") { const l = (z && z.stimmungen) || []; if (!l.length) return; const i = l.indexOf(z.stimmung); const k = l[(i + schritt + l.length) % l.length]; pultKlick("data-vorlage", k); zeige("🎵 " + stimmName(k), null, (l.indexOf(k) + 1) + " / " + l.length); return; }
+    if (art === "stimmung") { const l = (z && z.stimmungen) || []; if (!l.length) return; const i = l.indexOf(z.stimmung); const k = l[(i + schritt + l.length) % l.length]; stimmungWaehlen(k); zeige("🎵 " + stimmName(k), null, (l.indexOf(k) + 1) + " / " + l.length); return; }
     if (art === "kulisse") { const l = ((z && z.kulissen) || []).filter(k => k !== "keine"); if (!l.length) return; const jetzt = z.kulisse === "waldnacht" ? "wald" : z.kulisse; const i = l.indexOf(jetzt); const k = l[(i + schritt + l.length) % l.length]; pultKlick("data-kulisse", k); zeige("🌲 " + kulName(k), null, (l.indexOf(k) + 1) + " / " + l.length); return; }
     if (art === "welt") { const l = $$("[data-welt]"); if (!l.length) return; const i = l.findIndex(x => x.classList.contains("an")); const el = l[(i + schritt + l.length) % l.length]; klick(el); zeige("🌿 " + kurzName(el)); }
   }
@@ -1034,7 +1044,7 @@ html.zyn-welten body { padding-bottom: 90px; }
       return;
     }
     if (e.art === "programm" && OPT.programmWechsel) {
-      if (SEITE === "buehne") { const z = pz() || {}, l = z.setStimmungen || z.stimmungen || []; const k = l[e.programm % Math.max(1, l.length)]; if (k) { pultKlick("data-vorlage", k); zeige("🎵 " + stimmName(k), null, "Program " + (e.programm + 1)); } }
+      if (SEITE === "buehne") { const z = pz() || {}, l = z.setStimmungen || z.stimmungen || []; const k = l[e.programm % Math.max(1, l.length)]; if (k) { stimmungWaehlen(k); zeige("🎵 " + stimmName(k), null, "Program " + (e.programm + 1)); } }
       else { const l = $$("[data-welt]"); const el = l[e.programm % Math.max(1, l.length)]; if (el) { klick(el); zeige("🌿 " + kurzName(el)); } }
     }
   }
@@ -1219,7 +1229,7 @@ html.zyn-welten body { padding-bottom: 90px; }
   const zpDef = id => ZP_SEITEN.find(x => x.id === id) || ZP_SEITEN[0];
   let zpSeite = lies("imres-zp-seite-" + SEITE, ZP_SEITEN[0].id);
   if (!ZP_SEITEN.some(x => x.id === zpSeite)) zpSeite = ZP_SEITEN[0].id;
-  const zpBlatt = {}; let zpZeiger = false, zpCursor = -1, zpListe = [], zpGruppen = [], zpMerk = "", zpWeltWarn = 0;
+  const zpBlatt = {}; let zpZeiger = false, zpCursor = -1, zpListe = [], zpGruppen = [], zpMerk = "", zpTeile = [], zpWeltWarn = 0;
   const zpEl = PULT ? document.createElement("div") : null;
   const EMO = /^((?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:[️‍⃣]|\p{Extended_Pictographic}|\p{Emoji_Modifier})*)\s*(.*)$/u;
   const teil = (txt, sym) => { txt = String(txt || "").trim(); const m = EMO.exec(txt); return m ? [m[1], m[2] || txt] : [sym, txt]; };
@@ -2453,7 +2463,7 @@ html.zg-leiste-an .zgs { top: 52px; }
     if (zpSeite === "stimmung") {
       g.push({ titel: z.abendSet ? W("Spielabend", "Game night") + ": " + ((P.abendSets().find(s => s.k === z.abendSet) || {}).name || "") : W("Stimmungen", "Moods"), l: L.st.map(k => {
         const [sy, nm] = teil(L.namen.st[k] || k, "🎵");
-        return { key: "st:" + k, sym: sy, name: nm, an: !!(z.laeuft && z.stimmung === k), vor: !!(z.naechste === k && z.stimmung !== k), los: () => { pultKlick("data-vorlage", k); zeige("🎵 " + nm, null, z.laeuft ? W("wechselt am Taktende", "changes at the bar end") : ""); } };
+        return { key: "st:" + k, sym: sy, name: nm, an: !!(z.laeuft && z.stimmung === k), vor: !!(z.naechste === k && z.stimmung !== k), los: () => { stimmungWaehlen(k); zeige("🎵 " + nm, null, z.laeuft ? W("wechselt am Taktende", "changes at the bar end") : ""); } };
       }) });
     } else if (zpSeite === "ort") {
       g.push({ titel: W("Orte", "Places"), l: L.kul.map(k => {
@@ -3337,7 +3347,7 @@ html.zg-leiste-an .zgs { top: 52px; }
   /* ===================== ⏱ Hänger-Rekorder =====================
      „ui“: die Bedienung stand (Browser beschäftigt) · „ton“: der Ton im Browser kam nicht hinterher (seine Uhr lief langsamer als die echte)
      – beides geht mit Uhrzeit und Lage an die Brücke, die dazu JACK-Aussetzer, Prozessorlast, Hitze und Unterspannung festhält. */
-  const HG = { neu: [], uhrT: 0, uhrP: 0, ab: window.__hgSofort ? 0 : performance.now() + 15000 };
+  const HG = { neu: [], evListe: [], uhrT: 0, uhrP: 0, ab: window.__hgSofort ? 0 : performance.now() + 15000 };
   /* womit zeichnet der Browser? (Grafikchip des Pi = V3D, sonst Software auf dem Prozessor) */
   const GPU = { an: false, text: "" };
   (() => { let r = ""; try { const gl = document.createElement("canvas").getContext("webgl"), e = gl && gl.getExtension("WEBGL_debug_renderer_info"); r = gl ? String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) : ""; } catch (_) {}
@@ -3369,7 +3379,10 @@ html.zg-leiste-an .zgs { top: 52px; }
         const rest = Math.round(e.duration - skript);
         /* Was löste es aus? Bei „EventSource.onmessage“ (Taste/Regler von der Brücke) das Ereignis nennen – im Dauertest
            8.12.2026 stand dort zweimal fast 2 s, ohne dass man wusste, welche Taste (seit 1.24) */
-        const ev = HG.ereignis && HG.ereignis.t >= e.startTime - 20 && HG.ereignis.t <= e.startTime + e.duration ? HG.ereignis.text : "";
+        /* seit 1.33 aus den letzten Meldungen gesucht statt nur der jüngsten: Die Meldungen werden in Teilschritten
+           abgearbeitet, der Beobachter kommt erst danach – die jüngste gehört dann oft schon zum nächsten Zug. */
+        const evT = (HG.evListe || []).filter(x => x.t >= e.startTime - 20 && x.t <= e.startTime + e.duration);
+        const ev = evT.length ? evT[evT.length - 1].text : "";
         hgMerken("info", e.duration, "Ursache Stillstand: " + (sk.length ? sk.join(", ") : "kein Skript") +
           (ev ? " · Ereignis: " + ev : "") +
           (rest > 500 ? " · " + rest + " ms ohne Skript (Zeichnen/Warten)" : "") + " · " + hgLage());
@@ -4596,11 +4609,21 @@ html.zg-leiste-an .zgs { top: 52px; }
     const t = (k, txt, farbe) => '<button type="button" data-zp-taste="' + k + '"' + (ZB.tasten[(alt ? "ALT+" : "") + k] === "aufnahme" && !(zpSeite === "beats" && k === "REC") ? ' data-halten="aufnahme"' : "") + ' style="--c:' + (farbe || "#e0a046") + '"><i></i><b>' + k + "</b> " + txt + "</button>";
     const kurz = k => { const id = ZB.tasten[k]; if (!id || id === "nichts") return ""; if (SEITE === "welten" && { play: "▶/❚❚", passiert: "🎭", stille: "⏳" }[id]) return t(k, { play: "▶/❚❚", passiert: "🎭", stille: "⏳" }[id], aktFarbe(id)); return t(k, (ZP_AKT[id] || ZP_AKT.nichts)[1], aktFarbe(id)); };
     const fuss = ["PLAY", "STOP", "PAD", "REC", "TEMPO", "CTRL"].map(k => zpSeite === "beats" && k === "PAD" ? t("PAD", "live", "#ff9a40") : zpSeite === "beats" && k === "REC" ? t("REC", BC.liveRec ? "⏺ LIVE" : "⏺", "#ff1a30") : zpSeite === "beats" && k === "CTRL" ? t("CTRL", W("halten: kopieren", "hold: copy"), "#ffe0a0") : kurz(k)).join("") + t("MIXER", bk, bf) + t("MENU", "☰", "#ffcf50");
-    const html = '<div class="zp-kopf">' + tabs + '<span class="zp-status">' + status + "</span></div>" +
-      (panelAktiv() ? '<div class="zp-mitte" style="--f:' + bf + '">' + mischHTML() + "</div>" : zpSeite === "beats" ? '<div class="zp-mitte" style="--f:' + d.farbe + '">' + beatsKopf() + beatsHTML() + "</div>" : zpSeite === "raum" && SEITE === "welten" ? '<div class="zp-mitte zr-m" style="--f:' + d.farbe + '">' + raumHTML() + "</div>" : '<div class="zp-mitte" style="--f:' + d.farbe + '">' + kopf + '<div class="zp-kacheln">' + kach + "</div></div>") +
-      '<div class="zp-regler" style="--b:' + bf + '"><div class="zp-bank">⟲ ' + W("Bank ", "Bank ") + bk + (SEITE !== "welten" && !spurAktiv() && (mischAktiv() || !(zpSeite === "beats" && bank < 2) && !(zpSeite === "live" && bank < 2)) ? '<small>' + W("drücken+drehen ⇄", "push+turn ⇄") + "</small>" : "") + "</div>" + regler + "</div>" + '<div class="zp-fuss">' + fuss + "</div>";
+    /* Vier Teile statt einer Wand aus HTML (seit 1.33): Kopf (Reiter + Status), Mitte (Kacheln/Mischer/Beats/Raum),
+       Regler und Fuß. Jeder Teil ist genau ein Element – beim Tippen wird nur der Teil ersetzt, der sich geändert hat.
+       Vorher wurde das ganze Pult bei jeder Kleinigkeit neu aufgebaut (rund 60 Elemente samt Tasten-Reihe), obwohl
+       meist nur eine Kachel anders aussah; das ist das „Blinken“, das es nie geben soll. */
+    const teile = ['<div class="zp-kopf">' + tabs + '<span class="zp-status">' + status + "</span></div>",
+      (panelAktiv() ? '<div class="zp-mitte" style="--f:' + bf + '">' + mischHTML() + "</div>" : zpSeite === "beats" ? '<div class="zp-mitte" style="--f:' + d.farbe + '">' + beatsKopf() + beatsHTML() + "</div>" : zpSeite === "raum" && SEITE === "welten" ? '<div class="zp-mitte zr-m" style="--f:' + d.farbe + '">' + raumHTML() + "</div>" : '<div class="zp-mitte" style="--f:' + d.farbe + '">' + kopf + '<div class="zp-kacheln">' + kach + "</div></div>"),
+      '<div class="zp-regler" style="--b:' + bf + '"><div class="zp-bank">⟲ ' + W("Bank ", "Bank ") + bk + (SEITE !== "welten" && !spurAktiv() && (mischAktiv() || !(zpSeite === "beats" && bank < 2) && !(zpSeite === "live" && bank < 2)) ? '<small>' + W("drücken+drehen ⇄", "push+turn ⇄") + "</small>" : "") + "</div>" + regler + "</div>",
+      '<div class="zp-fuss">' + fuss + "</div>"];
+    const html = teile.join("");
     if (html === zpMerk || (zpZeiger && !sofort)) return;
-    zpMerk = html; zpEl.innerHTML = html; pulsSync(true); tourKlassen();
+    zpMerk = html;
+    if (zpTeile.length !== teile.length || zpEl.children.length !== teile.length) { zpEl.innerHTML = html; }
+    else for (let i = 0; i < teile.length; i++) if (teile[i] !== zpTeile[i]) zpEl.children[i].outerHTML = teile[i];
+    zpTeile = teile;
+    pulsSync(true); tourKlassen();
   }
   function mxDruckText(i, r) {
     if (mischAktiv()) { const k = mixKeys()[panelReihe() * 4 + i]; if (MX_QUELLEN.includes(k)) return W("drücken: stumm · lang: Solo", "push: mute · hold: solo"); if (MX_STUMMBAR.includes(k)) return W("drücken: stumm", "push: mute"); }
@@ -5433,7 +5456,7 @@ html.zyn-ruhe .zp-ruhe { display: block; }
     let es; try { es = new EventSource("/zyn/ereignisse"); } catch (_) { return; }
     STROM.es = es; STROM.zuletzt = performance.now();
     es.onmessage = m => { STROM.zuletzt = performance.now(); let e; try { e = JSON.parse(m.data); } catch (_) { return; }
-      if (e && e.typ === "lebt") { STROM.kenntLebt = true; return; } ereignis(e); };
+      if (e && e.typ === "lebt") { STROM.kenntLebt = true; return; } ereignisEinreihen(e); };
     es.onerror = () => { /* EventSource verbindet sich selbst neu */ };
     es.onopen = () => {   /* neu verbunden (Brücke neu gestartet): Zuhören wieder einrichten, ohne die Seite neu zu laden */
       STROM.zuletzt = performance.now();
@@ -5446,11 +5469,63 @@ html.zyn-ruhe .zp-ruhe { display: block; }
       try { if (window.ImresSprache && window.ImresSprache.grammatikSenden) window.ImresSprache.grammatikSenden(); sprLaden(); } catch (_) {}
     };
   }
+  /* ---------- Schlange der Brücken-Meldungen (seit 1.33) ----------
+     Bis 1.32 wurde jede Meldung sofort und ganz im Rückruf des Ereignis-Stroms abgearbeitet. Kamen mehrere kurz
+     hintereinander (Dauertest: Zufallstasten, Reglerfluten, Fernbedienung), lagen sie alle im selben Bild – gemessen
+     am 16.12.2026: ein Bild mit fünf Rückrufen, zusammen 641 ms, der längste 358 ms; am Gerät 2775 ms
+     („EventSource.onmessage @581749“, Dauertest alles-2026-12-16_104748).
+     Jetzt kommt jede Meldung in eine Schlange, die in Teilschritten abgearbeitet wird: Nach dem Zeitbudget gibt der
+     Haupt-Faden ab (setTimeout 0) und macht im nächsten Zug weiter – dazwischen kommen Ton, Zeichnen und Tasten dran.
+     Läuft Ton im Browser, ist das Budget kleiner: Ton hat Vorrang vor dem Zeichnen.
+     Was klingen muss, wartet nie: MIDI-Noten, Takt, Notausgang und „neu laden“ gehen sofort durch. */
+  const SCHLANGE = { l: [], an: false, laeuft: false, budget: 40, budgetTon: 20, max: 300, uebersprungen: 0 };
+  const SOFORT_TYP = { midi: 1, "neu-laden": 1, notausgang: 1, spieler: 1 };   /* Ton, Spieler-Klänge und Notausgang dürfen nie warten */
+  const NUR_NEUESTE = { optionen: 1, aufnahme: 1, szene: 1, ablauf: 1, sperre: 1 };   /* Zustands-Meldungen: nur die jüngste zählt */
+  const tonLaeuft = () => { try { return MESSER.some(a => a && a.context && a.context.state === "running"); } catch (_) { return false; } };
+  function ereignisEinreihen(e) {
+    if (!e || typeof e !== "object") return;
+    /* Schon beim Einreihen merken, welche Taste gerade hereinkam: Stockt es noch im Empfang (und nicht erst beim
+       Abarbeiten), soll der Bericht trotzdem sagen, wobei es stockte (seit 1.24 „Ereignis: taste F1 lang“). */
+    ereignisMerken(e);
+    if (SOFORT_TYP[e.typ]) { ereignis(e); return; }
+    const l = SCHLANGE.l;
+    /* gleichartige Zustands-Meldungen überholen einander: nur die jüngste sagt, wie es gerade steht */
+    if (NUR_NEUESTE[e.typ]) { const i = l.findIndex(x => x.typ === e.typ); if (i >= 0) { l[i] = e; schlangeStarten(); return; } }
+    /* Reglerdrehungen desselben Reglers zusammenfassen: zehn einzelne Schritte sind ein Schritt um zehn */
+    if (e.typ === "dreh") { const z = l[l.length - 1]; if (z && z.typ === "dreh" && z.nr === e.nr && !z.fern === !e.fern) { z.d += e.d; schlangeStarten(); return; } }
+    if (l.length >= SCHLANGE.max) { l.shift(); SCHLANGE.uebersprungen++; }   /* lieber eine alte Meldung verlieren als hängen */
+    l.push(e); schlangeStarten();
+  }
+  /* Immer im nächsten Zug abarbeiten, nie im Rückruf selbst: Der Rückruf des Ereignis-Stroms darf nie rechnen, sonst
+     steht genau dort wieder die Bedienung (im Bericht „EventSource.onmessage 2775 ms“, ausgelöst von einer einzigen
+     Taste nach einer Pause). Die paar Millisekunden, die setTimeout kostet, merkt keine Hand. */
+  function schlangeStarten() {
+    if (SCHLANGE.an) return;
+    SCHLANGE.an = true;
+    setTimeout(schlangeLeeren, 0);
+  }
+  function schlangeLeeren() {
+    SCHLANGE.an = false; SCHLANGE.laeuft = true;
+    const ab = performance.now(), budget = tonLaeuft() ? SCHLANGE.budgetTon : SCHLANGE.budget;
+    while (SCHLANGE.l.length) {
+      const e = SCHLANGE.l.shift();
+      try { ereignis(e); } catch (err) { fehlerMerken("Ereignis", err); }
+      if (performance.now() - ab >= budget) break;   /* Teilschritt zu Ende – abgeben und im nächsten Zug weiter */
+    }
+    SCHLANGE.laeuft = false;
+    if (SCHLANGE.l.length) schlangeStarten();
+  }
+  /* Welche Meldung gerade dran ist – für den Stillstands-Bericht („Ereignis: taste F1 lang“) */
+  function ereignisMerken(e) {
+    if (!e || e.typ === "midi") return;
+    HG.ereignis = { t: performance.now(), text: [e.typ, e.name || e.id || e.nr, e.art || e.an || e.d].filter(x => x !== undefined && x !== "").join(" ") };
+    HG.evListe.push(HG.ereignis); if (HG.evListe.length > 24) HG.evListe.shift();
+  }
   /* Ein Ereignis der Brücke (Taste, Regler, MIDI, Fernbedienung …). Ein Fehler darin legt nie das Pult lahm: er wird gefangen
      UND ins Hänger-Protokoll geschrieben (seit 1.26 – vorher stand er nur in der Konsole, die am Gerät niemand sieht). */
   function ereignis(e) {
       if (!e || typeof e !== "object") return;
-      if (e.typ !== "midi") HG.ereignis = { t: performance.now(), text: [e.typ, e.name || e.id || e.nr, e.art || e.an || e.d].filter(x => x !== undefined && x !== "").join(" ") };
+      ereignisMerken(e);
       try {
         if (e.typ === "taste") taste(e.name, e.art);
         else if (e.typ === "dreh") dreh(e.nr, e.d);
@@ -5515,7 +5590,7 @@ html.zyn-ruhe .zp-ruhe { display: block; }
   /* Sperre gilt auch für die Brücke (Handy-Fernbedienung, System-Befehle); Abend-Ablauf-Stand holen, Liste der Stimmungen/Orte fürs Handy */
   ablaufHolen(); setTimeout(katalogMelden, 6000); setTimeout(katalogMelden, 30000);
   leisteZeichnen(); ledsMelden();
-  window.ImresZyn = { _test: { klangHolen: KLANG_HOLEN, stillgelegt: STILLGELEGT, strom: STROM, get wieder() { return WIEDER; }, ereignis, alleLos, fehlerMerken, gehalten: () => ({ alt, tasten: Object.keys(gehalten).concat(Object.keys(haltenMerk)), rec: !!(recHalt && recHalt.laeuft) || adminUnten || recUnten, regler: [0, 1, 2, 3].filter(n => drehGedrueckt[n]), fx: PFX() ? Object.assign({}, PFX()) : null }), ruhe: () => zpRuheAn(), bildtakt: () => Object.assign({ fps: bildtakt() }, BT.stat, { namen: Object.assign({}, BT.stat.namen) }),
+  window.ImresZyn = { _test: { klangHolen: KLANG_HOLEN, stillgelegt: STILLGELEGT, strom: STROM, get wieder() { return WIEDER; }, ereignis, ereignisEinreihen, get schlange() { return { offen: SCHLANGE.l.length, laeuft: SCHLANGE.laeuft, uebersprungen: SCHLANGE.uebersprungen }; }, alleLos, fehlerMerken, gehalten: () => ({ alt, tasten: Object.keys(gehalten).concat(Object.keys(haltenMerk)), rec: !!(recHalt && recHalt.laeuft) || adminUnten || recUnten, regler: [0, 1, 2, 3].filter(n => drehGedrueckt[n]), fx: PFX() ? Object.assign({}, PFX()) : null }), ruhe: () => zpRuheAn(), bildtakt: () => Object.assign({ fps: bildtakt() }, BT.stat, { namen: Object.assign({}, BT.stat.namen) }),
     /* die zuletzt bewegten Animationen: Name, animierte Eigenschaften, Ziel – für den Budget-Test (Paint-lastige Eigenschaften) */
     bildtaktListe: () => (BT.letzte || []).map(a => { const p = new Set(); try { a.effect.getKeyframes().forEach(k => Object.keys(k).forEach(x => { if (!["offset", "computedOffset", "easing", "composite"].includes(x)) p.add(x); })); } catch (_) {}
       const z = a.effect && a.effect.target; let ende = Infinity; try { ende = a.effect.getComputedTiming().endTime; } catch (_) {}

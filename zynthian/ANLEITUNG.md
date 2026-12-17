@@ -6,6 +6,35 @@ Der normale Zynthian bleibt dabei unverändert. Du schaltest einfach zwischen **
 
 ---
 
+## Neu in 1.33 – Tasten stehen Schlange: die Bedienung bleibt auch im Gedränge wach
+
+- **Dauertest 16.12.2026 (2,3 h, alles-2026-12-16_104748):** Barden Beats war das einzige Programm mit Aussetzern –
+  5 von 6 Ton-Aussetzern des ganzen Tests, dazu Ruckler. Der schwerste: *„08:35:51 ui (Bedienung stand) 2736 ms ·
+  vollster Kern 27 % · Ursache: EventSource.onmessage @581749 (zyn.js 2775 ms) · Ereignis: taste F1 lang“.*
+  Ein **einziger** Rückruf der Brücke arbeitete eine Taste komplett ab – samt Durchrechnen der Bühne – und in der Zeit
+  ging nichts: kein Bild, keine weitere Taste, kein Nachschub für den Ton.
+- **Jetzt stellen sich die Meldungen der Brücke an.** Der Rückruf selbst reiht nur noch ein (gemessen: 0 ms, er taucht
+  in der Stillstands-Messung gar nicht mehr auf); abgearbeitet wird danach in Teilschritten. Nach 40 ms gibt der
+  Haupt-Faden ab und macht im nächsten Zug weiter – **läuft Ton im Browser, schon nach 20 ms: der Ton hat Vorrang vor
+  dem Zeichnen.** Was klingen muss, wartet nie: MIDI-Noten, Takt, Spieler-Klänge und der Notausgang gehen sofort durch.
+- **Zusammenlaufendes wird zusammengefasst:** Zehn Schritte desselben Drehreglers sind ein Schritt um zehn; von
+  gleichartigen Zustands-Meldungen (Aufnahme, Szene, Ablauf, Optionen, Auftritts-Modus) zählt nur die jüngste. Und wer
+  schnell durch die **Stimmungen** blättert, bekommt – wie beim Ort schon länger – nur noch die, bei der er stehen
+  bleibt, statt jede Zwischenstation ganz durchrechnen zu lassen.
+- **Das Pult wird nicht mehr am Stück neu aufgebaut.** Es besteht jetzt aus vier Teilen (Reiter + Status, Mitte,
+  Drehregler, Tastenreihe); ein Tipp ersetzt nur den Teil, der sich wirklich geändert hat.
+- **Ein voller Layout-Lauf je Tastendruck ist weg:** Bevor ein Knopf der Bühne gedrückt wurde, fragte das Pult den
+  Browser „bist du sichtbar?“ und erzwang damit mitten im Tastendruck ein Layout der ganzen Bühne (rund 2700 Elemente) –
+  obwohl es jeden Knopf nur einmal gibt. Gefragt wird nur noch, wenn es den Knopf wirklich mehrfach gibt.
+- **Gemessen** am PC mit sechsfach gebremstem Prozessor, 200 Zufallstasten in Bündeln zu vier über die Brücke, bei
+  spielender Band: längste Blockade durch einen einzelnen Brücken-Rückruf **vorher 211 ms → jetzt höchstens 5 ms**;
+  Rückrufe über 50 ms **8–11 → 0**, über 200 ms **1–2 → 0**. Das längste stehende Bild ging von **557 ms auf 342 ms**
+  zurück, und in einem Bild stapeln sich nicht mehr bis zu **10** Rückrufe, sondern höchstens **4**.
+- **Was noch bleibt:** Das Durchrechnen eines neuen Stücks macht die Bühne selbst (`lautenwerk.js`) in einem Zug; eine
+  einzelne Stimmung oder ein Ortswechsel kostet dort weiter rund 0,2 s (am gebremsten PC). Das Pult gibt davor und
+  danach ab, aber dieser eine Schritt lässt sich erst zerlegen, wenn die Bühne selbst in Teilen rechnet.
+- Die Webseite imrestales.de ist davon nicht berührt – die Änderung steckt ganz in `zyn.js`, also nur am Zynthian.
+
 ## Neu in 1.32 – Bühne bleibt stehen: weniger Stillstand beim Bedienen
 
 - **Dauertest 15./16.12.2026:** Die Bedienung stand mehrmals 1 bis 4 s. Die größte Ursache: Bei fast jeder Taste und jedem
