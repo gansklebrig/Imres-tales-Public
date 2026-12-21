@@ -53,7 +53,7 @@ with sync_playwright() as pw:
 if os.path.exists(os.path.join(WURZEL, "spielesaal.js")):  # im CI (Teil-Checkout) fehlen Seitendateien
     saal = open(os.path.join(WURZEL, "spielesaal.js"), encoding="utf-8").read()
     eintrag = saal[saal.index('key: "zerstoerer"'):saal.index("}", saal.index('key: "zerstoerer"'))]
-    T.check("Spielesaal: Stand 2026-12-21", re.search(r'stand: "(\\d{4}-\\d{2}-\\d{2})"', eintrag) and re.search(r'stand: "(\\d{4}-\\d{2}-\\d{2})"', eintrag).group(1) >= "2026-12-21", eintrag[-160:])
+    T.check("Spielesaal: Stand 2026-12-21", re.search(r'stand: "(\d{4}-\d{2}-\d{2})"', eintrag) and re.search(r'stand: "(\d{4}-\d{2}-\d{2})"', eintrag).group(1) >= "2026-12-21", eintrag[-160:])
     T.check("Spielesaal: Standbilder und Clip mit ?v=6", all(("zerstoerer-%s?v=6" % n) in eintrag for n in ("1.webp", "2.webp", "3.webp", "clip.mp4")) and "?v=5" not in eintrag, eintrag[:260])
     T.check("Spielesaal: englischer Text nennt die Startwaffen wie der deutsche", "with only a sword, shield or bow from the armoury" in saal and "without a weapon. Every weapon" not in saal)
     idx = open(os.path.join(WURZEL, "index.html"), encoding="utf-8").read()
