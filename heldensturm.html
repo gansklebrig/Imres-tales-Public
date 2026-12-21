@@ -46110,12 +46110,15 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
   weg:()=>`<b>Nicht sicher, wohin?</b> Der <b style="color:#ffc860">goldene Pfeil</b> am Helden zeigt zum nächsten Ziel – oben in der Leiste steht, was zu tun ist. Die Karte rechts oben zeigt den Weg.`,
   ausgang:()=>`<b style="color:#d8b0ff">Der Weg ist frei!</b> Folge dem <b>Pfeil am Helden</b> zum Ausgang – oder sieh dich vorher noch nach Truhen um.`};
  const zeig=k=>{if(!ET.el){ET.el=document.createElement('div');ET.el.className='tutk hsErst';document.body.appendChild(ET.el)}
+  try{document.body.classList.add('hsErstAn')}catch(e){}
   ET.el.innerHTML=`<div class="tutt">${T[k]()}</div><div class="tutf"><span class="tutn">Tipp</span><button class="tutx" data-act="erst-aus" title="Keine solchen Tipps mehr zeigen">Tipps aus</button></div>`;ET.el.classList.remove('ein');void ET.el.offsetWidth;ET.el.classList.add('ein');ET.el.style.display='';ET.t=0;ET.k=k;ET.n++;SAVE['tip_'+k]=1;try{persist()}catch(e){}};
- const weg=()=>{if(ET.el){ET.el.remove();ET.el=null}ET.k=null};
+ const weg=()=>{if(ET.el){ET.el.remove();ET.el=null}ET.k=null;try{document.body.classList.remove('hsErstAn')}catch(e){}};
+ /* kleine Bildschirme: solange ein Tipp steht, Erzählerzeile und kurze Meldungen ausblenden (sonst liegen drei Kästen übereinander) */
+ {const st=document.createElement('style');st.textContent='@media (max-width:600px),(max-height:520px){body.hsErstAn .erzSub{opacity:0!important;pointer-events:none}body.hsErstAn #toast,body.hsErstAn #qa2lane{opacity:0!important}}';document.head.appendChild(st)}
  document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest('[data-act="erst-aus"]');if(!b)return;ev.preventDefault();ev.stopPropagation();SAVE.tipsAus=1;try{persist()}catch(e){}weg()},true);
  const nah=(x,y,r)=>(x-P.x)*(x-P.x)+(y-P.y)*(y-P.y)<r*r;
  function erstTick(dt){if(!P||G.bot||G.mp||SAVE.tipsAus||(NET.role==='guest'&&!NET.mine))return;const spielt=G.state==='play'&&!G.paused&&!G.overlay;
-  if(ET.el){ET.el.style.display=spielt&&!TUT.el?'':'none';if(spielt){ET.t+=dt;if(ET.t>(ET.k==='tele'||ET.k==='boss'?9:7.5))weg()}return}
+  if(ET.el){ET.el.style.display=spielt&&!TUT.el?'':'none';try{document.body.classList.toggle('hsErstAn',spielt&&!TUT.el)}catch(e){}if(spielt){ET.t+=dt;if(ET.t>(ET.k==='tele'||ET.k==='boss'?9:7.5))weg()}return}
   if(!spielt||TUT.el)return;
   if(!SAVE.tip_tele&&G.tele.some(k=>!k.screen&&k.t<k.delay&&nah(k.x,k.y,(k.r||k.len||120)+260)))return zeig('tele');
   if(!SAVE.tip_boss&&G.enemies.some(e=>(e.boss||e.guard)&&!e.dead&&nah(e.x,e.y,650)))return zeig('boss');
@@ -46125,7 +46128,7 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
   if(!SAVE.tip_ausgang&&G.portal&&G.mode==='kampagne')return zeig('ausgang');
   /* steht jemand in den ersten Stufen lange ratlos herum (kaum bewegt, keine Gegner nah), zeigen wir den Weg */
   if(!SAVE.tip_weg&&G.mode==='kampagne'&&G.stage<3){const W_=ET.w||(ET.w={x:P.x,y:P.y,t:0});W_.t+=dt;if(Math.hypot(P.x-W_.x,P.y-W_.y)>260||G.enemies.some(e=>!e.dead&&nah(e.x,e.y,520))){W_.x=P.x;W_.y=P.y;W_.t=0}else if(W_.t>16&&(G.wlZiel||G.wlHint))return zeig('weg')}}
- const tt=tutTick;tutTick=function(dt){const r=tt.apply(this,arguments);try{erstTick(dt)}catch(e){}return r};
+ const tt=tutTick;tutTick=function(dt){const r=tt.apply(this,arguments);try{erstTick(dt)}catch(e){}try{const an=!!(TUT.el&&TUT.el.style.display!=='none'&&G.state==='play')||!!(ET.el&&ET.el.style.display!=='none');if(document.body.classList.contains('hsErstAn')!==an)document.body.classList.toggle('hsErstAn',an)}catch(e){}return r};
 }catch(e){console.error('ersttipp',e)}})();
 /* Treffer von außerhalb des Bildes: rote Randmarke zeigt, woher das Geschoss kam (0,9 s). Abschaltbar: window.__hsRANDTREFFER.aus=1 */
 (function(){try{const RT=window.__hsRANDTREFFER={aus:0,L:[],n:0};
