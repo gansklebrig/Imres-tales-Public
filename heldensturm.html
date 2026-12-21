@@ -46343,9 +46343,14 @@ addEventListener('gamepaddisconnected',ev=>{try{if(G.state!=='play'||G.paused||G
   const zu=()=>{try{d.remove();document.removeEventListener('keydown',kd,true);cancelAnimationFrame(raf);sfx('ui')}catch(e){}};
   const kd=ev=>{if(!d.isConnected)return;if(ev.key==='Escape'||ev.key==='Enter'||ev.key===' '){ev.preventDefault();ev.stopPropagation();zu()}};document.addEventListener('keydown',kd,true);
   d.addEventListener('click',ev=>{ev.stopPropagation();zu()});
+  /* Controller: eigene Flankenerkennung (A, B, Start) – beim Öffnen gedrückte Knöpfe zählen erst nach dem Loslassen */
+  const knopf=()=>{const o={};try{const gs=navigator.getGamepads?navigator.getGamepads():[];for(let i=0;i<gs.length;i++){const g=gs[i];if(!g)continue;for(const b of [0,1,9])o[i+':'+b]=!!(g.buttons[b]&&g.buttons[b].pressed)}}catch(e){}return o};let vor=knopf();
   try{for(const st of Object.values(PADS.st))if(st.pr)st.pr=st.pr.map(()=>false)}catch(e){}
-  const loop=()=>{if(!d.isConnected)return;try{for(const st of Object.values(PADS.st)){const p=st.pr||[];if(p[0]||p[1]||p[9]){st.pr=st.pr.map(()=>false);zu();return}}}catch(e){}raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop)}
+  const loop=()=>{if(!d.isConnected)return;const jetzt=knopf();for(const k in jetzt){if(jetzt[k]&&!vor[k]){try{for(const st of Object.values(PADS.st))if(st.pr)st.pr=st.pr.map(()=>false)}catch(e){}zu();return}}vor=jetzt;raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop)}
  SH.zeig=zeig;
+ /* solange die Hilfe offen ist (und bis A/B/Start losgelassen sind) bedient der Controller nicht das Menü darunter */
+ const gedrueckt=()=>{try{const gs=navigator.getGamepads?navigator.getGamepads():[];for(const g of gs){if(g&&[0,1,9].some(b=>g.buttons[b]&&g.buttons[b].pressed))return true}}catch(e){}return false};
+ if(typeof padMenu==='function'){const pm=padMenu;padMenu=function(){if(document.querySelector('.hsHilfe')){SH.sperre=1;return}if(SH.sperre){if(gedrueckt())return;SH.sperre=0;try{for(const st of Object.values(PADS.st))if(st.pr)st.pr=st.pr.map(()=>false)}catch(e){}}return pm.apply(this,arguments)}}
  const rp=renderPause;renderPause=function(){const r=rp.apply(this,arguments);try{const sp=scr.querySelector('.spread');if(sp&&!sp.querySelector('[data-act="hilfe"]')){const fm=sp.querySelector('[data-fm="go"]');const ref=fm||sp.querySelector('[data-act="close"]');if(ref){const b=document.createElement('button');b.className='btn';b.setAttribute('data-act','hilfe');b.textContent='Spielhilfe';b.title='Ziel, Steuerung und wie man Gefahren erkennt – auf einen Blick';ref.parentNode.insertBefore(b,ref)}}}catch(e){}return r};
  document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest?ev.target.closest('[data-act="hilfe"]'):null;if(!b)return;ev.preventDefault();ev.stopPropagation();try{sfx('ui')}catch(e){}zeig()},true);
 }catch(e){console.error('hilfe',e)}})();
