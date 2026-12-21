@@ -4274,7 +4274,7 @@ function update(dt){
  {const P0=P;for(let _i109=0,_a109=G.enemies;_i109<_a109.length;_i109++){const e=_a109[_i109];if(!e.dead){if(e.shieldT>0){e.shieldT-=dt;if(e.shieldT<=0)e.shield=0}if(G.mp)P=enemyP(e);updEnemy(e,dt)}}P=P0}
  if(G.state!=='play')return;
  buildGrid();for(let _i101=0,_a101=G.enemies;_i101<_a101.length;_i101++){const e=_a101[_i101];if(e.dead||e.flying)continue;p2Sep(e);e.x=clamp(e.x,8,WORLD-8);e.y=clamp(e.y,8,WORLD-8)}
- if(G.blkG&&!G.room){for(let _i102=0,_a102=G.enemies;_i102<_a102.length;_i102++){const e=_a102[_i102];if(e.dead||e.flying||e.boss||e.guard)continue;const h=solidPush(e,Math.min(22,e.r*0.75));if(h){blkAusweichen(e,h);wandKlatscher(e)}}if(G.portal&&!G.portal.bf){G.portal.bf=1;solidPush(G.portal,44)}}
+ if(G.blkG&&!G.room){for(let _i102=0,_a102=G.enemies;_i102<_a102.length;_i102++){const e=_a102[_i102];if(e.dead||e.flying||e.boss||e.guard)continue;const h=solidPush(e,Math.min(22,e.r*0.75));if(h){blkAusweichen(e,h);wandKlatscher(e);if(e.x<4||e.y<4||e.x>WORLD-4||e.y>WORLD-4)randFrei(e,Math.min(22,e.r*0.75))}}if(G.portal&&!G.portal.bf){G.portal.bf=1;solidPush(G.portal,44)}}
  {const P0=P;for(let _i103=0,_a103=G.allies;_i103<_a103.length;_i103++){const a=_a103[_i103];if(G.mp&&a.own&&PL.includes(a.own))P=a.own;dmRun(a.dmK||(a.dmK=dmPetK(a)),()=>updAlly(a,dt));if(G.mp){tagOwn(P);P=P0}}}G.allies=G.allies.filter(a=>a.kind==='rex'||a.life>0);if(G.blkG&&!G.room)for(let _i110=0,_a110=G.allies;_i110<_a110.length;_i110++){const a=_a110[_i110];if(!a.dead)solidPush(a,10);}
  const P0p=P,blkOn=!G.room&&!!G.blkG;for(let _i104=0,_a104=G.projs;_i104<_a104.length;_i104++){const p=_a104[_i104];DMS=p.src||(p.basic?'basic':null);if(G.mp)P=p.team==='p'&&p.own&&PL.includes(p.own)?p.own:P0p;{const PA=PROJART[p.kind];if(PA&&PA.upd)PA.upd(p,dt)}p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
   if(blkOn&&!p.back&&!p.durch&&(/*dungwand*/dwSweep(p,dt)||blkPunkt(p.x,p.y,(p.r||6)*0.4))){p.dead=1;if(p.team==='p'){const bb=blkFind(p.x,p.y,(p.r||6)*0.4);if(bb)saeuleTreffer(bb,Math.atan2(p.vy,p.vx))}if(p.boom&&!p.boomed){p.boomed=1;projBoom(p)}else if(fxQ()>0)sparks(p.x,p.y,'#c8bca8',4,140,1);continue}
@@ -46024,6 +46024,21 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
 (function(){try{const st=document.createElement('style');st.textContent='.sk.hsRdyA::after,.sk.hsRdyB::after{content:"";position:absolute;top:-4px;right:-4px;bottom:-4px;left:-4px;border-radius:50%;border:2px solid rgba(255,226,150,.95);pointer-events:none;opacity:0}.sk.hsRdyA::after{animation:hsRdyA .5s ease-out}.sk.hsRdyB::after{animation:hsRdyB .5s ease-out}@keyframes hsRdyA{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}@keyframes hsRdyB{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}';document.head.appendChild(st)}catch(e){}})();
 
 /* Fenster verliert den Fokus (Alt+Tab am PC, Klick außerhalb): nach kurzer Zeit Pause – wie beim Verstecken des Tabs. Nicht im Online-Spiel und nicht für Testpiloten. */
+/* Ausweichrolle sichtbar: der Held überschlägt sich seitlich (0,28 s, leicht angehoben, gestaucht) und zieht zwei Nachbilder hinter sich her.
+   Abschaltbar über window.__hsROLLE.aus=1; bei „Bewegung reduzieren“ nur Nachbilder ohne Drehung. */
+(function(){try{const RO=window.__hsROLLE={aus:0};const D=0.28;
+ const dp=drawPlayer;drawPlayer=function(t){const q=P,rt=q&&q.roll?G.time-q.roll:9;
+  if(RO.aus||rt>=D||rt<0||q.down||q.batT>0||!(fxQ()>=1))return dp.apply(this,arguments);
+  const k=rt/D,e=1-Math.pow(1-k,2.2),dx=q.dash?q.dash.vx:Math.cos(q.mvA||0)*500,dy=q.dash?q.dash.vy:Math.sin(q.mvA||0)*500,sp=Math.hypot(dx,dy)||1,ux=dx/sp,uy=dy/sp;
+  /* Nachbilder entlang der Rollbahn */
+  try{const ga=cx.globalAlpha;for(let i=2;i>=1;i--){const back=i*15*(1-k*0.4);cx.globalAlpha=(0.22-i*0.06)*(1-k);drawHero(cx,q.id,q.x-ux*back,q.y-uy*back,1,{t,flip:q.flip,moving:true,form:q.form,ghost:1})}cx.globalAlpha=ga}catch(er){}
+  const red=typeof REDUCED!=='undefined'&&REDUCED;if(red)return dp.apply(this,arguments);
+  const dir=Math.abs(ux)>0.25?(ux>0?1:-1):(q.flip<0?-1:1);RO.an={ang:dir*e*Math.PI*2,lift:Math.sin(k*Math.PI)*7,sq:1-0.16*Math.sin(k*Math.PI),x:q.x,y:q.y};
+  try{return dp.apply(this,arguments)}finally{RO.an=null}};
+ /* nur die Heldenfigur dreht sich – Balken, Ringe und Auren bleiben ruhig */
+ const dh=drawHero;drawHero=function(c,id,x,y){const A=RO.an;if(!A||c!==cx||Math.abs(x-A.x)>0.5||Math.abs(y-A.y)>0.5)return dh.apply(this,arguments);RO.an=null;
+  c.save();const py=y-10;c.translate(x,py-A.lift);c.rotate(A.ang);c.scale(1/A.sq*0.98+0.02,A.sq);c.translate(-x,-py);try{return dh.apply(this,arguments)}finally{c.restore();RO.an=A}};
+}catch(e){console.error('rolle',e)}})();
 /* Hohe Hindernisse (Bäume, Säulen, Tropfsteine, Felswände) werden durchsichtig, wenn ein Held oder ein Gegner dahinter steht –
    niemand verschwindet mehr unter einer Baumkrone. Sanft ein-/ausgeblendet. */
 (function(){try{const HOCH={baum:1,saeule:1,stalag:1};
