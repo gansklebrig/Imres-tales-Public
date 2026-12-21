@@ -46037,6 +46037,9 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
 (function(){try{const st=document.createElement('style');st.textContent='.sk.hsRdyA::after,.sk.hsRdyB::after{content:"";position:absolute;top:-4px;right:-4px;bottom:-4px;left:-4px;border-radius:50%;border:2px solid rgba(255,226,150,.95);pointer-events:none;opacity:0}.sk.hsRdyA::after{animation:hsRdyA .5s ease-out}.sk.hsRdyB::after{animation:hsRdyB .5s ease-out}@keyframes hsRdyA{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}@keyframes hsRdyB{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}';document.head.appendChild(st)}catch(e){}})();
 
 /* Fenster verliert den Fokus (Alt+Tab am PC, Klick außerhalb): nach kurzer Zeit Pause – wie beim Verstecken des Tabs. Nicht im Online-Spiel und nicht für Testpiloten. */
+/* Neuheiten-Meldungen („Neu: …“, „Neu für …“) nur für Wiederkehrer – wer zum ersten Mal spielt, kennt das Alte ja gar nicht */
+(function(){try{const ALT=!!(typeof SAVE!=='undefined'&&SAVE&&(SAVE.tutDone||SAVE.heroes&&Object.keys(SAVE.heroes).some(k=>{const h=SAVE.heroes[k];return h&&(h.level>1||h.lvl>1||h.xp>0)})));window.__hsWIEDERKEHRER=ALT;
+ if(!ALT){const t0=toast;toast=function(h){try{if(typeof h==='string'&&/^Neu(:| für )/.test(h))return}catch(e){}return t0.apply(this,arguments)}}}catch(e){}})();
 /* Gold fliegt zur Anzeige: aufgesammelte Münzen springen als kleine Goldstücke zur Goldzahl oben (höchstens 10 gleichzeitig) */
 (function(){try{if(typeof REDUCED!=='undefined'&&REDUCED)return;let aktiv=0;
  const flieg=(x,y)=>{try{const z=document.getElementById('goldTxt');if(!z||!z.offsetParent||aktiv>=10||G.bot||G.mp&&G.vp)return;const r=z.getBoundingClientRect();const c=camXY();const sx=(x-c.x)*ZOOM,sy=(y-c.y)*ZOOM;if(sx<0||sy<0||sx>innerWidth||sy>innerHeight)return;
