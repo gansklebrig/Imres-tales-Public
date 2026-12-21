@@ -28551,8 +28551,8 @@ function sprAufnahme(d,t,dd,R){const pn=performance.now,dn=Date.now,mr=Math.rand
  try{performance.now=function(){zz=1;return 1e6};Date.now=function(){zz=1;return 1.7e12};Math.random=function(){zz=1;return 0.5};G.time=t;cx=R;dd(d,t)}catch(e){ne=1}finally{performance.now=pn;Date.now=dn;Math.random=mr;G.time=gt;cx=c0}return zz||ne}
 function sprBau(d,t,S,dd){const CR_=window.__hsCPURAS;const Rec=CR_&&CR_.Rec;if(!Rec)return null;
  const L=[G.fxs,G.parts,G.lights,G.nums,G.zones,G.decals,G.ezones].map(a=>Array.isArray(a)?[a,a.length]:null);const zur=()=>{let n=0;for(const q of L)if(q&&q[0].length!==q[1]){if(q[0].length>q[1])q[0].length=q[1];n=1}return n};
- const R=new Rec();if(sprAufnahme(d,0.37,dd,R)||zur()||R.mix||R.txt)return null;const L1=R.L.join('|'),B=R.bb.slice();
- const R2=new Rec();if(sprAufnahme(d,2.91,dd,R2)||zur()||R2.L.join('|')!==L1)return null;
+ const R=new Rec();const gr=k=>{const G_=SPR.gr||(SPR.gr={});const q=(d.k||'?')+':'+k;G_[q]=(G_[q]||0)+1;return null};if(sprAufnahme(d,0.37,dd,R))return gr('uhr');if(zur())return gr('fx');if(R.mix)return gr('mix');if(R.txt)return gr('txt');const L1=R.L.join('|'),B=R.bb.slice();
+ const R2=new Rec();if(sprAufnahme(d,2.91,dd,R2))return gr('uhr2');if(zur())return gr('fx2');if(R2.L.join('|')!==L1)return gr('zeit');
  if(!(B[2]>B[0]&&B[3]>B[1]))return null;const x0=B[0]-2,y0=B[1]-2,w=B[2]-B[0]+4,h=B[3]-B[1]+4;const W=Math.ceil(w*S),H=Math.ceil(h*S);if(W<2||H<2||W*H>1.5e6||w>420||h>420)return null;
  const cv=document.createElement('canvas');cv.width=W;cv.height=H;let g=null;try{g=(typeof L2FF!=='undefined'&&L2FF)?cv.getContext('2d',{willReadFrequently:true}):cv.getContext('2d')}catch(e){g=cv.getContext('2d')}if(!g)return null;
  g.setTransform(W/w,0,0,H/h,-x0*W/w,-y0*H/h);const pn=performance.now,dn=Date.now,mr=Math.random,gt=G.time,c0=cx;
@@ -28562,9 +28562,9 @@ function sprPlatz(){if(SPR.px<=SPR.cap)return;const L=[...SPR.m.entries()].map(x
 let L2FF=false;try{L2FF=/Firefox\//.test(navigator.userAgent)}catch(e){}
 function sprSig(d){let s='';for(const k in d){if(k.charCodeAt(0)===95)continue;const v=d[k];const ty=typeof v;if(ty==='number'||ty==='string'||ty==='boolean')s+=k+':'+v+';'}return s}
 window.__hsOPTA.sprSig=sprSig;
-function oaSpr(d,t,c,dd){try{if(SPR.aus||c!==SPR.ctx||!sprIstDeko(d)||typeof c.getTransform!=='function')return false;let e=SPR.m.get(d);if(e===0)return false;
+function oaSpr(d,t,c,dd){try{SPR.dd=dd;if(SPR.aus||c!==SPR.ctx||!sprIstDeko(d)||typeof c.getTransform!=='function')return false;let e=SPR.m.get(d);if(e===0)return false;
  const m=c.getTransform();const S=Math.min(4,Math.hypot(m.a,m.b));if(!(S>0.05))return false;
- if(!e||Math.abs(e.S/S-1)>0.15||e.sig!==sprSig(d)){if(SPR.bud<=0)return false;SPR.bud--;const n=sprBau(d,t,S,dd);if(e){SPR.px-=e.px}if(!n){SPR.m.set(d,0);SPR.st.nein++;return false}e=n;SPR.m.set(d,e);SPR.px+=e.px;sprPlatz()}
+ if(!e||Math.abs(e.S/S-1)>0.15||e.sig!==sprSig(d)){if(SPR.bud<=0)return false;SPR.bud--;const n=sprBau(d,t,S,dd);if(e){SPR.px-=e.px}if(!n){SPR.m.set(d,0);SPR.st.nein++;const nk=SPR.nk||(SPR.nk={});nk[d.k]=(nk[d.k]||0)+1;return false}e=n;SPR.m.set(d,e);SPR.px+=e.px;sprPlatz()}
  e.lu=SPR.fr;c.drawImage(e.cv,e.x0,e.y0,e.w,e.h);SPR.st.bild++;return true}catch(er){oaErr('spr',er);return false}}
 hook('tick',()=>{SPR.fr++;SPR.bud=8});window.__hsOPTA.sprBau=sprBau;window.__hsOPTA.sprIstDeko=sprIstDeko;window.__hsOPTA.sprPlatz=sprPlatz;
 {const _dd=drawDeco;drawDeco=function(d,t){const s=OA.s;if(s<1||OA.ul||!d)return _dd.apply(this,arguments);const k=d.k,sw=OA_SWAY[k];
@@ -39273,7 +39273,7 @@ window.__siT={upd:siUpd,sicht:siSicht,zielOk:e=>siZielOk(e),eVis:e=>siEVis(e),an
    ebenfalls als einmal gezeichnetes Bild (gleiche Prüfung wie bei den wiegenden Pflanzen: zeitunabhängig, keine Mischmodi/Text).
    Sitzt INNERHALB der Kachel-Pakete (cpuras, glwelt): was dort schon vorgezeichnet ist, kommt gar nicht erst hier an. Nur im Hauptbild. */
 (function(){try{const SPR=window.__hsOPTA&&__hsOPTA.SPR;if(!SPR)return;const sB=__hsOPTA.sprBau,sIst=__hsOPTA.sprIstDeko,sPl=__hsOPTA.sprPlatz;if(!sB||!sIst)return;
- const dd=drawDeco;drawDeco=function(d,t){try{if(SPR.aus||SPR.gAus||!d||cx!==SPR.ctx||(RG2&&RG2.spar)||(UL&&UL.on)||!sIst(d))return dd.apply(this,arguments);
+ const OA_=__hsOPTA.OA;const dd=drawDeco;drawDeco=function(d,t){try{if(SPR.aus||SPR.gAus||!d||cx!==SPR.ctx||(RG2&&RG2.spar)||(UL&&UL.on)||(OA_SWAY[d.k]&&OA_.s>=1&&!OA_.ul&&!OA_.aus.wiegen)||!sIst(d))return dd.apply(this,arguments);
    let e=SPR.g.get(d);if(e===0||(e&&e.neu>SPR.fr))return dd.apply(this,arguments);const c=cx,m=c.getTransform();const S=Math.min(4,Math.hypot(m.a,m.b));if(!(S>0.05))return dd.apply(this,arguments);
    if(!e||!e.cv||Math.abs(e.S/S-1)>0.15||e.sig!==__hsOPTA.sprSig(d)){if(SPR.bud<=0)return dd.apply(this,arguments);SPR.bud--;const n=sB(d,t,S,dd);if(e&&e.px)SPR.px-=e.px;
     if(!n){SPR.g.set(d,{neu:SPR.fr+120,px:0});SPR.st.nein++;return dd.apply(this,arguments)}e=n;SPR.g.set(d,e);SPR.px+=e.px;sPl()}
