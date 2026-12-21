@@ -46327,7 +46327,7 @@ addEventListener('gamepaddisconnected',ev=>{try{if(G.state!=='play'||G.paused||G
   +'.hsHilfe h2{margin:0 0 .35em;font-family:"IM Fell English SC",Georgia,serif;font-weight:400;color:#f0c870;font-size:1.7em;letter-spacing:.02em}'
   +'.hsHilfe .sp{display:flex}.hsHilfe .sp>div{flex:1 1 0;min-width:0}.hsHilfe .sp>div+div{margin-left:1.6em}@media (max-height:430px){.hsHilfe .x{display:none}.hsHilfe .bl{margin-bottom:.35em}.hsHilfe h2{font-size:1.35em;margin-bottom:.2em}}.hsHilfe .bl{break-inside:avoid;margin:0 0 .55em}.hsHilfe h3{margin:0 0 .15em;font-size:.82em;letter-spacing:.12em;text-transform:uppercase;color:#e5b454}'
   +'.hsHilfe ul{margin:0;padding:0 0 0 1.05em}.hsHilfe li{margin:.08em 0;line-height:1.3;color:#eadcc0;font-weight:500}.hsHilfe li b{font-weight:800}.hsHilfe b{color:#fff2d6}.hsHilfe .r{color:#ff8a6a}.hsHilfe .ft{display:flex;justify-content:space-between;align-items:center;margin-top:.35em}.hsHilfe .ft span{opacity:.7;font-size:.85em}'
-  +'.hsHilfe .btn{font-size:1em}@media (max-width:540px){.hsHilfe .sp{display:block}.hsHilfe .sp>div+div{margin-left:0}}';
+  +'.hsHilfe .btn{font-size:1em}@media (max-width:540px){.hsHilfe .sp{display:block}.hsHilfe .sp>div+div{margin-left:0}}@media (orientation:portrait) and (max-width:700px){.hsHilfe{font-size:3.1vw;font-size:clamp(11px,3.1vw,17px)}}@media (orientation:portrait) and (max-height:700px){.hsHilfe .x{display:none}}';
  const strip=h=>String(h||'');
  function inhalt(){let d='kb';try{d=tutGeraet()}catch(e){}const T=i=>{try{return strip(tutText(i,d))}catch(e){return''}};
   return`<div class="pg" role="dialog" aria-label="Spielhilfe"><h2>Spielhilfe</h2><div class="sp"><div>
