@@ -485,7 +485,7 @@
   function safeSpot(e) {
     const P = Z.player; if (!P || !P.lastSafe) return;
     const d = e.dg, cx = P.lastSafe.x + P.w / 2;
-    for (const h of d.holes) if (cx > h[0] - 6 && cx < h[1] + 6) { const nx = cx < d.cx ? h[1] + 20 : h[0] - 20; P.lastSafe = { x: nx - P.w / 2, y: d.FY - P.h }; }
+    for (const h of d.holes) if (cx > h[0] - 6 && cx < h[1] + 6) { const nx = cx < d.cx ? h[1] + 20 : h[0] - 20; P.lastSafe = { x: nx - P.w / 2, y: d.FY - Z.PC.H }; } /* W94: stehende Höhe (Rücksetzen richtet auf), nicht die der Rolle/Hocke */
   }
   D.phases = [
     { at: 1, name: N("Fürst der Dämonen", "Prince of Demons"), moves: ["hammer", "fegen", "speien", "kreischen", "biss", "griff"] },

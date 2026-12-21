@@ -290,7 +290,7 @@
     let hit = false; for (const yy of [ty, Math.floor((P.y + P.h * 0.5) / T)]) if (lv.flood.has(yy * lv.W + tx) && lv.get(tx, yy) === 6) hit = true;
     /* Gezeiten (W13 R7): zurück auf den nächsten trockenen Platz des Raums (nicht auf den letzten Platz, der jetzt unter Wasser steht) */
     if (hit && S && S.tides) { const k = Math.floor(tx / CW) + "," + Math.floor(ty / CH), td = S.tides.find(o => o.td.cell === k);
-      if (td) { let b = null, bd = 1e9; for (const [x, y] of td.td.safe) { const d = Math.abs(x - tx) + Math.abs(y - ty) * 2; if (d < bd && lv.get(x, y) !== 6 && lv.get(x, y + 1) !== 6) { bd = d; b = [x, y]; } } if (b) P.lastSafe = { x: b[0] * T + 8 - P.w / 2, y: (b[1] + 1) * T - P.h }; } }
+      if (td) { let b = null, bd = 1e9; for (const [x, y] of td.td.safe) { const d = Math.abs(x - tx) + Math.abs(y - ty) * 2; if (d < bd && lv.get(x, y) !== 6 && lv.get(x, y + 1) !== 6) { bd = d; b = [x, y]; } } if (b) P.lastSafe = { x: b[0] * T + 8 - P.w / 2, y: (b[1] + 1) * T - Z.PC.H }; } } /* W94: stehende Höhe (Rücksetzen richtet auf 28 px auf) – mit P.h aus der Rolle (12 px) steckten die Beine 16 px im Boden */
     if (hit && (Z.time0 ? Z.time0() : performance.now() / 1000) - flutTip > 20) { flutTip = Z.time0 ? Z.time0() : performance.now() / 1000; toast(L(["Zu tief zum Durchwaten. Irgendwo muss sich das Wasser ablassen lassen.", "Too deep to wade. There must be a way to drain it."]), 2600, { x: P.x + P.w / 2, y: P.y - 12 }, { prio: 1 }); }
     return hit;
   };

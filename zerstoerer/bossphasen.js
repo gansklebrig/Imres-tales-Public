@@ -41,11 +41,11 @@
   let OBJ = [];
 
   /* Bodenhöhe (nur feste Kacheln, Plattformen zählen nicht) */
-  function floorAt(x, ref) {
+  function floorAt(x, ref, plank) {
     ref = ref == null ? AR().floor : ref;
     let y = ref - 36;
     for (let k = 0; k < 8 && W.solidAt(x, y); k++) y -= T;
-    for (let n = 0; n < 70; n++, y += 4) if (W.solidAt(x, y)) return Math.floor(y / T) * T;
+    for (let n = 0; n < 70; n++, y += 4) if (W.solidAt(x, y) || plank && W.isPlat(Math.floor(x / T), Math.floor(y / T))) return Math.floor(y / T) * T; /* W94: plank = Planken/Plattformen zählen (Bodenlauf über den Steg) */
     return ref;
   }
   /* Stand-Höhe des Spielers (mit Plattformen) */
@@ -223,11 +223,11 @@
     const seg = o.seg || 20, n = Math.max(1, Math.ceil(len / seg)), warn = o.warn == null ? 0.6 : o.warn, gap = o.gap || 0.03, a = AR();
     const xs = []; for (let i = 0; i < n; i++) { const x = x0 + dir * (i + 0.5) * seg; if (x < a.x0 - 8 || x > a.x1 + 8) break; xs.push(x); }
     if (!xs.length) return 0;
-    const y = floorAt(xs[0], o.ref);
+    const y = floorAt(xs[0], o.ref, o.plank); /* W94: o.plank – Welle läuft auf Planken statt unter Wasser */
     tele({ k: "band", x0: Math.min(x0, xs[xs.length - 1]) - seg / 2, x1: Math.max(x0, xs[xs.length - 1]) + seg / 2, y: y, h: o.h || 16, dur: warn, col: o.warnCol || "#ff3a2a", arrow: dir });
     xs.forEach((x, i) => later(warn + i * gap, () => {
       if (!alive(e)) return;
-      const fy = floorAt(x, o.ref);
+      const fy = floorAt(x, o.ref, o.plank); /* W94 */
       zone(e, x, fy, seg + 2, o.h || 16, 0, o.m || 0.9, { col: o.col || "#ffd27a", active: 0.1, life: 0.22, eff: o.eff, kb: 120, kbUp: 220 });
       if (i % 2 === 0) FX.burst(x, fy - 2, 3, { col: o.fx || [o.col || "#ffd27a", "#fff2d0"], sp: 90, ang: -Math.PI / 2, spread: 1.2, life: 0.35, size: 2, kind: "spark", add: true });
       if (i % 6 === 0 && o.sfx !== false) A.play(o.sfx || "zap", { vol: 0.25, x, gap: 0.05 });
@@ -402,7 +402,7 @@
     moves: {
       /* Blitzbogen läuft über die Planken: springen */
       blitzlauf: { name: N("Blitzlauf", "Running Lightning"), pre: 0.55, dur: 1.0, post: 0.55, sfx: "zap",
-        act: (e, P, m) => { const dir = pcx(P) > cxOf(e) ? 1 : -1; floorSweep(e, cxOf(e), dir, 520, { warn: 0.5, gap: 0.026, col: "#ffe080", m: 0.9, sfx: "zap" }); if (e.phase >= 2) later(0.5, () => { if (alive(e)) floorSweep(e, cxOf(e), -dir, 520, { warn: 0.5, gap: 0.026, col: "#ffe080", m: 0.9, sfx: "zap" }); }); FX.text(pcx(P), P.y - 16, L(["Springen!", "Jump!"]), "#ffe080", true); } },
+        act: (e, P, m) => { const dir = pcx(P) > cxOf(e) ? 1 : -1; floorSweep(e, cxOf(e), dir, 520, { warn: 0.5, gap: 0.026, col: "#ffe080", m: 0.9, sfx: "zap", plank: true }); if (e.phase >= 2) later(0.5, () => { if (alive(e)) floorSweep(e, cxOf(e), -dir, 520, { warn: 0.5, gap: 0.026, col: "#ffe080", m: 0.9, sfx: "zap", plank: true }); }); /* W94: plank – über die Planken, nicht unter Wasser */ FX.text(pcx(P), P.y - 16, L(["Springen!", "Jump!"]), "#ffe080", true); } },
       /* Gebet: Kanalisieren – genug Schaden unterbricht sie, sonst heilt sie und ruft Gläubige */
       gebet: { name: N("Gebet an Demogorgon", "Prayer to Demogorgon"), pre: 0.45, dur: 2.4, post: 0.6, sfx: "dark", w: 0.8,
         cond: e => e.hp < e.hpMax * 0.92 && (e._gebetN || 0) < 3, /* W9 6. Runde: höchstens 3 Gebete je Kampf (Bot-Lauf: 600 s Patt, sie heilte schneller als der Nahkampf-Bot schlug) */
