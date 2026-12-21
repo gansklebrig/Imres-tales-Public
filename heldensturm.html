@@ -3925,7 +3925,7 @@ function onScr(e){const hw=Math.min(W/ZOOM,NET.role==='host'?560:1e9)/2-10,hh=H/
 const graceOn=()=>G.stage===0&&G.diff===0&&G.stageTime<3;
 function updEnemy(e,dt){
  e.mv=0;e.hitCd-=dt;e.atkCd-=dt;if(graceOn()&&!e.boss){if(e.hitCd<0.2)e.hitCd=rnd(0.2,0.8);if(e.atkCd<0.2)e.atkCd=rnd(0.3,1.2)}if(e.flash>0)e.flash-=dt;if(e.ccT)ccTick(e);if(e.stun>0)e.stun-=dt;if(e.heldT>0)e.heldT-=dt;if(e.root>0)e.root-=dt;if(e.slowT>0)e.slowT-=dt;if(e.fearT>0)e.fearT-=dt;if(e.vulnT>0)e.vulnT-=dt;
- e.x+=e.kx*dt;e.y+=e.ky*dt;const kd=Math.max(0,1-9*dt);e.kx*=kd;e.ky*=kd;
+ eSchritt(e,e.kx*dt,e.ky*dt);const kd=Math.max(0,1-9*dt);e.kx*=kd;e.ky*=kd;
  tickStatus(e,dt);if(e.dead)return;affixTick(e,dt);if(e.trommel)rollenTick(e,dt);
  if(e.def.k==='still')return;
  if(e.def.k==='thief'){thiefAI(e,dt);return}
@@ -3934,7 +3934,7 @@ function updEnemy(e,dt){
  e.tgtT-=dt;if(e.tgtT<=0){e.tgtT=0.4;e.tgt=pickTarget(e)}let tg=(e.tgt&&!e.tgt.dead&&(e.tgt===P||G.allies.includes(e.tgt)))?e.tgt:(P.stealthT>0?null:P);
  if(!tg){e.wander=e.wander||{x:e.x+rnd(-200,200),y:e.y+rnd(-200,200)};if(d2(e,e.wander)<400)e.wander={x:e.x+rnd(-200,200),y:e.y+rnd(-200,200)};tg=e.wander;tg.r=0}
  let sp=e.sp*(e.slowT>0?1-e.slowA:1)*(e.drumT>G.time?1.25:1);const dx=tg.x-e.x,dy=tg.y-e.y,d=Math.hypot(dx,dy)||1;let mx=dx/d,my=dy/d;const k=e.def.k;
- if(e.dashT>0){e.dashT-=dt;e.x+=e.cvx*dt;e.y+=e.cvy*dt;e.x=clamp(e.x,10,WORLD-10);e.y=clamp(e.y,10,WORLD-10);if(d2(e,P)<(e.r+P.r)*(e.r+P.r)&&e.hitCd<=0){e.hitCd=0.8;sfxAt('e_wucht',e.x,e.y);hurt(e.dmg*(k==='charger'?1.6:1))}return}
+ if(e.dashT>0){e.dashT-=dt;eSchritt(e,e.cvx*dt,e.cvy*dt);e.x=clamp(e.x,10,WORLD-10);e.y=clamp(e.y,10,WORLD-10);if(d2(e,P)<(e.r+P.r)*(e.r+P.r)&&e.hitCd<=0){e.hitCd=0.8;sfxAt('e_wucht',e.x,e.y);hurt(e.dmg*(k==='charger'?1.6:1))}return}
  const unseen=P.stealthT>0||e.blindT>0;
  const kite=e.def.kite||(e.phase2&&e.def.half==='reveal');
  if(e.fearT>0){const fx=e.x-e.fx,fy=e.y-e.fy,fd=Math.hypot(fx,fy)||1;mx=fx/fd;my=fy/fd;sp*=1.05}
@@ -3963,7 +3963,7 @@ function updEnemy(e,dt){
 function bossAI(e,dt){const def=e.def;
  if(e.survive>0){e.survive-=dt;if(e.survive<=0&&!G.portal){const p=edgePoint(240);G.portal={x:p.x,y:p.y,t:0,boat:1};toast('Das Boot! Springt hinein!','#ecdcb2');sfx('portal')}}
  if(e.tether){const tt=e.tether;tt.t-=dt;const dd=Math.sqrt(d2(e,P));if(tt.t<=0||dd>440||P.inv>0){e.tether=null}else{const dmg=e.dmg*0.9*dt;hurtDot(dmg)}}
- if(e.charging>0){e.charging-=dt;e.x+=e.cvx*dt;e.y+=e.cvy*dt;e.x=clamp(e.x,30,WORLD-30);e.y=clamp(e.y,30,WORLD-30);
+ if(e.charging>0){e.charging-=dt;eSchritt(e,e.cvx*dt,e.cvy*dt);e.x=clamp(e.x,30,WORLD-30);e.y=clamp(e.y,30,WORLD-30);
   if(d2(e,P)<(e.r+P.r)*(e.r+P.r)&&e.hitCd<=0){e.hitCd=0.6;hurt(e.dmg*(e.stingHit?2.4:1.6))}if(Math.random()<0.5)burst(e.x,e.y+e.r*0.6,'#8a7a6a',2,60);
   if(e.charging<=0){e.stingHit=0;if(e.rampage>0){e.rampage--;later(0.15,()=>{if(!e.dead)BM.charge(e,false,0.45)})}}return true}
  if(e.flying){e.flyT-=dt;if(e.flyT>0.9){e.flyHigh=Math.min(1,e.flyHigh+dt*2);const a=ang(e,P);e.x+=Math.cos(a)*240*dt;e.y+=Math.sin(a)*240*dt}
@@ -4198,6 +4198,8 @@ function heroTick0(dt){
  const hl=rank('b_hall');if(hl){P.hallT=(P.hallT||12-2*hl)-dt;if(P.hallT<=0){P.hallT=12-2*hl;if(G.enemies.length){const a=rnd(TAU);illusion(P.x+Math.cos(a)*60,P.y+Math.sin(a)*60,rank('b_mirror')||1);ring(P.x,P.y,50,'#ecdcb2',0.4,3)}}}
 }
 /* Bewegung in kleinen Schritten – bei wenig Bildern pro Sekunde (Handhelds) und hohem Tempo (Rolle, Sprint, Rückstoß) sonst Sprünge durch dünne Mauern */
+/* dasselbe für Gegner (Ansturm, Rückstoß): fliegende, Bosse und Wächter wie bisher */
+function eSchritt(e,sx,sy){const L_=Math.hypot(sx,sy);if(G.room||L_<14||e.flying||e.boss||e.guard){e.x+=sx;e.y+=sy;return}const n=Math.min(24,Math.ceil(L_/10));for(let i=0;i<n;i++){const ox=e.x,oy=e.y;e.x+=sx/n;e.y+=sy/n;if(blkPunkt(e.x,e.y,6)){if(!blkPunkt(e.x,oy,6))e.y=oy;else if(!blkPunkt(ox,e.y,6))e.x=ox;else{e.x=ox;e.y=oy;break}}}}
 function hsSchritt(sx,sy){const L_=Math.hypot(sx,sy),n=G.room||L_<14?1:Math.min(24,Math.ceil(L_/10));if(n===1){P.x+=sx;P.y+=sy;return}for(let i=0;i<n;i++){const ox=P.x,oy=P.y;P.x+=sx/n;P.y+=sy/n;if(blkPunkt(P.x,P.y,9)){if(!blkPunkt(P.x,oy,9))P.y=oy;else if(!blkPunkt(ox,P.y,9))P.x=ox;else{P.x=ox;P.y=oy;break}}}}
 function updPlayer(dt){
  let ix=0,iy=0;
@@ -12530,7 +12532,7 @@ function gmZiel(e){let b=null,bd=380*380;query(e.x,e.y,380,f=>{if(f===e||f.gmB>0
 /* Verhalten eines Bewunderers (nur Gastgeber; ersetzt updEnemy, solange der Bann hält) */
 function gmBewAI(e,dt){
  e.mv=0;e.hitCd-=dt;if(e.flash>0)e.flash-=dt;if(e.ccT)ccTick(e);if(e.stun>0)e.stun-=dt;if(e.heldT>0)e.heldT-=dt;if(e.root>0)e.root-=dt;if(e.slowT>0)e.slowT-=dt;if(e.vulnT>0)e.vulnT-=dt;if(e.fearT>0)e.fearT-=dt;
- e.x+=e.kx*dt;e.y+=e.ky*dt;const kd=Math.max(0,1-9*dt);e.kx*=kd;e.ky*=kd;
+ eSchritt(e,e.kx*dt,e.ky*dt);const kd=Math.max(0,1-9*dt);e.kx*=kd;e.ky*=kd;
  tickStatus(e,dt);if(e.dead)return;
  const q=e.gmO;e.gmB-=dt;if(e.gmB<=0||!q||q.down||(G.mp&&!PL.includes(q))){gmBewEnde(e);return}
  if(e.stun>0)return;
