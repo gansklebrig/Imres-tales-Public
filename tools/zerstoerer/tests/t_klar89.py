@@ -12,11 +12,16 @@ from playwright.sync_api import sync_playwright
 from gemeinsam import Pruefung, zum_lager, lauf_starten, browser_starten, warte
 
 T = Pruefung("klar89")
-# Waffe 120 px vor Ezekiel auf den Boden legen (Gegner weit weg schicken, damit nichts anderes dazwischenkommt)
+# Waffe ≈ 120 px vor Ezekiel auf den Boden legen (Gegner weit weg schicken, damit nichts anderes dazwischenkommt)
+# W96: auf DIESELBE Bodenhöhe wie Ezekiel – stand er auf einem Absatz, fiel die Waffe früher 100+ px tiefer an den unteren
+#      Bildrand (Abstand > 210 → kein Tastensymbol; nicht mehr „im Bild“ → kein Pop-up): Wackler unter Last
+#      ({'n': 1, 'badge': 0}, „Englisch + Controller: Pop-up mit RT“). Echte Spielbedingung, kein Fehler im Spiel.
 WAFFE = """() => { const P = Z.player; __z.god(true);
   for (const e of Z.enemies) { e.x = P.x + 4000; e.y = P.y - 2000; e.aware = false; }
   Z.klar89.still();
-  const it = Z.makeItem('kurzschwert', 0, 1); const p = Z.spawnPickup('item', P.x + P.w / 2 + 120, P.y + P.h - 2, { it, vx: 0, vy: 0 });
+  const fy = P.y + P.h, cx = P.x + P.w / 2; let dx = 120;
+  for (const c of [120, -120, 100, -100, 140, -140, 80, -80, 60, -60]) { let g = null; try { g = Z.groundY(cx + c, fy - 2); } catch (_) {} if (g != null && Math.abs(g - fy) < 2) { dx = c; break; } }
+  const it = Z.makeItem('kurzschwert', 0, 1); const p = Z.spawnPickup('item', cx + dx, fy - 2, { it, vx: 0, vy: 0 });
   window.__w = p; return true; }"""
 ERLEDIGT = "() => { Z.klar89.stand(); for (const k of ['ziel','gegner','fern','falle','truhe','schrift','schrein','haendler','faeh']) Z.meta.k89.d[k] = 1; Z.klar89.still(); }"
 LEER = "() => { Z.pickups = Z.pickups.filter(p => p.kind !== 'item' && p.kind !== 'scroll' && p.kind !== 'chest'); delete Z.meta.k89.d.waffe; Z.klar89.still(); }"
@@ -35,7 +40,7 @@ with sync_playwright() as pw:
     lauf_starten(pg)
     pg.evaluate(ERLEDIGT)
     pg.evaluate(LEER); pg.evaluate("() => { document.body.classList.add('bosskampf'); Z.settings.einstieg64 = false; }")
-    pg.evaluate(WAFFE); pg.wait_for_timeout(700)
+    warte(pg, "!!Z.player.onGround", 3000); pg.evaluate(WAFFE); pg.wait_for_timeout(700)  # W96: erst stehen
     m = pg.evaluate("Z.klar89.marken()")
     T.check("liegende Waffe: Leuchtring und Tastensymbol", m["n"] >= 1 and m["badge"] >= 1, m)
     T.check("Bosskampf: Pop-up wartet", pg.evaluate("Z.klar89.stand().cur") is None and not pg.evaluate("Z.klar89.erledigt('waffe')"))
@@ -51,8 +56,15 @@ with sync_playwright() as pw:
     pg.wait_for_timeout(1500)
     T.check("kommt nicht wieder", pg.evaluate("Z.klar89.stand().cur") is None)
     # Gegner vor Ezekiel: Pop-up meidet ihn
-    pg.evaluate("() => { delete Z.meta.k89.d.gegner; const P = Z.player, e = Z.enemies.find(e => !e.dead && !(e.def && e.def.boss)); if (e) { e.x = P.x + 90; e.y = P.y + P.h - e.h; e.aware = true; } }")
-    T.check("Pop-up „gegner“ erscheint", warte(pg, "Z.klar89.stand().cur === 'gegner'", 4000), pg.evaluate("Z.klar89.stand()"))
+    # W96: sichtbaren Bodengegner nehmen (nicht versteckt/getarnt/fliegend) und auf Ezekiels Bodenhöhe stellen – früher traf es
+    #      gelegentlich einen Lauerer oder die Stelle lag über einer Kante: Gegner nie „im Bild“, Pop-up kam nicht (unter Last).
+    pg.evaluate("""() => { delete Z.meta.k89.d.gegner; const P = Z.player, fy = P.y + P.h, cx = P.x + P.w / 2;
+      const ok = e => !e.dead && !e.dummy && !e.hidden && !e.disguise && !(e.def && (e.def.boss || e.def.fly || e.def.ai === 'ceiling'));
+      const e = Z.enemies.find(ok) || Z.enemies.find(e => !e.dead && !(e.def && e.def.boss)); if (!e) return;
+      let dx = 90; for (const c of [90, -90, 110, -110, 70, -70, 130, -130]) { let g = null; try { g = Z.groundY(cx + c, fy - 2); } catch (_) {} if (g != null && Math.abs(g - fy) < 2) { dx = c; break; } }
+      e.hidden = 0; e.x = cx + dx - e.w / 2; e.y = fy - e.h; e.vx = 0; e.vy = 0; e.aware = true; window.__g96 = e; }""")
+    T.check("Pop-up „gegner“ erscheint", warte(pg, "Z.klar89.stand().cur === 'gegner'", 4000),
+            pg.evaluate("() => { const e = window.__g96, c = Z.cam; return [Z.klar89.stand(), e && [e.def && e.def.n && e.def.n[0], Math.round(e.x), Math.round(e.y), e.dead, e.hidden], c && [Math.round(c.x), Math.round(c.y), c.w, c.h], Math.round(Z.player.x), Math.round(Z.player.y)]; }"))
     hits = []
     for i in range(6):
         pg.wait_for_timeout(250); u = pg.evaluate(UEBERLAPP)
@@ -118,7 +130,7 @@ with sync_playwright() as pw:
     pg3.evaluate(ERLEDIGT); pg3.evaluate("() => { Z.settings.einstieg64 = false; }")
     lauf_starten(pg3)
     pg3.evaluate("() => { Z.ui.touchOn = true; Z.input.device = 'touch'; }"); pg3.evaluate(ERLEDIGT)
-    pg3.evaluate(LEER); pg3.evaluate(WAFFE)
+    pg3.evaluate(LEER); warte(pg3, "!!Z.player.onGround", 3000); pg3.evaluate(WAFFE)  # W96: erst stehen, dann Waffe hinlegen
     T.check("Touch: Pop-up mit ✋", warte(pg3, "Z.klar89.stand().cur === 'waffe'", 5000) and "✋" in pg3.evaluate("Z.klar89.text()"), pg3.evaluate("Z.klar89.text()"))
     ue = pg3.evaluate(UEBERLAPP)
     T.check("Handy: Pop-up im Bildschirm, verdeckt nichts", ue and ue["r"]["top"] >= 0 and ue["r"]["bottom"] <= 860 and (not ue["hit"] or ue["zurueck"]), ue)
@@ -135,7 +147,7 @@ with sync_playwright() as pw:
     pg4.evaluate(ERLEDIGT); pg4.evaluate("() => { Z.settings.einstieg64 = false; }")
     lauf_starten(pg4)
     pg4.evaluate("() => { Z.settings.lang = 'en'; Z.input.device = 'pad'; }"); pg4.evaluate(ERLEDIGT)
-    pg4.evaluate(LEER); pg4.evaluate(WAFFE)
+    pg4.evaluate(LEER); warte(pg4, "!!Z.player.onGround", 3000); pg4.evaluate(WAFFE)  # W96: erst stehen, dann Waffe hinlegen
     T.check("Englisch + Controller: Pop-up mit RT", warte(pg4, "Z.klar89.stand().cur === 'waffe'", 5000) and "weapons" in pg4.evaluate("Z.klar89.text()") and "RT" in pg4.evaluate("Z.klar89.text()"), pg4.evaluate("Z.klar89.text()"))
 
     T.keine_seitenfehler()

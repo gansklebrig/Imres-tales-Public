@@ -27,10 +27,14 @@ with sync_playwright() as p:
     werk = pg.evaluate("""(list) => { const P = Z.player, inp = Z.input, out = {};
       const run = (n, keys) => { for (let i = 0; i < n; i++) { (keys || []).forEach(k => inp.setTouch(k, true)); __z.step(1); inp.endFrame(); } (keys || []).forEach(k => inp.setTouch(k, false)); };
       for (const id of list) { arena(); P.slots.s1 = null; P.slots.s2 = null; __z.give(id); P.cd.s1 = 0;
-        const hp0 = Z.enemies.reduce((a, e) => a + (e.dead ? 0 : e.hp), 0);
+        /* W96: Schaden = tiefster Lebensstand der vier Zielgegner während des Laufs (statt Summe vorher − nachher): zufällige
+           Zusätze (Nachwachsen/Heilen) oder Beschworene ließen die Summe gelegentlich steigen → „dmg negativ“ bei Frost/Kleber */
+        const ziele = Z.enemies.slice(), hp0 = ziele.reduce((a, e) => a + (e.dead ? 0 : e.hp), 0), tief = ziele.map(e => e.hp);
+        const merk = () => ziele.forEach((e, i) => { const h = e.dead ? 0 : e.hp; if (h < tief[i]) tief[i] = h; });
         const da = !!P.slots.s1;
-        run(2, ['s1']); run(240);
-        const hp1 = Z.enemies.reduce((a, e) => a + (e.dead ? 0 : e.hp), 0);
+        const run2 = (n, keys) => { for (let i = 0; i < n; i++) { (keys || []).forEach(k => inp.setTouch(k, true)); __z.step(1); inp.endFrame(); merk(); } (keys || []).forEach(k => inp.setTouch(k, false)); };
+        run2(2, ['s1']); run2(240);
+        const hp1 = tief.reduce((a, h) => a + Math.max(0, h), 0);
         out[id] = {da: da, dmg: Math.round(hp0 - hp1), cd: +P.cd.s1.toFixed(1), g: Z.gadgets.length}; }
       return out; }""", NEU)
     for k, v in werk.items():

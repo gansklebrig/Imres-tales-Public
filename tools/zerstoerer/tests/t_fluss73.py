@@ -18,7 +18,10 @@ UEBERLAPP = """() => { const e = document.getElementById('e64'), m = document.ge
   if (!e || !m || !e.classList.contains('an') || !m.children.length) return null;
   const a = e.getBoundingClientRect(), b = m.getBoundingClientRect();
   return { ueber: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, warte: Z.fluss73.warten(),
-           op: getComputedStyle(m).opacity, n: m.children.length, e64: [a.top, a.bottom], mel: [b.top, b.bottom] }; }"""
+           op: getComputedStyle(m).opacity, n: m.children.length, e64: [a.top, a.bottom], mel: [b.top, b.bottom],
+           /* W96: nur die beiden eigenen Meldungen zählen – unter Last kam eine Spielmeldung (Laufbeginn) später an: 3 statt 2 */
+           eigen: [...m.children].filter(x => /Rex hat|Omen: Gute Nase/.test(x.textContent)).length,
+           texte: [...m.children].map(x => x.textContent.slice(0, 50)) }; }"""
 
 with sync_playwright() as pw:
     b = browser_starten(pw)
@@ -53,7 +56,11 @@ with sync_playwright() as pw:
 
     # ---------- 2) Meldungen warten unter dem Einstiegshinweis (860×412) ----------
     pg2 = T.seite(b, "q", 860, 412)
-    zum_lager(pg2); lauf_starten(pg2)
+    zum_lager(pg2)
+    # W96: kein zufälliges Lauf-Omen – dessen Ansage kommt 2,6 s nach Laufbeginn (40 %) und fiel unter Last genau in die
+    #      Wartezeit unten: 3 statt 2 Meldungen bzw. ersetzte die Probe-Meldung („Omen: Spinnenaugen“)
+    pg2.evaluate("() => { Z.v61omenChance = 0; }")
+    lauf_starten(pg2)
     pg2.evaluate("""() => { __z.god(true); Z.einstieg64.reset(); Z.enemies.length = 0; const P = Z.player;
       const it = Z.makeItem('kampfstab', 0, 1); it.cursed = 0; delete it.curseN;
       window.__p73 = Z.spawnPickup('item', P.x + P.w / 2, P.y + P.h, { it, vx: 0, vy: 0, float: true }); P.vx = 0; P.vy = 0; }""")
@@ -61,14 +68,16 @@ with sync_playwright() as pw:
     pg2.evaluate("() => { Z.ui.clearNotes(); Z.toast('☾ <b>Omen: Gute Nase</b><br><small>Barradin: „Rex hat Witterung aufgenommen. Friedrich sagt, er folgt dir heute.“</small>', 1500); "
                  "Z.toast('Rex hat dir etwas hinterhergetragen – ein langer Satz, damit die Meldung zwei Zeilen braucht.', 1500); }")
     pg2.wait_for_timeout(400)
+    # W96: unter Last sind die Meldungen nach 400 ms noch nicht ganz aufgeklappt – bis 2,5 s auf die volle Höhe warten
+    warte(pg2, "(" + UEBERLAPP + ")() && (" + UEBERLAPP + ")().ueber", 2500)
     u = pg2.evaluate(UEBERLAPP)
     T.check("Hinweis und Meldungen schneiden sich (Ausgangslage im Querformat)", u and u["ueber"], u)
     T.check("Meldungen warten unsichtbar", u and u["warte"] and float(u["op"]) < 0.05, u)
     pg2.wait_for_timeout(2600)
     u2 = pg2.evaluate(UEBERLAPP)
-    T.check("Meldungen verfallen beim Warten nicht", u2 and u2["n"] == 2 and u2["warte"], u2)
+    T.check("Meldungen verfallen beim Warten nicht", u2 and u2["eigen"] == 2 and u2["warte"], u2)  # W96: eigene Meldungen
     pg2.evaluate("() => { const p = window.__p73; const i = Z.pickups.indexOf(p); if (i >= 0) Z.pickups.splice(i, 1); Z.settings.einstieg64 = false; }")
-    zurueck = warte(pg2, "!Z.fluss73.warten() && !document.getElementById('meldungen').classList.contains('w73warte') && document.getElementById('meldungen').children.length === 2", 3000)
+    zurueck = warte(pg2, "!Z.fluss73.warten() && !document.getElementById('meldungen').classList.contains('w73warte') && [...document.getElementById('meldungen').children].filter(x => /Rex hat|Omen: Gute Nase/.test(x.textContent)).length === 2", 3000)  # W96
     T.check("Hinweis weg: Meldungen kommen zurück", zurueck, pg2.evaluate(UEBERLAPP))
     T.check("danach verfallen sie wie gewohnt", warte(pg2, "![...document.querySelectorAll('#meldungen > .an')].some(e => /Rex hat|Omen: Gute Nase/.test(e.textContent))", 6000), pg2.evaluate("[...document.querySelectorAll('#meldungen > *')].map(e => e.className + ': ' + e.textContent.slice(0, 60))"))
 

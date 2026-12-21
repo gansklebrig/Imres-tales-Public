@@ -9754,7 +9754,7 @@
 },
 "zerstoerer.html":{
 "groesse":96438,
-"sha256":"f90509986fa0d5daa11d5bd312dd34924b422b01d8a96c482b987251b567deef"
+"sha256":"1da7ba7968fad2e654ec5fbc1fcc572f92584df433424c92e62d4ea6cf905c50"
 },
 "zerstoerer/abenteuer.js":{
 "groesse":145504,
@@ -9781,8 +9781,8 @@
 "sha256":"fc0db68edcad3a79a34210c7ef1efeff0c7ce6066dea7495d1dc02bac816d800"
 },
 "zerstoerer/auftritt59.js":{
-"groesse":18234,
-"sha256":"9451347f51c50a400f510aa31b321099364b0c141e7859e64f3828bc3000db9d"
+"groesse":18602,
+"sha256":"024fe9a058f1d76bb8497e9e80b74abd2e5e21a013d4c6b6725ee2aad9ceb95c"
 },
 "zerstoerer/ausgleich.js":{
 "groesse":15576,
@@ -9897,8 +9897,8 @@
 "sha256":"803a84073cdbb861c1710fc2104695cf1ce0d3f77cf3e0143d43c7846b0bcd34"
 },
 "zerstoerer/gefahr88.js":{
-"groesse":24051,
-"sha256":"286821c83f0d1da7c8e36f8a4f51f8e5a0e45e384d2697bd6a1afa9db6c64426"
+"groesse":27370,
+"sha256":"eb412106824cb27fa6d7b99c9403a349edaf720c34c115edd78dfccb0071e44b"
 },
 "zerstoerer/gefuehl58.js":{
 "groesse":8782,
@@ -9973,8 +9973,8 @@
 "sha256":"42c02cafeaddcc7549bf5059f2974ef4103edc5e7dae90ef1ce3f1b007730764"
 },
 "zerstoerer/klar89.js":{
-"groesse":42511,
-"sha256":"b4c8666cdf7930f18014b71e4d39918b15fbb0f9f73c93e443445fa57bb4b0ea"
+"groesse":46558,
+"sha256":"8a7be2fe26917aac8352e0d889350a330ef6b011e48fbfbea677aeea36d2d9fb"
 },
 "zerstoerer/koop.js":{
 "groesse":112609,
@@ -10229,5 +10229,5 @@
 "sha256":"1437181731d4ecd8f93e72f72ee85ac181a09073b5a665fe44870f9a652104c0"
 }
 },
-"stand":244
+"stand":245
 }

@@ -68,7 +68,10 @@ with sync_playwright() as pw:
             pg.evaluate("Z.hud83.stand()"))
     T.check("Lebensbalken bleibt in Ruhe voll sichtbar", pg.evaluate("+getComputedStyle(document.querySelector('#hud .hl')).opacity === 1 && +getComputedStyle(document.getElementById('hpbar')).opacity === 1"))
     pg.evaluate("() => { const P = Z.player; const e = Z.spawnEnemy('goblin', P.x + 120, P.y + P.h - 20, {}); e.aware = true; e.spawnT = 0; }")
-    T.check("wacher Gegner: Ruhe sofort vorbei", warte(pg, "!document.getElementById('hud').classList.contains('h83-ruhe')", 600))
+    # W96: 1500 statt 600 ms – der HUD-Takt läuft alle 150 ms per setInterval; unter Last (lange Bilder) kam er gelegentlich erst
+    #      nach > 600 ms dran. „Sofort“ heißt weiterhin: weit vor den 2,5 s, nach denen die Ruhe überhaupt erst einsetzt.
+    T.check("wacher Gegner: Ruhe sofort vorbei", warte(pg, "!document.getElementById('hud').classList.contains('h83-ruhe')", 1500),
+            pg.evaluate("() => ({ st: Z.hud83.stand(), wach: Z.enemies.filter(e => !e.dead && e.aware).length })"))
     pg.evaluate("() => { Z.enemies.length = 0; Z.player.hp = Math.round(Z.player.hpMax * 0.2); }")
     T.check("wenig Leben: Lebensbalken glüht (Puls)", warte(pg, "document.getElementById('hpbar').classList.contains('h83-gefahr') && getComputedStyle(document.getElementById('hpbar')).animationName === 'h83puls'", 1500))
     T.check("wenig Leben: keine Ruhe", not pg.evaluate("document.getElementById('hud').classList.contains('h83-ruhe')"))

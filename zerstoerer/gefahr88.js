@@ -106,6 +106,40 @@
     c.restore();
   }
 
+  // W96: Bildchen – im Getümmel (64 ausholende Gegner, 30 Geschosse) kostete die Gefahrensprache auf Handheld ~8 ms je Bild
+  // (4-fach gedrosselt), fast nur Rasterzeit vieler kleiner Einzelstriche mit save/rotate je Stern. Ausholsterne und runde
+  // Geschosse (Hof + Kontur + Farbring + Kern) werden jetzt einmal je Farbe/Größe/Drehstufe in ein kleines Bildchen in
+  // Bildschirmauflösung gemalt und danach nur noch gesetzt (ein drawImage statt 2–4 Striche). Größe auf ½ (Sterne) bzw. ¼ Weltpixel (Ringe),
+  // Sterndrehung auf 1/24 Viertelkreis gerundet – nicht sichtbar. (Ein gemeinsamer Pfad für alle war in der
+  // Software-Darstellung langsamer: große Maske.) Schalter gemeinsam mit „Schneller zeichnen“ (Z.settings.schnell78),
+  // Prüf-Schalter Z.gfx.off.g96bild.
+  const B96 = { m: new Map(), sig: "", an: false, n: 0 };
+  const bildAn = () => !!(!(Z.settings && Z.settings.schnell78 === false) && !(Z.gfx && Z.gfx.off && Z.gfx.off.g96bild));
+  function bild96(c, key, R, x, y, malen) {
+    const S = Math.max(0.2, (Z.gfx && Z.gfx.scale) || 1), sig = S + "|" + K.dk + "|" + K.hk + "|" + K.hofB + "|" + K.hof;
+    if (sig !== B96.sig || B96.m.size > 1500) { B96.m.clear(); B96.sig = sig; }
+    let b = B96.m.get(key);
+    if (!b) {
+      const h = Math.ceil((R + 2) * S), cv = document.createElement("canvas"); cv.width = cv.height = h * 2;
+      const g = cv.getContext("2d"); g.setTransform(S, 0, 0, S, h, h); malen(g);
+      b = { cv: cv, w: h * 2 / S, h: h / S }; B96.m.set(key, b); B96.n++;
+    }
+    const k = S; /* auf ganze Bildpunkte gesetzt: bleibt scharf (ungerundet verwischt das Bildchen auf Handheld) */
+    c.globalAlpha = 1; c.drawImage(b.cv, Math.round(x * k) / k - b.h, Math.round(y * k) / k - b.h, b.w, b.w);
+  }
+  function stern96(c, x, y, r, col, rot) {
+    const rq = Math.max(1, Math.round(r * 2) / 2), Q = Math.PI / 2, a = (((rot || 0) % Q) + Q) % Q, aq = Math.round(a / Q * 24) % 24;
+    bild96(c, "s|" + col + "|" + rq + "|" + aq, rq + K.dk, x, y, g => stern(g, 0, 0, rq, col, aq * Q / 24));
+  }
+  function rund96(c, x, y, kind, r) {
+    const R = Math.max(r + 2.2, K.rmin), Rq = Math.round(R * 4) / 4, rk = Math.round(Math.max(0.9, r * 0.35) * 4) / 4, dkr = DUNKELKERN[kind] ? 1 : 0;
+    bild96(c, "g|" + dkr + "|" + Rq + "|" + rk, Rq + 3.2 + K.hofB, x, y, g => {
+      hof(g, 0, 0, Rq + 3.2); ring(g, 0, 0, Rq, dkr ? WEISS : ROT);
+      if (dkr) { g.globalAlpha = 0.9; g.strokeStyle = ROT; g.lineWidth = 0.7; g.beginPath(); g.arc(0, 0, Rq - K.hk, 0, TAU); g.stroke(); }
+      g.globalAlpha = 1; g.fillStyle = WEISS; g.beginPath(); g.arc(0, 0, rk, 0, TAU); g.fill();
+    });
+  }
+
   /* ---------- Geschosse ---------- */
   function geschoss(c, x, y, vx, vy, kind, r, t) {
     const sp = Math.hypot(vx, vy), dx = sp > 1 ? vx / sp : 1, dy = sp > 1 ? vy / sp : 0;
@@ -123,6 +157,11 @@
     }
     if (WELLE[kind]) { hof(c, x, y, r + 5); return; }
     const R = Math.max(r + 2.2, K.rmin);
+    if (B96.an) { // W96: Hof, Kontur, Farbring und Kern als ein Bildchen, Spur darüber
+      rund96(c, x, y, kind, r);
+      if (K.spur && sp > 60) { const sl = Math.min(16, sp * 0.045); c.globalAlpha = 0.4; c.strokeStyle = ORANGE; c.lineWidth = Math.max(1, r * 0.9); c.lineCap = "round"; c.beginPath(); c.moveTo(x - dx * R, y - dy * R); c.lineTo(x - dx * (R + sl), y - dy * (R + sl)); c.stroke(); }
+      pulsRing(c, x, y, R, t); return;
+    }
     hof(c, x, y, R + 3.2);
     if (K.spur && sp > 60) { const sl = Math.min(16, sp * 0.045); c.globalAlpha = 0.4; c.strokeStyle = ORANGE; c.lineWidth = Math.max(1, r * 0.9); c.lineCap = "round"; c.beginPath(); c.moveTo(x - dx * R, y - dy * R); c.lineTo(x - dx * (R + sl), y - dy * (R + sl)); c.stroke(); }
     ring(c, x, y, R, DUNKELKERN[kind] ? WEISS : ROT);
@@ -132,6 +171,7 @@
   }
   function geschosse(c, cam, t) {
     let n = 0;
+    B96.an = bildAn(); // W96
     for (const p of Z.projs || []) {
       if (p.owner !== "e" || p.dead || n >= 80) continue;
       if (!sicht(cam, p.x, p.y, 30)) continue;
@@ -208,6 +248,7 @@
   const VORN = { spray: 1, charge: 1, lunge: 1, leap: 1, dive: 1, slam: 1, beam: 1, grab: 1, pull: 1, explode: 1, gust: 1, flare: 1, spores: 1 };
   function ausholen(c, cam, t) {
     let n = 0;
+    B96.an = bildAn(); // W96
     for (const e of Z.enemies || []) {
       const ac = e.act; if (!ac || ac.phase !== "pre" || e.dead || !ac.a || e.hidden > 0 || e.disguise) continue;
       if (!sicht(cam, e.x + e.w / 2, e.y + e.h / 2, 40)) continue;
@@ -218,7 +259,8 @@
       else continue;
       const spaet = (pre - ac.t) < 0.2 / Math.max(0.5, ac.pf || 1);
       const r = (2.5 + 4.5 * u) * K.marke * (e.def && e.def.boss ? 1.5 : 1);
-      stern(c, gx, gy, r, spaet ? WEISS : u > 0.5 ? ORANGE : ROT, reduziert() ? 0 : t * 3);
+      if (B96.an) stern96(c, gx, gy, r, spaet ? WEISS : u > 0.5 ? ORANGE : ROT, reduziert() ? 0 : t * 3); // W96: als Bildchen
+      else stern(c, gx, gy, r, spaet ? WEISS : u > 0.5 ? ORANGE : ROT, reduziert() ? 0 : t * 3);
       if (K.stark && a.box) { const sz = e.size || 1, bx = a.box[0] * sz, bw = a.box[2] * sz; const hx = f > 0 ? cx + bx : cx - bx - bw; klammer(c, hx + bw / 2, e.y + e.h, bw, u, t, 5); }
       n++;
     }
@@ -325,6 +367,7 @@
 
   Z.gefahr88 = {
     stufe,
+    bildchen: () => B96.m.size, // W96
     stand: () => ({ stufe: stufe(), lean: lean(), bilder: st.bilder, letztMs: +st.letzt.toFixed(3), mittelMs: st.bilder ? +(st.ms / st.bilder).toFixed(3) : 0, medianMs: +median().toFixed(3), geschosse: st.geschosse, marken: st.marken, ausholen: st.ausholen, flaechen: st.flaechen, fallen: st.klingen, nachlauf: NACH.length, aus: st.aus }),
     nachlauf: () => NACH.map(n => ({ x0: Math.round(n.x0), x1: Math.round(n.x1), y: Math.round(n.y), dir: n.dir, kopf: Math.round(n.kopf) })),
     zuruecksetzen: () => { st.bilder = 0; st.ms = 0; ZEITEN.fill(-1); }

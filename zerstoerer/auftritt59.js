@@ -170,7 +170,10 @@
     let v = ""; try { const s = document.querySelector('script[src*="kern.js"]'); const m = s && /[?&]v=(\d+)/.exec(s.getAttribute("src")); if (m) v = m[1]; } catch (_) {}
     const d = document.createElement("div"); d.id = "w59fassung"; d.setAttribute("aria-hidden", "true");
     const en = !!(Z.settings && Z.settings.lang === "en");
-    d.innerHTML = "<b>" + (en ? "Ember &amp; Ash" : "Glut und Asche") + "</b>" + (v ? "<br>" + (en ? "Version " : "Fassung ") + v : "");
+    // W96: Ecke nannte „Fassung 242“ (Ladenummer), während der Fuß „Fassung 1.0“ zeigt – im Querformat am Handy ist nur die Ecke
+    //      zu sehen. Jetzt „Fassung 1.0 · 242“ (Spielfassung, Ladenummer klein dahinter).
+    const fv = Z.FASSUNG ? String(Z.FASSUNG) : "";
+    d.innerHTML = "<b>" + (en ? "Ember &amp; Ash" : "Glut und Asche") + "</b>" + (fv || v ? "<br>" + (en ? "Version " : "Fassung ") + (fv ? fv + (v ? ' <span style="opacity:.6">· ' + v + "</span>" : "") : v) : "");
     t.appendChild(d);
   }
   function titelGezeigt() {

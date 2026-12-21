@@ -27,6 +27,8 @@ with sync_playwright() as pw:
 
     pg.evaluate("Z.setGfx('preset', 2)"); pg.wait_for_timeout(1000)
     pg.evaluate("Z.glanz75.zuruecksetzen()"); pg.wait_for_timeout(800)
+    # W96: unter Last schafft die Seite in 800 ms nicht immer 3 Bilder – bis 5 s auf 3 bearbeitete Bilder warten
+    warte(pg, "Z.glanz75.stand().bilder >= 3 && Z.glanz75.stand().flocken > 0", 5000)
     s2 = pg.evaluate("Z.glanz75.stand()")
     T.check("Stufe 2: Glanz läuft (Bilder, Flocken ≤ 14)", s2["an"] and s2["bilder"] >= 3 and 0 < s2["flocken"] <= 14, s2)
     T.check("Stufe 2: kein Vollbild-Leuchten", s2["leuchten"] == 0, s2)

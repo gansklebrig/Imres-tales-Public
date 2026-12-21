@@ -76,9 +76,20 @@
     const cv = document.getElementById("cv"); if (!cv || !Z.gfx) return 1;
     return Z.gfx.scale / (cv.width / (parseFloat(cv.style.width) || cv.clientWidth || 1));
   }
+  // W96: Lage der Zeichenfläche zwischenspeichern – markeDom fragte sie jedes Bild ab, nachdem das Tastensymbol im Bild
+  // davor verschoben wurde: erzwungenes Layout je Bild. Neu bei Größen-/Ausrichtungswechsel und sonst höchstens 4-mal je Sekunde.
+  const CVR = { r: null, t: 0 };
+  addEventListener("resize", () => { CVR.r = null; });
+  addEventListener("orientationchange", () => { CVR.r = null; });
+  document.addEventListener("fullscreenchange", () => { CVR.r = null; });
+  function cvRect(cv) {
+    const jetzt = performance.now();
+    if (!CVR.r || jetzt - CVR.t > 250 || jetzt < CVR.t) { CVR.r = cv.getBoundingClientRect(); CVR.t = jetzt; }
+    return CVR.r;
+  }
   function weltZuBild(x, y) {
     const cv = document.getElementById("cv"); if (!cv || !Z.cam || !Z.gfx) return null;
-    const k = cssJeWelt(), r = cv.getBoundingClientRect();
+    const k = cssJeWelt(), r = cvRect(cv); // W96
     return [r.left + (x - Z.cam.x) * k, r.top + (y - Z.cam.y) * k];
   }
   const imBild = (x, y, m) => { const c = Z.cam; m = m || 0; return !!c && x > c.x - m && x < c.x + c.w + m && y > c.y - m && y < c.y + c.h + m; };
@@ -169,6 +180,41 @@
     c.restore();
   }
   function rr(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r); c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h); c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r); c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath(); }
+  // W96: Leuchtring und Schein als Bildchen – im Lager (leere Hände: alle Waffen am Ständer markiert) kostete das je Bild
+  // ~1,5 ms auf Handheld (4-fach gedrosselt): je Gegenstand save/restore, Verlauf, zwei Ellipsen. Jetzt je Farbe und
+  // Pulsstufe (16 Stufen) einmal in Bildschirmauflösung gemalt, danach ein drawImage (Schein mit „lighter“ wie bisher).
+  // Funken-Striche bleiben frei. Schalter gemeinsam mit „Schneller zeichnen“ (Z.settings.schnell78), Prüf-Schalter
+  // Z.gfx.off.k96bild.
+  const B96 = { m: new Map(), sig: "" };
+  const bild96An = () => !!(!(Z.settings && Z.settings.schnell78 === false) && !(Z.gfx && Z.gfx.off && Z.gfx.off.k96bild));
+  function bild96(key, R, Ry, malen) {
+    const S = Math.max(0.2, (Z.gfx && Z.gfx.scale) || 1);
+    if (B96.sig !== String(S) || B96.m.size > 200) { B96.m.clear(); B96.sig = String(S); }
+    let b = B96.m.get(key);
+    if (!b) {
+      const hw = Math.ceil((R + 2) * S), hh = Math.ceil((Ry + 2) * S), cv = document.createElement("canvas"); cv.width = hw * 2; cv.height = hh * 2;
+      const g = cv.getContext("2d"); g.setTransform(S, 0, 0, S, hw, hh); malen(g);
+      b = { cv: cv, hw: hw / S, hh: hh / S }; B96.m.set(key, b);
+    }
+    return b;
+  }
+  function leucht96(c, x, y, y0, a, pu, col, k, lean, ru, t) {
+    const q = Math.round(pu * 16) / 16;
+    c.save();
+    if (!lean) {
+      const g = bild96("g|" + col, 20, 20, h => { const gr = h.createRadialGradient(0, 0, 1, 0, 0, 20); gr.addColorStop(0, "rgba(" + col + ",.75)"); gr.addColorStop(1, "rgba(" + col + ",0)"); h.fillStyle = gr; h.beginPath(); h.arc(0, 0, 20, 0, 6.283); h.fill(); });
+      c.globalCompositeOperation = "lighter"; c.globalAlpha = a * (0.32 + 0.22 * pu); c.drawImage(g.cv, x - g.hw, y0 - g.hh, g.hw * 2, g.hh * 2);
+      c.globalCompositeOperation = "source-over";
+    }
+    const lw = 2.6 / Math.max(1, k) + 0.6, rx = 11 + q * 2.5, ry = 3.4 + q * 0.8;
+    const r = bild96("r|" + col + "|" + q + "|" + lw.toFixed(2), rx + lw, ry + lw, h => {
+      h.globalAlpha = 0.7; h.strokeStyle = "rgba(20,8,4,.9)"; h.lineWidth = lw; h.beginPath(); h.ellipse(0, 0, rx, ry, 0, 0, 6.283); h.stroke();
+      h.globalAlpha = 0.65 + 0.35 * q; h.strokeStyle = "rgb(" + col + ")"; h.lineWidth = 1.3; h.beginPath(); h.ellipse(0, 0, rx, ry, 0, 0, 6.283); h.stroke();
+    });
+    c.globalAlpha = a; c.drawImage(r.cv, x - r.hw, y - 1 - r.hh, r.hw * 2, r.hh * 2);
+    if (!ru) { c.fillStyle = "rgb(" + col + ")"; for (let i = 0; i < 3; i++) { const ph = (t * 0.7 + i / 3 + x * 0.013) % 1; c.globalAlpha = a * (1 - ph) * 0.8; c.fillRect(x + (i - 1) * 6 - 0.5, y - 3 - ph * 16, 1, 2.6); } }
+    c.restore();
+  }
   function marken(c, t) {
     MARK.n = 0; MARK.badge = 0; MARK.ziel = null; MARK.zd = 1e9;
     if (!klarAn() || !c || !Z.level || !Z.player || gesperrt()) return;
@@ -186,6 +232,7 @@
       const pu = ru ? 0.55 : 0.5 + 0.5 * Math.sin(t * 3.6 + p.x * 0.05);
       const fluch = !!(p.it && p.it.cursed), col = fluch ? "200,120,255" : "255,206,120";
       const y0 = p.y - (p.rack ? 12 : 6);
+      if (bild96An()) { leucht96(c, p.x, p.y, y0, a, pu, col, k, lean, ru, t); MARK.n++; if (!nah && d < 210 && !(e64 && d < 220) && (!MARK.ziel || d < MARK.zd)) { MARK.ziel = p; MARK.zd = d; } continue; } // W96
       c.save();
       if (!lean) {
         c.globalCompositeOperation = "lighter"; c.globalAlpha = a * (0.32 + 0.22 * pu);
@@ -375,10 +422,13 @@
     for (const y of [oben, unten]) { kand.push([xl, y]); kand.push([xr, y]); }
     const gef = gefahren();
     const ui = [];
+    // W96: Text über Text ist unlesbar (Rundgang 860×412: Pop-up lag über der Chronik-Zeile „Hier begann es …“). Textflächen
+    //      wiegen schwerer; liegt auch die beste Stelle noch über Text, tritt das Pop-up zurück, bis der Text weg ist.
+    const TEXT96 = { "#e64": 1, "#w56-chronik": 1, "#bubble": 1, "#card": 1, "#w65karte": 1 }, txt96 = [];
     for (const q of ["#e64", "#card", "#w56-chronik", "#w65karte", "#bubble", "#k89marke", "#prompt", "#bossbar"]) {
       const n = document.querySelector(q); if (!n || n.hidden) continue;
       if ((q === "#e64" || q === "#w56-chronik") && !n.classList.contains("an")) continue;
-      const rr0 = n.getBoundingClientRect(); if (rr0.width > 0 && rr0.height > 0) ui.push(rr0);
+      const rr0 = n.getBoundingClientRect(); if (rr0.width > 0 && rr0.height > 0) { ui.push(rr0); if (TEXT96[q]) txt96.push(rr0); }
     }
     document.querySelectorAll("#touch .tb").forEach(n => { const q = n.getBoundingClientRect(); if (q.width > 0 && n.offsetParent) ui.push(q); });
     /* worüber das Pop-up spricht (Gegenstände, Truhen, Rollen im Bild) soll man sehen: doppelt gewichtet */
@@ -391,10 +441,10 @@
     for (const k of kand) {
       const y = Math.max(4, Math.min(innerHeight - bh - 4, k[1])), box = { left: k[0], top: y, right: k[0] + bw, bottom: y + bh };
       if (gef.some(g => schneidet(g, box))) continue;
-      const pen = ui.filter(u => schneidet(u, box)).length;
+      const pen = ui.filter(u => schneidet(u, box)).length + 4 * txt96.filter(u => schneidet(u, box)).length; // W96: Text wiegt schwer
       if (pen < best) { best = pen; wahl = [k[0], y]; if (!pen) break; }
     }
-    if (!wahl) { el.classList.add("zurueck"); return false; }
+    if (!wahl || best >= 4) { el.classList.add("zurueck"); return false; } // W96: nie über Text
     el.classList.remove("zurueck");
     const tr = "translate(" + Math.round(wahl[0]) + "px," + Math.round(wahl[1]) + "px)";
     if (sofort || !Q.lage || Math.abs(Q.lage[1] - wahl[1]) > 2 || Math.abs(Q.lage[0] - wahl[0]) > 2) { el.style.transform = tr; Q.lage = wahl; }
