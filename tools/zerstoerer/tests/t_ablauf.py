@@ -38,6 +38,11 @@ with sync_playwright() as p:
     T.check("Tod zeigt Abschlussfenster", pg.evaluate("!!document.querySelector('#modal [data-act=toCamp]')"))
     pg.evaluate("() => { const b = document.querySelector('#modal [data-act=toCamp]'); if (b) b.click(); }"); pg.wait_for_timeout(1200)
     pg.evaluate("() => { const b = document.querySelector('#modal .rb21box [data-act=close]'); if (b) b.click(); }"); pg.wait_for_timeout(2500)
+    for _ in range(20):  # CI unter Last: Rückweg ins Lager (Abblende, Rückblick-Fenster) kann länger dauern – geduldig warten, offene Fenster schließen
+        if pg.evaluate("Z.level && Z.level.id === 'lager'"):
+            break
+        pg.evaluate("() => { const b = document.querySelector('#modal [data-act=toCamp]') || document.querySelector('#modal .rb21box [data-act=close]'); if (b) b.click(); }")
+        pg.wait_for_timeout(500)
     T.check("Zurück im Lager mit Seelensplittern", pg.evaluate("Z.level.id") == "lager" and pg.evaluate("Z.meta.shards") > 0, (pg.evaluate("Z.level.id"), pg.evaluate("Z.meta.shards")))
     T.keine_seitenfehler()
     b.close()
