@@ -46168,6 +46168,8 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
   heil:()=>`<b>Leben knapp!</b> Heiltrank: ${heil()}. Danach Abstand gewinnen – Tränke füllen sich mit der Zeit wieder auf.`,
   aush:()=>`<b style="color:#ffd27a">Aushänge</b> (links) sind freiwillige Zusatzaufgaben dieser Stufe – erfüllt ihr sie, gibt es mehr Wertung und Belohnungen. Kein Muss, nur ein Bonus.`,
   weg:()=>`<b>Nicht sicher, wohin?</b> Der <b style="color:#ffc860">goldene Pfeil</b> am Helden zeigt zum nächsten Ziel – oben in der Leiste steht, was zu tun ist. Die Karte rechts oben zeigt den Weg.`,
+  schluessel:()=>`<b style="color:#ffd04a">Ein Torwächter</b> trägt den Schlüssel – er hat einen <b>goldenen Schlüssel</b> über dem Kopf. Besiegen, den Schlüssel aufheben und zum Tor bringen.`,
+  lager:()=>`<b>Lager räumen:</b> erst wenn alle Gegner dieses Lagers fallen, öffnet sich das Tor. Sind nur noch wenige übrig, zeigen <b style="color:#ffa040">orange Pfeile</b>, wo sie stecken.`,
   hilfe:()=>`<b>Alles zum Nachlesen:</b> ${d()==='pad'?'<b>Start</b>':d()==='touch'?'der <b>Pause-Knopf</b> oben rechts':'<b>Esc</b>'} öffnet das Pausemenü – dort steht unter <b>Spielhilfe</b>, was die Zeichen und Farben bedeuten.`,
   dunkel:()=>`<b>Zu dunkel?</b> Unter <b>Optionen → Bild &amp; Ton → Dunkle Orte</b> lassen sich Höhlen, Kerker und Nächte auf <b>Heller</b> oder <b>Hell</b> stellen – praktisch am Handy bei Tageslicht.`,
   ausgang:()=>`<b style="color:#d8b0ff">Der Weg ist frei!</b> Folge dem <b>Pfeil am Helden</b> zum Ausgang – oder sieh dich vorher noch nach Truhen um.`};
@@ -46188,6 +46190,7 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
   if(!SAVE.tip_proj&&G.projs.some(q=>q.team==='e'&&nah(q.x,q.y,300)))return zeig('proj');
   if(!SAVE.tip_heil&&P.hp<P.st.maxHp*0.4&&P.hp>0&&(P.pots||0)>0)return zeig('heil');
   if(!SAVE.tip_ausgang&&G.portal&&G.mode==='kampagne')return zeig('ausgang');
+  {const pt=((document.getElementById('progTxt')||{}).textContent||'');const ruhig=!G.enemies.some(e=>!e.dead&&nah(e.x,e.y,320));if(ruhig&&!SAVE.tip_schluessel&&/Torwächter/.test(pt))return zeig('schluessel');if(ruhig&&!SAVE.tip_lager&&/Räumt das Lager/.test(pt)&&(G.stage>=1||SAVE.tutDone))return zeig('lager')}
   if(!SAVE.tip_hilfe&&SAVE.tip_aush&&SAVE.tutDone&&(G.stageTime||0)>25&&!G.enemies.some(e=>!e.dead&&nah(e.x,e.y,480))&&!G.tele.length)return zeig('hilfe');
   if(!SAVE.tip_dunkel&&!(SAVE.hell|0)&&(G.stageTime||0)>6&&!G.enemies.some(e=>!e.dead&&nah(e.x,e.y,480))){let d=0;try{d=((G.theme&&G.theme.dark)||0)+wxDark()+(CU('nacht')?0.35:0)}catch(e){d=0}if(d>=0.6&&(G.stage>=2||G.mode!=='kampagne'))return zeig('dunkel')}
   if(!SAVE.tip_aush&&SAVE.tutDone&&G.mode==='kampagne'&&(G.stage>=1||(G.stageTime||0)>45)){const z=document.getElementById('zlHud');if(z&&z.offsetParent&&z.style.visibility!=='hidden'&&z.textContent.trim().length>8&&!G.enemies.some(e=>!e.dead&&nah(e.x,e.y,450)))return zeig('aush')}
