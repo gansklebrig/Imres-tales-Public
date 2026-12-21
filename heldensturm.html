@@ -4999,7 +4999,7 @@ function renderWorld(dt){
  for(let _i8=0,_a8=G.projs;_i8<_a8.length;_i8++){const p=_a8[_i8];if(!inView(p.x,p.y,30))continue;drawProj(p,t)}
  drawPartsNormal();
  cx.setTransform(DPR,0,0,DPR,0,0);drawLighting(camX,camY,t);drawWeather(t);world();
- try{drawGefahrUeber(t,inView)}catch(e){}try{drawHeldMarke(t)}catch(e){}
+ try{drawHeldMarke(t)}catch(e){}
  /* alles, was leuchtet – nach der Dunkelheit, damit es durch sie hindurchstrahlt */
  cx.globalCompositeOperation='lighter';
  if(G.lights)for(let _i9=0,_a9=G.lights;_i9<_a9.length;_i9++){const L=_a9[_i9];if(!inView(L.x,L.y,L.r))continue;const k=L.t/L.life;glow(L.x,L.y,L.r*0.55,L.c,0.4*L.a*(1-k)*(1-k),true)}
@@ -5010,6 +5010,7 @@ function renderWorld(dt){
  drawLootIcons(inView,t);
  for(let _i18=0,_a18=G.fxs;_i18<_a18.length;_i18++){const f=_a18[_i18];drawFx(f,t);}
  cx.globalCompositeOperation='source-over';cx.globalAlpha=1;
+ /* Gefahren-Umrisse zuletzt: über Funken, Ringen und Treffer-Effekten, damit nichts sie verdeckt */try{drawGefahrUeber(t,inView)}catch(e){}cx.globalCompositeOperation='source-over';cx.globalAlpha=1;
  drawNums();drawBubbles();
  cx.setTransform(DPR,0,0,DPR,0,0);
  if(q>2||(q>1&&(window.__hsGLWELT&&__hsGLWELT.api&&__hsGLWELT.api.EB&&__hsGLWELT.api.EB.an&&!__hsGLWELT.api.RS.u.soft)))bloom();if(q>1)vignette();if(!G.vp){drawPills();drawCombo();drawMpHud()}
