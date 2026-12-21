@@ -46035,6 +46035,8 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
 (function(){try{const st=document.createElement('style');st.textContent='.sk.hsRdyA::after,.sk.hsRdyB::after{content:"";position:absolute;top:-4px;right:-4px;bottom:-4px;left:-4px;border-radius:50%;border:2px solid rgba(255,226,150,.95);pointer-events:none;opacity:0}.sk.hsRdyA::after{animation:hsRdyA .5s ease-out}.sk.hsRdyB::after{animation:hsRdyB .5s ease-out}@keyframes hsRdyA{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}@keyframes hsRdyB{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}';document.head.appendChild(st)}catch(e){}})();
 
 /* Fenster verliert den Fokus (Alt+Tab am PC, Klick außerhalb): nach kurzer Zeit Pause – wie beim Verstecken des Tabs. Nicht im Online-Spiel und nicht für Testpiloten. */
+/* Gegnerische Geschosse auf hellem Grund (Schnee, Sand, Pergamentböden): dunkler Hof darunter, damit z. B. weiße Frostsplitter sichtbar bleiben */
+(function(){try{const dp=drawProj;drawProj=function(p,t){try{if(p&&p.team==='e'&&fxQ()>=1){const c=cx,ga=c.globalAlpha;c.globalAlpha=ga*0.42;c.fillStyle='#140805';c.beginPath();c.arc(p.x,p.y,(p.r||6)+4,0,Math.PI*2);c.fill();c.globalAlpha=ga}}catch(e){}return dp.apply(this,arguments)}}catch(e){}})();
 /* Feind-Markierung: schmaler roter Bodenring unter jedem lebenden Gegner – hebt graue Gegner (Golems, Fischmenschen, Skelette)
    vom Steinboden ab und zeigt auf einen Blick, was feindlich ist. Abschaltbar: window.__hsFEINDRING.aus=1 */
 (function(){try{const FR=window.__hsFEINDRING={aus:0};
