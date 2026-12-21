@@ -5010,7 +5010,7 @@ function renderWorld(dt){
  drawLootIcons(inView,t);
  for(let _i18=0,_a18=G.fxs;_i18<_a18.length;_i18++){const f=_a18[_i18];drawFx(f,t);}
  cx.globalCompositeOperation='source-over';cx.globalAlpha=1;
- /* Gefahren-Umrisse zuletzt: über Funken, Ringen und Treffer-Effekten, damit nichts sie verdeckt */try{drawGefahrUeber(t,inView)}catch(e){}cx.globalCompositeOperation='source-over';cx.globalAlpha=1;
+ /* Gefahren-Umrisse zuletzt: über Funken, Ringen und Treffer-Effekten, damit nichts sie verdeckt */try{drawGefahrUeber(t,inView)}catch(e){}try{drawEinflug(t,camX,camY)}catch(e){}cx.globalCompositeOperation='source-over';cx.globalAlpha=1;
  drawNums();drawBubbles();
  cx.setTransform(DPR,0,0,DPR,0,0);
  if(q>2||(q>1&&(window.__hsGLWELT&&__hsGLWELT.api&&__hsGLWELT.api.EB&&__hsGLWELT.api.EB.an&&!__hsGLWELT.api.RS.u.soft)))bloom();if(q>1)vignette();if(!G.vp){drawPills();drawCombo();drawMpHud()}
@@ -5041,6 +5041,16 @@ function drawEZone(z,t){const c=cx,a=Math.min(1,z.t*3,(z.dur-z.t)*2),col=ZCOL[z.
  c.globalAlpha=0.55*a;c.strokeStyle=col;c.lineWidth=1.6;c.setLineDash([8,6]);c.beginPath();c.arc(z.x,z.y,z.r,t*0.4,t*0.4+TAU);c.stroke();c.setLineDash([]);c.globalAlpha=1}
 /* Gefahren-Umrisse über allem (nach Dunkelheit, Bäumen, Wetter): doppelte Kontur hell+dunkel, damit Warnkreise und Bodengefahren
    in jeder Umgebung lesbar bleiben – plus Countdown-Bogen, wann der Einschlag kommt */
+/* Geschosse, die von außerhalb des Bildes auf den Helden zufliegen: kleiner Warnpfeil am Bildrand */
+function drawEinflug(t,camX,camY){if(!P||P.down||G.state!=='play'||!G.projs.length)return;const vw=W/ZOOM,vh=H/ZOOM,m=34/ZOOM,X0=camX+m,Y0=camY+m+40/ZOOM,X1=camX+vw-m,Y1=camY+vh-m;let n=0;const c=cx;
+ for(let i=0;i<G.projs.length&&n<6;i++){const p=G.projs[i];if(p.team!=='e'||p.dead)continue;if(p.x>camX-8&&p.x<camX+vw+8&&p.y>camY-8&&p.y<camY+vh+8)continue;
+  const v=Math.hypot(p.vx||0,p.vy||0);if(v<60)continue;const dx=P.x-p.x,dy=P.y-p.y;if(dx*dx+dy*dy>1300*1300)continue;const al=(dx*p.vx+dy*p.vy)/v;if(al<=0)continue;const tti=al/v;if(tti>1.5)continue;
+  const pe=Math.abs(dx*p.vy-dy*p.vx)/v;if(pe>(P.r||14)+60+(p.r||6))continue;
+  const a=Math.atan2(p.y-P.y,p.x-P.x),ca=Math.cos(a),sa=Math.sin(a);let k=1e9;if(ca>1e-4)k=Math.min(k,(X1-P.x)/ca);if(ca<-1e-4)k=Math.min(k,(X0-P.x)/ca);if(sa>1e-4)k=Math.min(k,(Y1-P.y)/sa);if(sa<-1e-4)k=Math.min(k,(Y0-P.y)/sa);if(!(k>0&&k<1e8))continue;
+  const ex=P.x+ca*k,ey=P.y+sa*k,u=1-tti/1.5,s=(15+7*u)/ZOOM,al2=0.6+0.4*u;n++;
+  c.save();c.translate(ex,ey);c.globalAlpha=al2*0.5;const gg=c.createRadialGradient(0,0,0,0,0,s*2.2);gg.addColorStop(0,p.c||'#ff6a4a');gg.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=gg;c.beginPath();c.arc(0,0,s*2.2,0,6.2832);c.fill();c.rotate(a);c.globalAlpha=al2*(0.75+0.25*Math.sin(t*18));c.lineJoin='round';
+  c.beginPath();c.moveTo(s,0);c.lineTo(-s*0.7,-s*0.8);c.lineTo(-s*0.35,0);c.lineTo(-s*0.7,s*0.8);c.closePath();c.lineWidth=4/ZOOM;c.strokeStyle='rgba(10,6,4,.85)';c.stroke();c.fillStyle=p.c||'#ff6a4a';c.fill();c.lineWidth=1.5/ZOOM;c.strokeStyle='#fff2e0';c.stroke();c.restore()}
+ c.globalAlpha=1}
 function drawGefahrUeber(t,inView){const c=cx;const RZ=(window.__hsREGIO&&__hsREGIO.Z)||[];const EX=[];for(let i=0;i<G.enemies.length;i++){const e=G.enemies[i];if(e.fuse>0&&!e.dead&&e.def&&e.def.k==='exploder')EX.push(e)}if(!G.tele.length&&!G.ezones.length&&!RZ.length&&!EX.length)return;c.save();c.lineCap='round';
  const zwei=(path,col,w)=>{c.globalAlpha=0.5;c.strokeStyle='#0a0503';c.lineWidth=w+3.5;path();c.stroke();c.globalAlpha=0.9;c.strokeStyle=col;c.lineWidth=w;path();c.stroke()};
  for(let i=0;i<G.tele.length;i++){const k=G.tele[i];if(k.screen||!inView(k.x,k.y,(k.r||k.len||100)+20))continue;const col=hellT(k.c||'#ff4a3a'),pend=k.t<k.delay,p=k.delay?Math.min(1,k.t/k.delay):1;
