@@ -891,7 +891,9 @@
       if (!low && s.n > 0.04 && s.a > 0.3) { c.save(); c.globalCompositeOperation = "lighter"; c.globalAlpha = s.n * 0.22 * s.a; Z.draw.glow(c, s.x, s.by - s.h / 2, Math.max(s.w, s.h) * 0.75, s.tone === "gefahr" ? "rgba(255,90,60,.5)" : s.tone === "rune" ? "rgba(200,140,255,.5)" : "rgba(255,190,110,.5)"); c.restore(); }
       const base = s.a * (0.86 + 0.14 * s.n) * (Z.w35SchildK || 1); /* W35 Optik R4: im Bosskampf leiser (optik2.js, off.schildboss) */
       c.globalAlpha = base; c.drawImage(sp.dim, x0, y0, sp.W, sp.H);
-      if (s.n > 0.01) { c.globalAlpha = base * s.n; c.drawImage(sp.hell, x0, y0, sp.W, sp.H); }
+      /* W89: ungelernte bzw. offene Schilder auch aus der Ferne etwas heller (Kontrast; Komfort → „Klarere Hinweise“) */
+      const nHell = tg >= 1 && !(Z.settings && Z.settings.klar89 === false) ? Math.max(s.n, 0.45) : s.n;
+      if (nHell > 0.01) { c.globalAlpha = base * nHell; c.drawImage(sp.hell, x0, y0, sp.W, sp.H); }
       c.globalAlpha = s.a * (0.75 + 0.25 * s.n);
       const bx = s.x - s.w / 2, by = s.by - s.h;
       for (const d of s.tend || []) drawTendril(c, d, bx, by, t, s.n, low);
@@ -936,6 +938,8 @@
     neu: () => { S.lv = null; },
     /* Musterbild für Tests: Stil, Bewuchs, Halterung, Inhalt (Kennung aus TX/TXK oder Funktion) */
     _muster: (style, grow, mount, inhalt, extra) => { const s = Object.assign({ id: "muster", kind: "ort", style, grow, mount, seed: 12345, x: 0, by: 0, gy: mount === "pfosten" ? 16 : mount === "gestell" ? 3 : 0, content: typeof inhalt === "function" ? inhalt : TX[inhalt] || TXK[inhalt] }, extra || {}); kScale = 3; gsig = globalSig(); build(s); return s.spr.hell; },
+    /* W89: Schild-Lupe (klar89.js) – dasselbe Schild in höherer Auflösung malen, ohne das Weltbild zu verändern */
+    lupe: (s, k) => { if (!s) return null; const k0 = kScale, keep = { spr: s.spr, sig: s.sig, tend: s.tend, w: s.w, h: s.h }; let out = null; kScale = k; try { build(s); out = s.spr && s.spr.hell; } catch (e) { console.error(e); } finally { kScale = k0; Object.assign(s, keep); } return out; },
     _setup: lv => setup(lv || Z.level), _obst: () => S.obst, _why: fn => { why = []; try { fn(); } finally { const w = why; why = null; return w; } }
   };
 })();

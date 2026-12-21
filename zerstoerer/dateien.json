@@ -9753,8 +9753,8 @@
 "sha256":"3ab7b7816ddadc9aa1ef272db3236698570d927a2f28af60f6ead1f3ac0a9320"
 },
 "zerstoerer.html":{
-"groesse":94706,
-"sha256":"38d1985a925ba72310bff09f61d597de62e237029575588415e8d0fe863d90e7"
+"groesse":95270,
+"sha256":"8dc0891fa79b1b67dc9ceca03ef3636c936ad8e85b46a627089267d6f34f7c9d"
 },
 "zerstoerer/abenteuer.js":{
 "groesse":145504,
@@ -9841,8 +9841,8 @@
 "sha256":"3643198d0813294928757bc1293f2bd09f2f9f0aad9df3b0a172b4be7a8e73fa"
 },
 "zerstoerer/einstieg64.js":{
-"groesse":33695,
-"sha256":"081da6aa0d991bdbf2f4271bfe03e1444bd2235c186f51f232e01390fde7f5ae"
+"groesse":33780,
+"sha256":"e95acbd252c33d69281c367b9295892e6328f3d7088f5cbd637ea985e64c4fa9"
 },
 "zerstoerer/erkundung.js":{
 "groesse":66543,
@@ -9960,6 +9960,10 @@
 "groesse":157047,
 "sha256":"42c02cafeaddcc7549bf5059f2974ef4103edc5e7dae90ef1ce3f1b007730764"
 },
+"zerstoerer/klar89.js":{
+"groesse":42511,
+"sha256":"b4c8666cdf7930f18014b71e4d39918b15fbb0f9f73c93e443445fa57bb4b0ea"
+},
 "zerstoerer/koop.js":{
 "groesse":112609,
 "sha256":"fe45f33dfd4f548085617c06842274902b982f54ee8b76650213f99ffdc12c8b"
@@ -10069,12 +10073,12 @@
 "sha256":"fb265ada966d10675ef894cb61aee0f2085451de1d68b6f0cb575cb7806a9bd0"
 },
 "zerstoerer/schilder.js":{
-"groesse":84172,
-"sha256":"2b1c6c51947dd45c122443b3e92d00e992d303fd02684a1e66e281899f8666c5"
+"groesse":84826,
+"sha256":"f0d6b977dec203c10725393028aaf4062eceb64ec27428134b2435f7b089793a"
 },
 "zerstoerer/schmiede.js":{
-"groesse":62059,
-"sha256":"97f348fadd23587011f0c5656f4245c950c53830e4d51de9097b636528352501"
+"groesse":62290,
+"sha256":"a3bc55680c9560e9367c3bf584a5ce24b706441cd34e96a3e9c7f793ae8c1696"
 },
 "zerstoerer/schnell78.js":{
 "groesse":3480,
@@ -10213,5 +10217,5 @@
 "sha256":"1437181731d4ecd8f93e72f72ee85ac181a09073b5a665fe44870f9a652104c0"
 }
 },
-"stand":238
+"stand":240
 }

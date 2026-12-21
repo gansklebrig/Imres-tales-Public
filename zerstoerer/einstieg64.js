@@ -380,10 +380,10 @@
     }
     if (!kand.length) return;
     const hind = [];
-    for (const q of ["#card", "#hud .hb", "#w56-chronik", "#toast", "#banner"]) {
+    for (const q of ["#card", "#hud .hb", "#w56-chronik", "#toast", "#banner", "#k89" /* W89: Erste-Male-Pop-up (klar89.js) nicht überdecken */]) {
       const n = document.querySelector(q); if (!n || n.hidden) continue;
       if (q === "#banner" && !document.body.classList.contains("banner-an")) continue;
-      if (q === "#w56-chronik" && !n.classList.contains("an")) continue;
+      if ((q === "#w56-chronik" || q === "#k89") && !n.classList.contains("an")) continue;
       const rr = n.getBoundingClientRect(); if (rr.width > 0 && rr.height > 0) hind.push(rr);
     }
     let wahl = null;
