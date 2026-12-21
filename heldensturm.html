@@ -46168,6 +46168,7 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
   heil:()=>`<b>Leben knapp!</b> Heiltrank: ${heil()}. Danach Abstand gewinnen – Tränke füllen sich mit der Zeit wieder auf.`,
   aush:()=>`<b style="color:#ffd27a">Aushänge</b> (links) sind freiwillige Zusatzaufgaben dieser Stufe – erfüllt ihr sie, gibt es mehr Wertung und Belohnungen. Kein Muss, nur ein Bonus.`,
   weg:()=>`<b>Nicht sicher, wohin?</b> Der <b style="color:#ffc860">goldene Pfeil</b> am Helden zeigt zum nächsten Ziel – oben in der Leiste steht, was zu tun ist. Die Karte rechts oben zeigt den Weg.`,
+  hilfe:()=>`<b>Alles zum Nachlesen:</b> ${d()==='pad'?'<b>Start</b>':d()==='touch'?'der <b>Pause-Knopf</b> oben rechts':'<b>Esc</b>'} öffnet das Pausemenü – dort steht unter <b>Spielhilfe</b>, was die Zeichen und Farben bedeuten.`,
   dunkel:()=>`<b>Zu dunkel?</b> Unter <b>Optionen → Bild &amp; Ton → Dunkle Orte</b> lassen sich Höhlen, Kerker und Nächte auf <b>Heller</b> oder <b>Hell</b> stellen – praktisch am Handy bei Tageslicht.`,
   ausgang:()=>`<b style="color:#d8b0ff">Der Weg ist frei!</b> Folge dem <b>Pfeil am Helden</b> zum Ausgang – oder sieh dich vorher noch nach Truhen um.`};
  const zeig=k=>{if(!ET.el){ET.el=document.createElement('div');ET.el.className='tutk hsErst';document.body.appendChild(ET.el)}
@@ -46187,6 +46188,7 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
   if(!SAVE.tip_proj&&G.projs.some(q=>q.team==='e'&&nah(q.x,q.y,300)))return zeig('proj');
   if(!SAVE.tip_heil&&P.hp<P.st.maxHp*0.4&&P.hp>0&&(P.pots||0)>0)return zeig('heil');
   if(!SAVE.tip_ausgang&&G.portal&&G.mode==='kampagne')return zeig('ausgang');
+  if(!SAVE.tip_hilfe&&SAVE.tip_aush&&SAVE.tutDone&&(G.stageTime||0)>25&&!G.enemies.some(e=>!e.dead&&nah(e.x,e.y,480))&&!G.tele.length)return zeig('hilfe');
   if(!SAVE.tip_dunkel&&!(SAVE.hell|0)&&(G.stageTime||0)>6&&!G.enemies.some(e=>!e.dead&&nah(e.x,e.y,480))){let d=0;try{d=((G.theme&&G.theme.dark)||0)+wxDark()+(CU('nacht')?0.35:0)}catch(e){d=0}if(d>=0.6&&(G.stage>=2||G.mode!=='kampagne'))return zeig('dunkel')}
   if(!SAVE.tip_aush&&SAVE.tutDone&&G.mode==='kampagne'&&(G.stage>=1||(G.stageTime||0)>45)){const z=document.getElementById('zlHud');if(z&&z.offsetParent&&z.style.visibility!=='hidden'&&z.textContent.trim().length>8&&!G.enemies.some(e=>!e.dead&&nah(e.x,e.y,450)))return zeig('aush')}
   /* steht jemand in den ersten Stufen lange ratlos herum (kaum bewegt, keine Gegner nah), zeigen wir den Weg */
