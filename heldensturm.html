@@ -46035,6 +46035,14 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
 (function(){try{const st=document.createElement('style');st.textContent='.sk.hsRdyA::after,.sk.hsRdyB::after{content:"";position:absolute;top:-4px;right:-4px;bottom:-4px;left:-4px;border-radius:50%;border:2px solid rgba(255,226,150,.95);pointer-events:none;opacity:0}.sk.hsRdyA::after{animation:hsRdyA .5s ease-out}.sk.hsRdyB::after{animation:hsRdyB .5s ease-out}@keyframes hsRdyA{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}@keyframes hsRdyB{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}';document.head.appendChild(st)}catch(e){}})();
 
 /* Fenster verliert den Fokus (Alt+Tab am PC, Klick außerhalb): nach kurzer Zeit Pause – wie beim Verstecken des Tabs. Nicht im Online-Spiel und nicht für Testpiloten. */
+/* Weiche Übergänge: kurzes Abblenden aus Schwarz beim Stufenende und beim Losgehen einer Stufe (statt harter Schnitte). Bei „Bewegung reduzieren“ aus. */
+(function(){try{if(typeof REDUCED!=='undefined'&&REDUCED)return;let el=null;
+ const blende=(ms,a0)=>{try{if(!el){el=document.createElement('div');el.id='hsBlende';el.style.cssText='position:fixed;inset:0;background:#07050a;pointer-events:none;z-index:9990;opacity:0';document.body.appendChild(el)}
+  el.style.transition='none';el.style.opacity=String(a0==null?0.9:a0);void el.offsetWidth;el.style.transition='opacity '+(ms||420)+'ms ease-out';el.style.opacity='0'}catch(e){}};
+ window.__hsBlende=blende;
+ const sc=showChapterDone;showChapterDone=function(){const r=sc.apply(this,arguments);if(!G.bot)blende(520,0.95);return r};
+ document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest('[data-act="stage-go"],[data-act="next-stage"],[data-act="run-go"]');if(b&&!G.bot)setTimeout(()=>blende(460,0.85),0)},true);
+}catch(e){}})();
 /* Gegnerische Geschosse auf hellem Grund (Schnee, Sand, Pergamentböden): dunkler Hof darunter, damit z. B. weiße Frostsplitter sichtbar bleiben */
 (function(){try{const dp=drawProj;drawProj=function(p,t){try{if(p&&p.team==='e'&&fxQ()>=1){const c=cx,ga=c.globalAlpha;c.globalAlpha=ga*0.42;c.fillStyle='#140805';c.beginPath();c.arc(p.x,p.y,(p.r||6)+4,0,Math.PI*2);c.fill();c.globalAlpha=ga}}catch(e){}return dp.apply(this,arguments)}}catch(e){}})();
 /* Feind-Markierung: schmaler roter Bodenring unter jedem lebenden Gegner – hebt graue Gegner (Golems, Fischmenschen, Skelette)
