@@ -46041,7 +46041,11 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
  const de=drawEnemy;drawEnemy=function(e,t){try{if(!FR.aus&&e&&e.born!==undefined&&!e.dead&&!e.flying&&!e.ally&&e.hp>0&&c_ok(e)){const c=cx,ga=c.globalAlpha;
    const age=G.time-e.born,rise=Math.min(1,Math.max(0,age/0.4));c.globalAlpha=ga*(e.boss||e.guard?0.55:0.42)*rise;c.strokeStyle=e.boss||e.guard?'#ff5a3a':e.elite||e.rare?'#ff9a5a':'#ff4a3a';c.lineWidth=e.boss?2.2:1.5;
    c.beginPath();c.ellipse(e.x,e.y+e.r*0.85,e.r*1.12+3,e.r*0.42+1.5,0,0,Math.PI*2);c.stroke();c.globalAlpha=ga}}catch(er){}
-  return de.apply(this,arguments)};
+  const r=de.apply(this,arguments);
+  /* Schütze legt an: kurz bevor ein Fernkämpfer schießt (letzte 0,35 s), blitzt seine Waffe auf – Zeit zum Ausweichen */
+  try{if(!FR.aus&&e&&e.born!==undefined&&!e.dead&&e.def&&e.def.k==='ranged'&&!e.boss&&!e.guard&&e.atkCd>0&&e.atkCd<0.35&&P&&c_ok(e)){const dd=(e.x-P.x)**2+(e.y-P.y)**2;if(dd<420*420){const c=cx,ga=c.globalAlpha,k=1-e.atkCd/0.35,a=Math.atan2(P.y-e.y,P.x-e.x),hx=e.x+Math.cos(a)*e.r*0.9,hy=e.y-4+Math.sin(a)*e.r*0.9;
+   const go=c.globalCompositeOperation;c.globalCompositeOperation='lighter';glow(hx,hy,8+10*k,e.def.pc||'#ffb060',0.35+0.45*k,true);c.globalCompositeOperation=go;c.globalAlpha=0.5+0.5*k;c.strokeStyle='#fff0c8';c.lineWidth=1.4;c.beginPath();c.arc(hx,hy,3+9*(1-k),0,Math.PI*2);c.stroke();c.globalAlpha=ga}}}catch(er){}
+  return r};
  function c_ok(e){try{if(FOV.on&&fovVersteckt(e))return false}catch(er){}return true}
 }catch(e){console.error('feindring',e)}})();
 /* Ausweichrolle sichtbar: der Held überschlägt sich seitlich (0,28 s, leicht angehoben, gestaucht) und zieht zwei Nachbilder hinter sich her.
