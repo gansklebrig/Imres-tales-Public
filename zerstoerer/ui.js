@@ -749,6 +749,7 @@
     if (!Z.meta.intro) { Z.meta.intro = true; Z.saveMeta(); ui.story(); }
   }
   ui.startGame = startGame;
+  Z.FASSUNG = "1.0"; // W95: Versionsanzeige (Titelbild-Fuß, Abspann)
   function showTitle() {
     title.hidden = false; hud.hidden = true;
     const S = SL();
@@ -763,7 +764,9 @@
       (cont && Z.achModal ? '<button id="t-ach">' + esc(L(["Erfolge", "Achievements"])) + "</button>" : "") +
       '<button id="t-set">' + esc(t("settings")) + '</button>' + (fs.ok ? '<button id="t-fs">' + esc(fs.label()) + "</button>" : "") +
       (PC ? '<button id="t-quit">' + esc(L(["Beenden", "Quit"])) + "</button>" : "") + '<a href="./#taverne">' + esc(t("tavern")) + "</a></div>" +
-      '<p class="tfoot">' + L(["Ein Spiel zu Imres Tales · Kopfhörer empfohlen", "A game for Imre's Tales · headphones recommended"]) + "</p>" + pcAngebot() + "</div>";
+      /* W95: fertige Fassung dezent im Titelbild-Fuß (Z.FASSUNG, auch im Abspann) */
+      '<p class="tfoot">' + L(["Ein Spiel zu Imres Tales · Kopfhörer empfohlen", "A game for Imre's Tales · headphones recommended"]) +
+      '<span class="t-fassung"> · ' + L(["Fassung ", "Version "]) + esc(Z.FASSUNG) + "</span></p>" + pcAngebot() + "</div>";
     $("#t-play").onclick = () => { if (S && !cont) S.use(S.active(), !S.raw(S.active())); startGame(); };
     if ($("#t-slots")) $("#t-slots").onclick = () => { A.init(); ui.slots(); };
     if ($("#t-ach")) $("#t-ach").onclick = () => { A.init(); Z.achModal(false); ui.onClose = () => { if (!Z.level) ui.showTitle(); }; };

@@ -454,7 +454,8 @@
       ]);
     }
     h += '<section class="w67-zitat"><p>' + L(["„", "\u201C"]) + esc(L(["Und wenn sie nicht gestorben sind, dann laufen sie heute noch durch die Feste. Ezekiel jedenfalls. Immer wieder.", "And if they haven't died, they're still running through the keep today. Ezekiel, at least. Again and again."])) + L(["“", "\u201D"]) + "</p><p class=\"w67-sig\">– Barradin</p></section>";
-    h += '<section class="w67-claude"><small>' + esc(L(["Gemacht mit Claude", "Made with Claude"])) + "</small></section>";
+    // W95: Fassung im Abspann
+    h += '<section class="w67-claude"><small>' + esc(L(["Gemacht mit Claude", "Made with Claude"]) + (Z.FASSUNG ? L([" · Fassung ", " · Version "]) + Z.FASSUNG : "")) + "</small></section>";
     return h;
   }
   function ngHinweis() {

@@ -9754,7 +9754,7 @@
 },
 "zerstoerer.html":{
 "groesse":95657,
-"sha256":"b788bdc982eb2e9f2f8f3e08cb1172a933015208588bf886bda935bc926843b8"
+"sha256":"86dfa1f941305c0dce431fe7a87b34af48973d258fee2afc3994faf5130afdab"
 },
 "zerstoerer/abenteuer.js":{
 "groesse":145504,
@@ -9849,8 +9849,8 @@
 "sha256":"8e6ed489c9065568288541faaf03db9f6d883a1f17f75029f4ff1b775f1dd571"
 },
 "zerstoerer/erzaehlung67.js":{
-"groesse":61108,
-"sha256":"9d2cfc81ad06a21dbae95e71db4bb3b3f615a9f7af2633bb3d3f1a67d440eb88"
+"groesse":61208,
+"sha256":"d4c9735d0472cc95d7a06c5edb69f72738be9d1901094e1152018aa07c500849"
 },
 "zerstoerer/fairness.js":{
 "groesse":13502,
@@ -10165,8 +10165,8 @@
 "sha256":"af793f4eef9467e0c4f339e9fae3c82bd7e1df9588024ba4ba1f3119cd917eb4"
 },
 "zerstoerer/ui.js":{
-"groesse":224003,
-"sha256":"3526676ae01ec9cbab0cb3cf298969a1a78af286e63327c7631f868dd1994550"
+"groesse":224254,
+"sha256":"3aeb824bfe74b28287c679546083fb9a29cb7cd353856219b4b983aea77c9a39"
 },
 "zerstoerer/vielfalt61.js":{
 "groesse":36041,
@@ -10221,5 +10221,5 @@
 "sha256":"1437181731d4ecd8f93e72f72ee85ac181a09073b5a665fe44870f9a652104c0"
 }
 },
-"stand":241
+"stand":242
 }
