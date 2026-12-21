@@ -5732,9 +5732,11 @@ function solidPush(o,r){if(G.room){wallPush(o,r);return null}const L=blkBei(o.x,
  return hit}
 /* Rand-Schutz: Hindernisse am Kartenrand durften den Helden über den Rand hinausschieben (y −16, x WORLD+16) – dann lief er außerhalb
    der Karte weiter. Jetzt: zurück in die Karte und, falls dort ein Hindernis steht, auf den nächsten freien Platz. */
-function randFrei(o,r){if(G.room||!isFinite(o.x)||!isFinite(o.y))return;const W_=WORLD;if(o.x>=r-0.5&&o.y>=r-0.5&&o.x<=W_-r+0.5&&o.y<=W_-r+0.5)return;
+function randFrei(o,r){if(G.room||!isFinite(o.x)||!isFinite(o.y))return;const W_=WORLD;if(o.x>=r-0.5&&o.y>=r-0.5&&o.x<=W_-r+0.5&&o.y<=W_-r+0.5){if(o._gSt!==G.stage||o._gRun!==G.runId){o._gSt=G.stage;o._gRun=G.runId}o._gx=o.x;o._gy=o.y;return}
  const x0=clamp(o.x,r,W_-r),y0=clamp(o.y,r,W_-r);const frei=(x,y)=>{const q={x,y};solidPush(q,r);return Math.abs(q.x-x)<0.5&&Math.abs(q.y-y)<0.5&&q.x>=r&&q.y>=r&&q.x<=W_-r&&q.y<=W_-r};
  if(frei(x0,y0)){o.x=x0;o.y=y0;return}
+ /* zuerst: letzte gültige Stelle (man kommt eben nicht weiter) */if(o._gx!=null&&o._gSt===G.stage&&o._gRun===G.runId&&frei(o._gx,o._gy)){o.x=o._gx;o.y=o._gy;return}
+ /* dann: nächster begehbarer Punkt des Wegenetzes */try{if(typeof wlNahFrei==='function'&&G.wl&&G.wl.nav){const q=wlNahFrei(x0,y0,8);if(q&&frei(q.x,q.y)){o.x=q.x;o.y=q.y;return}}}catch(e){}
  for(let d=12;d<=1800;d+=Math.max(12,d*0.12))for(let k=0;k<16;k++){const a=k*Math.PI/8,x=clamp(x0+Math.cos(a)*d,r,W_-r),y=clamp(y0+Math.sin(a)*d,r,W_-r);if(frei(x,y)){o.x=x;o.y=y;return}}
  o.x=x0;o.y=y0}
 function blkPunkt(x,y,r){const L=blkBei(x,y);if(!L)return false;for(const b of L){if(b.t==='c'){const dx=x-b.x,dy=y-b.y,m=b.r+r;if(dx*dx+dy*dy<m*m)return true}else if(x>b.x-r&&x<b.x+b.w+r&&y>b.y-r&&y<b.y+b.h+r)return true}return false}
