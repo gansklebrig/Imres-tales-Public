@@ -46159,6 +46159,7 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
   heil:()=>`<b>Leben knapp!</b> Heiltrank: ${heil()}. Danach Abstand gewinnen – Tränke füllen sich mit der Zeit wieder auf.`,
   aush:()=>`<b style="color:#ffd27a">Aushänge</b> (links) sind freiwillige Zusatzaufgaben dieser Stufe – erfüllt ihr sie, gibt es mehr Wertung und Belohnungen. Kein Muss, nur ein Bonus.`,
   weg:()=>`<b>Nicht sicher, wohin?</b> Der <b style="color:#ffc860">goldene Pfeil</b> am Helden zeigt zum nächsten Ziel – oben in der Leiste steht, was zu tun ist. Die Karte rechts oben zeigt den Weg.`,
+  dunkel:()=>`<b>Zu dunkel?</b> Unter <b>Optionen → Bild &amp; Ton → Dunkle Orte</b> lassen sich Höhlen, Kerker und Nächte auf <b>Heller</b> oder <b>Hell</b> stellen – praktisch am Handy bei Tageslicht.`,
   ausgang:()=>`<b style="color:#d8b0ff">Der Weg ist frei!</b> Folge dem <b>Pfeil am Helden</b> zum Ausgang – oder sieh dich vorher noch nach Truhen um.`};
  const zeig=k=>{if(!ET.el){ET.el=document.createElement('div');ET.el.className='tutk hsErst';document.body.appendChild(ET.el)}
   try{document.body.classList.add('hsErstAn')}catch(e){}
@@ -46177,6 +46178,7 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
   if(!SAVE.tip_proj&&G.projs.some(q=>q.team==='e'&&nah(q.x,q.y,300)))return zeig('proj');
   if(!SAVE.tip_heil&&P.hp<P.st.maxHp*0.4&&P.hp>0&&(P.pots||0)>0)return zeig('heil');
   if(!SAVE.tip_ausgang&&G.portal&&G.mode==='kampagne')return zeig('ausgang');
+  if(!SAVE.tip_dunkel&&!(SAVE.hell|0)&&(G.stageTime||0)>6&&!G.enemies.some(e=>!e.dead&&nah(e.x,e.y,480))){let d=0;try{d=((G.theme&&G.theme.dark)||0)+wxDark()+(CU('nacht')?0.35:0)}catch(e){d=0}if(d>=0.6&&(G.stage>=2||G.mode!=='kampagne'))return zeig('dunkel')}
   if(!SAVE.tip_aush&&SAVE.tutDone&&G.mode==='kampagne'&&(G.stage>=1||(G.stageTime||0)>45)){const z=document.getElementById('zlHud');if(z&&z.offsetParent&&z.style.visibility!=='hidden'&&z.textContent.trim().length>8&&!G.enemies.some(e=>!e.dead&&nah(e.x,e.y,450)))return zeig('aush')}
   /* steht jemand in den ersten Stufen lange ratlos herum (kaum bewegt, keine Gegner nah), zeigen wir den Weg */
   if(!SAVE.tip_weg&&G.mode==='kampagne'&&G.stage<3){const W_=ET.w||(ET.w={x:P.x,y:P.y,t:0});W_.t+=dt;if(Math.hypot(P.x-W_.x,P.y-W_.y)>260||G.enemies.some(e=>!e.dead&&nah(e.x,e.y,520))){W_.x=P.x;W_.y=P.y;W_.t=0}else if(W_.t>16&&(G.wlZiel||G.wlHint))return zeig('weg')}}
