@@ -2893,6 +2893,7 @@ function drawLighting(camX,camY,t){const T=G.theme;if(!T)return;fovRahmen();cons
  for(const p of G.projs)if(p.team==='e'&&n++<40)hole(p.x,p.y,40,0.6);
  if(G.portal)hole(G.portal.x,G.portal.y,180,1);
  for(const e of G.enemies)if(e.boss||e.guard)hole(e.x,e.y,e.r*3,0.7);
+ /* gewöhnliche Gegner im Halbdunkel: schwach sichtbar, damit niemand ungesehen heranschleicht */{let ne=0;const R2=760*760;for(const e of G.enemies){if(e.dead||e.boss||e.guard)continue;const dx=e.x-P.x,dy=e.y-P.y,d2_=dx*dx+dy*dy;if(d2_<300*300||d2_>R2)continue;hole(e.x,e.y-e.r*0.3,e.r*2.4+10,0.32);if(++ne>=40)break}}
  lcx.globalAlpha=1;lcx.globalCompositeOperation='source-over';try{fovSchatten(lcx,camX,camY,k)}catch(e){}cx.drawImage(LC,0,0,W,H);try{fovAugen(camX,camY,t)}catch(e){}
  cx.globalCompositeOperation='lighter';
  for(const d of G.deco){const L=LIGHTS[d.k];if(!L||!L[0])continue;const sx=(d.x-camX)*ZOOM,sy=(d.y-10-camY)*ZOOM;if(sx<-150||sy<-150||sx>W+150||sy>H+150)continue;const R=L[0]*0.55*ZOOM*d.s;cx.globalAlpha=1;cx.drawImage(decoLightSpr(L[1]),sx-R,sy-R,R*2,R*2)}
@@ -4213,7 +4214,7 @@ function updPlayer(dt){
  P.moving=il>0.1;if(P.moving&&!P.dash){P.face=Math.atan2(iy,ix);if(Math.abs(ix)>0.2)P.flip=ix<0?-1:1}
  if(P.dash){const D=P.dash;P.x+=D.vx*dt;P.y+=D.vy*dt;D.t-=dt;if(D.amt>0)query(P.x,P.y,90,e=>{if(D.hits.has(e))return;if(d2(e,P)<(e.r+P.r+14)*(e.r+P.r+14)){D.hits.add(e);dealDmg(e,D.amt,D.o)}});if(Math.random()<0.6)burst(P.x,P.y+10,'#9a7a5a',2,60);if(D.t<=0){P.dash=null;P.x=clamp(P.x,16,WORLD-16);P.y=clamp(P.y,16,WORLD-16);if(D.onEnd)D.onEnd()}}
  else{const imm=P.buffs.ascend>0;const sm=((P.rootT>0||P.stunT>0)&&!imm?0:(P.slowT>0&&!imm?1-P.slowA:1))*chanMove*(sprinting?1.6:1);P.x+=(ix*P.st.speed*sm+P.kx)*dt;if(ix||iy){P.mvA=Math.atan2(iy,ix)}P.lix=ix;P.liy=iy;P.y+=(iy*P.st.speed*sm+P.ky)*dt;if(sprinting&&Math.random()<0.4)burst(P.x,P.y+12,'#c8b8a0',1,40)}{const kd=Math.max(0,1-8*dt);P.kx*=kd;P.ky*=kd}
- P.x=clamp(P.x,16,WORLD-16);P.y=clamp(P.y,16,WORLD-16);if(G.room){P.x=clamp(P.x,G.room.x0+16,G.room.x1-16);P.y=clamp(P.y,G.room.y0+16,G.room.y1-16)}solidPush(P,16);
+ P.x=clamp(P.x,16,WORLD-16);P.y=clamp(P.y,16,WORLD-16);if(G.room){P.x=clamp(P.x,G.room.x0+16,G.room.x1-16);P.y=clamp(P.y,G.room.y0+16,G.room.y1-16)}solidPush(P,16);randFrei(P,16);
  if(P.inv>0)P.inv-=dt;if(P.hurtT>0)P.hurtT-=dt;if(P.slowT>0){P.slowT-=dt;if(P.slowT<=0)P.slowA=0}if(P.rootT>0)P.rootT-=dt;if(P.silT>0)P.silT-=dt;if(P.stunT>0)P.stunT-=dt;
  if(P.st.regen>0)heal(P.st.regen*dt);
  if(P.form){P.formT-=dt;if(P.formT<=0)endForm()}
@@ -5729,6 +5730,13 @@ function solidPush(o,r){if(G.room){wallPush(o,r);return null}const L=blkBei(o.x,
  for(const b of L){if(b.t==='c'){const dx=o.x-b.x,dy=o.y-b.y,m=b.r+r,dd=dx*dx+dy*dy;if(dd<m*m){const d=Math.sqrt(dd)||0.01;o.x=b.x+dx/d*m;o.y=b.y+dy/d*m;hit=b}}
   else{const x0=b.x-r,y0=b.y-r,x1=b.x+b.w+r,y1=b.y+b.h+r;if(o.x>x0&&o.x<x1&&o.y>y0&&o.y<y1){const a=o.x-x0,bb=x1-o.x,u=o.y-y0,d=y1-o.y,m=Math.min(a,bb,u,d);if(m===a)o.x=x0;else if(m===bb)o.x=x1;else if(m===u)o.y=y0;else o.y=y1;hit=b}}}
  return hit}
+/* Rand-Schutz: Hindernisse am Kartenrand durften den Helden über den Rand hinausschieben (y −16, x WORLD+16) – dann lief er außerhalb
+   der Karte weiter. Jetzt: zurück in die Karte und, falls dort ein Hindernis steht, auf den nächsten freien Platz. */
+function randFrei(o,r){if(G.room||!isFinite(o.x)||!isFinite(o.y))return;const W_=WORLD;if(o.x>=r-0.5&&o.y>=r-0.5&&o.x<=W_-r+0.5&&o.y<=W_-r+0.5)return;
+ const x0=clamp(o.x,r,W_-r),y0=clamp(o.y,r,W_-r);const frei=(x,y)=>{const q={x,y};solidPush(q,r);return Math.abs(q.x-x)<0.5&&Math.abs(q.y-y)<0.5&&q.x>=r&&q.y>=r&&q.x<=W_-r&&q.y<=W_-r};
+ if(frei(x0,y0)){o.x=x0;o.y=y0;return}
+ for(let d=12;d<=1800;d+=Math.max(12,d*0.12))for(let k=0;k<16;k++){const a=k*Math.PI/8,x=clamp(x0+Math.cos(a)*d,r,W_-r),y=clamp(y0+Math.sin(a)*d,r,W_-r);if(frei(x,y)){o.x=x;o.y=y;return}}
+ o.x=x0;o.y=y0}
 function blkPunkt(x,y,r){const L=blkBei(x,y);if(!L)return false;for(const b of L){if(b.t==='c'){const dx=x-b.x,dy=y-b.y,m=b.r+r;if(dx*dx+dy*dy<m*m)return true}else if(x>b.x-r&&x<b.x+b.w+r&&y>b.y-r&&y<b.y+b.h+r)return true}return false}
 /* Gegner: nach dem Wegschieben eine Ausweichrichtung merken */
 function blkAusweichen(e,b){if(!b||e.slT>0.15)return;const tx=P?P.x:e.x,ty=P?P.y:e.y;
