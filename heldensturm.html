@@ -46086,7 +46086,9 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
   /* Ankunft: der Held tritt mit einem Lichtring und etwas Staub ins Bild */setTimeout(()=>{try{if(G.state!=='play'||!P)return;for(const q of (G.mp?PL:[P])){const col=HCOL[q.id]||'#e5b454';ring(q.x,q.y,80,col,0.55,5);ring(q.x,q.y,40,'#fff0d0',0.35,3);puffs(q.x,q.y+12,'#c8b8a0',8,70,10);light(q.x,q.y,260,col,0.9,0.8)}}catch(e){}},120)}},true);
 }catch(e){}})();
 /* Gegnerische Geschosse auf hellem Grund (Schnee, Sand, Pergamentböden): dunkler Hof darunter, damit z. B. weiße Frostsplitter sichtbar bleiben */
-(function(){try{const dp=drawProj;drawProj=function(p,t){try{if(p&&p.team==='e'&&fxQ()>=1){const c=cx,ga=c.globalAlpha;c.globalAlpha=ga*0.42;c.fillStyle='#140805';c.beginPath();c.arc(p.x,p.y,(p.r||6)+4,0,Math.PI*2);c.fill();c.globalAlpha=ga}}catch(e){}return dp.apply(this,arguments)}}catch(e){}})();
+(function(){try{const dp=drawProj;drawProj=function(p,t){try{if(p&&p.team==='e'&&fxQ()>=1){const c=cx,ga=c.globalAlpha;
+ /* kurze Leuchtspur gegen die Flugrichtung – man sieht sofort, wohin das Geschoss fliegt */const v=Math.hypot(p.vx||0,p.vy||0);if(v>40&&!/arrow|needle|spear/.test(p.kind||'')){const L=Math.min(46,v*0.11),ux=p.vx/v,uy=p.vy/v,w=Math.max(3,(p.r||6)*1.2);c.strokeStyle=p.c||'#ff6a4a';c.lineCap='round';for(let k=0;k<3;k++){c.globalAlpha=ga*(0.14+0.14*k);c.lineWidth=w*(0.55+0.22*k);c.beginPath();c.moveTo(p.x-ux*L*(1-k*0.3),p.y-uy*L*(1-k*0.3));c.lineTo(p.x,p.y);c.stroke()}}
+ c.globalAlpha=ga*0.42;c.fillStyle='#140805';c.beginPath();c.arc(p.x,p.y,(p.r||6)+4,0,Math.PI*2);c.fill();c.globalAlpha=ga}}catch(e){}return dp.apply(this,arguments)}}catch(e){}})();
 /* Feind-Markierung: schmaler roter Bodenring unter jedem lebenden Gegner – hebt graue Gegner (Golems, Fischmenschen, Skelette)
    vom Steinboden ab und zeigt auf einen Blick, was feindlich ist. Abschaltbar: window.__hsFEINDRING.aus=1 */
 (function(){try{const FR=window.__hsFEINDRING={aus:0};
