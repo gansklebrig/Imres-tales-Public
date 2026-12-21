@@ -46037,6 +46037,14 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
 (function(){try{const st=document.createElement('style');st.textContent='.sk.hsRdyA::after,.sk.hsRdyB::after{content:"";position:absolute;top:-4px;right:-4px;bottom:-4px;left:-4px;border-radius:50%;border:2px solid rgba(255,226,150,.95);pointer-events:none;opacity:0}.sk.hsRdyA::after{animation:hsRdyA .5s ease-out}.sk.hsRdyB::after{animation:hsRdyB .5s ease-out}@keyframes hsRdyA{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}@keyframes hsRdyB{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}';document.head.appendChild(st)}catch(e){}})();
 
 /* Fenster verliert den Fokus (Alt+Tab am PC, Klick außerhalb): nach kurzer Zeit Pause – wie beim Verstecken des Tabs. Nicht im Online-Spiel und nicht für Testpiloten. */
+/* Aufgaben-Requisiten (Hebel, Pulverfass, Siegel, Fährmann): wer nah dran ist, aber noch nichts tut, liest „Stell dich daneben“ */
+(function(){try{hook('draw',(t,c)=>{try{const K=G.ka;if(!K||!K.an||!K.tore||G.state!=='play'||!P||G.bot)return;if((SAVE.reqN||0)>=6)return;
+ const L=[];for(const tg of K.tore){if(!tg.zu)continue;if(tg.los==='hebel'&&tg.hebel&&!tg.hebel.used)L.push([tg.hebel,58]);else if(tg.los==='fass'&&tg.fass&&tg.fass.act===0)L.push([tg.fass,62]);else if(tg.los==='siegel'&&tg.siegel)for(const o of tg.siegel){if(!o.used)L.push([o,60])}else if(tg.los==='faehre'&&tg.fmP&&!tg.fmP.used&&!tg.bauT)L.push([tg.fmP,90])}
+ for(const [p,r] of L){const d=Math.hypot(P.x-p.x,P.y-p.y);if(d>230||d<r*0.9||(p.prog||0)>0.05)continue;c.save();c.globalAlpha=Math.min(1,(230-d)/60)*(0.75+0.25*Math.sin(t*5));kaLabel(c,p.x,p.y+30,'Daneben stehen bleiben','#fff0c8');c.restore()}
+ }catch(er){}});
+ /* nach ein paar erledigten Requisiten weiß man es */
+ const zz=kaOeffne;kaOeffne=function(){const r=zz.apply(this,arguments);try{if(!G.bot){SAVE.reqN=(SAVE.reqN||0)+1}}catch(e){}return r};
+}catch(e){}})();
 /* Weiche Übergänge: kurzes Abblenden aus Schwarz beim Stufenende und beim Losgehen einer Stufe (statt harter Schnitte). Bei „Bewegung reduzieren“ aus. */
 (function(){try{if(typeof REDUCED!=='undefined'&&REDUCED)return;let el=null;
  const blende=(ms,a0)=>{try{if(!el){el=document.createElement('div');el.id='hsBlende';el.style.cssText='position:fixed;inset:0;background:#07050a;pointer-events:none;z-index:9990;opacity:0';document.body.appendChild(el)}
