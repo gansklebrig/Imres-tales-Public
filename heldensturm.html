@@ -2140,7 +2140,7 @@ const HEROES={
    {id:'b_juggle',b:2,row:3,c:1,a:1,ic:'♨',name:'Feuerjonglage',cd:()=>14,d:r=>`Wie auf dem Nachtmarkt: Barradin jongliert ${f1(6+r)} s lang ${3+(r>>1)} brennende Fackeln. Sie wirbeln um ihn herum und versengen jeden Gegner, den sie streifen (${pc(0.9+0.2*r)} Schaden und Brand). Seine Trugbilder machen die Show mit und werfen jede Sekunde eine Fackel (${pc(0.8+0.2*r)} im Umkreis). Zum großen Finale fliegen alle Fackeln auf die nächsten Gegner: je ${pc(1.6+0.4*r)} Schaden.`,
     cast(r){P.jug={t:6+r,n:3+(r>>1),r,a:0,hitT:0};ring(P.x,P.y,75,'#ff9a3a',0.5,4);embers(P.x,P.y-20,'#ffb04a',12,30);light(P.x,P.y,200,'#ff9a3a',0.6,0.8);sfx('fire')}},
    {id:'b_door',b:2,row:4,a:1,ic:'⌂',name:'Dimensionstür',cd:()=>7,d:r=>`Barradin springt an den Zielort (ohne Maus: weg von den Gegnern). Am Startpunkt bleibt ein Trugbild zurück, das nach 1 s für ${pc(2+0.5*r)} Schaden zerplatzt.`,
-    cast(r){const p=mouseAim()?aimPoint(380):escapePoint(340);const ox=P.x,oy=P.y;illusion(ox,oy,r,{life:1,boom:sk(2+0.5*r)});smoke(ox,oy);P.x=clamp(p.x,20,WORLD-20);P.y=clamp(p.y,20,WORLD-20);P.inv=Math.max(P.inv,0.3);smoke(P.x,P.y);ring(P.x,P.y,40,'#ecdcb2',0.4,3);sfx('blink')}},
+    cast(r){const p=sprungZiel(mouseAim()?aimPoint(380):escapePoint(340));const ox=P.x,oy=P.y;illusion(ox,oy,r,{life:1,boom:sk(2+0.5*r)});smoke(ox,oy);P.x=clamp(p.x,20,WORLD-20);P.y=clamp(p.y,20,WORLD-20);P.inv=Math.max(P.inv,0.3);smoke(P.x,P.y);ring(P.x,P.y,40,'#ecdcb2',0.4,3);sfx('blink')}},
    {id:'b_hall',b:2,row:5,ult:1,ic:'❖',name:'Spiegelkabinett',d:r=>`Alle ${12-2*r} s erscheint von selbst ein Trugbild an Barradins Seite. Alle Trugbilder verursachen +${25*r}% Schaden und zerplatzen stärker.`},
    {id:'b_k_schnitt',b:3,row:0,a:1,ic:'☾',name:'Schneidender Schwung',cd:()=>4,d:r=>`Ein Klingenschwung des Kollegs der Schwerter: Barradin gleitet vor und zieht das Rapier in zwei Halbmonden durch alles vor ihm – Vorhand ${pc(1.3+0.32*r)}, Rückhand ${pc(0.7+0.18*r)} Schaden.`,
     cast(r){if(!nearest(P.x,P.y,320))return false;ktSchwung(r,1)}},
@@ -2355,7 +2355,7 @@ const HEROES={
    {id:'z_ascend',b:1,row:5,a:1,ult:1,ic:'♆',name:'Erwachter Goliath',cd:()=>50,d:r=>`${8+2*r} s lang erwacht der Goliath in Ezekiel: +${40+15*r}% Schaden, +30% Wirkungsbereich, +10% Lebensraub, immun gegen Betäubung, Fesseln und Verlangsamung.`,
     cast(r){P.buffs.ascend=8+2*r;P.ascendR=r;recalc();ring(P.x,P.y,120,'#ff3b4a',0.8,8);burst(P.x,P.y,'#ff3b4a',40,260);G.shake+=6;sfx('boss')}},
    {id:'z_step',b:2,row:0,a:1,ic:'⇝',name:'Schattenschritt',cd:r=>Math.max(3,6.5-0.4*r),d:r=>`Ezekiel teleportiert sich mitten unter die Gegner und verursacht dort ${pc(0.9+0.2*r)} Schaden. Kurz unverwundbar.`,
-    cast(r){const p=aimPoint(430);smoke(P.x,P.y);P.x=clamp(p.x,20,WORLD-20);P.y=clamp(p.y,20,WORLD-20);P.inv=Math.max(P.inv,0.5);const as=rank('z_assassin');if(as)P.ambush=Math.max(P.ambush||0,0.5*as);
+    cast(r){const p=sprungZiel(aimPoint(430));smoke(P.x,P.y);P.x=clamp(p.x,20,WORLD-20);P.y=clamp(p.y,20,WORLD-20);P.inv=Math.max(P.inv,0.5);const as=rank('z_assassin');if(as)P.ambush=Math.max(P.ambush||0,0.5*as);
      const R=100*P.st.area,k0=G.kills;aoe(P.x,P.y,R,sk(0.9+0.2*r),{knock:220,fx:P.x,fy:P.y});smoke(P.x,P.y);ring(P.x,P.y,R,'#8a2a8a',0.35,4);sfx('blink');if(as&&G.kills>k0)later(0.01,()=>{P.cds.z_step=Math.min(P.cds.z_step||0,1)})}},
    {id:'z_murder',b:2,row:4,ic:'☓',name:'Mordlust',d:r=>`Jeder Kill verkürzt alle Abklingzeiten um ${f1(0.05*r)} s – höchstens um 1 s pro Sekunde.`},
    {id:'z_destroyer',b:2,row:2,ic:'✠',name:'Der Zerstörer',d:r=>`Jeder Kill nährt die Klinge: Ein Zerstörer-Stapel (8 s, bis 10) gibt +${f1(0.8*r)}% Schaden und +${r}% Kritischen Schaden. Bei 10 Stapeln reißt der nächste Nahkampftreffer den Boden auf: ${pc(3+0.75*r)} Schaden im weiten Umkreis – danach beginnt die Jagd von vorn.`},
@@ -5874,6 +5874,17 @@ function drawKaefig(p,t){const c=cx;ell(c,p.x,p.y+14,30,9,'rgba(0,0,0,.35)');
 function rolleVergeben(e){if(e.boss||e.guard||e.add||e.summon||e.elite||G.mode==='bossrausch')return;const k=e.def.k,sl=SL();
  if((k==='melee'||k==='tank')&&sl>=2&&Math.random()<0.1)e.schild=1;
  else if(k==='melee'&&sl>=4&&Math.random()<0.035)e.trommel=1}
+/* Sprung hinter einen Gegner: nur mit freier Sicht (keine Sprünge durch Mauern, Palisaden oder geschlossene Tore) und auf einen freien Platz */
+function sichtFein(a,b){if(G.room)return true;const d=Math.hypot(b.x-a.x,b.y-a.y),n=Math.ceil(d/12);for(let i=1;i<n;i++){const u=i/n;if(blkPunkt(a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u,2))return false}return true}
+function wasserAn(x,y){try{if(G.room||!G.wlLoG)return false;const L=wlLoBei(x,y)||[];for(const b of L){if(b.t==='c'?(x-b.x)**2+(y-b.y)**2<b.r*b.r:x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h)return true}}catch(e){}return false}
+/* Teleport-Ziel (Schattenschritt, Trugbild-Sprung): nur mit freier Sicht auf einen freien, trockenen Platz – sonst bis vor das Hindernis */
+function sprungZiel(p){try{if(!p||G.room||!P)return p;const t={x:clamp(p.x,20,WORLD-20),y:clamp(p.y,20,WORLD-20)};if(sichtFein(P,t)&&!blkPunkt(t.x,t.y,12)&&!wasserAn(t.x,t.y))return t;const a=Math.atan2(t.y-P.y,t.x-P.x),d=Math.hypot(t.x-P.x,t.y-P.y);return gleitBis(P.x,P.y,a,d)}catch(e){return p}}
+/* kurzer Gleit-/Blinzelschritt: höchstens bis vor das nächste Hindernis bzw. Wasser (kein Durchgleiten durch dünne Mauern) */
+function gleitBis(x,y,a,d){if(G.room)return{x:x+Math.cos(a)*d,y:y+Math.sin(a)*d};const n=Math.max(1,Math.ceil(d/8));let lx=x,ly=y;for(let i=1;i<=n;i++){const u=d*i/n,nx=x+Math.cos(a)*u,ny=y+Math.sin(a)*u;if(blkPunkt(nx,ny,12)||wasserAn(nx,ny))break;lx=nx;ly=ny}return{x:lx,y:ly}}
+function hinterGegner(e,a,d,fx,fy){if(!e)return null;if(!G.room&&!sichtFein({x:fx,y:fy},e))return null;
+ for(const k of [0,1,-1,2,-2,3,-3,4,-4,5]){const aa=a+k*0.55,x=clamp(e.x+Math.cos(aa)*d,20,WORLD-20),y=clamp(e.y+Math.sin(aa)*d,20,WORLD-20);
+  if(G.room){const R_=G.room;if(x<R_.x0+16||x>R_.x1-16||y<R_.y0+16||y>R_.y1-16)continue;return{x,y}}
+  if(blkPunkt(x,y,10)||wasserAn(x,y)||!sichtFein(e,{x,y}))continue;return{x,y}}return null}
 function losFrei(a,b){if(!G.blkG||G.room)return true;const d=Math.hypot(b.x-a.x,b.y-a.y),n=Math.ceil(d/40);for(let i=1;i<n;i++){const u=i/n;if(blkPunkt(a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u,2))return false}return true}
 function rollenTick(e,dt){if(e.trommel){e.drT=(e.drT||rnd(0,1.2))-dt;if(e.drT<=0){e.drT=1.2;query(e.x,e.y,240,o=>{if(o!==e&&!o.boss)o.drumT=G.time+1.4});if(onScr(e)){ring(e.x,e.y,240,'#ff6a3a',0.22,3);sfxAt('thunk',e.x,e.y)}}}}
 function schildBlock(e,o){if(!e.schild||o.dot||e.stun>0)return 1;const src=o.fx!==undefined&&o.fy!==undefined?{x:o.fx,y:o.fy}:P;const front=ang(e,e.tgt&&!e.tgt.dead?e.tgt:P),hit=ang(e,src);let d=Math.abs(Math.atan2(Math.sin(hit-front),Math.cos(hit-front)));
@@ -5965,7 +5976,7 @@ function heroGold(q){if(q&&q.id==='echo'&&meist('Natur & Gier',q))q.nv=Math.min(
 /* ---------- jede Frame ---------- */
 function heroTick(dt){try{heroTick0(dt)}catch(e){console.error(e)}hookRun('tick',dt);const id=P.id;
  if(id==='ezekiel'){const sp=!!P.sprint;if(sp&&!P.sprPrev&&P.ssT>G.time){P.ssT=0;let best=null,bd=420*420;for(const e of G.enemies){if(e.dead||e.flying)continue;const dd=d2(e,P);if(dd<bd&&dd>40*40){bd=dd;best=e}}
-   if(best){const a=ang(P,best),fx=P.x,fy=P.y;smoke(P.x,P.y);P.x=best.x+Math.cos(a)*(best.r+22);P.y=best.y+Math.sin(a)*(best.r+22);solidPush(P,16);P.stealthT=Math.max(P.stealthT||0,meist('Schatten')?1.4:0.7);P.inv=Math.max(P.inv,0.3);faceA(a+Math.PI);G.fxs.push({k:'vineline',x:fx,y:fy,x2:P.x,y2:P.y,t:0,life:0.3});shadeTrail(fx,fy,P.x,P.y);smoke(P.x,P.y);sfx('blink');word(P.x,P.y-56,'Schattensprung','#b080ff')}}P.sprPrev=sp}
+   if(best){const a=ang(P,best),fx=P.x,fy=P.y;smoke(P.x,P.y);{const z=hinterGegner(best,a,best.r+22,fx,fy);if(z){P.x=z.x;P.y=z.y}}solidPush(P,16);P.stealthT=Math.max(P.stealthT||0,meist('Schatten')?1.4:0.7);P.inv=Math.max(P.inv,0.3);faceA(a+Math.PI);G.fxs.push({k:'vineline',x:fx,y:fy,x2:P.x,y2:P.y,t:0,life:0.3});shadeTrail(fx,fy,P.x,P.y);smoke(P.x,P.y);sfx('blink');word(P.x,P.y-56,'Schattensprung','#b080ff')}}P.sprPrev=sp}
  if(id==='friedrich'){const mv=Math.hypot(P.x-(P.lx==null?P.x:P.lx),P.y-(P.ly==null?P.y:P.ly));P.lx=P.x;P.ly=P.y;if(mv>0.6||P.dash)P.ruhe=0;else{const r0=P.ruhe||0;P.ruhe=Math.min(1.2,r0+dt*ruheK());if(r0<0.9&&P.ruhe>=0.9){sparks(P.x+P.flip*12,P.y-14,'#fff2c0',5,120,1);sfx('ui')}}
   if(P.rexCmd&&(P.rexCmd.dead||d2(P.rexCmd,P)>700*700))P.rexCmd=null}}
 /* Friedrich: gespannter Volltreffer */
@@ -10854,7 +10865,7 @@ Object.assign(AR,{b_k_schnitt:170,b_k_abwehr:150,b_k_fleche:300,b_k_stern:380,b_
 STIL.barradin['Klingentanz']={nah:.85,fk:.6,cr:.35,w:{takt:.3,ctrl:.15}};
 MEIST.barradin['Klingentanz']='Jede Ausweichrolle zieht einen Schneidenden Schwung (60% Schaden).';
 function ktCut(e,a){if(!e||G.fxs.length>150||!fxOk())return;G.fxs.push({k:'kt_cut',x:e.x,y:e.y-e.r*0.3,a:a+rnd(-0.5,0.5),r:e.r+16,t:0,life:0.22})}
-function ktGlide(a,d){const x0=P.x,y0=P.y;P.x=clamp(P.x+Math.cos(a)*d,16,WORLD-16);P.y=clamp(P.y+Math.sin(a)*d,16,WORLD-16);if(G.room){P.x=clamp(P.x,G.room.x0+16,G.room.x1-16);P.y=clamp(P.y,G.room.y0+16,G.room.y1-16)}solidPush(P,16);return{x0,y0}}
+function ktGlide(a,d){const x0=P.x,y0=P.y;{const z=gleitBis(P.x,P.y,a,d);P.x=clamp(z.x,16,WORLD-16);P.y=clamp(z.y,16,WORLD-16)}if(G.room){P.x=clamp(P.x,G.room.x0+16,G.room.x1-16);P.y=clamp(P.y,G.room.y0+16,G.room.y1-16)}solidPush(P,16);return{x0,y0}}
 /* Schneidender Schwung: gleitet vor, Vorhand-Halbmond und Rückhand-Halbmond */
 function ktSchwung(r,f,a){r=Math.max(1,r||1);f=f||1;a=a==null?aimAng(260):a;faceA(a);const R=(150+8*r)*P.st.area,arc=2.3,dmK=f<1?'b_k_schnitt':undefined;
  ktGlide(a,f<1?28:46);P.inv=Math.max(P.inv,0.12);
@@ -11077,7 +11088,7 @@ function zdCoup(r){const L=[];for(const e of G.enemies){if(!targetable(e)||d2(e,
  const N=Math.min(L.length,6+r),T=0.13,D=sk(3.5+0.9*r),DB=sk(6+1.5*r),tot=N*T+0.35;P.inv=Math.max(P.inv,tot+0.2);P.zdCoup=tot;
  G.fxs.push({k:'zd_coup',x:P.x,y:P.y,r:120,st:1,t:0,life:0.5});sfx('ult');sfxAt('g_coins',P.x,P.y);
  for(let i=0;i<N;i++){const e=L[i];later(0.12+i*T,()=>{if(P.down||G.state!=='play')return;const fx=P.x,fy=P.y,a=rnd(TAU);P.dash=null;
-   P.x=e.x+Math.cos(a)*(e.r+18);P.y=e.y+Math.sin(a)*(e.r+18);zClampP();faceA(ang(P,e));
+   {const z=hinterGegner(e,a,e.r+18,fx,fy);if(!z)return;P.x=z.x;P.y=z.y}zClampP();faceA(ang(P,e));
    if(fxOk())G.fxs.push({k:'zd_blitz',x:fx,y:fy-14,x2:P.x,y2:P.y-14,t:0,life:0.32});
    if(!e.dead){dealDmg(e,D,{melee:1,dmK:'z_d_coup',fx:P.x,fy:P.y});zdSteal(e,'coup')}sfxAt(i%2?'stab':'g_coins',P.x,P.y)})}
  later(0.12+N*T+0.08,()=>{if(P.down)return;const R=170*P.st.area;aoe(P.x,P.y,R,DB,{knock:240,dmK:'z_d_coup',fx:P.x,fy:P.y});G.fxs.push({k:'zd_coup',x:P.x,y:P.y,r:R,t:0,life:0.9});
@@ -11370,7 +11381,7 @@ hook('dmgMul',(e,o)=>{if(!o.rex)return 1;const r=rank('f_s_rex');return r?1+0.08
 /* Schwarmschleier und Mächtiger Schwarm: Schaden abwenden */
 hook('hurtMul',raw=>{
  if(P.fswSlN>0&&P.fswSl>0){P.fswSlN--;const e=nearest(P.x,P.y,280),x0=P.x,y0=P.y,ea=e?ang(e,P):P.face+Math.PI,a=ea+(Math.random()<0.5?0.9:-0.9);
-  P.x=clamp(P.x+Math.cos(a)*90,16,WORLD-16);P.y=clamp(P.y+Math.sin(a)*90,16,WORLD-16);if(G.room){P.x=clamp(P.x,G.room.x0+16,G.room.x1-16);P.y=clamp(P.y,G.room.y0+16,G.room.y1-16)}solidPush(P,16);
+  {const z=gleitBis(P.x,P.y,a,90);P.x=clamp(z.x,16,WORLD-16);P.y=clamp(z.y,16,WORLD-16)}if(G.room){P.x=clamp(P.x,G.room.x0+16,G.room.x1-16);P.y=clamp(P.y,G.room.y0+16,G.room.y1-16)}solidPush(P,16);
   G.fxs.push({k:'fsw_zerstieb',x:x0,y:y0-16,t:0,life:0.45});G.fxs.push({k:'fsw_zerstieb',x:P.x,y:P.y-16,inv:1,t:0,life:0.35});
   if(e){const r=P.fswSlR||1;blind(e,1.5);dmRun('f_s_schleier',()=>fswStich(e,0.8+0.2*r,'f_s_schleier',{x:x0,y:y0-16}))}
   word(P.x,P.y-52,'Zerstoben!','#e6ff8a');sfx('blink');P.inv=Math.max(P.inv,0.3);if(P.fswSlN<=0)P.fswSl=Math.min(P.fswSl,0.35);return 0}
@@ -40973,7 +40984,7 @@ window.__hsULTI2={v:2,mul:1.6,n:0,lade:null};
     aoe(rx.x,rx.y,(170+20*r)*P.st.area,sk(2+0.8*r),{knock:300,stun:1});ring(rx.x,rx.y,150,'#c89a6a',0.5,6);word(rx.x,rx.y-60,'Rex der Große!','#e8c27a');sfx('bark')}},
   z_assassin:{cd:32,t:'Aktiv: Ezekiel springt nacheinander hinter bis zu fünf Gegner und sticht jedem in den Rücken.',
    cast(r){const L=targetsNear(560,3+r).slice(0,5);if(!L.length)return false;P.inv=Math.max(P.inv,0.2*L.length+0.4);
-    L.forEach((e,i)=>later(i*0.16,()=>{if(!e||e.dead)return;smoke(P.x,P.y);const a=ang(P,e);P.x=clamp(e.x+Math.cos(a)*(e.r+18),20,WORLD-20);P.y=clamp(e.y+Math.sin(a)*(e.r+18),20,WORLD-20);
+    L.forEach((e,i)=>later(i*0.16,()=>{if(!e||e.dead)return;smoke(P.x,P.y);const a=ang(P,e);{const z=hinterGegner(e,a,e.r+18,P.x,P.y);if(!z)return;P.x=z.x;P.y=z.y}
      dealDmg(e,sk(3+1.1*r),{crit:true});sparks(e.x,e.y-10,'#ff5050',10,260);sfx('slash')}));word(P.x,P.y-70,'Meuchelmörder!','#ff5050')}}};
  for(const id in AKT){const n=nd(id);if(!n||n.cast)continue;const A=AKT[id];n.a=1;n.cd=()=>A.cd;n.cast=A.cast;const d0=n.d;n.d=r=>d0(r)+' '+A.t;n.ulti2=1}
  /* --- alle Ultis stärker: +60 % auf Fertigkeitsschaden beim Wirken, dazu die Welle --- */
