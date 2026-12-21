@@ -46078,7 +46078,8 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
   el.style.transition='none';el.style.opacity=String(a0==null?0.9:a0);void el.offsetWidth;el.style.transition='opacity '+(ms||420)+'ms ease-out';el.style.opacity='0'}catch(e){}};
  window.__hsBlende=blende;
  const sc=showChapterDone;showChapterDone=function(){const r=sc.apply(this,arguments);if(!G.bot)blende(520,0.95);return r};
- document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest('[data-act="stage-go"],[data-act="next-stage"],[data-act="run-go"]');if(b&&!G.bot)setTimeout(()=>blende(460,0.85),0)},true);
+ document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest('[data-act="stage-go"],[data-act="next-stage"],[data-act="run-go"]');if(b&&!G.bot){setTimeout(()=>blende(460,0.85),0);
+  /* Ankunft: der Held tritt mit einem Lichtring und etwas Staub ins Bild */setTimeout(()=>{try{if(G.state!=='play'||!P)return;for(const q of (G.mp?PL:[P])){const col=HCOL[q.id]||'#e5b454';ring(q.x,q.y,80,col,0.55,5);ring(q.x,q.y,40,'#fff0d0',0.35,3);puffs(q.x,q.y+12,'#c8b8a0',8,70,10);light(q.x,q.y,260,col,0.9,0.8)}}catch(e){}},120)}},true);
 }catch(e){}})();
 /* Gegnerische Geschosse auf hellem Grund (Schnee, Sand, Pergamentböden): dunkler Hof darunter, damit z. B. weiße Frostsplitter sichtbar bleiben */
 (function(){try{const dp=drawProj;drawProj=function(p,t){try{if(p&&p.team==='e'&&fxQ()>=1){const c=cx,ga=c.globalAlpha;c.globalAlpha=ga*0.42;c.fillStyle='#140805';c.beginPath();c.arc(p.x,p.y,(p.r||6)+4,0,Math.PI*2);c.fill();c.globalAlpha=ga}}catch(e){}return dp.apply(this,arguments)}}catch(e){}})();
