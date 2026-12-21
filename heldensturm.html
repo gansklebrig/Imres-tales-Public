@@ -25275,7 +25275,7 @@ function swSumHtml(win){const L=mpL().filter(q=>q&&q.hero);if(!L.length)return''
  team.push(`<b>${T.el}</b> Eliten`);if(T.chron)team.push(`<b>${T.chron}</b> Chronik-Funde`);if(T.auf)team.push(`<b>${T.auf}</b> Aufträge erfüllt`);if(T.ko)team.push(`<b>${T.ko}</b> Kombos`);
  let body='';
  if(L.length===1){const r=R(L[0]);const sk2=swSkName(r.hk);
-  const ch=[['⚔','Stärkster Treffer',`${swFmt(r.hit)}${sk2?' · '+esc(sk2):''}`],['♥','Knappste Rettung',knapp(r)],['✶','Auf einmal',`${r.multi} Gegner`],['»','Längste Serie',`${r.serie} in Folge`]];
+  const td_=gef_&&L[0]._tod&&L[0]._tod.run===G.runId?L[0]._tod.n:'';const ch=[['⚔','Stärkster Treffer',`${swFmt(r.hit)}${sk2?' · '+esc(sk2):''}`],td_?['♥','Letzter Treffer',esc(td_)]:['♥','Knappste Rettung',knapp(r)],['✶','Auf einmal',`${r.multi} Gegner`],['»','Längste Serie',`${r.serie} in Folge`]];
   body=`<div class="swh">${ch.map(c=>`<div class="swc"><i>${c[0]}</i><span>${c[1]}: <b>${c[2]}</b></span></div>`).join('')}</div>`}
  else{body=`<table><tr><th>Held</th><th>Stärkster Treffer</th><th>Knappste Rettung</th><th>Auf einmal</th><th>Serie</th><th>Eliten</th></tr>${L.map(q=>{const r=R(q);return`<tr><td class="h" style="color:${HCOL[q.id]||'#f2e6cc'}">${esc(q.hero.name)}</td><td>${swFmt(r.hit)}</td><td>${knapp(r).replace(/ · .*/,'')}</td><td>${r.multi}</td><td>${r.serie}</td><td>${r.el}</td></tr>`}).join('')}</table>`}
  const nx=swNaechstes(win,reached);
