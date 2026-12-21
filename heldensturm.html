@@ -31211,7 +31211,7 @@ function chBuild(win){const L=mpL().filter(q=>q&&q.hero&&CH_HEROES.indexOf(q.id)
  const w=win?1:G.timeUp?3:RS.auf?2:0;const t=Date.now();
  const h=L.map(q=>{const r=q.swR&&(q.swR.run===G.runId)?q.swR:{hit:0,hk:'',min:1,minS:''};let hk='';try{hk=r.hk?(dmInfo(r.hk).n||''):''}catch(e){}
   const mn=r.min<0.995?Math.max(1,Math.round(r.min*100)):100;
-  return{i:q.id,l:chN(q.level,1,9999,1),nn:G.net||G.mp?chT(q.netName||'',16):'',hit:Math.round(chN(r.hit,0,1e15,0)),hk:chT(hk,32),mn,mu:chN(r.multi,0,9999,0)|0,se:chN(r.serie,0,99999,0)|0,el:chN(r.el,0,99999,0)|0,ms:chT(String(r.minS||'').replace(/^Tiefe \d+ · /,''),32),
+  return{i:q.id,l:chN(q.level,1,9999,1),nn:G.net||G.mp?chT(q.netName||'',16):'',hit:Math.round(chN(r.hit,0,1e15,0)),hk:chT(hk,32),mn,mu:chN(r.multi,0,9999,0)|0,se:chN(r.serie,0,99999,0)|0,el:chN(r.el,0,99999,0)|0,ms:chT(String(r.minS||'').replace(/^Tiefe \d+ · /,''),32),td:chT(q._tod&&q._tod.run===G.runId?q._tod.n:'',40),
    bw:chBestWaffe(q),kt:Array.isArray(q.karten)?q.karten.filter(k=>typeof k==='string'&&typeof FKD==='object'&&FKD[k]).slice(0,8):[],ar:ruDescStr(q),dn:q.down?1:0}});
  const R={v:1,wx:(()=>{try{const x=WX();return x&&OUTDOOR.has(G.themeKey)?(x.w==='klar'?'':x.w)+(x.z==='nacht'?'|nacht':''):''}catch(e){return''}})(),id:(Math.round((G.runId||Math.random())*1e9)).toString(36)+t.toString(36),t,m:MODES[G.mode]?G.mode:'kampagne',d:chN(G.diff,0,200,0),dn:chT(G.mode==='taeglich'?'':(typeof diffNm==='function'?diffNm():''),20),
   w,o:ort,s:Math.round(chN(G.time,0,1e7,0)),k:Math.round(chN(G.kills,0,1e9,0)),st:G.mode==='abstieg'?chN(G.depth,0,1e6,0):chN(G.stage+(win?1:0),0,999,0),sn:chN(STAGES.length,0,999,0),
@@ -31220,7 +31220,7 @@ function chBuild(win){const L=mpL().filter(q=>q&&q.hero&&CH_HEROES.indexOf(q.id)
 /* Fremde Daten (Speicherstand, Gastgeber) streng prüfen */
 function chClean(x){if(!x||typeof x!=='object'||Array.isArray(x))return null;const H=Array.isArray(x.h)?x.h.slice(0,4).map(h=>{if(!h||typeof h!=='object'||CH_HEROES.indexOf(h.i)<0)return null;
   const bw=h.bw&&typeof h.bw==='object'?{n:chT(h.bw.n,48),r:chN(h.bw.r,0,5,0)|0,a:/^[a-z]{0,12}$/.test(h.bw.a||'')?h.bw.a||'':'',g:h.bw.g==='r'?'r':'m',x:chN(h.bw.x,0,2,0)|0}:null;
-  return{i:h.i,l:chN(h.l,1,9999,1)|0,nn:chT(h.nn,16),hit:Math.round(chN(h.hit,0,1e15,0)),hk:chT(h.hk,32),mn:chN(h.mn,0,100,100)|0,ms:chT(h.ms,32),mu:chN(h.mu,0,9999,0)|0,se:chN(h.se,0,99999,0)|0,el:chN(h.el,0,99999,0)|0,bw:bw&&bw.n?bw:null,
+  return{i:h.i,l:chN(h.l,1,9999,1)|0,nn:chT(h.nn,16),hit:Math.round(chN(h.hit,0,1e15,0)),hk:chT(h.hk,32),mn:chN(h.mn,0,100,100)|0,ms:chT(h.ms,32),mu:chN(h.mu,0,9999,0)|0,se:chN(h.se,0,99999,0)|0,el:chN(h.el,0,99999,0)|0,bw:bw&&bw.n?bw:null,td:chT(h.td||'',40),
    kt:Array.isArray(h.kt)?h.kt.filter(k=>typeof k==='string'&&/^[a-z0-9_]{1,24}$/.test(k)).slice(0,8):[],ar:typeof h.ar==='string'&&h.ar.length<200&&/^[a-z_.|0-9]*$/.test(h.ar)?h.ar:'',dn:h.dn?1:0}}).filter(Boolean):[];
  if(!H.length)return null;
  return{v:1,wx:/^(schnee|regen|gewitter|nebel|sporen|beben)?(\|nacht)?$/.test(String(x.wx||''))?String(x.wx||''):'',id:chT(x.id,24)||'x'+chHash(JSON.stringify(H)).toString(36),t:chN(x.t,0,9e15,0),m:CH_MODES[x.m]?x.m:'kampagne',d:chN(x.d,0,200,0)|0,dn:chT(x.dn,20),w:[0,1,2,3].indexOf(x.w)>=0?x.w:0,o:chT(x.o,40),
@@ -31323,7 +31323,7 @@ function chHeldBlock(g,R,h,x,y,w,hgt,art){const nm=CH_HN[h.i]||h.i,col=CH_HCOL[h
   let used=0;if(lab){used=chText(g,lab+' ',ox,ly,lw-(ox-lx),fs-1,CF.body,CC.ash,{wt:700,k:'rl'})+4}chText(g,val,ox+used,ly,lw-(ox-lx)-used,fs,CF.body,vc||CC.vellum,{wt:700,k:'rv'});ly+=lh};
  if(h.bw){const img=chWaffIco(h.bw.a);row('⚔',art==='breit'?'Beste Waffe':'',h.bw.n,CH_RARC[h.bw.r]||CC.vellum,img)}
  row('✶',art==='breit'?'Größte Tat':'',h.hit>0?chZahl(h.hit)+(h.hk?' · '+h.hk:''):'–');
- if(R.w===0)row('♥',art==='breit'?(solo&&tw<480?'Gekämpft':'Gekämpft'):'','bis zum letzten Atemzug','#ff9a7a');else row('♥',art==='breit'?(solo&&tw<480?'Rettung':'Knappste Rettung'):'',h.mn<100?h.mn+' %'+(h.ms&&art==='breit'?' · '+h.ms:''):'nie in Not',h.mn<15?'#ff9a7a':null);
+ if(R.w===0){if(h.td)row('♥',art==='breit'?'Letzter Treffer':'',h.td,'#ff9a7a');else row('♥',art==='breit'?(solo&&tw<480?'Gekämpft':'Gekämpft'):'','bis zum letzten Atemzug','#ff9a7a')}else row('♥',art==='breit'?(solo&&tw<480?'Rettung':'Knappste Rettung'):'',h.mn<100?h.mn+' %'+(h.ms&&art==='breit'?' · '+h.ms:''):'nie in Not',h.mn<15?'#ff9a7a':null);
  CHR.soloY=ty+50-lh*2+4;if(solo){const ly0=ly;lx=tx+tw*0.56;lw=tw*0.44;ly=CHR.soloY;CHR.soloL=[ly0]}
  const K=art==='breit'?h.kt.map(chKarteIco).filter(Boolean):[];if(K.length&&ly<=y+hgt-4){let ox=lx;chFont(g,fs,CF.sym);g.fillStyle=CC.ember;g.textAlign='left';g.fillText('✧',lx,ly);ox+=fs+6;
   if(art==='breit'){ox+=chText(g,'Schicksal ',ox,ly,lw-(ox-lx),fs-1,CF.body,CC.ash,{wt:700,k:'rl'})+4}
@@ -46282,11 +46282,17 @@ addEventListener('gamepaddisconnected',ev=>{try{if(G.state!=='play'||G.paused||G
  const karte=()=>!!(OA.bi&&OA.bi.t<4.0&&OA.s>=1&&G.state==='play'&&!G.vp&&!G.bot);
  const frei=()=>{tm=0;if(karte()){tm=setTimeout(frei,250);return}const L=Q;Q=[];L.forEach((a,i)=>setTimeout(()=>{try{t0.apply(null,a)}catch(e){}},i*380))};
  toast=function(msg,col,o){try{if(karte()&&!(o&&o.sofort)){const txt=msg instanceof Node?msg.textContent:String(msg);if(Q.length<4&&!Q.some(a=>String(a[0]&&a[0].textContent||a[0])===txt))Q.push([msg,col,o]);if(!tm)tm=setTimeout(frei,250);return}}catch(e){}return t0.apply(this,arguments)}}catch(e){}})();
+/* Geschosse merken sich ihren Schützen (für „Gefallen durch …“) */
+(function(){try{const es=eShot;eShot=function(x,y){const n0=G.projs.length;const r=es.apply(this,arguments);try{if(G.projs.length>n0){let b=null,bd=70*70;query(x,y,70,e=>{if(e.dead||!e.def)return;const d=(e.x-x)*(e.x-x)+(e.y-y)*(e.y-y);if(d<bd){bd=d;b=e}});if(!b)for(const e of G.enemies){if(e.dead||!e.def)continue;const d=(e.x-x)*(e.x-x)+(e.y-y)*(e.y-y);if(d<bd){bd=d;b=e}}if(b)for(let i=n0;i<G.projs.length;i++){const p=G.projs[i];if(p&&p.team==='e'&&!p.src)p.src=b.def.n}}}catch(e){}return r}}catch(e){}})();
 /* Woher kam der Treffer? Kurzer roter Bogen am Helden in Richtung der Quelle (nächstes Geschoss oder Gegner) */
 (function(){try{if(typeof hurt!=='function')return;const h0=hurt;
- hurt=function(raw){const q=P,hp=q&&q.hp;const r=h0.apply(this,arguments);try{if(q&&q.hp<hp&&G.state==='play'&&!G.bot){let best=null,bd=1e9;
+ const quelle=q=>{let best=null,bd=1e9;
    for(let i=0;i<G.projs.length;i++){const p=G.projs[i];if(p.team!=='e')continue;const d=(p.x-q.x)*(p.x-q.x)+(p.y-q.y)*(p.y-q.y);if(d<bd&&d<110*110){bd=d;best=p}}
-   if(!best)query(q.x,q.y,140,e=>{if(e.dead||e.born===undefined)return;const d=(e.x-q.x)*(e.x-q.x)+(e.y-q.y)*(e.y-q.y),m=(e.r||12)+70;if(d<m*m&&d<bd){bd=d;best=e}});
+   if(!best)query(q.x,q.y,140,e=>{if(e.dead||e.born===undefined)return;const d=(e.x-q.x)*(e.x-q.x)+(e.y-q.y)*(e.y-q.y),m=(e.r||12)+70;if(d<m*m&&d<bd){bd=d;best=e}});return{best,bd}};
+ hurt=function(raw){const q=P,hp=q&&q.hp,sp=G.state==='play'&&!G.bot&&q&&!(q.inv>0)&&!q.down;let Q=null;
+  /* vor dem Treffer bestimmen – ein tödlicher Treffer beendet den Lauf sofort, die Chronik liest die Ursache dabei schon */
+  if(sp)try{Q=quelle(q);const best=Q.best;let n='';if(best&&best.team==='e')n=best.src||'ein Geschoss';else if(best&&best.def)n=best.def.n||'';if(!n){const ZN={gift:'Giftboden',feuer:'Feuer',lava:'Lava',sporen:'Sporen',saeure:'Säure',summen:'Insektenschwarm',faden:'Schattenfäden',nebel:'Nebel'};for(const z of G.ezones){if(z.dps>0&&(z.x-q.x)*(z.x-q.x)+(z.y-q.y)*(z.y-q.y)<z.r*z.r){n=ZN[z.kind]||'eine Bodenfläche';break}}}if(!n&&G.tele.some(k=>k.t>=k.delay-0.05&&Math.hypot(k.x-q.x,k.y-q.y)<(k.r||k.len||80)+30))n='ein Einschlag';if(n)q._tod={n:String(n).slice(0,40),run:G.runId}}catch(e){}
+  const r=h0.apply(this,arguments);try{if(Q&&q.hp<hp){const best=Q.best,bd=Q.bd;
    if(best&&bd>16){const a=best.vx!==undefined&&best.team==='e'?Math.atan2(-best.vy,-best.vx):Math.atan2(best.y-q.y,best.x-q.x);const L=q._trf||(q._trf=[]);const o=L.find(o=>G.time-o.t<0.25&&Math.abs(Math.atan2(Math.sin(o.a-a),Math.cos(o.a-a)))<0.5);if(o){o.t=G.time}else{L.push({a,t:G.time});if(L.length>4)L.shift()}}}}catch(e){}return r}
  const hm=drawHeldMarke;drawHeldMarke=function(t){const r=hm.apply(this,arguments);try{const L0=G.mp&&PL&&PL.length?PL:[P];for(const q of L0){const L=q&&q._trf;if(!L||!L.length||q.down)continue;const c=cx;c.save();c.lineCap='round';
    for(let i=L.length-1;i>=0;i--){const o=L[i],k=(G.time-o.t)/0.6;if(k>=1||k<0){L.splice(i,1);continue}const R=(q.r||14)+16+k*10,w=0.55;c.globalAlpha=(1-k)*0.95;
