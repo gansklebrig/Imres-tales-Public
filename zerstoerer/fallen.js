@@ -10,6 +10,7 @@
   const api = Z.trapApi;
   const list = [], shots = [], minis = [], pools = [], waves = [];
   Z.fallen = list;
+  Z.fallenTeile = { shots, minis, waves }; // W88: Geschosse/Kleinzeug/Schallwellen der Gebietsfallen für die Gefahren-Hervorhebung (gefahr88.js), nur lesend
   let clock = 0, toastCd = 0;
 
   /* ======================= WERKZEUGE ======================= */

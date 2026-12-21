@@ -9753,8 +9753,8 @@
 "sha256":"3ab7b7816ddadc9aa1ef272db3236698570d927a2f28af60f6ead1f3ac0a9320"
 },
 "zerstoerer.html":{
-"groesse":95270,
-"sha256":"8dc0891fa79b1b67dc9ceca03ef3636c936ad8e85b46a627089267d6f34f7c9d"
+"groesse":95657,
+"sha256":"b788bdc982eb2e9f2f8f3e08cb1172a933015208588bf886bda935bc926843b8"
 },
 "zerstoerer/abenteuer.js":{
 "groesse":145504,
@@ -9857,8 +9857,8 @@
 "sha256":"53b42b8268b8bfa2ed3cee2d343d6a9a589b3a6edc71e5ffcc962e4371df70ed"
 },
 "zerstoerer/fallen.js":{
-"groesse":141074,
-"sha256":"2e761f3b67fc6ed08a2b3f1ecb4297c2e947eb041ecdc373515efdc3ae3dcc37"
+"groesse":141233,
+"sha256":"76082d50370268800f43e16c6cd9570e887fe7f74495900b2f2fa1c1b75157a4"
 },
 "zerstoerer/figuren.js":{
 "groesse":357071,
@@ -9887,6 +9887,10 @@
 "zerstoerer/gefaehrten93.js":{
 "groesse":21069,
 "sha256":"803a84073cdbb861c1710fc2104695cf1ce0d3f77cf3e0143d43c7846b0bcd34"
+},
+"zerstoerer/gefahr88.js":{
+"groesse":24051,
+"sha256":"286821c83f0d1da7c8e36f8a4f51f8e5a0e45e384d2697bd6a1afa9db6c64426"
 },
 "zerstoerer/gefuehl58.js":{
 "groesse":8782,
@@ -10217,5 +10221,5 @@
 "sha256":"1437181731d4ecd8f93e72f72ee85ac181a09073b5a665fe44870f9a652104c0"
 }
 },
-"stand":240
+"stand":241
 }
