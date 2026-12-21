@@ -1460,8 +1460,9 @@
     PT && PT("feat");
     wallDirt(c, st, x0, y0, x1, y1, det);
     /* Zusatzschmuck aus pracht.js (nur ab Stufe 2, einmal je Chunk): Flickwerk, Patina, Ritzungen … */
-    const HK = det >= 2 && G.tileHooks.length ? { c, x0, y0, x1, y1, det, st, lv, B, PR, PAL, sol, isWall, inLv, floorBelow, solidV, isPlatV, lit, mixH, rgba, hash, h3, vnoise, fr, setCR, masonry, chips, runeGlyph, T, D } : null;
-    const hook = k => { if (HK) for (const f of G.tileHooks) try { f(k, HK); } catch (e) { console.error(e); } };
+    /* W92: eigene Chunk-Haken G.tileHooks92 (pracht92.js) laufen auf allen Stufen; G.tileHooks wie bisher erst ab Stufe 2 */
+    const HK = (det >= 2 && G.tileHooks.length) || (G.tileHooks92 && G.tileHooks92.length) ? { c, x0, y0, x1, y1, det, st, lv, B, PR, PAL, sol, isWall, inLv, floorBelow, solidV, isPlatV, lit, mixH, rgba, hash, h3, vnoise, fr, setCR, masonry, chips, runeGlyph, T, D } : null;
+    const hook = k => { if (!HK) return; if (det >= 2) for (const f of G.tileHooks) try { f(k, HK); } catch (e) { console.error(e); } if (G.tileHooks92) for (const f of G.tileHooks92) try { f(k, HK); } catch (e) { console.error(e); } }; /* W92 */
     hook("wall");
     PT && PT("dirt");
     wallAO(c, x0, y0, x1, y1, GR);
@@ -1509,6 +1510,7 @@
     /* Laufflächen (auch eine Reihe unterhalb, damit Gras über die Chunkgrenze ragt) und Unterseiten */
     for (let y = y0; y <= y1; y++) for (let x = x0 - 1; x <= x1; x++) if (inLv(x, y) && sol(x, y) && !sol(x, y - 1) && !(y === 0 && lv.out) && get(x, y - 1) !== 9) topper(c, x, y, det);
     if (det >= 1) for (let y = y0 - 1; y < y1; y++) for (let x = x0; x < x1; x++) if (inLv(x, y) && sol(x, y) && !sol(x, y + 1) && lv.get(x, y + 1) !== 9 && !PR.clear[(y + 1) * W + x]) hanger(c, st, x, y, det);
+    hook("top"); /* W92: nach Laufflächen-Belag (pracht92.js Kantenlicht) */
     PT && PT("top");
     /* 7) Stege, Leitern, Stacheln */
     fixtures(c, x0, y0, x1, y1, det);
