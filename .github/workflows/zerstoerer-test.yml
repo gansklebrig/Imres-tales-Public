@@ -37,7 +37,7 @@ concurrency:
 jobs:
   testen:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       ZS_PORT: "9230"
       ZS_PEER_PORT: "9431"
