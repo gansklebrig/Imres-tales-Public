@@ -46016,6 +46016,19 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
 (function(){try{const st=document.createElement('style');st.textContent='.sk.hsRdyA::after,.sk.hsRdyB::after{content:"";position:absolute;top:-4px;right:-4px;bottom:-4px;left:-4px;border-radius:50%;border:2px solid rgba(255,226,150,.95);pointer-events:none;opacity:0}.sk.hsRdyA::after{animation:hsRdyA .5s ease-out}.sk.hsRdyB::after{animation:hsRdyB .5s ease-out}@keyframes hsRdyA{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}@keyframes hsRdyB{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}';document.head.appendChild(st)}catch(e){}})();
 
 /* Fenster verliert den Fokus (Alt+Tab am PC, Klick außerhalb): nach kurzer Zeit Pause – wie beim Verstecken des Tabs. Nicht im Online-Spiel und nicht für Testpiloten. */
+/* Hohe Hindernisse (Bäume, Säulen, Tropfsteine, Felswände) werden durchsichtig, wenn ein Held oder ein Gegner dahinter steht –
+   niemand verschwindet mehr unter einer Baumkrone. Sanft ein-/ausgeblendet. */
+(function(){try{const HOCH={baum:1,saeule:1,stalag:1};
+ const db=drawBlk;drawBlk=function(p,t){const b=p&&p.b;if(!b||!(HOCH[b.k]||(b.t==='r'&&b.k==='felswand'))){return db.apply(this,arguments)}
+  let ziel=1;try{const bx=kwBox(b),yb=b.t==='r'?b.y+b.h:b.y+4;const drin=(x,y)=>x>bx[0]+4&&x<bx[2]-4&&y>bx[1]+6&&y<yb;
+   const L=G.mp&&typeof PL!=='undefined'&&PL.length?PL:[P];for(const q of L){if(q&&!q.down&&drin(q.x,q.y-10)){ziel=0.38;break}}
+   if(ziel===1&&G.state==='play'){const cxm=(bx[0]+bx[2])/2,cym=(bx[1]+yb)/2,rr=Math.max(bx[2]-bx[0],yb-bx[1])*0.6;query(cxm,cym,rr,e=>{if(ziel===1&&!e.dead&&drin(e.x,e.y-e.r*0.5))ziel=0.6})}}catch(e){}
+  const fa=b._fa==null?1:b._fa,dt=Math.min(0.05,G.dtLast||0.016);b._fa=fa+(ziel-fa)*Math.min(1,dt*10);
+  if(b._fa>0.985){b._fa=1;return db.apply(this,arguments)}
+  const ga=cx.globalAlpha;cx.globalAlpha=ga*b._fa;try{return db.apply(this,arguments)}finally{cx.globalAlpha=ga}};
+}catch(e){console.error('durchblick',e)}})();
+/* Flache Breitfenster (z. B. 960×540, 1024×600): Meldungen nicht mitten über dem Helden, sondern direkt unter der Zielleiste */
+(function(){try{const st=document.createElement('style');st.textContent='@media (min-width:900px) and (max-height:620px){html:not(.opmenu) body:not(.imresTitel):not(.imresCamp):not(:has(.g2ov)) #toast#toast{top:calc(env(safe-area-inset-top,0px) + 66px)!important;bottom:auto!important;left:0!important;right:0!important;margin-inline:auto!important;transform:none!important;width:min(62vw,560px)!important}html:not(.opmenu) body:not(.imresTitel):not(.imresCamp) #toast#toast>:nth-last-child(n+3){display:none!important}}@media (min-width:900px) and (max-height:620px){html:not(.opmenu) body:not(.imresTitel):not(.imresCamp):has(.tutk:not([style*="none"])) #toast#toast{top:auto!important;bottom:calc(env(safe-area-inset-bottom,0px) + 96px)!important;left:10px!important;right:auto!important;margin:0!important;width:min(30vw,340px)!important;align-items:flex-start}}';document.head.appendChild(st)}catch(e){}})();
 /* Erste-Male-Tipps: erklären beim ersten Auftreten, was gerade passiert (Warnfläche, Geschosse, Bodengift, Boss, wenig Leben, Ausgang).
    Je Tipp einmal, ~8 s, als Karte wie die Einführung; „Tipps aus“ schaltet alle ab (SAVE.tipsAus). */
 (function(){try{const ET=window.__hsERSTTIPP={el:null,t:0,k:null,n:0};
