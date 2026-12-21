@@ -46035,6 +46035,15 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
 (function(){try{const st=document.createElement('style');st.textContent='.sk.hsRdyA::after,.sk.hsRdyB::after{content:"";position:absolute;top:-4px;right:-4px;bottom:-4px;left:-4px;border-radius:50%;border:2px solid rgba(255,226,150,.95);pointer-events:none;opacity:0}.sk.hsRdyA::after{animation:hsRdyA .5s ease-out}.sk.hsRdyB::after{animation:hsRdyB .5s ease-out}@keyframes hsRdyA{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}@keyframes hsRdyB{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}';document.head.appendChild(st)}catch(e){}})();
 
 /* Fenster verliert den Fokus (Alt+Tab am PC, Klick außerhalb): nach kurzer Zeit Pause – wie beim Verstecken des Tabs. Nicht im Online-Spiel und nicht für Testpiloten. */
+/* Feind-Markierung: schmaler roter Bodenring unter jedem lebenden Gegner – hebt graue Gegner (Golems, Fischmenschen, Skelette)
+   vom Steinboden ab und zeigt auf einen Blick, was feindlich ist. Abschaltbar: window.__hsFEINDRING.aus=1 */
+(function(){try{const FR=window.__hsFEINDRING={aus:0};
+ const de=drawEnemy;drawEnemy=function(e,t){try{if(!FR.aus&&e&&e.born!==undefined&&!e.dead&&!e.flying&&!e.ally&&e.hp>0&&c_ok(e)){const c=cx,ga=c.globalAlpha;
+   const age=G.time-e.born,rise=Math.min(1,Math.max(0,age/0.4));c.globalAlpha=ga*(e.boss||e.guard?0.55:0.42)*rise;c.strokeStyle=e.boss||e.guard?'#ff5a3a':e.elite||e.rare?'#ff9a5a':'#ff4a3a';c.lineWidth=e.boss?2.2:1.5;
+   c.beginPath();c.ellipse(e.x,e.y+e.r*0.85,e.r*1.12+3,e.r*0.42+1.5,0,0,Math.PI*2);c.stroke();c.globalAlpha=ga}}catch(er){}
+  return de.apply(this,arguments)};
+ function c_ok(e){try{if(FOV.on&&fovVersteckt(e))return false}catch(er){}return true}
+}catch(e){console.error('feindring',e)}})();
 /* Ausweichrolle sichtbar: der Held überschlägt sich seitlich (0,28 s, leicht angehoben, gestaucht) und zieht zwei Nachbilder hinter sich her.
    Abschaltbar über window.__hsROLLE.aus=1; bei „Bewegung reduzieren“ nur Nachbilder ohne Drehung. */
 (function(){try{const RO=window.__hsROLLE={aus:0};const D=0.28;
@@ -46074,6 +46083,7 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
   zone:()=>`<b style="color:#c8f070">Leuchtende Bodenflächen</b> (Gift, Feuer, Lava) schaden, solange du darin stehst – einfach hinausgehen.`,
   boss:()=>`<b style="color:#ff6a4a">Ein starker Gegner!</b> Sein Lebensbalken steht oben. Er warnt vor großen Angriffen mit roten Flächen – Abstand halten und ausweichen.`,
   heil:()=>`<b>Leben knapp!</b> Heiltrank: ${heil()}. Danach Abstand gewinnen – Tränke füllen sich mit der Zeit wieder auf.`,
+  weg:()=>`<b>Nicht sicher, wohin?</b> Der <b style="color:#ffc860">goldene Pfeil</b> am Helden zeigt zum nächsten Ziel – oben in der Leiste steht, was zu tun ist. Die Karte rechts oben zeigt den Weg.`,
   ausgang:()=>`<b style="color:#d8b0ff">Der Weg ist frei!</b> Folge dem <b>Pfeil am Helden</b> zum Ausgang – oder sieh dich vorher noch nach Truhen um.`};
  const zeig=k=>{if(!ET.el){ET.el=document.createElement('div');ET.el.className='tutk hsErst';document.body.appendChild(ET.el)}
   ET.el.innerHTML=`<div class="tutt">${T[k]()}</div><div class="tutf"><span class="tutn">Tipp</span><button class="tutx" data-act="erst-aus" title="Keine solchen Tipps mehr zeigen">Tipps aus</button></div>`;ET.el.classList.remove('ein');void ET.el.offsetWidth;ET.el.classList.add('ein');ET.el.style.display='';ET.t=0;ET.k=k;ET.n++;SAVE['tip_'+k]=1;try{persist()}catch(e){}};
@@ -46088,7 +46098,9 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
   if(!SAVE.tip_zone&&G.ezones.some(z=>z.kind!=='dunkel'&&nah(z.x,z.y,z.r+140)))return zeig('zone');
   if(!SAVE.tip_proj&&G.projs.some(q=>q.team==='e'&&nah(q.x,q.y,300)))return zeig('proj');
   if(!SAVE.tip_heil&&P.hp<P.st.maxHp*0.4&&P.hp>0&&(P.pots||0)>0)return zeig('heil');
-  if(!SAVE.tip_ausgang&&G.portal&&G.mode==='kampagne')return zeig('ausgang')}
+  if(!SAVE.tip_ausgang&&G.portal&&G.mode==='kampagne')return zeig('ausgang');
+  /* steht jemand in den ersten Stufen lange ratlos herum (kaum bewegt, keine Gegner nah), zeigen wir den Weg */
+  if(!SAVE.tip_weg&&G.mode==='kampagne'&&G.stage<3){const W_=ET.w||(ET.w={x:P.x,y:P.y,t:0});W_.t+=dt;if(Math.hypot(P.x-W_.x,P.y-W_.y)>260||G.enemies.some(e=>!e.dead&&nah(e.x,e.y,520))){W_.x=P.x;W_.y=P.y;W_.t=0}else if(W_.t>16&&(G.wlZiel||G.wlHint))return zeig('weg')}}
  const tt=tutTick;tutTick=function(dt){const r=tt.apply(this,arguments);try{erstTick(dt)}catch(e){}return r};
 }catch(e){console.error('ersttipp',e)}})();
 /* Treffer von außerhalb des Bildes: rote Randmarke zeigt, woher das Geschoss kam (0,9 s). Abschaltbar: window.__hsRANDTREFFER.aus=1 */
