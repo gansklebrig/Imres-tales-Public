@@ -45223,7 +45223,7 @@ hook('tick',()=>{try{const T=window.__hsTIER;if(!T||!T.gs||G.state!=='play'||!P|
   '#hsAdv .kn button.padf,#hsAdv .kn button:focus{outline:2px solid #f0d890;background:rgba(110,70,30,.95)}'+
   '@media (prefers-reduced-motion:reduce){#hsAdv .tu{transition:none}#hsAdv{animation:none}}';document.head.appendChild(s)}
  function zu(){if(!box)return;box.remove();box=null;cancelAnimationFrame(raf);try{if(fokus0&&fokus0.focus)fokus0.focus({preventScroll:true})}catch(e){}}
- function fok(b){if(!b)return;try{b.focus({preventScroll:true})}catch(e){}box.querySelectorAll('button').forEach(x=>x.classList.toggle('padf',x===b))}
+ function fok(b){if(!b||!box)return;try{b.focus({preventScroll:true})}catch(e){}box.querySelectorAll('button').forEach(x=>x.classList.toggle('padf',x===b))}
  function oeffnen(){if(!box||box.classList.contains('auf'))return;const d=box._d,S=st();if(S.o.indexOf(d)>=0)return;S.o.push(d);const g=gold(d);SAVE.gold=(SAVE.gold||0)+g;
   try{persist()}catch(e){}box.classList.add('auf');try{sfx('magic')}catch(e){}try{if(!(typeof REDUCED!=='undefined'&&REDUCED)){const tf=box.querySelector('.tf');for(let i=0;i<16;i++){const f=document.createElement('i');f.className='fk';const an=-Math.PI/2+(Math.random()-0.5)*2.4,v=50+Math.random()*90;f.style.setProperty('--dx',Math.cos(an)*v+'px');f.style.setProperty('--dy',Math.sin(an)*v+'px');f.style.animationDelay=(0.25+Math.random()*0.25)+'s';f.style.background=['#f2d68a','#e5b454','#fff0c8','#d8503a','#6aa84a'][i%5];tf.appendChild(f)}}}catch(e){}setTimeout(()=>{try{sfx('coin')}catch(e){}},500);
   const l=box.querySelector('.lei span:nth-child('+d+')');if(l)l.classList.add('o');
