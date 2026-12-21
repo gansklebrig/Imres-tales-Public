@@ -12216,7 +12216,7 @@ function emSchnueff(){const rr=emRr(),R=900;let fnd=0;P.buffs.emSchn=8;recalc();
  const ng=2+Math.floor(rr/2);for(let i=0;i<ng;i++){const q=Math.random()*TAU,dd=rnd(30,90);orb(P.x+Math.cos(q)*dd,P.y+Math.sin(q)*dd*0.6,'gold',Math.max(1,Math.round(ri(1,2)*P.st.gold)))}
  word(P.x,P.y-92,fnd?'*schnüffel* – da!':'*schnüffel*','#e8d890');sfx('tuch');sfx('coin')}
 function emBiss(){const rr=emRr();let t=nearest(P.x,P.y,150);if(!t)t=aimTarget(200,false);if(!t){word(P.x,P.y-40,'*knirsch*','#c8bca8');return}
- const a=ang(P,t),dd=Math.sqrt(d2(P,t));faceA(a);if(dd>t.r+26){const s=Math.min(dd-t.r-18,140);P.x+=Math.cos(a)*s;P.y+=Math.sin(a)*s;solidPush(P,16)}
+ const a=ang(P,t),dd=Math.sqrt(d2(P,t));faceA(a);if(dd>t.r+26){const s=Math.min(dd-t.r-18,140);{const z=gleitBis(P.x,P.y,a,s);P.x=z.x;P.y=z.y}solidPush(P,16)}
  for(let i=0;i<3;i++)later(i*0.12,()=>{if(t.dead||P.down)return;dealDmg(t,sk(0.5+0.12*rr),{melee:1});dot(t,'poison',sk(0.3+0.06*rr),4);
   if(fxOk())G.fxs.push({k:'em_biss',x:t.x+rnd(-6,6),y:t.y-t.r*0.4+rnd(-5,5),r:Math.max(20,t.r*1.25),t:0,life:0.36});sfx(i===2?'claw':'hit')})}
 function emZurueck(){if(G.bot||!P.form)return false;endForm();sfx('vine');return true}
