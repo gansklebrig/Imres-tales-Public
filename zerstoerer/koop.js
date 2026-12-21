@@ -242,7 +242,7 @@
   function portrait(cv, id) {
     const c = cv.getContext("2d"); c.clearRect(0, 0, cv.width, cv.height);
     const fake = mkP2(id); fake.x = 0; fake.y = 0; fake.onGround = true; fake.face = 1;
-    c.save(); c.translate(60, 104); c.scale(3.2, 3.2); drawBody(c, fake, performance.now() / 1000, id); c.restore();
+    c.save(); c.translate(60, 104); c.scale(3.2, 3.2); (K.drawBody || drawBody)(c, fake, performance.now() / 1000, id); /* W93: Bildnis im Bewegungs-Gerüst */ c.restore();
   }
   function mkP2(id) {
     const P = Z.newPlayer();
@@ -1254,13 +1254,17 @@
     /* Heilblüten und Ranken unter den Figuren */
     for (const f of K.fx) drawFx(c, f, t);
     if (K.rex) { const R = K.rex; Z.drawRex && Z.drawRex(c, R.x + R.w / 2, R.y + R.h, R.face, t, R.run, R.state === "follow" && Math.abs(R.vx) < 5 && P.onGround && Math.abs(P.vx) < 5); }
+    P.kneel = !!K.reviving2;
+    /* W93: Spieler 2 im vollen Bewegungs-Gerüst (gefaehrten93.js, Schalter wie W91); sonst – und für Bär/Fuchs – wie bisher */
+    let w93 = false; try { w93 = !!(K.w93zeichne && K.w93zeichne(c, P, t)); } catch (e) { console.error("W93", e); }
+    if (!w93) {
     const flick = P.iframe > 0 && P.rollT <= 0 && !P.down && Math.floor(t * 20) % 2 === 0 && P.iframe < 0.7 && P.iframe > 0.05;
     c.save(); c.globalAlpha *= flick ? 0.45 : 1;
     D.ell(c, cx, fy + 0.4, P.bear > 0 ? 11 : 6, 1.3, "rgba(0,0,0,.25)");
-    P.kneel = !!K.reviving2;
     c.translate(cx, fy); c.scale(P.face || 1, 1);
     drawBody(c, P, t, P.ch);
     c.restore();
+    }
     if (Z.addLight && !P.down) Z.addLight(cx, P.y + 10, P.ch === "E" ? 64 : 58, P.ch === "E" ? "#ffe0a0" : "#ffd8a0", 0.3);
     /* Status: Wurzel/Netz/Betäubung */
     const st = P.st || {};

@@ -312,7 +312,7 @@
     }
     const ruht = P.onGround && frei && Math.abs(P.vx) < 8 && !(P.hurtT > 0);
     s.still = ruht ? s.still + dt : 0;
-    if (H.id === "E" && !P.onGround && frei && P.vy > 0 && P.vy <= 75 && Z.input && Z.input.held && Z.input.held.jump) {
+    if (H.id === "E" && !P.koop /* W93: Spieler 2 gleitet nicht */ && !P.onGround && frei && P.vy > 0 && P.vy <= 75 && Z.input && Z.input.held && Z.input.held.jump) {
       /* Echo gleitet: Arme weit, Beine schleppen nach */
       T.key = "w91glide"; T.blendD = 0.12; T.lean = 0.3; T.head = -0.12; T.tab = -0.6;
       setH(T, "F", -0.35 + Math.sin(time * 5) * 0.08, 0.3); setH(T, "B", -2.5 - Math.sin(time * 5) * 0.08, -0.3);
@@ -415,6 +415,7 @@
   Z.schwung91 = {
     stand: () => Object.assign({ an: an(), ruhig: ruhig(), msJe: stat.n ? +(stat.ms / stat.n).toFixed(3) : 0 }, stat),
     haut: h => (HAUT[h] ? Object.keys(HAUT[h]) : null),
+    hautObj: h => HAUT[h] || null, /* W93: Häute für Spieler 2 (gefaehrten93.js) */
     reset: () => { for (const k in stat) stat[k] = 0; }
   };
 })();
