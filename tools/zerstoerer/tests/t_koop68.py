@@ -40,7 +40,14 @@ with sync_playwright() as pw:
     pg.keyboard.press("KeyE"); pg.wait_for_timeout(300)  # Ezekiel steht 90 px daneben
     T.check("Ezekiels Taste aus der Ferne löst nichts aus", pg.evaluate(STAND)["v"]["st"] == "warte")
     pg.keyboard.down("NumpadEnter"); pg.wait_for_timeout(120); pg.keyboard.up("NumpadEnter")
-    T.check("Spieler 2 lässt Rex graben", warte(pg, "['grab','fertig'].includes(Z.vielfalt61.state().ev.st)", 3000), pg.evaluate(STAND)["v"])
+    GRAB = "(function () { const v = Z.vielfalt61.state().ev; return !!v && ['grab', 'fertig'].includes(v.st); })()"
+    ok = warte(pg, GRAB, 3000)
+    if not ok and pg.evaluate("!Z.vielfalt61.state().ev"):  # CI: selten wechselte das Gebiet (Ausgang neben der erzwungenen Stelle) – Rex neu setzen, einmal wiederholen
+        pg.evaluate("() => { Z.ui.modalOpen && Z.ui.close(); }"); pg.wait_for_timeout(600)
+        pg.evaluate(AN_BEG, "rex"); pg.wait_for_timeout(300)
+        pg.keyboard.down("NumpadEnter"); pg.wait_for_timeout(120); pg.keyboard.up("NumpadEnter")
+        ok = warte(pg, GRAB, 3000)
+    T.check("Spieler 2 lässt Rex graben", ok, pg.evaluate(STAND)["v"])
     # Lied
     pg.evaluate(AN_BEG, "lied"); pg.wait_for_timeout(200)
     pg.keyboard.down("NumpadEnter"); pg.wait_for_timeout(120); pg.keyboard.up("NumpadEnter")
@@ -48,7 +55,7 @@ with sync_playwright() as pw:
     T.check("Spieler 2 öffnet Barradins Lied", ok)
     pg.wait_for_timeout(300)
     pg.keyboard.down("NumpadEnter"); pg.wait_for_timeout(120); pg.keyboard.up("NumpadEnter")
-    ok = warte(pg, "!Z.ui.modalOpen && Z.vielfalt61.state().ev.st === 'singt'", 3000)
+    ok = warte(pg, "!Z.ui.modalOpen && !!Z.vielfalt61.state().ev && Z.vielfalt61.state().ev.st === 'singt'", 3000)
     T.check("Lied mit dem Gerät von Spieler 2 gewählt", ok, pg.evaluate(STAND)["v"])
     # Gabe
     pg.evaluate(AN_BEG, "buppido"); pg.wait_for_timeout(200)
