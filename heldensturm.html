@@ -2575,7 +2575,7 @@ let W=0,H=0,DPR=1,ZOOM=1;
    Legendär (Kennzeichen „leg“) ist für starke Grafikkarten: volle Bildschirmauflösung ohne Obergrenze, Licht und Lichtschatten in voller Auflösung,
    feinerer Leuchtschein, deutlich mehr Funken, Schwebeteilchen und Kampfspuren. Die Automatik wählt sie nur im PC-Programm (window.__hsPC). */
 /* Die Auflösung bleibt immer scharf – gespart wird bei Licht, Partikeln, Spuren und Leichen. */
-const HS_VERSION='05.12.2026 · Legendär';
+const HS_VERSION='21.12.2026 · Legendär';
 const GFX=[{n:'Minimal',px:1.6e6,dpr:1.5,q:1,lr:0.25,parts:120,corpse:0,lite:1,nodec:1,noamb:1},{n:'Niedrig',px:2.2e6,dpr:1.75,q:1,lr:0.3,parts:260,corpse:6,nodec:1},{n:'Mittel',px:3.2e6,dpr:2,q:2,lr:0.4,parts:600,corpse:18},{n:'Hoch',px:5e6,dpr:2,q:2,lr:0.5,parts:900,corpse:35},{n:'Episch',px:8e6,dpr:2.5,q:3,lr:0.6,parts:1500,corpse:60},{n:'Legendär',px:3.4e7,dpr:3,q:3,lr:1,parts:4000,corpse:150,leg:1}];
 let GAUTO=3,GCEIL=3,FPSNOW=60,RSC=1,RSLOW=0,RSOK=0;
 /* feste Render-Auflösung (Anteil der Bildschirmauflösung) oder null = automatisch */
@@ -4998,6 +4998,7 @@ function renderWorld(dt){
  for(let _i8=0,_a8=G.projs;_i8<_a8.length;_i8++){const p=_a8[_i8];if(!inView(p.x,p.y,30))continue;drawProj(p,t)}
  drawPartsNormal();
  cx.setTransform(DPR,0,0,DPR,0,0);drawLighting(camX,camY,t);drawWeather(t);world();
+ try{drawGefahrUeber(t,inView)}catch(e){}
  /* alles, was leuchtet – nach der Dunkelheit, damit es durch sie hindurchstrahlt */
  cx.globalCompositeOperation='lighter';
  if(G.lights)for(let _i9=0,_a9=G.lights;_i9<_a9.length;_i9++){const L=_a9[_i9];if(!inView(L.x,L.y,L.r))continue;const k=L.t/L.life;glow(L.x,L.y,L.r*0.55,L.c,0.4*L.a*(1-k)*(1-k),true)}
@@ -5036,6 +5037,20 @@ function drawEZone(z,t){const c=cx,a=Math.min(1,z.t*3,(z.dur-z.t)*2),col=ZCOL[z.
  glow(z.x,z.y,z.r*1.25,col,(z.kind==='nebel'?0.6:0.5)*a,true);
  for(let k=0;k<5;k++){const an=k*1.3+t*(z.kind==='feuer'?3:0.8),rr=z.r*(0.3+0.12*k);glow(z.x+Math.cos(an)*rr,z.y+Math.sin(an)*rr*0.7,z.r*0.4,col,0.45*a,true)}
  c.globalAlpha=0.55*a;c.strokeStyle=col;c.lineWidth=1.6;c.setLineDash([8,6]);c.beginPath();c.arc(z.x,z.y,z.r,t*0.4,t*0.4+TAU);c.stroke();c.setLineDash([]);c.globalAlpha=1}
+/* Gefahren-Umrisse über allem (nach Dunkelheit, Bäumen, Wetter): doppelte Kontur hell+dunkel, damit Warnkreise und Bodengefahren
+   in jeder Umgebung lesbar bleiben – plus Countdown-Bogen, wann der Einschlag kommt */
+function drawGefahrUeber(t,inView){const c=cx;if(!G.tele.length&&!G.ezones.length)return;c.save();c.lineCap='round';
+ const zwei=(path,col,w)=>{c.globalAlpha=0.5;c.strokeStyle='#0a0503';c.lineWidth=w+3.5;path();c.stroke();c.globalAlpha=0.9;c.strokeStyle=col;c.lineWidth=w;path();c.stroke()};
+ for(let i=0;i<G.tele.length;i++){const k=G.tele[i];if(k.screen||!inView(k.x,k.y,(k.r||k.len||100)+20))continue;const col=hellT(k.c||'#ff4a3a'),pend=k.t<k.delay,p=k.delay?Math.min(1,k.t/k.delay):1;
+  if(k.k==='circle'){zwei(()=>{c.beginPath();c.arc(k.x,k.y,k.r,0,TAU)},col,2);if(pend&&k.r>24){c.globalAlpha=0.85;c.strokeStyle='#fff4dc';c.lineWidth=3;c.beginPath();c.arc(k.x,k.y,k.r-5,-Math.PI/2,-Math.PI/2+TAU*p);c.stroke()}}
+  else if(k.k==='line'&&pend){c.save();c.translate(k.x,k.y);c.rotate(k.a);zwei(()=>{c.beginPath();c.rect(0,-k.w/2,k.len,k.w)},col,1.8);c.globalAlpha=0.8;c.strokeStyle='#fff4dc';c.lineWidth=3;c.beginPath();c.moveTo(0,k.w/2-3);c.lineTo(k.len*p,k.w/2-3);c.stroke();c.restore()}
+  else if(k.k==='cone'&&pend){zwei(()=>{c.beginPath();c.moveTo(k.x,k.y);c.arc(k.x,k.y,k.len,k.a-k.arc/2,k.a+k.arc/2);c.closePath()},col,1.8);c.globalAlpha=0.8;c.strokeStyle='#fff4dc';c.lineWidth=3;c.beginPath();c.arc(k.x,k.y,Math.max(4,k.len-5),k.a-k.arc/2,k.a-k.arc/2+k.arc*p);c.stroke()}
+  else if(k.k==='beam'&&pend){c.save();c.translate(k.x,k.y);c.rotate(k.a);zwei(()=>{c.beginPath();c.moveTo(0,-(k.w||10));c.lineTo(k.len,-(k.w||10));c.moveTo(0,k.w||10);c.lineTo(k.len,k.w||10)},col,1.4);c.restore()}
+  else if(k.k==='wave'){const pa=()=>{c.beginPath();if(k.gap!==undefined)c.arc(k.x,k.y,k.r,k.gap+k.gapW/2,k.gap-k.gapW/2+TAU);else c.arc(k.x,k.y,k.r,0,TAU)};c.globalAlpha=0.45;c.strokeStyle='#0a0503';c.lineWidth=18;pa();c.stroke();c.globalAlpha=0.85;c.strokeStyle=col;c.lineWidth=3;pa();c.stroke()}}
+ for(let i=0;i<G.ezones.length;i++){const z=G.ezones[i];if(!inView(z.x,z.y,z.r+10))continue;const a=Math.max(0,Math.min(1,z.t*3,(z.dur-z.t)*2));if(a<=0.02)continue;const col=z.kind==='dunkel'?'#c08cff':hellT(ZCOL[z.kind]||'#8ad04a');
+  c.save();c.globalAlpha=a;zwei(()=>{c.beginPath();c.arc(z.x,z.y,z.r,0,TAU)},col,1.6);c.restore()}
+ c.restore();c.globalAlpha=1}
+const HELLT={};function hellT(h){let r=HELLT[h];if(r)return r;try{const n=parseInt(h.slice(1).length===3?h.slice(1).replace(/./g,'$&$&'):h.slice(1,7),16);let R=n>>16&255,Gg=n>>8&255,B=n&255;const m=Math.max(R,Gg,B),k=m<200?200/Math.max(1,m):1;R=Math.min(255,R*k+20);Gg=Math.min(255,Gg*k+20);B=Math.min(255,B*k+20);r='rgb('+(R|0)+','+(Gg|0)+','+(B|0)+')'}catch(e){r=h}HELLT[h]=r;return r}
 function drawTele(k,t){const c=cx,col=k.c||'#ff4a3a',p=k.delay?Math.min(1,k.t/k.delay):1;
  if(k.k==='circle'){if(k.screen){c.globalAlpha=0.08+0.12*p;c.fillStyle=col;c.fillRect(P.x-2000,P.y-2000,4000,4000);c.globalAlpha=1;return}
   c.globalAlpha=0.16+0.22*p;circ(c,k.x,k.y,k.r*p,col);c.globalAlpha=0.8;c.strokeStyle=col;c.lineWidth=2;c.beginPath();c.arc(k.x,k.y,k.r,0,TAU);c.stroke();c.globalAlpha=1;
@@ -14101,7 +14116,9 @@ Object.assign(LIGHTS,{wl_feuer:[210,'255,150,60'],wl_glut:[240,'255,110,30']});
 function wlPfeil(t,c){const Z=G.wlZiel||G.wlHint;if(!Z||!P||P.down||G.room||G.state!=='play')return;if(NET.role==='guest'?P!==NET.mine:(typeof netIs==='function'&&netIs(P.dev)))return;
  const dx=Z.x-P.x,dy=Z.y-P.y,D=Math.hypot(dx,dy);if(D<(Z.k==='spur'?260:420))return;const a=Math.atan2(dy,dx),R=64,x=P.x+Math.cos(a)*R,y=P.y-8+Math.sin(a)*R*0.8,col=Z.k==='boss'?'#ff5a3a':Z.k==='portal'?'#c890ff':'#ffc860',pu=0.65+0.35*Math.sin(t*5);
  c.save();c.translate(x,y);c.rotate(a);c.globalAlpha=0.9*pu;c.globalCompositeOperation='lighter';glow(0,0,22,col,0.35*pu,true);c.globalCompositeOperation='source-over';c.globalAlpha=0.95;
- hP(c,col,'rgba(20,10,6,.9)',1.6,[12,0,-7,-9,-3,0,-7,9]);if(Z.k==='boss'){c.globalAlpha=0.6*pu;hP(c,col,null,0,[-6,0,-17,-7,-14,0,-17,7])}c.restore();c.globalAlpha=1}
+ const gr=G.mode==='kampagne'&&G.stage<3&&!SAVE.tipsAus;if(gr)c.scale(1.3,1.3);hP(c,col,'rgba(20,10,6,.9)',1.6,[12,0,-7,-9,-3,0,-7,9]);if(Z.k==='boss'){c.globalAlpha=0.6*pu;hP(c,col,null,0,[-6,0,-17,-7,-14,0,-17,7])}c.restore();
+ /* erste Stufen: Beschriftung, wohin der Pfeil zeigt */
+ if(gr){const lb=Z.k==='boss'?'Boss':Z.k==='portal'?'Ausgang':Z.k==='spur'?'Spur':'Ziel',lx=P.x+Math.cos(a)*(R+30),ly=P.y-8+Math.sin(a)*(R+30)*0.8+4;c.save();c.font='800 12px "Alegreya Sans",sans-serif';c.textAlign='center';c.textBaseline='middle';c.globalAlpha=0.9;c.lineWidth=3.5;c.strokeStyle='rgba(16,9,5,.9)';c.strokeText(lb,lx,ly);c.fillStyle=col;c.fillText(lb,lx,ly);c.restore()}c.globalAlpha=1}
 hook('draw',(t,c)=>{try{wlPfeil(t,c)}catch(er){}});
 
 /* ================= Minimap mit Erkundungsnebel ================= */
@@ -45999,6 +46016,34 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
 (function(){try{const st=document.createElement('style');st.textContent='.sk.hsRdyA::after,.sk.hsRdyB::after{content:"";position:absolute;top:-4px;right:-4px;bottom:-4px;left:-4px;border-radius:50%;border:2px solid rgba(255,226,150,.95);pointer-events:none;opacity:0}.sk.hsRdyA::after{animation:hsRdyA .5s ease-out}.sk.hsRdyB::after{animation:hsRdyB .5s ease-out}@keyframes hsRdyA{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}@keyframes hsRdyB{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}';document.head.appendChild(st)}catch(e){}})();
 
 /* Fenster verliert den Fokus (Alt+Tab am PC, Klick außerhalb): nach kurzer Zeit Pause – wie beim Verstecken des Tabs. Nicht im Online-Spiel und nicht für Testpiloten. */
+/* Erste-Male-Tipps: erklären beim ersten Auftreten, was gerade passiert (Warnfläche, Geschosse, Bodengift, Boss, wenig Leben, Ausgang).
+   Je Tipp einmal, ~8 s, als Karte wie die Einführung; „Tipps aus“ schaltet alle ab (SAVE.tipsAus). */
+(function(){try{const ET=window.__hsERSTTIPP={el:null,t:0,k:null,n:0};
+ const d=()=>{try{return tutGeraet()}catch(e){return'kb'}};
+ const roll=()=>{try{return tutText(3,d()).replace(/^Ausweichrolle: /,'').replace(/ – kurz unverwundbar.*$/,'')}catch(e){return'<b>Leertaste</b>'}};
+ const heil=()=>{try{return tutText(4,d()).split(', wenn')[0].replace(/^Heiltrank: /,'')}catch(e){return'<b>Q</b>'}};
+ const T={tele:()=>`<b style="color:#ff8a6a">Rote Fläche am Boden</b> = gleich schlägt dort etwas ein. Der <b>weiße Bogen</b> läuft ab, bis es kracht – raus da! Notfalls ausweichen: ${roll()}.`,
+  proj:()=>`<b style="color:#ff8a6a">Geschosse</b> fliegen auf dich zu – seitlich weglaufen, ausweichen (${roll()}) oder hinter Felsen und Bäumen Deckung suchen.`,
+  zone:()=>`<b style="color:#c8f070">Leuchtende Bodenflächen</b> (Gift, Feuer, Lava) schaden, solange du darin stehst – einfach hinausgehen.`,
+  boss:()=>`<b style="color:#ff6a4a">Ein starker Gegner!</b> Sein Lebensbalken steht oben. Er warnt vor großen Angriffen mit roten Flächen – Abstand halten und ausweichen.`,
+  heil:()=>`<b>Leben knapp!</b> Heiltrank: ${heil()}. Danach Abstand gewinnen – Tränke füllen sich mit der Zeit wieder auf.`,
+  ausgang:()=>`<b style="color:#d8b0ff">Der Weg ist frei!</b> Folge dem <b>Pfeil am Helden</b> zum Ausgang – oder sieh dich vorher noch nach Truhen um.`};
+ const zeig=k=>{if(!ET.el){ET.el=document.createElement('div');ET.el.className='tutk hsErst';document.body.appendChild(ET.el)}
+  ET.el.innerHTML=`<div class="tutt">${T[k]()}</div><div class="tutf"><span class="tutn">Tipp</span><button class="tutx" data-act="erst-aus" title="Keine solchen Tipps mehr zeigen">Tipps aus</button></div>`;ET.el.classList.remove('ein');void ET.el.offsetWidth;ET.el.classList.add('ein');ET.el.style.display='';ET.t=0;ET.k=k;ET.n++;SAVE['tip_'+k]=1;try{persist()}catch(e){}};
+ const weg=()=>{if(ET.el){ET.el.remove();ET.el=null}ET.k=null};
+ document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest('[data-act="erst-aus"]');if(!b)return;ev.preventDefault();ev.stopPropagation();SAVE.tipsAus=1;try{persist()}catch(e){}weg()},true);
+ const nah=(x,y,r)=>(x-P.x)*(x-P.x)+(y-P.y)*(y-P.y)<r*r;
+ function erstTick(dt){if(!P||G.bot||G.mp||SAVE.tipsAus||(NET.role==='guest'&&!NET.mine))return;const spielt=G.state==='play'&&!G.paused&&!G.overlay;
+  if(ET.el){ET.el.style.display=spielt&&!TUT.el?'':'none';if(spielt){ET.t+=dt;if(ET.t>(ET.k==='tele'||ET.k==='boss'?9:7.5))weg()}return}
+  if(!spielt||TUT.el)return;
+  if(!SAVE.tip_tele&&G.tele.some(k=>!k.screen&&k.t<k.delay&&nah(k.x,k.y,(k.r||k.len||120)+260)))return zeig('tele');
+  if(!SAVE.tip_boss&&G.enemies.some(e=>(e.boss||e.guard)&&!e.dead&&nah(e.x,e.y,650)))return zeig('boss');
+  if(!SAVE.tip_zone&&G.ezones.some(z=>z.kind!=='dunkel'&&nah(z.x,z.y,z.r+140)))return zeig('zone');
+  if(!SAVE.tip_proj&&G.projs.some(q=>q.team==='e'&&nah(q.x,q.y,300)))return zeig('proj');
+  if(!SAVE.tip_heil&&P.hp<P.st.maxHp*0.4&&P.hp>0&&(P.pots||0)>0)return zeig('heil');
+  if(!SAVE.tip_ausgang&&G.portal&&G.mode==='kampagne')return zeig('ausgang')}
+ const tt=tutTick;tutTick=function(dt){const r=tt.apply(this,arguments);try{erstTick(dt)}catch(e){}return r};
+}catch(e){console.error('ersttipp',e)}})();
 /* Treffer von außerhalb des Bildes: rote Randmarke zeigt, woher das Geschoss kam (0,9 s). Abschaltbar: window.__hsRANDTREFFER.aus=1 */
 (function(){try{const RT=window.__hsRANDTREFFER={aus:0,L:[],n:0};
  {const es=eShot;eShot=function(x,y){const n0=G.projs.length;const r=es.apply(this,arguments);try{for(let i=n0;i<G.projs.length;i++){const p=G.projs[i];if(p&&p.team==='e'&&p.ox==null){p.ox=x;p.oy=y}}}catch(e){}return r}}
