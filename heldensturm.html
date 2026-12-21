@@ -28608,7 +28608,7 @@ if(typeof ulLicht==='function'){const _ul2=ulLicht;ulLicht=function(camX,camY,t)
 /* Titelkarte */
 function oaFont(px,k){return k==='t'?`${px}px 'IM Fell English SC','Palatino Linotype',Georgia,serif`:k==='h'?`${px}px Caveat,'IM Fell English','Palatino Linotype',Georgia,serif`:`800 ${px}px "Alegreya Sans",sans-serif`}
 function oaTitelkarte(I){const c=cx,t=I.t,dur=3.8;if(t>dur)return;const ul=OA.ul,sc=Math.max(0.5,Math.min(1.35,Math.min(W/980,H/560)));
- const inn=oaE(Math.min(1,t/0.45)),out=t>dur-0.55?oaE((t-(dur-0.55))/0.55):0,a=1-out;
+ const inn=oaE(Math.min(1,t/0.45)),out=t>dur-0.55?oaE((t-(dur-0.55))/0.55):0,a=(1-out)*(0.35+0.65*(window.__hsBANDIM||1));
  /* Kinobalken */const bh=Math.min(H*0.085,64)*Math.min(1,t/0.35)*(1-out);if(bh>0.5){c.globalAlpha=0.92;c.fillStyle='#08060a';c.fillRect(0,0,W,bh);c.fillRect(0,H-bh,W,bh)}
  const D=150*sc,px=Math.max(16,W*0.06)+D/2-out*D*0.6,py=H*0.7,tx=px+D*0.62,nameS=Math.round(46*sc),subS=Math.max(11,Math.round(14*sc)),lineS=Math.max(13,Math.round(22*sc));
  c.save();c.font=oaFont(nameS,'t');const nw=c.measureText(I.name).width;c.font=oaFont(lineS,'h');const lw=c.measureText(I.line).width;const bw=Math.max(D,Math.min(W*0.8-tx,Math.max(nw,lw)+D*0.5));const fN=Math.min(1,(W*0.8-tx-6)/Math.max(1,nw)),fL=Math.min(1,(W*0.8-tx-6)/Math.max(1,lw));
