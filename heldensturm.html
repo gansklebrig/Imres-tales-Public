@@ -5040,7 +5040,7 @@ function drawEZone(z,t){const c=cx,a=Math.min(1,z.t*3,(z.dur-z.t)*2),col=ZCOL[z.
  c.globalAlpha=0.55*a;c.strokeStyle=col;c.lineWidth=1.6;c.setLineDash([8,6]);c.beginPath();c.arc(z.x,z.y,z.r,t*0.4,t*0.4+TAU);c.stroke();c.setLineDash([]);c.globalAlpha=1}
 /* Gefahren-Umrisse über allem (nach Dunkelheit, Bäumen, Wetter): doppelte Kontur hell+dunkel, damit Warnkreise und Bodengefahren
    in jeder Umgebung lesbar bleiben – plus Countdown-Bogen, wann der Einschlag kommt */
-function drawGefahrUeber(t,inView){const c=cx;const RZ=(window.__hsREGIO&&__hsREGIO.Z)||[];if(!G.tele.length&&!G.ezones.length&&!RZ.length)return;c.save();c.lineCap='round';
+function drawGefahrUeber(t,inView){const c=cx;const RZ=(window.__hsREGIO&&__hsREGIO.Z)||[];const EX=[];for(let i=0;i<G.enemies.length;i++){const e=G.enemies[i];if(e.fuse>0&&!e.dead&&e.def&&e.def.k==='exploder')EX.push(e)}if(!G.tele.length&&!G.ezones.length&&!RZ.length&&!EX.length)return;c.save();c.lineCap='round';
  const zwei=(path,col,w)=>{c.globalAlpha=0.5;c.strokeStyle='#0a0503';c.lineWidth=w+3.5;path();c.stroke();c.globalAlpha=0.9;c.strokeStyle=col;c.lineWidth=w;path();c.stroke()};
  for(let i=0;i<G.tele.length;i++){const k=G.tele[i];if(k.screen||!inView(k.x,k.y,(k.r||k.len||100)+20))continue;const col=hellT(k.c||'#ff4a3a'),pend=k.t<k.delay,p=k.delay?Math.min(1,k.t/k.delay):1;
   if(k.k==='circle'){zwei(()=>{c.beginPath();c.arc(k.x,k.y,k.r,0,TAU)},col,2);if(pend&&k.r>24){c.globalAlpha=0.85;c.strokeStyle='#fff4dc';c.lineWidth=3;c.beginPath();c.arc(k.x,k.y,k.r-5,-Math.PI/2,-Math.PI/2+TAU*p);c.stroke()}}
@@ -5050,6 +5050,8 @@ function drawGefahrUeber(t,inView){const c=cx;const RZ=(window.__hsREGIO&&__hsRE
   else if(k.k==='wave'){const pa=()=>{c.beginPath();if(k.gap!==undefined)c.arc(k.x,k.y,k.r,k.gap+k.gapW/2,k.gap-k.gapW/2+TAU);else c.arc(k.x,k.y,k.r,0,TAU)};c.globalAlpha=0.45;c.strokeStyle='#0a0503';c.lineWidth=18;pa();c.stroke();c.globalAlpha=0.85;c.strokeStyle=col;c.lineWidth=3;pa();c.stroke()}}
  for(let i=0;i<G.ezones.length;i++){const z=G.ezones[i];if(z.kind==='netz'||!inView(z.x,z.y,z.r+10))continue;const a=Math.max(0,Math.min(1,z.t*3,(z.dur-z.t)*2));if(a<=0.02)continue;const col=z.kind==='dunkel'?'#c08cff':hellT(ZCOL[z.kind]||'#8ad04a');
   c.save();c.globalAlpha=a;zwei(()=>{c.beginPath();c.arc(z.x,z.y,z.r,0,TAU)},col,1.6);c.restore()}
+ /* Explodierer mit brennender Lunte: Sprengradius (75) mit Countdown */
+ for(const e of EX){if(!inView(e.x,e.y,90))continue;const p=Math.max(0,Math.min(1,1-e.fuse/0.45));c.save();zwei(()=>{c.beginPath();c.arc(e.x,e.y,75,0,TAU)},'#ffb040',2);c.globalAlpha=0.18+0.25*p;c.fillStyle='#ff8a30';c.beginPath();c.arc(e.x,e.y,75*p,0,TAU);c.fill();c.restore()}
  /* Fallen und Feuer der Gegner aus den Regionen (Duergar-Fallen, brennendes Öl) */
  for(let i=0;i<RZ.length;i++){const z=RZ[i];if((z.k!=='falle'&&z.k!=='feuer')||!inView(z.x,z.y,z.r+10))continue;if(z.scharf!==undefined&&z.t<z.scharf)continue;const a=Math.max(0,Math.min(1,z.t/0.25,(z.life-z.t)/0.4));if(a<=0.02)continue;
   c.save();c.globalAlpha=a;zwei(()=>{c.beginPath();c.ellipse(z.x,z.y,z.r,z.r*0.62,0,0,TAU)},z.k==='feuer'?'#ffb060':'#ffd9a0',1.5);c.restore()}
