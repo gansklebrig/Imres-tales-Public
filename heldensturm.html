@@ -23229,6 +23229,7 @@ function ulRenderWorldBase(dt){
  drawLootIcons(inView,t);
  for(const f of G.fxs)drawFx(f,t);
  cx.globalCompositeOperation='source-over';cx.globalAlpha=1;
+ /* auch in „Ultra leicht“: Gefahren-Umrisse, Einflug-Pfeile und Heldmarke */try{drawGefahrUeber(t,inView)}catch(e){}try{drawEinflug(t,camX,camY)}catch(e){}try{drawHeldMarke(t)}catch(e){}cx.globalCompositeOperation='source-over';cx.globalAlpha=1;
  drawNums();drawBubbles();
  cx.setTransform(DPR,0,0,DPR,0,0);
  if(q>2||(q>1&&(window.__hsGLWELT&&__hsGLWELT.api&&__hsGLWELT.api.EB&&__hsGLWELT.api.EB.an&&!__hsGLWELT.api.RS.u.soft)))bloom();if(q>1)vignette();if(!G.vp){drawPills();drawCombo();drawMpHud()}
