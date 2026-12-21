@@ -5814,7 +5814,7 @@ function drawBlk(p,t){const c=cx,b=p.b;if(!b)return;const base=(G.theme&&G.theme
  if(b.k==='stamm'){const x=b.x,y=b.y,hor=b.w>=b.h;c.fillStyle='rgba(0,0,0,.35)';c.fillRect(x+4,y+6,b.w,b.h);c.fillStyle='#4a3420';c.fillRect(x,y-6,b.w,b.h);c.fillStyle='#5e4228';c.fillRect(hor?x:x+3,hor?y-6:y-6,hor?b.w:b.w-6,hor?6:b.h);
   c.strokeStyle='rgba(20,12,6,.8)';c.lineWidth=1.4;c.strokeRect(x+0.5,y-5.5,b.w-1,b.h-1);c.fillStyle='#8a6a44';if(hor){hE(c,x+3,y-6+b.h/2,4,b.h/2-1,'#9a7a50','rgba(20,12,6,.8)',1);hE(c,x+3,y-6+b.h/2,1.6,3,'#6a4a2a')}else{hE(c,x+b.w/2,y-4,b.w/2-1,4,'#9a7a50','rgba(20,12,6,.8)',1)}
   ln(c,'rgba(30,20,10,.5)',1,hor?x+20:x+6,hor?y:y+20,hor?x+b.w-20:x+6,hor?y:y+b.h-20);return}
- if(b.k==='baum'){drawDeco({x:b.x,y:b.y+6,k:'tree',s:b.s||1.4,v:b.v},t);return}
+ if(b.k==='baum'){drawDeco(b._dk||(b._dk={x:b.x,y:b.y+6,k:'tree',s:b.s||1.4,v:b.v,__spr:1}),t);return}
  if(b.k==='fels'||b.k==='schutt'){const r=b.r,s=bT(base,0.38),d=bT(base,0.12),h=bT(base,0.6);ell(c,b.x+3,b.y+r*0.45,r*1.05,r*0.42,'rgba(0,0,0,.35)');
   hQ(c,d,'rgba(10,8,12,.85)',1.4,q=>{q.moveTo(b.x-r,b.y+r*0.3);q.quadraticCurveTo(b.x-r*1.05,b.y-r*0.55,b.x-r*0.3,b.y-r*0.8);q.quadraticCurveTo(b.x+r*0.4,b.y-r*1.05,b.x+r*0.95,b.y-r*0.35);q.quadraticCurveTo(b.x+r*1.1,b.y+r*0.2,b.x+r*0.7,b.y+r*0.45);q.lineTo(b.x-r*0.6,b.y+r*0.5);q.closePath()});
   hQ(c,s,null,0,q=>{q.moveTo(b.x-r*0.75,b.y-r*0.1);q.quadraticCurveTo(b.x-r*0.6,b.y-r*0.7,b.x-r*0.1,b.y-r*0.78);q.quadraticCurveTo(b.x+r*0.5,b.y-r*0.85,b.x+r*0.75,b.y-r*0.3);q.quadraticCurveTo(b.x+r*0.2,b.y-r*0.05,b.x-r*0.75,b.y-r*0.1);q.closePath()});
@@ -14073,7 +14073,7 @@ function wlBaumDraw(b,t){const c=cx,s=b.s||1.4,art=b.art;c.save();c.translate(b.
  if(art==='tanne'){ell(c,0,8,20,7,'rgba(0,0,0,.32)');ln(c,'#3a2a1a',5,0,8,0,-2);for(let i=0;i<3;i++){const yy=-4-i*11,wd=17-i*4.5;poly(c,i===2?'#2c5a30':i?'#24502a':'#1d4424',-wd+sw*i*0.5,yy,wd+sw*i*0.5,yy,sw*i,yy-16)}poly(c,'rgba(140,200,120,.14)',-4+sw,-30,2+sw,-30,sw,-40)}
  else if(art==='tot'){ell(c,0,8,18,6,'rgba(0,0,0,.3)');ln(c,'#2e2620',7,0,8,0,-18);ln(c,'#2e2620',4,0,-8,-13,-22);ln(c,'#2e2620',4,0,-14,11,-28);ln(c,'#2e2620',2.5,-13,-22,-18,-30);ln(c,'#2e2620',2.5,11,-28,17,-31);ln(c,'#3a3028',2,-6,-16,-9,-12);ln(c,'rgba(120,110,90,.35)',1.2,-1,6,-1,-16)}
  else if(art==='weide'){ell(c,0,8,22,8,'rgba(0,0,0,.3)');ln(c,'#3a2a1a',6,0,8,0,-10);circ(c,0,-22,17,'#2a4a24');for(let i=-3;i<=3;i++){ln(c,i%2?'#36602e':'#2e5628',3,i*5,-24,i*6.5+sw,-2+Math.abs(i)*2)}circ(c,-3,-28,7,'rgba(140,190,100,.15)')}
- else{c.restore();drawDeco({x:b.x,y:b.y+6,k:'tree',s:b.s||1.4,v:b.v},t);return}
+ else{c.restore();drawDeco(b._dk||(b._dk={x:b.x,y:b.y+6,k:'tree',s:b.s||1.4,v:b.v,__spr:1}),t);return}
  c.restore()}
 const WLDRAW={
  wand:b=>wlWandDraw(b),
@@ -28546,7 +28546,7 @@ function oaWasser(c,d,t){const s=d.s||1,R=d.k==='river'?[50,14]:[60,26],v=d.v||0
    Nur Deko aus G.deco, deren Zeichnung nachweislich zeitunabhängig ist (Aufzeichnung zu zwei Zeiten gleich, kein Zufall/keine Uhr,
    keine Mischmodi/Text). Bilder in Gerätepixeln (neu bei ±15 % Maßstab), höchstens ~14 MPx, älteste fliegen zuerst. __hsOPTA.SPR.aus=true schaltet ab. */
 const SPR={aus:false,ctx:null,g:new Map(),m:new Map(),px:0,cap:(typeof MOBIL!=='undefined'&&MOBIL)?6e6:14e6,bud:0,fr:0,arr:null,len:-1,set:null,st:{bau:0,nein:0,bild:0,weg:0}};window.__hsOPTA.SPR=SPR;
-function sprIstDeko(d){const A=G.deco;if(A!==SPR.arr||!A||A.length!==SPR.len){SPR.arr=A;SPR.len=A?A.length:-1;SPR.set=new Set(A||[]);for(const [k,e] of SPR.m){if(e)SPR.px-=e.px;}SPR.m.clear();for(const [k,e] of SPR.g){if(e)SPR.px-=e.px;}SPR.g.clear();SPR.px=Math.max(0,SPR.px)}return SPR.set.has(d)}
+function sprIstDeko(d){if(d&&d.__spr===1)return true;const A=G.deco;if(A!==SPR.arr||!A||A.length!==SPR.len){SPR.arr=A;SPR.len=A?A.length:-1;SPR.set=new Set(A||[]);for(const [k,e] of SPR.m){if(e)SPR.px-=e.px;}SPR.m.clear();for(const [k,e] of SPR.g){if(e)SPR.px-=e.px;}SPR.g.clear();SPR.px=Math.max(0,SPR.px)}return SPR.set.has(d)}
 function sprAufnahme(d,t,dd,R){const pn=performance.now,dn=Date.now,mr=Math.random,gt=G.time,c0=cx;let zz=0,ne=0;
  try{performance.now=function(){zz=1;return 1e6};Date.now=function(){zz=1;return 1.7e12};Math.random=function(){zz=1;return 0.5};G.time=t;cx=R;dd(d,t)}catch(e){ne=1}finally{performance.now=pn;Date.now=dn;Math.random=mr;G.time=gt;cx=c0}return zz||ne}
 function sprBau(d,t,S,dd){const CR_=window.__hsCPURAS;const Rec=CR_&&CR_.Rec;if(!Rec)return null;
@@ -28558,7 +28558,7 @@ function sprBau(d,t,S,dd){const CR_=window.__hsCPURAS;const Rec=CR_&&CR_.Rec;if(
  g.setTransform(W/w,0,0,H/h,-x0*W/w,-y0*H/h);const pn=performance.now,dn=Date.now,mr=Math.random,gt=G.time,c0=cx;
  try{performance.now=function(){return 1e6};Date.now=function(){return 1.7e12};Math.random=function(){return 0.5};G.time=0.37;cx=g;dd(d,0.37)}catch(e){return null}finally{performance.now=pn;Date.now=dn;Math.random=mr;G.time=gt;cx=c0;zur()}
  SPR.st.bau++;return{cv,x0,y0,w,h,S,px:W*H,lu:SPR.fr,sig:sprSig(d)}}
-function sprPlatz(){if(SPR.px<=SPR.cap)return;const L=[...SPR.m.entries()].map(x=>[SPR.m,x[0],x[1]]).concat([...SPR.g.entries()].map(x=>[SPR.g,x[0],x[1]])).filter(x=>x[2]).sort((a,b)=>a[2].lu-b[2].lu);for(const [M,k,e] of L){if(SPR.px<=SPR.cap*0.8||e.lu>=SPR.fr-1)break;M.delete(k);SPR.px-=e.px;SPR.st.weg++}}
+function sprPlatz(){if(SPR.px<=SPR.cap)return;const L=[...SPR.m.entries()].map(x=>[SPR.m,x[0],x[1]]).concat([...SPR.g.entries()].map(x=>[SPR.g,x[0],x[1]])).concat(SPR.b?[...SPR.b.entries()].map(x=>[SPR.b,x[0],x[1]]):[]).filter(x=>x[2]).sort((a,b)=>a[2].lu-b[2].lu);for(const [M,k,e] of L){if(SPR.px<=SPR.cap*0.8||e.lu>=SPR.fr-1)break;M.delete(k);SPR.px-=e.px;SPR.st.weg++}}
 let L2FF=false;try{L2FF=/Firefox\//.test(navigator.userAgent)}catch(e){}
 function sprSig(d){let s='';for(const k in d){if(k.charCodeAt(0)===95)continue;const v=d[k];const ty=typeof v;if(ty==='number'||ty==='string'||ty==='boolean')s+=k+':'+v+';'}return s}
 window.__hsOPTA.sprSig=sprSig;
@@ -46188,6 +46188,17 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
  const dh=drawHero;drawHero=function(c,id,x,y){const A=RO.an;if(!A||c!==cx||Math.abs(x-A.x)>0.5||Math.abs(y-A.y)>0.5)return dh.apply(this,arguments);RO.an=null;
   c.save();const py=y-10;c.translate(x,py-A.lift);c.rotate(A.ang);c.scale(1/A.sq*0.98+0.02,A.sq);c.translate(-x,-py);try{return dh.apply(this,arguments)}finally{c.restore();RO.an=A}};
 }catch(e){console.error('rolle',e)}})();
+/* Hindernisse (Mauern, Felsen, Stämme, Säulen …) als vorgezeichnetes Bild – gleiche Prüfung wie bei der Deko (zeitunabhängig, keine
+   Mischmodi/Text, Signatur der eigenen Werte), sitzt INNERHALB des Durchblick-Pakets (das Durchsichtigwerden bleibt live). Bäume laufen über die Deko. */
+(function(){try{const SPR=window.__hsOPTA&&__hsOPTA.SPR;if(!SPR||typeof drawBlk!=='function')return;const sB=__hsOPTA.sprBau,sSig=__hsOPTA.sprSig,sPl=__hsOPTA.sprPlatz;if(!sB)return;
+ if(!SPR.b)SPR.b=new Map();let key='';
+ const db=drawBlk;drawBlk=function(p,t){try{const b=p&&p.b;if(SPR.aus||SPR.bAus||!b||b.k==='baum'||cx!==SPR.ctx||(RG2&&RG2.spar)||(UL&&UL.on))return db.apply(this,arguments);
+   const k2=G.stage+'|'+(G.runId||0);if(k2!==key){key=k2;for(const e of SPR.b.values())if(e&&e.px)SPR.px-=e.px;SPR.b.clear()}
+   let e=SPR.b.get(p);if(e&&e.neu>SPR.fr)return db.apply(this,arguments);const c=cx,m=c.getTransform();const S=Math.min(4,Math.hypot(m.a,m.b));if(!(S>0.05))return db.apply(this,arguments);
+   const sg=sSig(p)+'#'+sSig(b);
+   if(!e||!e.cv||Math.abs(e.S/S-1)>0.15||e.sg!==sg){if(SPR.bud<=0)return db.apply(this,arguments);SPR.bud--;const n=sB(p,t,S,db);if(e&&e.px)SPR.px-=e.px;
+    if(!n){SPR.b.set(p,{neu:SPR.fr+300,px:0});return db.apply(this,arguments)}n.sg=sg;e=n;SPR.b.set(p,e);SPR.px+=e.px;sPl()}
+   e.lu=SPR.fr;c.drawImage(e.cv,e.x0,e.y0,e.w,e.h);SPR.st.bbild=(SPR.st.bbild||0)+1;return}catch(er){}return db.apply(this,arguments)}}catch(e){console.error('blkbild',e)}})();
 /* Hohe Hindernisse (Bäume, Säulen, Tropfsteine, Felswände) werden durchsichtig, wenn ein Held oder ein Gegner dahinter steht –
    niemand verschwindet mehr unter einer Baumkrone. Sanft ein-/ausgeblendet. */
 (function(){try{const HOCH={baum:1,saeule:1,stalag:1};
