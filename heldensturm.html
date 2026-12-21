@@ -46115,6 +46115,8 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
 }catch(e){console.error('durchblick',e)}})();
 /* Flache Breitfenster (z. B. 960×540, 1024×600): Meldungen nicht mitten über dem Helden, sondern direkt unter der Zielleiste */
 (function(){try{const st=document.createElement('style');st.textContent='@media (min-width:900px) and (max-height:620px){html:not(.opmenu) body:not(.imresTitel):not(.imresCamp):not(:has(.g2ov)) #toast#toast{top:calc(env(safe-area-inset-top,0px) + 66px)!important;bottom:auto!important;left:0!important;right:0!important;margin-inline:auto!important;transform:none!important;width:min(62vw,560px)!important}html:not(.opmenu) body:not(.imresTitel):not(.imresCamp) #toast#toast>:nth-last-child(n+3){display:none!important}}@media (min-width:900px) and (max-height:620px){html:not(.opmenu) body:not(.imresTitel):not(.imresCamp):has(.tutk:not([style*="none"])) #toast#toast{top:auto!important;bottom:calc(env(safe-area-inset-bottom,0px) + 96px)!important;left:10px!important;right:auto!important;margin:0!important;width:min(30vw,340px)!important;align-items:flex-start}}';document.head.appendChild(st)}catch(e){}})();
+/* Einführungs- und Tippkarten auf großen Bildschirmen mitwachsen (vorher winzig über der Zielleiste) */
+(function(){try{const st=document.createElement('style');st.textContent='@media (min-width:1800px) and (min-height:1000px){.tutk{zoom:1.3}}@media (min-width:2300px) and (min-height:1300px){.tutk{zoom:1.65}}@media (min-width:3200px) and (min-height:1900px){.tutk{zoom:2.1}}';document.head.appendChild(st)}catch(e){}})();
 /* Erste-Male-Tipps: erklären beim ersten Auftreten, was gerade passiert (Warnfläche, Geschosse, Bodengift, Boss, wenig Leben, Ausgang).
    Je Tipp einmal, ~8 s, als Karte wie die Einführung; „Tipps aus“ schaltet alle ab (SAVE.tipsAus). */
 (function(){try{const ET=window.__hsERSTTIPP={el:null,t:0,k:null,n:0};
@@ -46126,6 +46128,7 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
   zone:()=>`<b style="color:#c8f070">Leuchtende Bodenflächen</b> (Gift, Feuer, Lava) schaden, solange du darin stehst – einfach hinausgehen.`,
   boss:()=>`<b style="color:#ff6a4a">Ein starker Gegner!</b> Sein Lebensbalken steht oben. Er warnt vor großen Angriffen mit roten Flächen – Abstand halten und ausweichen.`,
   heil:()=>`<b>Leben knapp!</b> Heiltrank: ${heil()}. Danach Abstand gewinnen – Tränke füllen sich mit der Zeit wieder auf.`,
+  aush:()=>`<b style="color:#ffd27a">Aushänge</b> (links) sind freiwillige Zusatzaufgaben dieser Stufe – erfüllt ihr sie, gibt es mehr Wertung und Belohnungen. Kein Muss, nur ein Bonus.`,
   weg:()=>`<b>Nicht sicher, wohin?</b> Der <b style="color:#ffc860">goldene Pfeil</b> am Helden zeigt zum nächsten Ziel – oben in der Leiste steht, was zu tun ist. Die Karte rechts oben zeigt den Weg.`,
   ausgang:()=>`<b style="color:#d8b0ff">Der Weg ist frei!</b> Folge dem <b>Pfeil am Helden</b> zum Ausgang – oder sieh dich vorher noch nach Truhen um.`};
  const zeig=k=>{if(!ET.el){ET.el=document.createElement('div');ET.el.className='tutk hsErst';document.body.appendChild(ET.el)}
@@ -46145,6 +46148,7 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
   if(!SAVE.tip_proj&&G.projs.some(q=>q.team==='e'&&nah(q.x,q.y,300)))return zeig('proj');
   if(!SAVE.tip_heil&&P.hp<P.st.maxHp*0.4&&P.hp>0&&(P.pots||0)>0)return zeig('heil');
   if(!SAVE.tip_ausgang&&G.portal&&G.mode==='kampagne')return zeig('ausgang');
+  if(!SAVE.tip_aush&&SAVE.tutDone&&G.mode==='kampagne'&&(G.stage>=1||(G.stageTime||0)>45)){const z=document.getElementById('zlHud');if(z&&z.offsetParent&&z.style.visibility!=='hidden'&&z.textContent.trim().length>8&&!G.enemies.some(e=>!e.dead&&nah(e.x,e.y,450)))return zeig('aush')}
   /* steht jemand in den ersten Stufen lange ratlos herum (kaum bewegt, keine Gegner nah), zeigen wir den Weg */
   if(!SAVE.tip_weg&&G.mode==='kampagne'&&G.stage<3){const W_=ET.w||(ET.w={x:P.x,y:P.y,t:0});W_.t+=dt;if(Math.hypot(P.x-W_.x,P.y-W_.y)>260||G.enemies.some(e=>!e.dead&&nah(e.x,e.y,520))){W_.x=P.x;W_.y=P.y;W_.t=0}else if(W_.t>16&&(G.wlZiel||G.wlHint))return zeig('weg')}}
  const tt=tutTick;tutTick=function(dt){const r=tt.apply(this,arguments);try{erstTick(dt)}catch(e){}try{const an=!!(TUT.el&&TUT.el.style.display!=='none'&&G.state==='play')||!!(ET.el&&ET.el.style.display!=='none');if(document.body.classList.contains('hsErstAn')!==an)document.body.classList.toggle('hsErstAn',an)}catch(e){}return r};
