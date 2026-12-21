@@ -46037,6 +46037,16 @@ document.documentElement.lang=document.documentElement.lang||'de';runFix(SAVE);n
 (function(){try{const st=document.createElement('style');st.textContent='.sk.hsRdyA::after,.sk.hsRdyB::after{content:"";position:absolute;top:-4px;right:-4px;bottom:-4px;left:-4px;border-radius:50%;border:2px solid rgba(255,226,150,.95);pointer-events:none;opacity:0}.sk.hsRdyA::after{animation:hsRdyA .5s ease-out}.sk.hsRdyB::after{animation:hsRdyB .5s ease-out}@keyframes hsRdyA{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}@keyframes hsRdyB{0%{opacity:.95;transform:scale(.92)}100%{opacity:0;transform:scale(1.35)}}';document.head.appendChild(st)}catch(e){}})();
 
 /* Fenster verliert den Fokus (Alt+Tab am PC, Klick außerhalb): nach kurzer Zeit Pause – wie beim Verstecken des Tabs. Nicht im Online-Spiel und nicht für Testpiloten. */
+/* Gold fliegt zur Anzeige: aufgesammelte Münzen springen als kleine Goldstücke zur Goldzahl oben (höchstens 10 gleichzeitig) */
+(function(){try{if(typeof REDUCED!=='undefined'&&REDUCED)return;let aktiv=0;
+ const flieg=(x,y)=>{try{const z=document.getElementById('goldTxt');if(!z||!z.offsetParent||aktiv>=10||G.bot||G.mp&&G.vp)return;const r=z.getBoundingClientRect();const c=camXY();const sx=(x-c.x)*ZOOM,sy=(y-c.y)*ZOOM;if(sx<0||sy<0||sx>innerWidth||sy>innerHeight)return;
+  const el=document.createElement('i');el.className='hsMuenze';el.style.left=sx+'px';el.style.top=sy+'px';document.body.appendChild(el);aktiv++;
+  const tx=r.left+Math.min(18,r.width/2),ty=r.top+r.height/2,dx=tx-sx,dy=ty-sy,mx=dx*0.35+(Math.random()-0.5)*80,my=dy*0.35-60;
+  const an=el.animate([{transform:'translate(0,0) scale(1)',opacity:1},{transform:`translate(${mx}px,${my}px) scale(1.15)`,opacity:1,offset:0.4},{transform:`translate(${dx}px,${dy}px) scale(.6)`,opacity:0.9}],{duration:560+Math.random()*120,easing:'cubic-bezier(.4,0,.6,1)'});
+  an.onfinish=()=>{el.remove();aktiv--};an.oncancel=an.onfinish}catch(e){}};
+ {const st=document.createElement('style');st.textContent='.hsMuenze{position:fixed;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff4c0,#f2c24a 45%,#9a6a18);box-shadow:0 0 6px rgba(255,200,80,.8);z-index:12;pointer-events:none}';document.head.appendChild(st)}
+ const hg=heroGold;heroGold=function(q){const r=hg.apply(this,arguments);try{if(q===P||!G.mp)flieg(q.x,q.y-10)}catch(e){}return r};
+}catch(e){}})();
 /* Aufgaben-Requisiten (Hebel, Pulverfass, Siegel, Fährmann): wer nah dran ist, aber noch nichts tut, liest „Stell dich daneben“ */
 (function(){try{hook('draw',(t,c)=>{try{const K=G.ka;if(!K||!K.an||!K.tore||G.state!=='play'||!P||G.bot)return;if((SAVE.reqN||0)>=6)return;
  const L=[];for(const tg of K.tore){if(!tg.zu)continue;if(tg.los==='hebel'&&tg.hebel&&!tg.hebel.used)L.push([tg.hebel,58]);else if(tg.los==='fass'&&tg.fass&&tg.fass.act===0)L.push([tg.fass,62]);else if(tg.los==='siegel'&&tg.siegel)for(const o of tg.siegel){if(!o.used)L.push([o,60])}else if(tg.los==='faehre'&&tg.fmP&&!tg.fmP.used&&!tg.bauT)L.push([tg.fmP,90])}
