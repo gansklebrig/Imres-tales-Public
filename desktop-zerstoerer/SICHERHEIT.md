@@ -40,6 +40,10 @@ Stand 25.11.2026. Aufbau und Härtung wie die Heldensturm-Hülle (`desktop/SICHE
   600 MB je Update, 20 000 Dateien.
 - Jede Datei: Größe und SHA-256 müssen zur Liste passen. Geschrieben wird in einen neuen Ordner; erst nach vollständigem Erfolg
   Umbenennen und atomares Ersetzen von `aktuell.json`. Bei jedem Fehler bleibt der alte Stand.
+- W111 Fortsetzen: Ein abgebrochener `*.teil`-Ordner wird nur weiterbenutzt, wenn sein `ziel.json` zur laufenden Programmfassung
+  gehört; jede darin liegende Datei wird vor der Übernahme erneut auf Größe + SHA-256 der **aktuellen** Liste geprüft (nur echte
+  Dateien, keine Verknüpfungen; alles andere wird gelöscht). Ein Teil-Ordner wird nie ausgeliefert – erst nach vollständigem Erfolg
+  umbenannt und per `aktuell.json` aktiviert.
 - Vertrauensanker ist die Website: Wer imrestales.de bzw. das GitHub-Repo verändern kann, kann auch neue Spieldateien ausliefern –
   genau wie im Browser. Die Dateien laufen in derselben Sandbox wie im Browser (kein Zugriff auf den Rechner).
 

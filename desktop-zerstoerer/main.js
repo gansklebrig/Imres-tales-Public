@@ -84,7 +84,15 @@ async function inhaltPruefen(laut) {
 }
 
 /* ---------- Programm-Updates (electron-updater, Release „zerstoerer-pc“) ---------- */
-let UPD = null, programmBereit = null;
+let UPD = null, programmBereit = null, resteFertig = Promise.resolve();
+/* W111: Zwischenspeicher von electron-updater (wie dort: Windows %LOCALAPPDATA%, Linux $XDG_CACHE_HOME oder ~/.cache; Name aus app-update.yml) */
+function updaterOrdner() {
+  let name = 'zerstoerer-updater';
+  try { const m = /^updaterCacheDirName:\s*["']?(\w[\w.-]*)["']?\s*$/m.exec(fs.readFileSync(path.join(process.resourcesPath, 'app-update.yml'), 'utf8')); if (m) name = m[1]; } catch (e) { }
+  const heim = app.getPath('home');
+  const basis = process.platform === 'win32' ? (process.env.LOCALAPPDATA || path.join(heim, 'AppData', 'Local')) : (process.env.XDG_CACHE_HOME || path.join(heim, '.cache'));
+  return path.join(basis, name);
+}
 function programmUpdatesEinrichten() {
   if (!app.isPackaged || ARG('ohne-update')) return;
   if (process.platform === 'linux' && !process.env.APPIMAGE) return;   // nur die AppImage kann sich selbst ersetzen
@@ -103,11 +111,14 @@ function programmUpdatesEinrichten() {
   UPD.logger = null;
   UPD.on('update-downloaded', info => { programmBereit = info && info.version || '?'; melden({ art: 'programm', version: programmBereit }); });
   UPD.on('error', e => log('Programm-Update:', e && e.message));
+  /* W111: alte Installationsdateien weg (abgebrochene Downloads, schon installiertes Update, installer.exe) – vor der ersten Prüfung */
+  resteFertig = Inhalt.programmResteAufraeumen(updaterOrdner(), process.platform === 'win32').then(w => { if (w.length) log('Programm-Update-Reste gelöscht:', w); }, () => { });
 }
 async function programmPruefen() {
   if (!UPD) return { ok: false, aus: true };
   if (programmBereit) return { ok: true, neu: true, bereit: true, version: programmBereit };
   try {
+    await resteFertig;   // W111: nie gleichzeitig mit dem Aufräumen laden
     const r = await UPD.checkForUpdates();
     const v = r && r.updateInfo && r.updateInfo.version;
     const neu = !!(v && r.isUpdateAvailable !== false && v !== app.getVersion());

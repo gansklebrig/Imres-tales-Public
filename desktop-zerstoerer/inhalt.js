@@ -8,6 +8,13 @@
    - pruefen(): lädt die Liste von imrestales.de, vergleicht sie mit dem genutzten Stand, lädt NUR geänderte/neue Dateien, prüft jede
      SHA-256 und Größe, schreibt alles in einen neuen Ordner (*.teil) und schaltet erst nach vollständigem Erfolg um
      (Ordner umbenennen, dann aktuell.json atomar ersetzen). Bei jedem Fehler bleibt der alte Stand unverändert.
+   - W111 Fortsetzen (langsame Leitung): Bricht ein Update ab (offline, Programm beendet, falsche Prüfsumme), bleibt der *.teil-Ordner
+     mit allen bis dahin vollständig geladenen und geprüften Dateien liegen (ziel.json + manifest.json sagen, wofür er ist). Der nächste
+     Versuch – auch nach einem Neustart – lädt nur den Rest: jede vorhandene Datei wird erneut per Größe + SHA-256 gegen die AKTUELLE
+     Liste geprüft; was nicht passt (halb geschrieben, verändert, nicht mehr in der Liste), wird gelöscht und neu geladen.
+     Gehört der Teil-Ordner zu einer anderen Zielfassung, werden nur die Dateien mit gleichem Pfad und gleicher Prüfsumme übernommen,
+     der Rest des Ordners wird gelöscht. Fortgesetzt wird datei-weise (Spieldateien sind höchstens ~1 MB; GitHub Pages komprimiert
+     Textdateien selbst, Teilabrufe per Range wären dort unzuverlässig). Nach dem Umschalten bleibt kein Teil-Ordner zurück.
    - Wird das Programm selbst erneuert (andere mitgelieferte Liste), gilt der alte Update-Ordner nicht mehr und wird verworfen. */
 'use strict';
 const fs = require('fs');
@@ -77,6 +84,25 @@ async function shaDatei(p) {
 }
 const lesenJson = p => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return null; } };
 function entfernen(p) { try { fs.rmSync(p, { recursive: true, force: true, maxRetries: 3 }); } catch (e) { } }
+/* W111: alle Einträge unterhalb von o als „a/b.js“ (Ordner zuletzt), ohne Verknüpfungen zu folgen */
+function alleUnter(o, rel, aus) {
+  aus = aus || []; let ds = [];
+  try { ds = fs.readdirSync(path.join(o, rel || ''), { withFileTypes: true }); } catch (e) { return aus; }
+  for (const d of ds) {
+    const r = rel ? rel + '/' + d.name : d.name;
+    if (d.isDirectory()) { alleUnter(o, r, aus); aus.push({ rel: r, ordner: true }); } else aus.push({ rel: r, ordner: false });
+  }
+  return aus;
+}
+/* W111: liegt unter f genau die erwartete Datei (echte Datei, richtige Größe, richtige Prüfsumme)? */
+async function dateiPasst(f, e) {
+  try {
+    const s = fs.lstatSync(f);
+    if (!s.isFile() || s.size !== e.groesse) return false;
+    return (await shaDatei(f)) === e.sha256;
+  } catch (x) { return false; }
+}
+const TEIL_NAME = /^stand-\d+-\d+\.teil$/;
 
 /* ---------- Antwort lesen: höchstens n Bytes ---------- */
 async function lesenBegrenzt(r, n) {
@@ -121,14 +147,29 @@ function erstellen(opt) {
     try { manifestPruefen(m); } catch (e) { return null; }
     return { ordner: o, name: a.ordner, manifest: m };
   }
-  /* beim Programmstart: Stand wählen, Reste aufräumen */
+  /* W111: Teil-Ordner eines abgebrochenen Updates lesen – nur gültig mit ziel.json zu DIESER Programmfassung und gültiger Liste */
+  function teilLesen(n) {
+    if (!TEIL_NAME.test(n)) return null;
+    const o = path.join(D, n);
+    const z = lesenJson(path.join(o, 'ziel.json'));
+    if (!z || z.basis !== basisHash) return null;
+    const m = lesenJson(path.join(o, 'manifest.json'));
+    try { manifestPruefen(m); } catch (e) { return null; }
+    return { ordner: o, name: n, manifest: m, zeit: +n.split('-')[2].split('.')[0] };
+  }
+  function teilNamen() { let n = []; try { n = fs.readdirSync(D); } catch (e) { } return n.filter(x => TEIL_NAME.test(x)); }
+  /* beim Programmstart: Stand wählen, Reste aufräumen – ein passender Teil-Ordner (abgebrochenes Update) bleibt zum Fortsetzen */
   function start() {
     try { fs.mkdirSync(D, { recursive: true }); } catch (e) { }
     const a = ausAktuell();
     if (!a) { try { fs.rmSync(AKT, { force: true }); } catch (e) { } }
     st.aktiv = a ? a.ordner : null; st.aktivManifest = a ? a.manifest : null; st.wartend = null; st.wartendManifest = null;
     let namen = []; try { namen = fs.readdirSync(D); } catch (e) { }
-    for (const n of namen) if (n !== 'aktuell.json' && (!a || n !== a.name)) entfernen(path.join(D, n));
+    /* W111: höchstens den neuesten gültigen Teil-Ordner behalten – und nur, wenn er nicht schon dem genutzten Stand entspricht */
+    let teil = null;
+    for (const n of namen) { const t = teilLesen(n); if (t && (!teil || t.zeit > teil.zeit)) teil = t; }
+    if (teil && gleich(teil.manifest, st.aktivManifest || eingebaut)) teil = null;
+    for (const n of namen) if (n !== 'aktuell.json' && (!a || n !== a.name) && (!teil || n !== teil.name)) entfernen(path.join(D, n));
     return status();
   }
   function status() {
@@ -172,8 +213,9 @@ function erstellen(opt) {
     const r = await abruf(urlFuer(MANIFEST_REL, 't=' + jetzt()), 20000);
     const neu = manifestPruefen(JSON.parse((await lesenBegrenzt(r, GRENZE_LISTE)).toString('utf8')));
     const genutzt = st.aktivManifest || eingebaut;
-    if (gleich(neu, genutzt)) return { neu: false, stand: neu.stand };
-    if (st.wartendManifest && gleich(neu, st.wartendManifest)) return { neu: true, wartet: true, stand: neu.stand, geladen: 0 };
+    /* W111: nichts mehr zu laden → ein liegengebliebener Teil-Ordner ist überholt */
+    if (gleich(neu, genutzt)) { teilNamen().forEach(n => entfernen(path.join(D, n))); return { neu: false, stand: neu.stand }; }
+    if (st.wartendManifest && gleich(neu, st.wartendManifest)) { teilNamen().forEach(n => entfernen(path.join(D, n))); return { neu: true, wartet: true, stand: neu.stand, geladen: 0 }; }
 
     /* Plan: was mitgeliefert gleich ist, bleibt weg; was schon in einem Update-Ordner liegt, wird kopiert; der Rest geladen */
     const quellen = [[st.wartend, st.wartendManifest], [st.aktiv, st.aktivManifest]].filter(q => q[0] && q[1]);
@@ -184,22 +226,56 @@ function erstellen(opt) {
       if (ein && ein.sha256 === e.sha256 && ein.groesse === e.groesse) continue;
       let von = null;
       for (const [o, m] of quellen) { const x = m.dateien[p]; const f = innerhalb(path.join(o, 'spiel'), p); if (x && x.sha256 === e.sha256 && f && fs.existsSync(f)) { von = f; break; } }
-      if (!von) summe += e.groesse;
-      aufgaben.push({ p, e, von });
+      aufgaben.push({ p, e, von, fertig: false });
     }
+    /* vorab (ohne bereits Geladenes) – eine unsinnig große Liste legt gar nicht erst einen Teil-Ordner an */
+    for (const a of aufgaben) if (!a.von) summe += a.e.groesse;
     if (summe > GRENZE_GESAMT) throw new Error('Update zu groß');
 
-    const name = 'stand-' + neu.stand + '-' + jetzt();
+    /* W111: Teil-Ordner wählen. Gleiche Zielfassung → dort weitermachen. Sonst neuer Ordner; aus älteren Teil-Ordnern werden nur
+       Dateien mit gleichem Pfad und gleicher Prüfsumme übernommen (unten noch einmal geprüft), der Rest wird gelöscht. */
+    const alteTeile = teilNamen().map(n => teilLesen(n) || { ordner: path.join(D, n), name: n, manifest: null, zeit: 0 }).sort((x, y) => y.zeit - x.zeit);
+    const fort = alteTeile.find(t => t.manifest && gleich(t.manifest, neu)) || null;
+    const name = fort ? fort.name.replace(/\.teil$/, '') : 'stand-' + neu.stand + '-' + jetzt();
     const teil = path.join(D, name + '.teil');
-    entfernen(teil);
-    fs.mkdirSync(path.join(teil, 'spiel'), { recursive: true });
-    let geladen = 0, bytes = 0;
-    try {
-      let i = 0;
-      const arbeiter = async () => {
-        for (; ;) {
-          const a = aufgaben[i++]; if (!a) return;
-          const ziel = innerhalb(path.join(teil, 'spiel'), a.p);
+    const spiel = path.join(teil, 'spiel');
+    if (!fort) {
+      entfernen(teil);
+      fs.mkdirSync(spiel, { recursive: true });
+      /* zuerst festhalten, wofür dieser Ordner ist – erst dann kommen Dateien hinein */
+      fs.writeFileSync(path.join(teil, 'manifest.json'), JSON.stringify(neu));
+      fs.writeFileSync(path.join(teil, 'ziel.json'), JSON.stringify({ basis: basisHash, stand: neu.stand }));
+    } else fs.mkdirSync(spiel, { recursive: true });
+    for (const t of alteTeile) {
+      if (t.ordner === teil) continue;
+      if (t.manifest) for (const a of aufgaben) {
+        const x = t.manifest.dateien[a.p];
+        if (a.von || !x || x.sha256 !== a.e.sha256 || x.groesse !== a.e.groesse) continue;
+        const q = innerhalb(path.join(t.ordner, 'spiel'), a.p), z = innerhalb(spiel, a.p);
+        if (!q || !z || fs.existsSync(z)) continue;
+        try { fs.mkdirSync(path.dirname(z), { recursive: true }); fs.renameSync(q, z); } catch (e) { }
+      }
+      entfernen(t.ordner);
+    }
+    /* was schon im Teil-Ordner liegt, gegen die AKTUELLE Liste prüfen: passt → bleibt, sonst weg (halb, verändert, überzählig) */
+    const plan = new Map(aufgaben.map(a => [a.p, a]));
+    let wiederverwendet = 0;
+    for (const v of alleUnter(spiel)) {   // Ordner kommen nach ihrem Inhalt – leere werden gleich mit entfernt
+      const f = innerhalb(spiel, v.rel);
+      if (!f) continue;
+      if (v.ordner) { try { if (!fs.readdirSync(f).length) fs.rmdirSync(f); } catch (e) { } continue; }
+      const a = plan.get(v.rel);
+      if (a && await dateiPasst(f, a.e)) { a.fertig = true; wiederverwendet++; }
+      else entfernen(f);
+    }
+
+    let geladen = 0, bytes = 0, fehler = null, i = 0;
+    const arbeiter = async () => {
+      while (!fehler) {
+        const a = aufgaben[i++]; if (!a) return;
+        if (a.fertig) continue;
+        try {
+          const ziel = innerhalb(spiel, a.p);
           if (!ziel) throw new Error('unzulässiger Pfad');
           fs.mkdirSync(path.dirname(ziel), { recursive: true });
           let buf;
@@ -211,24 +287,26 @@ function erstellen(opt) {
           }
           if (buf.length !== a.e.groesse) throw new Error('Größe passt nicht: ' + a.p);
           if (shaText(buf) !== a.e.sha256) throw new Error('Prüfsumme passt nicht: ' + a.p);
-          fs.writeFileSync(ziel, buf);
-        }
-      };
-      await Promise.all([arbeiter(), arbeiter(), arbeiter(), arbeiter()]);
-      fs.writeFileSync(path.join(teil, 'manifest.json'), JSON.stringify(neu));
-      const fertig = path.join(D, name);
-      fs.renameSync(teil, fertig);
-      const tmp = AKT + '.neu';
-      fs.writeFileSync(tmp, JSON.stringify({ ordner: name, basis: basisHash, stand: neu.stand, zeit: jetzt() }));
-      fs.renameSync(tmp, AKT);   // atomar: entweder alter oder neuer Stand
-      /* alter wartender Ordner wird nicht mehr gebraucht (der laufende aktive bleibt bis zum Neustart) */
-      if (st.wartend && st.wartend !== st.aktiv) entfernen(st.wartend);
-      st.wartend = fertig; st.wartendManifest = neu;
-      return { neu: true, wartet: true, stand: neu.stand, geladen, bytes, dateien: aufgaben.length };
-    } catch (e) {
-      entfernen(teil);
-      throw e;
-    }
+          fs.writeFileSync(ziel, buf);   // nur geprüfte Dateien landen im Teil-Ordner (ein Absturz mitten im Schreiben fällt beim Fortsetzen durch die Prüfung)
+          a.fertig = true;
+        } catch (e) { if (!fehler) fehler = e; return; }
+      }
+    };
+    /* W111: bei einem Fehler nehmen die anderen keine neuen Dateien mehr an, laufende werden noch fertig – erst dann geht es zurück;
+       der Teil-Ordner bleibt mit allem Geprüften liegen, damit der nächste Versuch fortsetzt */
+    await Promise.all([arbeiter(), arbeiter(), arbeiter(), arbeiter()]);
+    if (fehler) throw fehler;
+    fs.writeFileSync(path.join(teil, 'manifest.json'), JSON.stringify(neu));
+    const fertig = path.join(D, name);
+    fs.renameSync(teil, fertig);   // misslingt das, bleibt der Teil-Ordner und wird beim nächsten Mal fortgesetzt
+    entfernen(path.join(fertig, 'ziel.json'));
+    const tmp = AKT + '.neu';
+    fs.writeFileSync(tmp, JSON.stringify({ ordner: name, basis: basisHash, stand: neu.stand, zeit: jetzt() }));
+    fs.renameSync(tmp, AKT);   // atomar: entweder alter oder neuer Stand
+    /* alter wartender Ordner wird nicht mehr gebraucht (der laufende aktive bleibt bis zum Neustart) */
+    if (st.wartend && st.wartend !== st.aktiv) entfernen(st.wartend);
+    st.wartend = fertig; st.wartendManifest = neu;
+    return { neu: true, wartet: true, stand: neu.stand, geladen, bytes, wiederverwendet, dateien: aufgaben.length };
   }
   /* nie zwei Prüfungen gleichzeitig */
   function pruefen() {
@@ -238,4 +316,37 @@ function erstellen(opt) {
   return { start, status, datei, pruefen, umschalten, _st: st };
 }
 
-module.exports = { erstellen, manifestPruefen, relGueltig, innerhalb, gleich, shaDatei, MANIFEST_REL, GRENZE_DATEI };
+/* ---------- W111: Reste der Programm-Updates (electron-updater) aufräumen ----------
+   electron-updater legt im Zwischenspeicher-Ordner (Windows %LOCALAPPDATA%\zerstoerer-updater, Linux ~/.cache/zerstoerer-updater) ab:
+   - pending/<Datei> + pending/update-info.json: das fertig geladene Programm-Update. Wird es nicht gleich installiert, nimmt
+     electron-updater es beim nächsten Start nach SHA-512-Prüfung wieder (kein neuer Download) – das bleibt also liegen, bis es installiert ist.
+   - pending/temp-<Datei>: ein abgebrochener Download. electron-updater setzt ihn nie fort, löscht ihn aber erst beim nächsten Download.
+   - installer.exe (nur Windows): Kopie, die der Installer bei JEDER Installation von sich selbst anlegt – nur für Differenz-Downloads
+     gedacht, die es hier nicht gibt (differentialPackage: false, keine .blockmap im Release).
+   Aufgeräumt wird: temp-*, ein schon installiertes Update (Windows: gleiche SHA-512 wie installer.exe = der Installer der laufenden
+   Fassung; Linux: die AppImage wurde beim Installieren verschoben, übrig ist nur update-info.json) und installer.exe.
+   Ein geladenes, noch nicht installiertes Update bleibt. Rückgabe: Liste der gelöschten Namen. */
+function sha512b64(p) {
+  const h = crypto.createHash('sha512');
+  return new Promise((res, rej) => fs.createReadStream(p, { highWaterMark: 1024 * 1024 }).on('data', c => h.update(c)).on('end', () => res(h.digest('base64'))).on('error', rej));
+}
+async function programmResteAufraeumen(o, windows) {
+  const weg = [];
+  if (!o || !fs.existsSync(o)) return weg;
+  const pend = path.join(o, 'pending');
+  let namen = []; try { namen = fs.readdirSync(pend); } catch (e) { }
+  for (const n of namen) if (/^(\d+-)?temp-/.test(n)) { entfernen(path.join(pend, n)); weg.push('pending/' + n); }
+  const info = lesenJson(path.join(pend, 'update-info.json'));
+  const datei = info && typeof info.fileName === 'string' && path.basename(info.fileName) === info.fileName ? path.join(pend, info.fileName) : null;
+  const inst = path.join(o, 'installer.exe');
+  let installiert = false;
+  if (info && (!datei || !fs.existsSync(datei))) installiert = true;   // Update-Datei schon weg (Linux: beim Installieren verschoben)
+  else if (windows && datei && typeof info.sha512 === 'string' && fs.existsSync(inst)) {
+    try { installiert = fs.statSync(inst).size === fs.statSync(datei).size && (await sha512b64(inst)) === info.sha512; } catch (e) { installiert = false; }
+  }
+  if (installiert) { try { for (const n of fs.readdirSync(pend)) { entfernen(path.join(pend, n)); weg.push('pending/' + n); } } catch (e) { } }
+  if (windows && fs.existsSync(inst)) { entfernen(inst); weg.push('installer.exe'); }
+  return weg;
+}
+
+module.exports = { erstellen, manifestPruefen, relGueltig, innerhalb, gleich, shaDatei, programmResteAufraeumen, MANIFEST_REL, GRENZE_DATEI };
