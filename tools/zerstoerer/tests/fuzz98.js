@@ -46,6 +46,10 @@
   /* letzter Treffer (für Funde) */
   let treffer = null, taktNr = 0;
   Z.haken.vor("hurtPlayer", "f98-treffer", function (a) { if (!det) return; const o = a[1] || {}; const P = Z.player; treffer = { takt: taktNr, dmg: a[0], kb: o.kb, kbUp: o.kbUp, x: o.x, force: !!o.force, von: o.attacker ? o.attacker.id : o.proj ? "proj" : o.hazard ? "gefahr" : o.trap ? "falle" : "?", p: P ? [+P.x.toFixed(1), +P.y.toFixed(1), !!P.ledge, P.act ? P.act.type : null, !!P.grabbed] : null }; });
+  /* W117: Gezeiten-Rücksetzen (erkundung.js, W43 Flut) setzt Ezekiel auf den nächsten trockenen Platz (nicht lastSafe) und läuft
+     NACH Z.updateProjs – bis zur nächsten Prüfung ist er schon einen Schritt weiter (Rolle, Lauf). Bewusste Rücksetzung, kein Durchtunneln. */
+  let w117flut = 0;
+  if (typeof Z.achEv === "function") Z.haken.vor("achEv", "f98-w117flut", function (a) { if (a[0] === "flutNass") w117flut = 1; });
   /* Takt-Beobachter: vor jedem Z.updateProjs (einmal je Spieltakt) */
   let beob = null;
   let beobFehler = null;
@@ -119,7 +123,8 @@
         const inS = frei ? overlapSolid(P, 0.55) : null;
         if (inS) once("inSolid", { tile: inS, zust: zust(P), treffer, safe: P.lastSafe, grab: P.grabbed ? (P.grabbed.id || "?") : null, nah: Z.enemies.filter(e => !e.dead && Math.abs(e.x - P.x) < 90 && Math.abs(e.y - P.y) < 90).map(e => [e.id, e.def.ai, +e.x.toFixed(1), +e.y.toFixed(1), e.w, e.h, e.state || e.mode || "", e.act ? (e.act.type || e.act.k || e.act.name || "") + ":" + (e.act.phase || "") : ""]) });
         if (P.x < -2 || P.x + P.w > lv.W * T + 2 || P.y < -(lv._skyOpen ? 14 : 3) * T || P.y > lv.H * T + 60) once("outside", { W: lv.W * T, H: lv.H * T });
-        const jumpT = Math.abs(P.x - prev.x) > 40 || Math.abs(P.y - prev.y) > 40 || (P.lastSafe && P.x === P.lastSafe.x && P.y === P.lastSafe.y) || rueck(P, prev);
+        const w117f = w117flut > 0; w117flut = 0; /* W117 */
+        const jumpT = w117f || Math.abs(P.x - prev.x) > 40 || Math.abs(P.y - prev.y) > 40 || (P.lastSafe && P.x === P.lastSafe.x && P.y === P.lastSafe.y) || rueck(P, prev);
         if (!jumpT && frei && !prev.inS && !inS) { const sw = sweepHit(prev, P, Math.min(prev.w, P.w), Math.min(prev.h, P.h)); if (sw) once("tunnel", { tile: sw, from: [prev.x, prev.y], to: [P.x, P.y] }); }
         /* Einweg-Planke: stand darauf, ist jetzt tiefer, ohne Runter/Fallen-lassen/Sturzangriff und die Planke ist noch da */
         if (prev.g && prev.pl && !jumpT && P.y + P.h > prev.y + prev.h + 3 && !(P.dropT > 0) && !P.plunge && !inp.held.down && !P.koopDown) {
@@ -132,7 +137,7 @@
         if (P.act) { actT += 1 / 120; if (actT > 8) once("actStuck", { a: P.act.type + ":" + P.act.phase }); } else actT = 0;
         if (P.rollT > 0) { rollT += 1 / 120; if (rollT > 3) once("rollLong"); } else rollT = 0;
         if (P.climbing) { const tcx = P.ladTx != null ? P.ladTx : Math.floor((P.x + P.w / 2) / T); if (!W.isLadder(tcx, Math.floor((P.y + P.h - 2) / T)) && !W.isLadder(tcx, Math.floor((P.y + P.h * 0.5) / T)) && !W.isLadder(tcx, Math.floor((P.y + 4) / T))) once("climbNoLadder"); }
-        if (P.crouch && !inp.held.down && P.h !== C.H && !P.koopDown) { /* W112: am Boden liegend (Koop) ist flach gewollt */ const ny = P.y - (C.H - P.h); if (!overlapSolid({ x: P.x, y: ny, w: P.w, h: C.H })) { crouchStuck++; if (crouchStuck > 60) once("crouchStuck"); } else crouchStuck = 0; } else crouchStuck = 0;
+        if (P.crouch && !inp.held.down && P.h !== C.H && !P.koopDown && !P.grabbed) { /* W117: gepackt (Greifer hält ihn, updatePlayer endet vorher) – Aufstehen erst nach dem Loslassen, kein Hängenbleiben */ /* W112: am Boden liegend (Koop) ist flach gewollt */ const ny = P.y - (C.H - P.h); if (!overlapSolid({ x: P.x, y: ny, w: P.w, h: C.H })) { crouchStuck++; if (crouchStuck > 60) once("crouchStuck"); } else crouchStuck = 0; } else crouchStuck = 0;
         const grounded = P.onGround || P.climbing || P.ledge || P.ringHang || P.grapple || P.dead || P.grabbed;
         const w112rs = P._voidT !== w112void; w112void = P._voidT; /* W112: Abgrund-Rücksetzung (auch Schleife an einen vom Fuzzer gesetzten Startplatz über dem Abgrund) zählt als Bodenkontakt */
         if (grounded || w112rs) air = 0; else { air += 1 / 120; if (air > 6) once("endlessFall", { air, zust: zust(P) }); }

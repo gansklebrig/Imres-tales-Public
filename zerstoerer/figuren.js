@@ -1400,6 +1400,7 @@
     if (WI.icon && !(WI.icon2 && WI.punchBack && FISTS[WI.icon] && false)) {
       c.save(); c.translate(fA[0], fA[1]); c.rotate(WI.ang);
       weaponP(c, WI.icon, WI.col, time, WI.icon === "bow" || WI.icon === "whip" || WI.icon === "xbow" ? ext : 0, pps);
+      if (Z.w115waffe) Z.w115waffe(c, P, tipOf(WI.icon)); // W115: Glut-Aufleuchten der Waffe beim Kritischen (wucht115.js)
       if (swingOn) {
         const sm = act.def && act.def.smear, cls = FISTS[WI.icon] ? "fist" : (sm && sm.stab) || WI.icon === "spear" && !(sm && !sm.stab) ? "stab" : WI.icon === "whip" ? "whip" : W2H[WI.icon] || (act.def && act.def.heavy) ? "heavy" : "blade";
         trailPush(S, F0.inverse().multiply(c.getTransform()), WI.icon, time, cls); S.trCol = WI.col;

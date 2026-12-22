@@ -412,7 +412,7 @@
         const frei = !kampf && !(P._flutT != null && pt - P._flutT < 8 && pt >= P._flutT);
         P.x = b[0] * T + 8 - P.w / 2; P.y = (b[1] + 1) * T - P.h; P.vx = P.vy = 0; P._swing = null; Z.achEv && Z.achEv("flutNass");
         if (frei) { P._flutT = pt; P.iframe = Math.max(P.iframe || 0, 0.3); }
-        else if (!(P._hzRT != null && pt - P._hzRT >= 0 && pt - P._hzRT < 1)) { P._hzRT = pt; const if0 = P.iframe || 0; Z.hurtPlayer(Math.round(P.hpMax * 0.08), { x: P.x, unblockable: true, hazard: true, force: true }); P.iframe = if0; /* kein Treffer-Schutz geschenkt */ }
+        else if (!(P._hzRT != null && pt - P._hzRT >= 0 && pt - P._hzRT < 1)) { P._hzRT = pt; const if0 = P.iframe || 0; Z.hurtPlayer(Math.round(P.hpMax * 0.08), { x: P.x, unblockable: true, hazard: true, force: true, kb: (Z.settings && Z.settings.bewegung117 === false) ? undefined : 0 }); P.iframe = if0; /* kein Treffer-Schutz geschenkt. W117: ohne Rückstoß – sonst warf der Treffer Ezekiel nach dem Zurücksetzen 170 px/s seitlich mit Hüpfer vom sicheren Platz (zurück ins Wasser) */ }
         const now = S.t; if (!o.tip || now - o.tip > 20) { o.tip = now; toast(L(["Die Flut steigt – warte auf die Ebbe.", "The tide is rising – wait for low water."]), 2400, { x: P.x + P.w / 2, y: P.y - 10 }, { prio: 1 }); }
       }
     }

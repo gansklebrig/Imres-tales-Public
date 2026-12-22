@@ -501,7 +501,7 @@
       P.anim.climb = (P.anim.climb || 0) + Math.abs(v) * dt * 8; P.vx = 0; P.vy = v * C.CLIMB;
       if (!still && v < 0) { const top = Math.floor((P.y + P.h - 2) / T); P.y = top * T - P.h; P.climbing = false; P.onGround = true; P.vy = 0; }
       else if (!still) P.climbing = false;
-      else { P.y = ny; if (v > 0) { const fb = Math.floor((P.y + P.h) / T); if (W.solidT(W.tile(tx, fb))) { P.y = fb * T - P.h; P.climbing = false; P.onGround = true; P.vy = 0; } } }
+      else { const w117y = P.y; P.y = ny; if (v < 0 && Z.bewegung117) Z.bewegung117.leiterKopf(P, w117y, dt); /* W117: Kopf stößt an die Decke (Leiter unter Fels) – für Spieler 2 gab es nicht einmal das W90-Netz */ if (v > 0) { const fb = Math.floor((P.y + P.h) / T); if (W.solidT(W.tile(tx, fb))) { P.y = fb * T - P.h; P.climbing = false; P.onGround = true; P.vy = 0; } } }
       if (h) P.face = h;
       if (P.climbing && P.jumpBuf > 0) { P.jumpBuf = 0; P.climbing = false; P.ladNo = 0.3; if (I.down) P.vy = 60; else { P.vy = -C.JUMP * (h ? 0.85 : 0.75); P.vx = h * C.RUN; A.play("jump", { vol: 0.3, rate: 1.1 }); } }
       if (P.climbing && (Pr.a1 || Pr.a2 || Pr.s1 || Pr.s2 || Pr.roll)) { P.climbing = false; P.ladNo = 0.3; }

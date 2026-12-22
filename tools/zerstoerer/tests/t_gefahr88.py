@@ -36,7 +36,8 @@ KONTRAST = """() => { const cv = document.getElementById('cv'), c = cv.getContex
 # Bild als Summe (Prüfsumme) für „aus = wie ohne Modul“
 # Bild merken (Name) und zwei gemerkte Bilder vergleichen: Anteil deutlich veränderter Bildpunkte in ‰
 SUMME = """(n) => { const cv = document.getElementById('cv'), c = cv.getContext('2d'); const Rnd = Math.random; let seed = 7; Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  try { Z.gfx.render(c, cv.width, cv.height, 0); } finally { Math.random = Rnd; } (window.__b88 = window.__b88 || {})[n] = c.getImageData(0, 0, cv.width, cv.height).data; return n; }"""
+  const PN = performance.now, DN = Date.now, T0 = window.__t88f || (window.__t88f = PN.call(performance)); performance.now = () => T0; Date.now = () => 1700000000000;  // Uhr anhalten: zeitbasierte Effekte anderer Module (Nebel, Augen, Treffer) zeichnen in allen Vergleichsbildern gleich
+  try { Z.gfx.render(c, cv.width, cv.height, 0); } finally { Math.random = Rnd; performance.now = PN; Date.now = DN; } (window.__b88 = window.__b88 || {})[n] = c.getImageData(0, 0, cv.width, cv.height).data; return n; }"""
 DIFF = """(ab) => { const a = __b88[ab[0]], b = __b88[ab[1]]; if (!a || !b || a.length !== b.length) return -1; let n = 0;
   for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 24) n++; return Math.round(n / (a.length / 4) * 10000) / 10; }"""
 WERTE = """() => JSON.stringify({ p: Z.projs.map(p => [p.kind, p.x, p.y, p.vx, p.vy, p.r, p.life, p.t, p.dmg, p.dead || false]),

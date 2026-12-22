@@ -9753,8 +9753,8 @@
 "sha256":"3ab7b7816ddadc9aa1ef272db3236698570d927a2f28af60f6ead1f3ac0a9320"
 },
 "zerstoerer.html":{
-"groesse":102267,
-"sha256":"edbb71a68573db88ed9f4304cfb5f8f73e8d3397f9b27122bd13b5279bcea857"
+"groesse":103267,
+"sha256":"82cb947b99729b78615e8be951aa73b8939a9ec0c60fd1f0f9210e572c3c6110"
 },
 "zerstoerer/abenteuer.js":{
 "groesse":145504,
@@ -9799,6 +9799,10 @@
 "zerstoerer/bericht.js":{
 "groesse":22997,
 "sha256":"9c07d54abde93851f77f531007e1a6b01c003d29caf3c3538575f40bfc867003"
+},
+"zerstoerer/bewegung117.js":{
+"groesse":2717,
+"sha256":"e67933f10798d0727d46e002892e2bddd84bd4ded4e5738d3dd8df93f66af9c5"
 },
 "zerstoerer/bewegung90.js":{
 "groesse":6250,
@@ -9865,8 +9869,8 @@
 "sha256":"d19d037fd7a1d9919a6c7c258239de5c02cd3249237e5d08714879b4633a3900"
 },
 "zerstoerer/erkundung.js":{
-"groesse":66676,
-"sha256":"161fcd89718348a9e9fdd1150b33447cb13d089a0f2493b08815d1159a3d7f7d"
+"groesse":66897,
+"sha256":"581c4e447aefa1b0bd9aa0960eabb5e907d551df8f29c92ee2a4dee40e863a00"
 },
 "zerstoerer/erzaehlung67.js":{
 "groesse":61208,
@@ -9889,8 +9893,8 @@
 "sha256":"2886f8d48685ad5b84d70cacb75f92724523e3000a2651f996fa95a199007629"
 },
 "zerstoerer/figuren.js":{
-"groesse":358585,
-"sha256":"b50f10940c2f0355cf38742b93764438c402ee49065110797fec76ed89fd1cb0"
+"groesse":358709,
+"sha256":"05a250f90e015ecbbc58cf34fea721ff20b3c988c60cefc6b30f14b86187def7"
 },
 "zerstoerer/fluch.js":{
 "groesse":5267,
@@ -9977,8 +9981,8 @@
 "sha256":"647cec45e6539d2fc1142bb79b007bcbfaf9cc0ba7af17ba08f0bb525b9f66d7"
 },
 "zerstoerer/kampf.js":{
-"groesse":100469,
-"sha256":"b44513e75de44ff6df9e0feae64045eaf057285fb4568634ff1d01c92f66cf02"
+"groesse":100628,
+"sha256":"637b1aad4e26d53ca0aace22241b9c71c6d3d7451ba1e6a30290eb35dc6e1f55"
 },
 "zerstoerer/kampfkunst.js":{
 "groesse":41937,
@@ -9997,8 +10001,8 @@
 "sha256":"5a6ec18dfa88377ed798d23438db8f30bba4779202db8f275a0df5d3aa9c21a4"
 },
 "zerstoerer/koop.js":{
-"groesse":113969,
-"sha256":"2c8b9e4a069e8ece03572a147a9334c3ed4fc1159fccbad713f87b7debb51c42"
+"groesse":114166,
+"sha256":"de9bb986df45a6321d0e99fb5f5ebc7234b0df087be6ca0a9c9cad381e1012b9"
 },
 "zerstoerer/koop68.js":{
 "groesse":11193,
@@ -10256,6 +10260,10 @@
 "groesse":25214,
 "sha256":"fdde520319a379566a39363c10186538c1d6742feb0d59fed2ab0622cea36caf"
 },
+"zerstoerer/wucht115.js":{
+"groesse":27814,
+"sha256":"735f7597f5f894b072d4fb2d4291df07254b052651406c00c4ffa5c30d039f6d"
+},
 "zerstoerer/wucht77.js":{
 "groesse":12484,
 "sha256":"0fcf2fceb73d259fdd67f528c87489a940624cf1e718ee1d96030116329cf0b6"
@@ -10273,5 +10281,5 @@
 "sha256":"1437181731d4ecd8f93e72f72ee85ac181a09073b5a665fe44870f9a652104c0"
 }
 },
-"stand":258
+"stand":259
 }

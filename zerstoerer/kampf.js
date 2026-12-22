@@ -290,7 +290,7 @@
       if (!stillLadder && v < 0) { /* oben angekommen: auf die Leiterkante stellen */
         const top = Math.floor((P.y + P.h - 2) / T); P.y = top * T - P.h; P.climbing = false; P.onGround = true; P.vy = 0;
       } else if (!stillLadder) { P.climbing = false; }
-      else { P.y = nextY; if (v > 0) { const fb = Math.floor((P.y + P.h) / T); if (W.solidT(W.tile(tcx, fb))) { P.y = fb * T - P.h; P.climbing = false; P.onGround = true; } } }
+      else { const w117y = P.y; P.y = nextY; if (v < 0 && Z.bewegung117) Z.bewegung117.leiterKopf(P, w117y, dt); /* W117: Kopf stößt beim Klettern an die Decke (Leiter unter Fels) */ if (v > 0) { const fb = Math.floor((P.y + P.h) / T); if (W.solidT(W.tile(tcx, fb))) { P.y = fb * T - P.h; P.climbing = false; P.onGround = true; } } }
       const letGo = (t) => { P.climbing = false; P.ladNoTx = tcx; P.ladNo = t; }; /* W16 Leiter */
       /* Leiter → Sprung: über doJump, damit variable Sprunghöhe/Schwebe wie beim Bodensprung greifen (vorher blieb ein alter „losgelassen“-Zustand hängen).
          W16 Leiter: mit Richtung seitlich weg (voller Laufschwung, Spalte kurz gesperrt), ohne Richtung kurzer Hüpfer nach oben
