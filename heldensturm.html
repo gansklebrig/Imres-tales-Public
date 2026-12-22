@@ -46779,8 +46779,8 @@ window.__hsLTEST={v:1};
   gr=vg.createRadialGradient(W/2,H/2,Math.min(W,H)*0.45,W/2,H/2,Math.max(W,H)*0.75);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,0.55)');vg.fillStyle=gr;vg.fillRect(0,0,W,H);L.vign=v;
   K.L=L;K.glut=[]}
  function groesse(){let d=Math.min(1.5,window.devicePixelRatio||1);const px=innerWidth*innerHeight*d*d;if(px>2.4e6)d*=Math.sqrt(2.4e6/px);const W=Math.max(320,Math.round(innerWidth*d)),H=Math.max(240,Math.round(innerHeight*d));const hc=String(K.hc)+K.modusN+K.wxN;
-  if(W!==K.W||H!==K.H||hc!==K.hcK){K.W=W;K.H=H;K.hcK=hc;if(K.modus!==K.modusN)K.mt0=performance.now();K.modus=K.modusN;cv.width=W;cv.height=H;bau();return true}return false}
- function zeichne(t,stat){const g=cv.getContext('2d'),L=K.L,W=K.W,H=K.H;if(!L)return;if(L.bild){g.drawImage(L.bild,0,0);if(K.dim){g.fillStyle=`rgba(10,6,9,${K.dim})`;g.fillRect(0,0,W,H)}return}const M=L.M;
+  if(W!==K.W||H!==K.H||hc!==K.hcK){/* Überblenden statt Sprung, wenn die Kulisse schon sichtbar war (Moduswechsel, andere Heldenfarbe) */try{if(W===K.W&&H===K.H&&K.an&&performance.now()-(K.anT||0)>150&&!REDUCED){const a=document.createElement('canvas');a.width=W;a.height=H;a.getContext('2d').drawImage(cv,0,0);K.alt=a;K.altT=performance.now()}else K.alt=null}catch(e){K.alt=null}K.W=W;K.H=H;K.hcK=hc;if(K.modus!==K.modusN)K.mt0=performance.now();K.modus=K.modusN;cv.width=W;cv.height=H;bau();return true}return false}
+ function zeichne(t,stat){const g=cv.getContext('2d'),L=K.L,W=K.W,H=K.H;if(!L)return;if(L.bild){g.drawImage(L.bild,0,0);if(K.dim){g.fillStyle=`rgba(10,6,9,${K.dim})`;g.fillRect(0,0,W,H)}altDraw(g);return}const M=L.M;
   g.drawImage(L.himmel,0,0);
   /* Sterne */for(const s of L.sterne){const a=stat?0.7:0.45+0.55*Math.abs(Math.sin(t*s[4]+s[3]));g.globalAlpha=a*0.85;g.fillStyle='#fff3dc';g.fillRect(s[0]-K.px*0.05,s[1]-K.py*0.03,s[2],s[2])}g.globalAlpha=1;
   let gr;if(L.sonne){const[sx,sy0,sr]=L.sonne;const auf=K.modus==='sieg'&&!stat?Math.min(1,(performance.now()-(K.mt0||0))/2600):1,ea=1-Math.pow(1-auf,3),sy=sy0+(1-ea)*H*0.16;const ox=-K.px*0.1,oy=-K.py*0.06;g.globalCompositeOperation='lighter';g.save();g.translate(sx+ox,sy+oy);g.rotate(stat?0:t*0.04);const rl=Math.max(W,H)*0.9,rf=K.modus==='reise'?0.5:1;for(let i=0;i<14;i++){g.rotate(Math.PI*2/14);const a=(0.05+0.03*Math.sin((stat?0:t)*0.7+i*1.7))*rf*ea;g.fillStyle=`rgba(255,200,120,${a})`;g.beginPath();g.moveTo(0,0);g.lineTo(rl,-rl*0.06);g.lineTo(rl,rl*0.06);g.closePath();g.fill()}g.restore();
@@ -46821,7 +46821,8 @@ window.__hsLTEST={v:1};
     if(q.r){q.f-=dt;g.fillStyle=`rgba(${q.c},0.9)`;g.fillRect(q.x-1.5,q.y-1.5,3,3);if(q.f<=0){F.p.splice(i,1);const n=40+Math.floor(rnd()*30),sp=H*(0.18+rnd()*0.12);for(let k=0;k<n;k++){const a=k/n*6.283+rnd()*0.1,v=sp*(0.6+rnd()*0.4);F.p.push({x:q.x,y:q.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:1.3+rnd()*0.7,l0:2,c:q.c})}}continue}
     q.vx*=0.985;q.vy*=0.985;q.l-=dt;if(q.l<=0){F.p.splice(i,1);continue}const a=Math.min(1,q.l/q.l0*1.4),s=Math.max(2,H/240);g.globalAlpha=a;g.drawImage(L.glutS,q.x-s*2,q.y-s*2,s*4,s*4);g.fillStyle=`rgb(${q.c})`;g.fillRect(q.x-0.8,q.y-0.8,1.6,1.6)}
    g.globalAlpha=1;g.globalCompositeOperation='source-over'}else if(K.fw)K.fw=null;
-  g.drawImage(L.vign,0,0);if(K.dim){g.fillStyle=`rgba(10,6,9,${K.dim})`;g.fillRect(0,0,W,H)}}
+  g.drawImage(L.vign,0,0);if(K.dim){g.fillStyle=`rgba(10,6,9,${K.dim})`;g.fillRect(0,0,W,H)}altDraw(g)}
+ function altDraw(g){if(!K.alt)return;const a=1-(performance.now()-K.altT)/450;if(a<=0){K.alt=null;return}g.globalAlpha=a;g.drawImage(K.alt,0,0);g.globalAlpha=1}
  function sichtbar(){K.blass=0;K.introN=0;K.wxN='';try{if(!scr||scr.hidden)return false;const Q=s=>scr.querySelector(s),zw=G.state==='between';
   if(G.state==='title'&&Q('.slm')){K.modusN='nacht';return true}
   if(zw&&Q(':scope > .tx-done')){K.modusN='sieg';return true}
@@ -46835,9 +46836,9 @@ window.__hsLTEST={v:1};
  function ruhig(){try{return REDUCED||hsSehrLeicht()||(typeof UL!=='undefined'&&UL&&UL.on)}catch(e){return false}}
  addEventListener('pointermove',ev=>{K.tx=(ev.clientX/innerWidth-0.5)*2*30;K.ty=(ev.clientY/innerHeight-0.5)*2*30},{passive:true});
  let warSt=false;
- function schleife(now){requestAnimationFrame(schleife);const an=sichtbar();if(an!==K.an){K.an=an;cv.style.display=an?'block':'none';document.body.classList.toggle('hsKul',an);if(an){K.last=0;warSt=false;K.hcK='';K.mt0=performance.now()}}
+ function schleife(now){requestAnimationFrame(schleife);const an=sichtbar();if(an!==K.an){K.an=an;cv.style.display=an?'block':'none';document.body.classList.toggle('hsKul',an);if(an){K.anT=now;K.last=0;warSt=false;K.hcK='';K.mt0=performance.now()}}
   if(!an)return;try{const haupt=!!scr.querySelector('#heroStage')||K.modusN==='sieg';const dm=K.introN?0.28:K.modusN==='bild'?0.25:K.blass?0.6:G.state==='end'&&G.victory?0.2:K.modusN==='lager'||G.state==='end'?0.45:haupt?0:(K.modusN==='reise'||K.modusN==='tief'||K.modusN==='feuer')?0.28:0.58;if(!(K.dim>=0))K.dim=0;if(dm!==K.dim){const sp=(REDUCED||K.zuLangsam||!K.dimL)?1:Math.min(1,(now-K.dimL)/1000*2.5);K.dim=Math.abs(dm-K.dim)<=sp?dm:K.dim+(dm>K.dim?sp:-sp);warSt=false}K.dimL=now;}catch(e){}try{const sl=scr.querySelector('.slm');const hcN=sl?getComputedStyle(sl).getPropertyValue('--hc').trim():'';if(hcN)K.hc=hcN}catch(e){}
-  const neu=groesse();const stat=ruhig()||K.zuLangsam||K.modus==='bild';if(stat){if(neu||!warSt){K.px=K.py=0;zeichne(0,true);warSt=true}return}
+  const neu=groesse();const stat=ruhig()||K.zuLangsam||K.modus==='bild';if(stat){if(neu||!warSt||K.alt){K.px=K.py=0;zeichne(0,true);warSt=true}return}
   if(now-K.last<(K.lang?64:32))return;K.dt=K.last?(now-K.last)/1000:0.016;K.last=now;
   /* Controller: rechter Stick schwenkt leicht */try{const p=navigator.getGamepads&&navigator.getGamepads();const q=p&&[...p].find(x=>x&&x.connected);if(q&&q.axes&&q.axes.length>=4&&(Math.abs(q.axes[2])>0.2||Math.abs(q.axes[3])>0.2)){K.tx=q.axes[2]*30;K.ty=q.axes[3]*30}}catch(e){}
   const t=(now-K.t0)/1000;const ax=K.tx+Math.sin(t*0.07)*8,ay=K.ty+Math.sin(t*0.05)*4;K.px+=(ax-K.px)*0.06;K.py+=(ay-K.py)*0.06;const z0=performance.now();zeichne(t,false);const zt=performance.now()-z0;K.ms=K.ms?K.ms*0.9+zt*0.1:zt;K.n=(K.n||0)+1;if(K.n>20&&K.ms>9)K.lang=true;if(K.n>40&&K.ms>22){K.zuLangsam=true}}
