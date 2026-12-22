@@ -46721,7 +46721,7 @@ window.__hsLTEST={v:1};
  if(typeof padMark==='function'){const pm=padMark;padMark=function(el){const r=pm.apply(this,arguments);try{if(SPL.view==='nbau'&&el&&el.classList){if(el.classList.contains('atSk'))zeig(el.dataset.id);else zeig(null)}}catch(e){}return r}}
  const sr=slRender;slRender=function(){const r=sr.apply(this,arguments);try{zeigt=null;stage();const W=SPL.nw||{};zeigt=W.bau&&W.bau.st||null}catch(e){}return r};
  /* beim Verlassen des Schritts Video anhalten */
- setInterval(()=>{try{if(VC&&(!VC.el.isConnected)){VC.el.pause();if(SPL.view!=='nbau'){VC.el.removeAttribute('src');VC.el.load();VC=null}}}catch(e){}},1500);
+ setInterval(()=>{try{if(VC&&(!VC.el.isConnected)){VC.el.pause();if(SPL.view!=='nbau'){VC.el.removeAttribute('src');VC.el.load();VC=null}}if(SPL.view!=='nbau'&&VM.size){for(const v of VM.values()){try{v.pause();v.removeAttribute('src');v.load()}catch(e){}}VM.clear();zeigt=null}}catch(e){}},1500);
 }catch(e){console.error('heldformen',e)}})();
 /* interner Testzugang */
 window.__hs={get G(){return G},stil(){return{makeItem,makeSetItem,itemDelta,meist,stilProfil,stilGrund,ruheK,recalc,renderInv,SETS,AFF,LEGEND,DBMAX,REFN,KUL,kulSpec,AMBI,ambiWunsch}},rsc(v){if(v!==undefined){RSC=v;resize()}return{RSC,GAUTO,DPR,PERF}},get keys(){return keys},call(n,...a){return({useSkill,usePotion,openOverlay,closeOverlay,netAct})[n](...a)},get P(){return P},get PL(){return PL},start(id,d){startRun(id,d||0);hideScreen();hud.hidden=false;G.state='play';G.paused=false},bot(on){G.bot=on},
