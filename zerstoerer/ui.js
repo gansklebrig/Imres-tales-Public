@@ -441,7 +441,7 @@
   function noteTick(dt) {
     try { kampfNahTick(dt); } catch (e) { console.error(e); } /* W11 R44 */
     if (ui.verdeckt) dt = 0; /* Kapitelseite liegt darüber: Meldungen warten */
-    if (ui.w73warte) dt = 0; /* W73: Einstiegshinweis (einstieg64.js) liegt im Meldungsbereich – Meldungen warten unsichtbar (fluss73.js) */
+    if (ui.w73warte) dt = 0; if (ui.w99warte) dt = 0; /* W99: Meldungen von ebenen99.js zurückgestellt (über Wichtigerem) – sie warten, statt ungesehen zu verfallen */ /* W73: Einstiegshinweis (einstieg64.js) liegt im Meldungsbereich – Meldungen warten unsichtbar (fluss73.js) */
     if (ui._bpLeft > 0) { ui._bpLeft -= dt; if (ui._bpLeft <= 0) document.body.classList.remove("bossplatte"); } /* W11 R25: Boss-Titelband (nur Lage) */
     /* großer Gebietsname (Banner) sichtbar: Stimmungs-/Info-Meldungen warten unsichtbar, Antworten (prio 3) bleiben */
     const ban = !banner.hidden && banner.classList.contains("an");
@@ -576,7 +576,13 @@
     opts = opts || {};
     if (ui.modalOpen && ui.noEsc && !opts.noEsc && !opts.force) { if (modalQueue.length < 4) modalQueue.push([html, opts]); return; }
     if (inp.capture) inp.capture = null;
+    /* W99: Fenster über Fenster – das Schließen-Versprechen (onClose) des unteren Fensters merken statt verlieren; es läuft,
+       sobald kein Fenster mehr offen ist (ebenen99.js). Gleiche Fensterart = Neuzeichnen (dann wie bisher ersetzt). */
+    if (ui.modalOpen && ui.onClose && ui.onClose !== opts.onClose && !(Z.settings && Z.settings.ebenen99 === false)) {
+      if (ui._w99cls !== (opts.cls || "")) { (ui._w99stapel = ui._w99stapel || []).push(ui.onClose); if (ui._w99stapel.length > 6) ui._w99stapel.shift(); }
+    }
     modal.innerHTML = '<div class="mbox ' + (opts.cls || "") + '">' + html + "</div>";
+    ui._w99cls = opts.cls || ""; /* W99 */
     modal.hidden = false; ui.modalOpen = true; { const bb = document.getElementById("bubble"); if (bb) bb.hidden = true; } Z.paused = true; ui.onClose = opts.onClose || null; ui.noEsc = !!opts.noEsc;
     /* Schutz vor „Durchrutschen“: Knopf/Taste, mit der das Fenster geöffnet wurde (z. B. Benutzen beim Aufheben),
        oder ein prellender Trigger lösen hier nichts aus – erst nach dem Loslassen bzw. nach einer kurzen Schonzeit */
@@ -597,10 +603,18 @@
     inp.capture = null; /* angefangene Tastenbelegung endet mit dem Fenster */
     modal.hidden = true; modal.innerHTML = ""; ui.modalOpen = false; ui.noEsc = false; Z.paused = false; A.muffle(20000); ui.klang("zurueck");
     const cb = ui.onClose; ui.onClose = null; if (cb) cb();
+    /* W99: gemerkte Schließen-Versprechen darunterliegender Fenster nachholen, sobald kein Fenster mehr offen ist (kurz warten:
+       manche Fenster öffnen ihr Folgefenster erst im nächsten Takt) */
+    if (ui._w99stapel && ui._w99stapel.length) setTimeout(w99stapel, 120);
     /* W19 Slots: zurück auf dem Titelbild → Fokus wieder auf den Hauptknopf (Tastatur/Controller gehen nie ins Leere) */
     if (!ui.modalOpen && !Z.level && !title.hidden) setTimeout(() => { if (!ui.modalOpen && !title.hidden && !title.contains(document.activeElement)) { const b = title.querySelector("#t-play"); if (b) b.focus(); } }, 40);
     /* wartende Fenster nachholen (nur wenn nicht gerade ein neues aufging und der Spieler lebt) */
     if (modalQueue.length && !ui.modalOpen) { const q = modalQueue.shift(); if (Z.level && Z.player && !Z.player.dead) setTimeout(() => { if (!ui.modalOpen) openModal(q[0], q[1]); else modalQueue.unshift(q); }, 60); else modalQueue.length = 0; }
+  }
+  /* W99: gemerkte onClose der unteren Fenster (oberstes zuerst); öffnet eines ein neues Fenster, warten die übrigen darauf */
+  function w99stapel() {
+    const st = ui._w99stapel; if (!st || !st.length || ui.modalOpen) return;
+    while (st.length && !ui.modalOpen) { const f = st.pop(); try { f(); } catch (e) { console.error("W99 onClose", e); } }
   }
   ui.clearQueue = () => { modalQueue.length = 0; };
   ui.close = closeModal; ui.open = openModal; Z.TX = TX; ui.itemCardHTML = (it, cmp) => itemCardHTML(it, cmp); ui.choiceEl = () => choice;

@@ -17,7 +17,7 @@ MESSEN = """() => { window.__f73 = []; const r = Z.gfx.render; Z.gfx.render = fu
 UEBERLAPP = """() => { const e = document.getElementById('e64'), m = document.getElementById('meldungen');
   if (!e || !m || !e.classList.contains('an') || !m.children.length) return null;
   const a = e.getBoundingClientRect(), b = m.getBoundingClientRect();
-  return { ueber: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, warte: Z.fluss73.warten(),
+  return { ueber: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, warte: Z.fluss73.warten() || !!Z.ui.w99warte, /* W99: unter der Fundkarte warten sie über ebenen99.js */
            op: getComputedStyle(m).opacity, n: m.children.length, e64: [a.top, a.bottom], mel: [b.top, b.bottom],
            /* W96: nur die beiden eigenen Meldungen zählen – unter Last kam eine Spielmeldung (Laufbeginn) später an: 3 statt 2 */
            eigen: [...m.children].filter(x => /Rex hat|Omen: Gute Nase/.test(x.textContent)).length,
@@ -71,13 +71,13 @@ with sync_playwright() as pw:
     # W96: unter Last sind die Meldungen nach 400 ms noch nicht ganz aufgeklappt – bis 2,5 s auf die volle Höhe warten
     warte(pg2, "(" + UEBERLAPP + ")() && (" + UEBERLAPP + ")().ueber", 2500)
     u = pg2.evaluate(UEBERLAPP)
-    T.check("Hinweis und Meldungen schneiden sich (Ausgangslage im Querformat)", u and u["ueber"], u)
+    T.check("Hinweis und Meldungen schneiden sich (Ausgangslage im Querformat)", u and (u["ueber"] or u["warte"]), u)  # W99: oder die Meldungen warten schon unter der Fundkarte (ebenen99.js schiebt den Hinweis von der Karte)
     T.check("Meldungen warten unsichtbar", u and u["warte"] and float(u["op"]) < 0.05, u)
     pg2.wait_for_timeout(2600)
     u2 = pg2.evaluate(UEBERLAPP)
     T.check("Meldungen verfallen beim Warten nicht", u2 and u2["eigen"] == 2 and u2["warte"], u2)  # W96: eigene Meldungen
     pg2.evaluate("() => { const p = window.__p73; const i = Z.pickups.indexOf(p); if (i >= 0) Z.pickups.splice(i, 1); Z.settings.einstieg64 = false; }")
-    zurueck = warte(pg2, "!Z.fluss73.warten() && !document.getElementById('meldungen').classList.contains('w73warte') && [...document.getElementById('meldungen').children].filter(x => /Rex hat|Omen: Gute Nase/.test(x.textContent)).length === 2", 3000)  # W96
+    zurueck = warte(pg2, "!Z.fluss73.warten() && !Z.ui.w99warte && !document.getElementById('meldungen').classList.contains('w73warte') && [...document.getElementById('meldungen').children].filter(x => /Rex hat|Omen: Gute Nase/.test(x.textContent)).length === 2", 3000)  # W96
     T.check("Hinweis weg: Meldungen kommen zurück", zurueck, pg2.evaluate(UEBERLAPP))
     T.check("danach verfallen sie wie gewohnt", warte(pg2, "![...document.querySelectorAll('#meldungen > .an')].some(e => /Rex hat|Omen: Gute Nase/.test(e.textContent))", 6000), pg2.evaluate("[...document.querySelectorAll('#meldungen > *')].map(e => e.className + ': ' + e.textContent.slice(0, 60))"))
 

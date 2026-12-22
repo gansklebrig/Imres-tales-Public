@@ -1434,7 +1434,7 @@
   /* Q: Animationszustand des gerade gezeichneten Gegners (für alle Gestalten gleich ausgewertet)
      ph: ""/"pre"/"act"/"post", pre/act/post: Fortschritt 0..1, kind: Angriffsart, hurt: Rückstoß 0..1,
      dead: Todesfortschritt 0..1, alt: Wechselschlag bei Kombos */
-  const Q = { ph: "", pre: 0, act: 0, post: 0, kind: "", hurt: 0, dead: 0, deadT: 0, alt: 0, air: false, time: 0, boss: false, mv: "" };
+  const Q = { ph: "", pre: 0, act: 0, post: 0, kind: "", hurt: 0, dead: 0, deadT: 0, alt: 0, air: false, time: 0, boss: false, mv: "", sw: 0, swy: 0 }; // W100: sw/swy
   /* Winkel/Wert für einen Schwung: Ruhe → ausgeholt → durchgezogen → zurück */
   function swing(rest, back, fwd) {
     if (Q.ph === "pre") return lp(rest, back, eo(Q.pre));
@@ -1885,6 +1885,7 @@
     const frozen = e.frozenT > 0 && !e.dead;
     if (frozen) { if (ES.fz == null) { ES.fz = time; ES.fa = e.anim; } time = ES.fz; } else ES.fz = null;
     setQ(e, time);
+    Q.sw = 0; Q.swy = 0; if (Z.detail100 && c.canvas && c.canvas.id === "cv") { const w100 = Z.detail100.schwing(e); Q.sw = w100[0]; Q.swy = w100[1]; } // W100: nachschwingende Teile (Feder je Gegner, 0 in Ruhe/aus/Stufe 0)
     let alpha = e.hidden > 0 ? 0.12 : 1;
     if (e.spawnT > 0) alpha *= 1 - e.spawnT / 0.4;
     if (e.dead) alpha = d.boss ? Math.max(0, 1 - Math.max(0, e.deadT - 0.5) / 1.1) : Math.max(0, 1 - Math.max(0, e.deadT - 0.22) / 0.36);
@@ -1996,6 +1997,7 @@
     }
     const shFn = SHAPES[shape] || SHAPES.human;
     if (!(sprPs > 0 && sprShape(c, e, d, shFn, k, flash, tA, moving, phase, sprPs, hLoc))) shFn(c, e, d, k, tA, moving, phase, legacyAk(), time);
+    if (Z.detail100) Z.detail100.nach(c, e, d, k, shFn, tA, phase, time, alpha); // W100: Augenlage merken (nach dem Licht gezeichnet), Aufglühen beim Tod
     c.restore();
     /* Zustände: Eis, Feuer, Gift, Benommenheit */
     if (!dead && (e.frozenT > 0 || (e.st && (e.st.burn > 0 || e.st.poison > 0 || e.st.stun > 0)))) statusFx(c, e, d, time, ES, low);
@@ -2065,7 +2067,7 @@
       if (brute) { /* Knochen-Schulterpanzer */ ell(c, 0.4, ty - 3, 3.6, 2, k("#d8ccb0")); limb(c, -2.6, ty - 3.4, 3.4, ty - 3.8, 0.6, k("#a89a80")); poly(c, [-1, ty - 4.4, -0.2, ty - 7, 1, ty - 4.6], k("#e8e0d0")); }
       /* Kopf: groß, mit langen zuckenden Ohren */
       const hx = 1.4, hY = -14.6 - bob + cr * 0.8 + (Q.hurt ? -1 : 0);
-      const flick = Math.pow(Math.max(0, Math.sin(t * 1.7 + e.patrol)), 12) * 0.5 + (Q.ph === "pre" ? -0.25 : 0) + Q.hurt * 0.4;
+      const flick = Math.pow(Math.max(0, Math.sin(t * 1.7 + e.patrol)), 12) * 0.5 + (Q.ph === "pre" ? -0.25 : 0) + Q.hurt * 0.4 - Q.sw * 0.55 + Q.swy * 0.35; /* W100: Ohren schwingen nach */
       c.save(); c.translate(hx, hY); c.rotate(Q.hurt * -0.3 + (Q.ph === "act" ? 0.1 : 0));
       c.save(); c.rotate(-flick); poly(c, [-2.6, -1.2, -9.4, -3.8, -3, 0.8], k(skin)); poly(c, [-3, -0.6, -7.6, -2.8, -3.2, 0.2], k("#c88a7a")); c.restore();
       ell(c, 0, 0, 4.3, 3.7, k(skin));
@@ -2134,8 +2136,8 @@
       const metal = !!(d.helm || d.shield);
       const legCol = metal ? "#4a4a4e" : d.skin === "#4a3e5e" ? "#1a1420" : "#2a2020";
       /* Kapuzen-/Umhangzipfel hinten */
-      if (robe) { const fl = Math.sin(t * 3) * 0.8 + (mv ? -1.8 : 0); poly(c, [-3.2, -18.5 - bob, -6.4 + fl, -7 - bob * 0.5, -3.6, -9 - bob * 0.3], k(shade(d.c))); }
-      if (d.hair && d.skin === "#4a3e5e") { const fl = (mv ? -2 : 0) + Math.sin(t * 2.6) * 0.6; poly(c, [-2.6, -24 - bob, -6.4 + fl, -16 - bob, -4.8 + fl, -13.5 - bob, -2.6, -18 - bob], k(d.hair)); }
+      if (robe) { const fl = Math.sin(t * 3) * 0.8 + (mv ? -1.8 : 0) + Q.sw * 3; poly(c, [-3.2, -18.5 - bob, -6.4 + fl, -7 - bob * 0.5 + Q.swy * 2, -3.6, -9 - bob * 0.3], k(shade(d.c))); } /* W100: Zipfel schwingt nach */
+      if (d.hair && d.skin === "#4a3e5e") { const fl = (mv ? -2 : 0) + Math.sin(t * 2.6) * 0.6 + Q.sw * 2.5; /* W100: Haar */ poly(c, [-2.6, -24 - bob, -6.4 + fl, -16 - bob, -4.8 + fl, -13.5 - bob, -2.6, -18 - bob], k(d.hair)); }
       if (d.netBag) { const nb = -15 - bob; ell(c, -4.6, nb, 3.4, 4.2, k("#8a7a5a")); for (let i = -1; i <= 1; i++) { limb(c, -7.6, nb + i * 2, -1.8, nb + i * 2 + 0.4, 0.4, k("#5a4a32")); limb(c, -4.6 + i * 2, nb - 4, -4.4 + i * 2, nb + 4, 0.4, k("#5a4a32")); } }
       legs(c, k, { hy, len: 9.4, mv, ph, stride: 3.2, lift: 2, w: 2.7, colB: shade(legCol), colF: legCol, footB: "#1a1210", footF: "#2a1e18", toe: 2.6, knee: metal ? "#6a6a72" : null });
       /* Rumpf */
@@ -2258,8 +2260,8 @@
       const cr = Q.ph === "pre" ? eo(Q.pre) : 0, lunge = Q.ph === "act" ? 1 - Q.act : 0;
       c.translate(0, cr * 0.8);
       /* Schwanz */
-      c.strokeStyle = k(d.t); c.lineWidth = 0.9; c.lineCap = "round"; c.beginPath(); c.moveTo(-5.6, -3.6); c.quadraticCurveTo(-10, -7 + b * 2 + Math.sin(t * 4) * 1, -14, -2.6 + Math.sin(t * 3) * 0.8); c.stroke();
-      c.lineWidth = 0.5; c.beginPath(); c.moveTo(-12, -3.6); c.lineTo(-15.5, -1.6 + Math.sin(t * 3) * 0.8); c.stroke();
+      c.strokeStyle = k(d.t); c.lineWidth = 0.9; c.lineCap = "round"; c.beginPath(); c.moveTo(-5.6, -3.6); c.quadraticCurveTo(-10, -7 + b * 2 + Math.sin(t * 4) * 1 - Q.sw * 2 + Q.swy * 1.5, -14 + Q.sw * 3, -2.6 + Math.sin(t * 3) * 0.8 - Q.sw * 3 + Q.swy * 2); c.stroke(); /* W100: Schwanz schwingt nach */
+      c.lineWidth = 0.5; c.beginPath(); c.moveTo(-12 + Q.sw * 2, -3.6 - Q.sw * 2 + Q.swy * 1.4); c.lineTo(-15.5 + Q.sw * 3.6, -1.6 + Math.sin(t * 3) * 0.8 - Q.sw * 3.6 + Q.swy * 2.4); c.stroke();
       /* Beine */
       for (const [x, p] of [[-3.6, -b], [3, b]]) { limb(c, x, -2.4, x + p * 1.8 - 0.6, 0, 1.3, k(shade(d.c))); }
       ell(c, -0.6, -4 + b * 0.3 - lunge, 6, 3.5 + cr * 0.4, k(d.c));
@@ -2285,7 +2287,7 @@
       const bodyY = -8 + cr * 2 + (mv ? Math.abs(Math.cos(ph)) * -0.8 : Math.sin(t * 2.4) * 0.2);
       if (magma) glow(c, 0, bodyY, 13, "rgba(255,100,30,.4)");
       /* Schwanz */
-      const tw = Math.sin(t * (Q.ph ? 2 : 5)) * 1.2 + (Q.ph === "pre" ? -2 : 0);
+      const tw = Math.sin(t * (Q.ph ? 2 : 5)) * 1.2 + (Q.ph === "pre" ? -2 : 0) - Q.sw * 3.5 + Q.swy * 2.5; /* W100: Schwanz schwingt nach */
       poly(c, [-8, bodyY - 1.4, -13.5, bodyY - 4.2 + tw + b, -16, bodyY - 1.6 + tw, -12.4, bodyY + 0.6, -8, bodyY + 1.2], k(magma ? "#2a1a14" : d.t));
       if (magma) poly(c, [-13.6, bodyY - 3.6 + tw, -16, bodyY - 1.6 + tw, -14, bodyY - 1.2 + tw], "#ff8a2a");
       /* Beine: Gangart mit zwei Gelenken */
@@ -2312,7 +2314,7 @@
       c.save(); c.translate(2.2, 0.6); c.rotate(op); poly(c, [0, 0, 4.6, -0.2, 4.4, 1, 0.4, 1.8], k(shade(d.c))); if (op > 0.1) for (let i = 0; i < 3; i++) poly(c, [1 + i * 1.2, -0.1, 1.5 + i * 1.2, -1, 2 + i * 1.2, -0.1], k("#f0e8d8")); c.restore();
       if (op > 0.1) { poly(c, [3, 0.6, 6.6, 0.1, 6.2, -0.4], k("#f0e8d8")); }
       circ(c, 7.1, -0.5, 0.7, k("#1a1414"));
-      poly(c, [-1.6, -2.4, -0.6, -6.6, 1.2, -2.8], k(d.t)); poly(c, [-2.6, -2.2, -2.6, -5.6, -0.8, -2.6], k(shade(d.t)));
+      poly(c, [-1.6, -2.4, -0.6 + Q.sw * 1.2, -6.6 + Q.swy * 1.4, 1.2, -2.8], k(d.t)); poly(c, [-2.6, -2.2, -2.6 + Q.sw * 1.4, -5.6 + Q.swy * 1.4, -0.8, -2.6], k(shade(d.t))); /* W100: Ohren */
       c.fillStyle = k(magma ? "#ffd27a" : "#ffe04a"); c.fillRect(2.2, -2.1, 1.4, 0.9); if (!flashOf(k)) glow(c, 2.9, -1.7, magma ? 4 : 2.5, magma ? "rgba(255,200,80,.8)" : "rgba(255,230,80,.5)");
       limb(c, 1.6, -2.6, 3.8, -2.1, 0.5, k(shade(d.c)));
       c.restore();
@@ -2637,7 +2639,7 @@
       limb(c, 1, -12.6, 10, -21 - fl, 0.6, k(shade(d.t, 0.7)));
       /* Kopf mit wildem Haar */
       c.save(); c.translate(1, -14.4); c.rotate(-Q.hurt * 0.4 + (Q.ph === "pre" ? -0.15 : 0));
-      const hair = Math.sin(t * 5) * 0.8;
+      const hair = Math.sin(t * 5) * 0.8 + Q.sw * 2; /* W100: Haar */
       poly(c, [-2.6, -1.6, -7 + hair, -3, -8 + hair, 0, -6 + hair, 2.4, -3, 2, -1, -3.2], k("#3a2a20"));
       ell(c, 0, 0, 2.8, 3, k(d.skin));
       poly(c, [-2.6, -1.4, -1.2, -3.4, 2.4, -3, 2.8, -1.4, 0.6, -2, -1.6, 0], k("#3a2a20"));
@@ -2840,7 +2842,7 @@
       glow(c, 0, -14, 20 + cr * 6, gl);
       /* zerfetzte Robe, Saum flattert in Fetzen */
       c.fillStyle = k(d.c); c.beginPath(); c.moveTo(-5, -20); c.quadraticCurveTo(-8 - cr, -8, -6.4 + fl, 1);
-      for (let i = 0; i <= 5; i++) { const x = lp(-6.4 + fl, 6 - fl, i / 5); c.lineTo(x, (i % 2 ? -2.4 : 2.4) + Math.sin(t * 6 + i * 1.3) * 1.2); }
+      for (let i = 0; i <= 5; i++) { const x = lp(-6.4 + fl, 6 - fl, i / 5) + Q.sw * 3 * (1 - Math.abs(i - 2.5) / 5); /* W100: Saum */ c.lineTo(x, (i % 2 ? -2.4 : 2.4) + Math.sin(t * 6 + i * 1.3) * 1.2); }
       c.quadraticCurveTo(8 + cr, -8, 5, -20); c.closePath(); c.fill();
       c.fillStyle = k(shade(d.c, 0.6)); c.beginPath(); c.moveTo(-1, -19); c.quadraticCurveTo(-2.6, -9, -1.6 + fl * 0.5, -1); c.lineTo(0.2 + fl * 0.4, -3); c.quadraticCurveTo(-0.6, -10, 0.6, -19); c.fill();
       /* Glutfunken / Schattenschleier unter dem Saum */
@@ -3314,7 +3316,7 @@
     /* Kobold-Laternenträger: kleiner rotbrauner Echsenkerl mit Stange und Laterne, Schwanz */
     kobold(c, e, d, k, t, mv, ph) {
       const bob = mv ? Math.abs(Math.sin(ph)) * 1 : Math.sin(t * 3.4) * 0.3, cr = Q.ph === "pre" ? eo(Q.pre) : 0, skin = d.c, dk = shade(d.c, 0.7);
-      line(c, [-2.4, -6, -6, -4.6 + Math.sin(t * 3) * 0.6, -8.6, -2.4 + Math.sin(t * 3 + 1) * 0.8], 1.6, k(dk));
+      line(c, [-2.4, -6, -6 + Q.sw * 0.8, -4.6 + Math.sin(t * 3) * 0.6 - Q.sw * 1.5 + Q.swy, -8.6 + Q.sw * 1.8, -2.4 + Math.sin(t * 3 + 1) * 0.8 - Q.sw * 3 + Q.swy * 2], 1.6, k(dk)); /* W100: Schwanz */
       legs(c, k, { hy: -5.4 + cr, len: 5.6, mv, ph, stride: 2.4, lift: 1.6, w: 2, colB: dk, colF: skin, footB: dk, footF: skin, toe: 2.4, spread: 1.6 });
       const ty = -8.6 - bob + cr * 0.5;
       ell(c, -0.4, ty, 3.4, 3.6, k("#5a3a2a")); poly(c, [-3.4, ty, 3.2, ty, 2.6, ty + 3.6, -3, ty + 3.6], k("#4a2e22"));
@@ -3602,7 +3604,7 @@
       const cr = Q.ph === "pre" ? eo(Q.pre) : 0, sw = mv ? Math.sin(ph) : Math.sin(t * 2) * 0.4;
       const tail = Q.kind === "hit" ? (Q.ph === "pre" ? -eo(Q.pre) : Q.ph === "act" ? lp(-1, 1, eo(Q.act)) : Q.ph === "post" ? 1 - Q.post : 0) : 0;
       line(c, [2, -3, -3, -1.6 + sw * 0.6, -8, -2.4 - sw * 0.6, -12 - tail * 3, -4 + tail * 3 - (tail > 0.5 ? tail * 4 : 0)], 3.6, k(d.c));
-      line(c, [-8, -2.4 - sw * 0.6, -12 - tail * 3, -4 + tail * 3 - (tail > 0.5 ? tail * 4 : 0), -14 - tail * 5, -7 + tail * 4], 2, k(shade(d.c, 0.8)));
+      line(c, [-8, -2.4 - sw * 0.6, -12 - tail * 3, -4 + tail * 3 - (tail > 0.5 ? tail * 4 : 0), -14 - tail * 5 + Q.sw * 3, -7 + tail * 4 - Q.sw * 2.5 + Q.swy * 2], 2, k(shade(d.c, 0.8))); /* W100: Schwanzspitze */
       ell(c, 2, -3, 4, 3, k(d.c));
       poly(c, [-1, -4, 4.4, -4, 4, -15 + cr, 0, -15 + cr], k(d.c)); poly(c, [0, -6, 3.6, -6, 3.4, -13 + cr, 0.4, -13 + cr], k(shade(d.c, 1.2)));
       for (let i = 0; i < 5; i++) flame(c, -0.6, -6 - i * 2.2 + cr, 1, 2.4 + Math.sin(t * 9 + i) * 0.8, k(d.t), -1.4);

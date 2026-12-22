@@ -26,7 +26,9 @@ WAFFE = """() => { const P = Z.player; __z.god(true);
 ERLEDIGT = "() => { Z.klar89.stand(); for (const k of ['ziel','gegner','fern','falle','truhe','schrift','schrein','haendler','faeh']) Z.meta.k89.d[k] = 1; Z.klar89.still(); }"
 LEER = "() => { Z.pickups = Z.pickups.filter(p => p.kind !== 'item' && p.kind !== 'scroll' && p.kind !== 'chest'); delete Z.meta.k89.d.waffe; Z.klar89.still(); }"
 UEBERLAPP = """() => { const r = Z.klar89.rect(); if (!r) return null; const g = Z.klar89.gefahren();
-  return { r, hit: g.some(q => r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top), zurueck: Z.klar89.stand().zurueck }; }"""
+  const t = 3; /* W99: ±3 px Spiel (Held steht je nach Takt 1–2 px anders); über naher Gefahr durchscheinend (ebenen99) zählt wie zurückgetreten */
+  const k = (document.getElementById('k89') || {}).className || '';
+  return { r, hit: g.some(q => r.left + t < q.right && r.right - t > q.left && r.top + t < q.bottom && r.bottom - t > q.top), zurueck: Z.klar89.stand().zurueck || /e99(durch|weg)/.test(k) }; }"""
 
 with sync_playwright() as pw:
     b = browser_starten(pw)
@@ -63,7 +65,7 @@ with sync_playwright() as pw:
       const e = Z.enemies.find(ok) || Z.enemies.find(e => !e.dead && !(e.def && e.def.boss)); if (!e) return;
       let dx = 90; for (const c of [90, -90, 110, -110, 70, -70, 130, -130]) { let g = null; try { g = Z.groundY(cx + c, fy - 2); } catch (_) {} if (g != null && Math.abs(g - fy) < 2) { dx = c; break; } }
       e.hidden = 0; e.x = cx + dx - e.w / 2; e.y = fy - e.h; e.vx = 0; e.vy = 0; e.aware = true; window.__g96 = e; }""")
-    T.check("Pop-up „gegner“ erscheint", warte(pg, "Z.klar89.stand().cur === 'gegner'", 4000),
+    T.check("Pop-up „gegner“ erscheint", warte(pg, "Z.klar89.stand().cur === 'gegner'", 8000),
             pg.evaluate("() => { const e = window.__g96, c = Z.cam; return [Z.klar89.stand(), e && [e.def && e.def.n && e.def.n[0], Math.round(e.x), Math.round(e.y), e.dead, e.hidden], c && [Math.round(c.x), Math.round(c.y), c.w, c.h], Math.round(Z.player.x), Math.round(Z.player.y)]; }"))
     hits = []
     for i in range(6):

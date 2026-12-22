@@ -465,7 +465,7 @@
       if (sig !== Q.sig) { Q.sig = sig; Q.el.innerHTML = html(Q.cur); }
       Q.legT = (Q.legT || 0) - dt;
       if (Q.legT <= 0) { Q.legT = 0.06; Q.frei = lege(false); } /* Lage höchstens ≈ 16-mal je Sekunde prüfen (Layout-Abfragen) */
-      const frei = Q.frei !== false;
+      const frei = Q.frei !== false && !Q.el.classList.contains("e99weg"); // W99: von ebenen99.js verdeckt/zurückgestellt – die Zeit steht
       if (frei) Q.t += dt; /* verdeckt ist es kaum zu sehen – dann steht die Zeit */
       const bar = Q.el.querySelector(".k89bar"); if (bar) bar.style.width = Math.max(0, 100 - Q.t / Q.dauer * 100).toFixed(1) + "%";
       if (Q.t >= Q.dauer) weg();

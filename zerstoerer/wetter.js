@@ -62,7 +62,7 @@
     const x = cam.x + cam.w * (0.1 + Math.random() * 0.8);
     const pts = [[x, cam.y - 10]]; let yy = cam.y - 10, xx = x;
     while (yy < cam.y + cam.h * (0.45 + Math.random() * 0.3)) { yy += 10 + Math.random() * 18; xx += (Math.random() - 0.5) * 26; pts.push([xx, yy]); }
-    const branch = []; const bi = 2 + (Math.random() * (pts.length - 3) | 0); let bx = pts[bi][0], by = pts[bi][1]; branch.push([bx, by]); for (let k = 0; k < 4; k++) { bx += (Math.random() < 0.5 ? -1 : 1) * (8 + Math.random() * 12); by += 10 + Math.random() * 10; branch.push([bx, by]); }
+    const branch = []; const bi = Math.min(pts.length - 1, 2 + (Math.random() * Math.max(0, pts.length - 3) | 0)); /* W99: niedrige Kamera (Handy quer) gab nur 2 Blitzpunkte – pts[2] fehlte (Seitenfehler) */ let bx = pts[bi][0], by = pts[bi][1]; branch.push([bx, by]); for (let k = 0; k < 4; k++) { bx += (Math.random() < 0.5 ? -1 : 1) * (8 + Math.random() * 12); by += 10 + Math.random() * 10; branch.push([bx, by]); }
     W.bolts.push({ pts, branch, t: 0, life: 0.35, px: cam.x, py: cam.y });
   }
   function quake() {
