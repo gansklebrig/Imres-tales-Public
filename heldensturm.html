@@ -39964,7 +39964,7 @@ window.__hsGLWELT={v:7};
     Jeder Texturwechsel beendet einen Stapel (bindTexture + bufferSubData + drawArrays). In Firefox kostet jeder WebGL-Aufruf
     spürbar mehr (Prozessgrenze), deshalb: bis 256 px große Quellen in eine 2048er-Seite packen (Regalpacker, 2 px Rand),
     beim Zeichnen nur uv umrechnen – viele Bilder hintereinander bleiben ein Stapel. Seite voll → leeren und neu befüllen. */
- const ATL={an:1,S:2048,max:700,st:{neu:0,voll:0}};window.__hsATL=ATL;
+ const ATL={an:1,S:2048,max:300,st:{neu:0,voll:0}};/* max 300 (vorher 700): große Bilder (Bodenzellen 480 px, Lichtbilder) füllten die Seite – Überlauf leerte den Atlas mehrmals je Sekunde und alles wurde neu hochgeladen */window.__hsATL=ATL;
  /* Seite anlegen; oben links ein weißer 4×4-Block bei uv (0,0): einfarbige Flächen nutzen dieselbe Textur wie die Bilder
     (vorher eigene 1×1-Weiß-Textur → bei jedem Wechsel Farbe/Bild ein neuer Stapel) */
  function atlasNeu(R,nah){const g=R.gl,A={t:g.createTexture(),M:new Map(),reg:[],y:4,n:0};const F=nah?g.NEAREST:g.LINEAR;g.bindTexture(g.TEXTURE_2D,A.t);texPar(g,F);A.t.__flt=F;
