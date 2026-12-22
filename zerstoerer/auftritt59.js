@@ -16,7 +16,7 @@
   const Z = window.Z; if (!Z || Z.auftritt59) return;
   const AU = (Z.auftritt59 = { stat: { emoji: 0, intro: 0, introAbbruch: 0, blende: 0 } });
   const off = () => !!(Z.gfx && Z.gfx.off && Z.gfx.off.auftritt59);
-  const ruhig = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const ruhig = Z.U.wenigBewegung;
 
   /* ---------- Strichzeichen (24er-Raster, Linien; als Maske in Gold eingefärbt) ---------- */
   const P = {

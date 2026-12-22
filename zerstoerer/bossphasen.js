@@ -11,7 +11,7 @@
   if (!K || !B) return;
   const { cxOf, feet, dmg, melee, box, face, grav, summon } = K;
   const AR = () => K.arena();
-  const pcx = P => P.x + P.w / 2;
+  const pcx = Z.U.mx;
   const alive = e => e && !e.dead && !Z.bossDefeated;
   /* tatsächliche Ausholzeit (im Zorn 20 % kürzer, siehe bossBrain) – Vorwarnungen laufen genau so lang */
   const PRE = (e, v) => v * (e.rage ? 0.8 : 1);
@@ -162,31 +162,25 @@
     if (d.phases[cur + 1]) return 1;
     return 0;
   }
-  const hit0 = Z.hitEnemy;
-  Z.hitEnemy = function (e, dmgV, o) {
-    if (!e || !e.def || !e.def.boss || e.dead) return hit0.apply(this, arguments);
-    const before = e.hp; e._preHit = before;
-    const r = hit0.apply(this, arguments);
-    if (!e.dead && e.hp < before) {
+  Z.treffer("phasenschwelle", {
+    vor(h) { if (h.e.def.boss) h.lebenVor = h.e._preHit = h.e.hp; },
+    immer(n, { e, lebenVor: vorher }) {
+      if (vorher == null || e.dead || !(e.hp < vorher)) return;
       const fl = lockFloor(e);
-      if (fl > 0 && before > fl && e.hp < fl) e.hp = fl;
-      if (e.mv && e.mv.chan != null) e.mv.chan += before - e.hp;
+      if (fl > 0 && vorher > fl && e.hp < fl) e.hp = fl;
+      if (e.mv && e.mv.chan != null) e.mv.chan += vorher - e.hp;
     }
-    return r;
-  };
-  const kill0 = Z.killEnemy;
-  Z.killEnemy = function (e, o) {
-    if (e && e.def && e.def.boss && !e.dead) {
-      const fl = lockFloor(e);
-      if (fl > 0 && (e._preHit || 0) > e.hpMax * 0.04) { e.hp = Math.max(1, Math.min(fl, e._preHit || fl)); return; }
-      /* Nezna fällt: der Bugbear rast */
-      if (e.id === "nezna" && e.partner && !e.partner.dead && e.partner.hp > 0) {
-        const b = e.partner; b.tempoBonus = 1.25;
-        Z.bossLater(() => { if (alive(b)) { K.roar(b); FX.text(cxOf(b), b.y - 12, L(["Der Bugbear rast vor Wut!", "The bugbear seethes with rage!"]), "#ff6a3a", true); } }, 400);
-      }
+  });
+  Z.tod("phasenschwelle", { vor({ e }) {
+    if (!e.def || !e.def.boss) return;
+    const fl = lockFloor(e);
+    if (fl > 0 && (e._preHit || 0) > e.hpMax * 0.04) { e.hp = Math.max(1, Math.min(fl, e._preHit || fl)); return false; }
+    /* Nezna fällt: der Bugbear rast */
+    if (e.id === "nezna" && e.partner && !e.partner.dead && e.partner.hp > 0) {
+      const b = e.partner; b.tempoBonus = 1.25;
+      Z.bossLater(() => { if (alive(b)) { K.roar(b); FX.text(cxOf(b), b.y - 12, L(["Der Bugbear rast vor Wut!", "The bugbear seethes with rage!"]), "#ff6a3a", true); } }, 400);
     }
-    return kill0.apply(this, arguments);
-  };
+  } });
 
   /* ======================= 3. BAUSTEINE ======================= */
   function zone(e, x, y, w, h, warn, m, o) {
@@ -831,7 +825,7 @@
     moves: {
       /* Goldlawine: Schwanzschlag in den Hort – zwei Goldwellen, springen */
       goldlawine: { name: N("Goldlawine", "Gold Avalanche"), pre: 0.7, dur: 0.9, post: 0.6, sfx: "coin",
-        act: (e, P) => { const go = () => { if (!alive(e)) return; for (const s of [-1, 1]) Z.spawnProj("e_welle", cxOf(e) + s * 36, feet(e) - 6, s, { dmg: dmg(e, 0.9), life: 2.6, speed: 220, k: goldWave }); FX.burst(cxOf(e), feet(e) - 8, 24, { col: ["#ffd27a", "#c08a2a"], sp: 200, ang: -Math.PI / 2, spread: 2.4, life: 0.7, size: 2.4, kind: "shard", g: 600 }); A.play("coin", { vol: 0.8 }); FX.addShake(6); }; go(); later(0.55, go); } },
+        act: (e, P) => { const go = () => { if (!alive(e)) return; for (const s of [-1, 1]) Z.spawnProj("e_welle", cxOf(e) + s * 62, feet(e) - 6, s, { dmg: dmg(e, 0.9), life: 2.6, speed: 220, k: goldWave }); FX.burst(cxOf(e), feet(e) - 8, 24, { col: ["#ffd27a", "#c08a2a"], sp: 200, ang: -Math.PI / 2, spread: 2.4, life: 0.7, size: 2.4, kind: "shard", g: 600 }); A.play("coin", { vol: 0.8 }); FX.addShake(6); }; go(); later(0.55, go); } },
       /* Flammenteppich: fliegt auf und zieht eine Feuerspur über den Boden */
       flammenteppich: { name: N("Flammenteppich", "Carpet of Flame"), pre: 0.7, dur: 1.5, post: 0.6, sfx: "fireBig",
         start: e => { e.grounded = false; e.vy = -220; },
@@ -967,24 +961,18 @@
 
   /* ======================= 5. ZEICHNEN & VERKABELUNG ======================= */
   /* Gegner-Update: Zeitplaner + Arena-Objekte mitlaufen lassen */
-  const ue0 = Z.updateEnemies;
-  Z.updateEnemies = function (dt) {
+  Z.zuvor("updateEnemies", function (dt) {
     tickQ(dt);
     for (let i = TELE.length - 1; i >= 0; i--) { const t = TELE[i]; t.t += dt; if (t.t >= t.dur) TELE.splice(i, 1); }
     if (OBJ.length) OBJ = OBJ.filter(o => { try { return o.upd(dt) !== false; } catch (err) { console.error(err); return false; } });
-    return ue0.apply(this, arguments);
-  };
+  });
   /* Bossdefinition je Kampf kopieren: Änderungen (Farbe, Schlaf des Riesen) betreffen nur diesen Kampf */
-  const se0 = Z.spawnEnemy;
-  Z.spawnEnemy = function (id) {
-    if (SPEC[id] && B[id] && !B[id].phx) apply(id);
-    const e = se0.apply(this, arguments);
-    if (e && e.def && e.def.boss && !Object.prototype.hasOwnProperty.call(e.def, "__inst")) { e.def = Object.create(e.def); e.def.__inst = true; e.aura = null; }
-    return e;
-  };
+  Z.erscheinen("bossphasen", {
+    vor({ id }) { if (SPEC[id] && B[id] && !B[id].phx) apply(id); },
+    nach(e) { if (e.def.boss && !Object.prototype.hasOwnProperty.call(e.def, "__inst")) { e.def = Object.create(e.def); e.def.__inst = true; e.aura = null; } }
+  });
   /* Beim Gebietswechsel alles abräumen */
-  const la0 = Z.loadArea;
-  Z.loadArea = function () { Q = []; TELE.length = 0; OBJ = []; return la0.apply(this, arguments); };
+  Z.zuvor("loadArea", function () { Q = []; TELE.length = 0; OBJ = []; });
   (Z.rueckHooks = Z.rueckHooks || []).push({ id: "bossphasen", load: () => { Q = []; TELE.length = 0; OBJ = []; } }); /* W14 Rückweg-Gnade (rueckweg.js): Gebietszustand merken/einsetzen */
 
   /* Lebensbalken: Phasenmarken und Phasenfarbe */
@@ -1006,24 +994,8 @@
   }
   const uiTick = () => { const b = Z.boss && !Z.bossDefeated ? Z.boss : null; if (b !== barFor) syncBar(b); };
 
-  /* Aura hinter dem Boss, Aufladen beim Phasenwechsel */
-  const de0 = Z.drawEnemy;
-  Z.drawEnemy = function (c, e, time) {
-    if (e && e.def && e.def.boss && !e.dead && !(e.hidden > 0)) {
-      const cx = cxOf(e), cy = e.y + e.h * 0.5, col = e.trans ? e.def.phases[e.trans.k].aura : e.aura;
-      if (col) {
-        const pulse = 0.5 + 0.5 * Math.sin(time * 4 + e.anim), k = e.trans ? Math.min(1.6, 0.6 + e.trans.t) : 0.55 + 0.1 * (e.phase || 0);
-        Z.draw.glow(c, cx, cy, Math.max(e.w, e.h) * (0.75 + 0.15 * pulse) * k, col, 0.42);
-        if (R() < 0.25 + 0.1 * (e.phase || 0)) FX.p({ x: cx + (R() - 0.5) * e.w, y: e.y + e.h - R() * e.h * 0.6, vx: (R() - 0.5) * 20, vy: -30 - R() * 40, life: 0.6, size: 1.8, col, kind: "glow", add: true });
-      }
-    }
-    return de0.apply(this, arguments);
-  };
-
   /* Bodenmarken, Bänder, sichere Felder und Arena-Objekte (unter den Figuren) */
-  const dh0 = Z.drawHazards;
-  Z.drawHazards = function (c, time) {
-    dh0.apply(this, arguments);
+  Z.dazu("drawHazards", function (c, time) {
     for (const o of OBJ) { try { o.draw(c, time); } catch (_) {} }
     if (!TELE.length) return;
     c.save();
@@ -1066,7 +1038,7 @@
       }
     }
     c.restore();
-  };
+  });
 
   /* W9: Ansagen (Technik-Namen) nie unter dem HTML-Bossbalken (Name, Untertitel, Balken): Weltkoordinate knapp unter seiner Unterkante */
   let lblC = { t: -1, y: 0 };
@@ -1081,9 +1053,7 @@
     return cam.y + lblC.y;
   };
   /* Namen der Techniken über dem Boss, Zielinien, Augen im Nebel, Marionettenfäden */
-  const dp0 = Z.drawProjs;
-  Z.drawProjs = function (c) {
-    if (dp0) dp0.apply(this, arguments);
+  Z.dazu("drawProjs", function (c) {
     uiTick();
     const t = (Z.gfx && Z.gfx.time) || 0;
     for (const e of Z.enemies) {
@@ -1100,7 +1070,8 @@
       if (mv && mv.name && m.stage !== "post" && !(e.hidden > 0) && !e.trans) {
         const u = m.stage === "pre" ? Math.min(1, m.t / 0.12) : 1;
         c.save(); c.globalAlpha = u; c.font = "italic 800 8px 'Alegreya Sans',sans-serif"; c.textAlign = "center";
-        const s = L(mv.name), w = c.measureText(s).width + 10, y = Math.max(Z.bossLabelY(), e.y - 10);
+        /* fest unter dem Bossbalken: der Körper bleibt frei, der Name steht immer an derselben Stelle */
+        const cx = Z.cam.x + Z.cam.w / 2, s = L(mv.name), w = c.measureText(s).width + 10, y = Z.bossLabelY();
         c.fillStyle = "rgba(20,8,10,.82)"; c.fillRect(cx - w / 2, y - 8, w, 11);
         c.fillStyle = e.aura || "#ffb040"; c.fillRect(cx - w / 2, y + 2, w, 1);
         c.fillStyle = mv.danger ? "#ff7a6a" : "#ffd8a0"; c.fillText(s, cx, y);
@@ -1108,7 +1079,7 @@
         c.restore();
       }
     }
-  };
+  });
 })();
 
 /* ======================= 6. SPANNUNG (W9) =======================
@@ -1221,7 +1192,104 @@
   }
   const comboP = e => ([0, 0.2, 0.3, 0.38, 0.42][e.phase || 0] || 0.42) + (e.wut ? 0.2 : 0);
 
-  /* ---------- Hülle ums Boss-Update ---------- */
+  /* ---------- Hülle ums Boss-Update ----------
+     Regeln, die für jeden Boss gelten; s = Merkzettel des Bosses (e.w9). Reihenfolge und Aufruf unten in wrapUpdate. */
+  function kombination(e, s) {
+    /* Technik beendet → mit Glück gleich die nächste (Kombination) */
+    /* Kombination nur, wenn keine Vorwarnung/verzögerte Gefahr mehr läuft – nie zwei Techniken übereinander (Bot-Tode: Kombos ohne Pause) */
+    const busyTele = H.teleN() > 0 || Z.hazards.some(h => h.owner === "e" && h.warn && h.t < h.warn);
+    if (s.ref && !e.mv && !busyTele && !(e.openT > 0) && !(e.st.stun > 0) && R() < comboP(e) * (easy() ? 0.5 : 1)) e.idle = Math.min(e.idle, 0.12 + R() * 0.12);
+  }
+  function gegenStillstehen(e, P, dt, s) {
+    const free = !e.mv || e.mv.stage === "post";
+    /* an einer Stelle stehen */
+    if (Math.abs(pcx(P) - s.ax) > 56 || Math.abs(P.y - (s.ay == null ? P.y : s.ay)) > 40) { s.ax = pcx(P); s.ay = P.y; s.camp = 0; } else s.camp += dt;
+    if (e.mv && (e.def.moves[e.mv.id] || {}).danger) s.camp = Math.min(s.camp, 2); /* bei Großtechniken (z. B. „Der Hort schmilzt“) ist Stillstehen die Lösung */
+    if (s.camp > (easy() ? 9 : 6.5) && free && !(e.openT > 0)) { s.camp = 0; s.ax = pcx(P); punish(e, P); }
+  }
+  function gegenKleben(e, P, dt, s) {
+    /* am Boss kleben */
+    const near = Math.abs(pcx(P) - cxOf(e)) < e.w / 2 + 34 && Math.abs(P.y + P.h - feet(e)) < 56;
+    s.hug = near ? s.hug + dt : Math.max(0, s.hug - dt);
+    if (s.hug > (easy() ? 7 : 5.2) && !e.mv && !(e.openT > 0) && !(e.st.stun > 0) && !e.nextMv && e.def.moves.abschuetteln) { s.hug = 0; e.nextMv = "abschuetteln"; e.idle = Math.min(e.idle, 0.05); }
+  }
+  function festgelaufen(e, P, dt, s) {
+    /* Festgelaufen (Stufe, Kiste, Türschwelle)? Bodenbosse springen hinüber – sonst wird Abstandhalten zum Freifahrtschein */
+    if (!e.mv && !e.def.fly && !e.def.fixed && e.onGround && Math.abs(pcx(P) - cxOf(e)) > 50 && !(e.st.stun > 0)) {
+      if (Math.abs(e.x - (s.lx == null ? e.x : s.lx)) < 0.5) s.stuck = (s.stuck || 0) + dt; else s.stuck = 0;
+      if (s.stuck > 0.9) { s.stuck = 0; e.vy = -460; e.onGround = false; e.vx = U.sign(pcx(P) - cxOf(e)) * 150; A.play("jump", { vol: 0.5, rate: 0.7 }); FX.burst(cxOf(e), feet(e), 10, { col: Z.dustCol || "#8a7a70", sp: 90, life: 0.4, size: 3, kind: "smoke" }); }
+    } else s.stuck = 0;
+    s.lx = e.x;
+  }
+  function nichtZuHoch(e, P) {
+    /* Flieger (Vrock, Chasme) steigen in manchen Techniken davon (Wirbel, Summen) – nie weiter als ~110 px über den Spieler,
+       und nur so hoch, dass die Gestalt im Bild bleibt, solange er unten steht */
+    if (!LOW[e.id] || e.grounded) return;
+    const g = Z.bossGestalt && Z.bossGestalt.fuer(e), hoch = g ? U.clamp(Z.cam.h - 62 - g.hoehe * (g.gr || 1), 30, 110) : 110;
+    if (e.y + e.h < P.y - hoch && !(e.mv && e.mv.stage === "act" && e.mv.vy != null)) e.vy = Math.max(e.vy, 110);
+  }
+  function raumWaechstMit(e, P) {
+    /* Wächterraum nach unten offen (Bot fiel durch Löcher im Boden): der Kampfbereich wächst mit, statt dass der Wächter zurückspringt */
+    if (e.box && e.box.warden && !e.def.fixed) {
+      const bx = e.box, py = P.y + P.h;
+      if (pcx(P) > bx.x0 - 200 && pcx(P) < bx.x1 + 200 && py > bx.y1 && py < bx.y1 + 480) bx.y1 = py + 24;
+      if (py > bx.top && py < bx.y1 + 24) { if (pcx(P) < bx.x0 && pcx(P) > bx.x0 - 200) bx.x0 = pcx(P) - 40; if (pcx(P) > bx.x1 && pcx(P) < bx.x1 + 200) bx.x1 = pcx(P) + 40; }
+    }
+  }
+  /* true = der Wächter hat sich zurückgezogen */
+  function pattsituation(e, P, dt, s) {
+    /* W9 4. Runde (Boss-Spur K8): Pattsituation – Wächter 15 s ohne Treffer, Spieler weit weg (z. B. durch ein Bodenloch aus dem Raum
+       gefallen, Chasme 250–1100 px über ihm). Erst Kampfbereich bis zum Spieler erweitern und durchbrechen; klappt das nicht, schläft
+       der Wächter wieder ein (verschwindet, erwacht neu, wenn Ezekiel den Raum wieder betritt) – kein Festsitzen bei geschlossenen Türen. */
+    if (e.warden && e.box && !e.trans) {
+      if (s.hpRef == null || e.hp < s.hpRef - 1) { s.hpRef = e.hp; s.pat = 0; } else s.pat = (s.pat || 0) + dt;
+      const far = Math.hypot(pcx(P) - cxOf(e), (P.y + P.h) - feet(e)) > 170;
+      /* 5. Runde: Spieler auf einem Sims knapp über dem Wächter (Ilvara: 112 px darüber, Durchbruch ohne Platz) – nach 12 s ohne Treffer
+         „durchschaut“ ihn der Wächter: Säulen unter dem Sims treiben ihn herunter (lesbare Vorwarnung wie beim Stillstehen) */
+      if (!far && feet(e) - (P.y + P.h) > 60 && s.pat > 12 && P.onGround) { s.pat = 0; punish(e, P); }
+      /* 7. Runde (K12: Schmiedewächter 530 s): umgekehrt – der Wächter steht auf einem Sims ÜBER dem Spieler und kommt nicht herunter */
+      /* 8. Runde (K13: Chasme 515 s über einem Nahkampf-Bot): Flieger, die 12 s nur über dem Spieler schweben, stoßen herab */
+      else if (!far && (P.y + P.h) - feet(e) > 40 && s.pat > 12 && e.def.fly) {
+        s.pat = 0; const dv = Object.keys(e.def.moves).find(k => /stich|sturz|dive|blutsauger/.test(k)); if (dv) { e.nextMv = dv; e.idle = Math.min(e.idle || 0, 0.05); }
+      }
+      else if (!far && (P.y + P.h) - feet(e) > 60 && s.pat > 12 && P.onGround && !e.def.fly) {
+        s.pat = 0;
+        if (!breakThrough(e, P)) { const side = pcx(P) < cxOf(e) ? 1 : -1; e.x = pcx(P) + side * 70 - e.w / 2; e.y = standY(P) - e.h - 1; e.vx = 0; e.vy = 0; Z.unstick(e); FX.burst(cxOf(e), feet(e) - 6, 20, { col: [Z.dustCol || "#8a7a70", "#c8b8a0"], sp: 160, ang: -Math.PI / 2, spread: 2.4, life: 0.5, size: 3, kind: "smoke" }); A.play("quake", { vol: 0.5 }); }
+      }
+      /* W9 14. Runde (Chasme 300/600 s, 2 von ~45 Prüfstand-Kämpfen: Flieger nah am Spieler, aber 35 s ohne jeden Treffer): Flieger setzt sich
+         sichtbar auf Spielerhöhe neben ihn und stößt zu – nur bei echtem Stillstand, sonst greift nichts davon */
+      if (s.hp2 == null || e.hp < s.hp2 - 1) { s.hp2 = e.hp; s.pat2 = 0; } else s.pat2 = (s.pat2 || 0) + dt;
+      if (e.def.fly && !far && s.pat2 > 35) { s.pat2 = 0; const side = pcx(P) < cxOf(e) ? 1 : -1; FX.burst(cxOf(e), e.y + e.h / 2, 14, { col: ["#3a3030", "#5a4a40"], sp: 80, life: 0.5, size: 3, kind: "smoke" }); e.x = pcx(P) + side * 60 - e.w / 2; e.y = P.y + P.h - e.h - 6; e.vx = 0; e.vy = 0; Z.unstick(e); const dv = Object.keys(e.def.moves).find(k => /stich|sturz|dive|blutsauger/.test(k)); if (dv) { e.nextMv = dv; e.idle = Math.min(e.idle || 0, 0.3); } }
+      if (!far) s.pat = Math.min(s.pat, 12.5);
+      if (s.pat > 15 && (P.onGround || s.pat > 25)) {
+        s.pat = 0; const b = e.box, out = pcx(P) < b.x0 - 8 || pcx(P) > b.x1 + 8 || P.y + P.h > b.y1 + 260 || P.y < b.top - 80;
+        let ok = false;
+        if (!out) { b.top = Math.min(b.top, P.y - 60); b.y1 = Math.max(b.y1, P.y + P.h + 24); ok = breakThrough(e, P); }
+        if (!ok) {
+          const lv = Z.level; FX.burst(cxOf(e), e.y + e.h / 2, 30, { col: ["#3a3030", "#5a4a40"], sp: 90, life: 0.8, size: 5, kind: "smoke" });
+          e.dead = true; e.deadT = 99; Z.boss = null; Z.cam.lock = null; if (lv) lv.wardenSpawned = false; if (Z.music) Z.music.target = 0;
+          for (const o of Z.enemies) if (o.master === e && !o.dead) { o.dead = true; o.deadT = 99; }
+          Z.toast && Z.toast(L(["Der Wächter zieht sich in seinen Raum zurück …", "The warden withdraws into its chamber…"]), 2600);
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+  function unerreichbar(e, P, dt, s) {
+    /* Unerreichbar? (zu groß für Durchgänge, Spieler auf Plattform/Gegenseite) – nach 5 s ohne Annäherung bricht der Bodenboss neben dem Spieler durch */
+    if (!e.def.fixed && !e.def.keepAway) { /* auch Flieger: der Vrock hing im Bot-Lauf 130 s über einer Decke fest */
+      const dd = Math.hypot(pcx(P) - cxOf(e), (P.y + P.h) - feet(e));
+      const blocked = !Z.world.los(cxOf(e), e.y + e.h / 2, pcx(P), P.y + P.h / 2) && !Z.world.los(cxOf(e), e.y + 4, pcx(P), P.y + 4);
+      /* Nahkampf-Bodenbosse: lange kein Kontakt (Riese auf Sims/hinter Stufe, Spieler bleibt stehen) zählt ebenfalls */
+      const touch = Math.abs(pcx(P) - cxOf(e)) < e.w / 2 + 44 && e.y < P.y + P.h && feet(e) > P.y - 10;
+      s.noTouch = touch ? 0 : (s.noTouch || 0) + dt;
+      if (blocked || (!e.def.fly && s.noTouch > 8)) s.farT += dt; /* Wand/Decke dazwischen: zählt immer */
+      else if (dd > (e.def.fly ? 190 : 150)) { if (s.best == null || dd < s.best - 20) { s.best = dd; s.farT = 0; } else s.farT += dt; } else { s.best = null; s.farT = 0; }
+      s.btCd = Math.max(0, (s.btCd || 0) - dt);
+      if (s.farT > (easy() ? 7 : 5) && !s.btCd && !e.mv && (P.onGround || s.farT > 7) && !(e.st.stun > 0)) { if (breakThrough(e, P, (s.btFail || 0) >= 4 ? 2 : (s.btFail || 0) >= 2 ? 1 : 0)) { s.farT = 0; s.best = null; s.btCd = 10; s.btN = (s.btN || 0) + 1; s.btFail = 0; } else { s.farT -= 1; s.btFail = (s.btFail || 0) + 1; } }
+    }
+  }
   function wrapUpdate(d) {
     const up0 = d.update; if (!up0 || up0.w9) return;
     const up = function (e, dt, P) {
@@ -1229,83 +1297,11 @@
       const s = e.w9 || (e.w9 = { camp: 0, hug: 0, ax: P ? pcx(P) : 0, ref: null });
       up0(e, dt, P);
       if (!P || P.dead || e.dead || !alive(e) || e.intro > 0 || e.trans || e.def.noBar) { s.ref = e.mv; return; }
-      /* Technik beendet → mit Glück gleich die nächste (Kombination) */
-      /* Kombination nur, wenn keine Vorwarnung/verzögerte Gefahr mehr läuft – nie zwei Techniken übereinander (Bot-Tode: Kombos ohne Pause) */
-      const busyTele = H.teleN() > 0 || Z.hazards.some(h => h.owner === "e" && h.warn && h.t < h.warn);
-      if (s.ref && !e.mv && !busyTele && !(e.openT > 0) && !(e.st.stun > 0) && R() < comboP(e) * (easy() ? 0.5 : 1)) e.idle = Math.min(e.idle, 0.12 + R() * 0.12);
-      s.ref = e.mv;
-      const free = !e.mv || e.mv.stage === "post";
-      /* an einer Stelle stehen */
-      if (Math.abs(pcx(P) - s.ax) > 56 || Math.abs(P.y - (s.ay == null ? P.y : s.ay)) > 40) { s.ax = pcx(P); s.ay = P.y; s.camp = 0; } else s.camp += dt;
-      if (e.mv && (e.def.moves[e.mv.id] || {}).danger) s.camp = Math.min(s.camp, 2); /* bei Großtechniken (z. B. „Der Hort schmilzt“) ist Stillstehen die Lösung */
-      if (s.camp > (easy() ? 9 : 6.5) && free && !(e.openT > 0)) { s.camp = 0; s.ax = pcx(P); punish(e, P); }
-      /* am Boss kleben */
-      const near = Math.abs(pcx(P) - cxOf(e)) < e.w / 2 + 34 && Math.abs(P.y + P.h - feet(e)) < 56;
-      s.hug = near ? s.hug + dt : Math.max(0, s.hug - dt);
-      if (s.hug > (easy() ? 7 : 5.2) && !e.mv && !(e.openT > 0) && !(e.st.stun > 0) && !e.nextMv && e.def.moves.abschuetteln) { s.hug = 0; e.nextMv = "abschuetteln"; e.idle = Math.min(e.idle, 0.05); }
-      /* Festgelaufen (Stufe, Kiste, Türschwelle)? Bodenbosse springen hinüber – sonst wird Abstandhalten zum Freifahrtschein */
-      if (!e.mv && !e.def.fly && !e.def.fixed && e.onGround && Math.abs(pcx(P) - cxOf(e)) > 50 && !(e.st.stun > 0)) {
-        if (Math.abs(e.x - (s.lx == null ? e.x : s.lx)) < 0.5) s.stuck = (s.stuck || 0) + dt; else s.stuck = 0;
-        if (s.stuck > 0.9) { s.stuck = 0; e.vy = -460; e.onGround = false; e.vx = U.sign(pcx(P) - cxOf(e)) * 150; A.play("jump", { vol: 0.5, rate: 0.7 }); FX.burst(cxOf(e), feet(e), 10, { col: Z.dustCol || "#8a7a70", sp: 90, life: 0.4, size: 3, kind: "smoke" }); }
-      } else s.stuck = 0;
-      s.lx = e.x;
-      /* Flieger (Vrock, Chasme) steigen in manchen Techniken davon (Wirbel, Summen) – nie weiter als ~110 px über den Spieler */
-      if (LOW[e.id] && !e.grounded && e.y + e.h < P.y - 110 && !(e.mv && e.mv.stage === "act" && e.mv.vy != null)) e.vy = Math.max(e.vy, 110);
-      /* Wächterraum nach unten offen (Bot fiel durch Löcher im Boden): der Kampfbereich wächst mit, statt dass der Wächter zurückspringt */
-      if (e.box && e.box.warden && !e.def.fixed) {
-        const bx = e.box, py = P.y + P.h;
-        if (pcx(P) > bx.x0 - 200 && pcx(P) < bx.x1 + 200 && py > bx.y1 && py < bx.y1 + 480) bx.y1 = py + 24;
-        if (py > bx.top && py < bx.y1 + 24) { if (pcx(P) < bx.x0 && pcx(P) > bx.x0 - 200) bx.x0 = pcx(P) - 40; if (pcx(P) > bx.x1 && pcx(P) < bx.x1 + 200) bx.x1 = pcx(P) + 40; }
-      }
-      /* W9 4. Runde (Boss-Spur K8): Pattsituation – Wächter 15 s ohne Treffer, Spieler weit weg (z. B. durch ein Bodenloch aus dem Raum
-         gefallen, Chasme 250–1100 px über ihm). Erst Kampfbereich bis zum Spieler erweitern und durchbrechen; klappt das nicht, schläft
-         der Wächter wieder ein (verschwindet, erwacht neu, wenn Ezekiel den Raum wieder betritt) – kein Festsitzen bei geschlossenen Türen. */
-      if (e.warden && e.box && !e.trans) {
-        if (s.hpRef == null || e.hp < s.hpRef - 1) { s.hpRef = e.hp; s.pat = 0; } else s.pat = (s.pat || 0) + dt;
-        const far = Math.hypot(pcx(P) - cxOf(e), (P.y + P.h) - feet(e)) > 170;
-        /* 5. Runde: Spieler auf einem Sims knapp über dem Wächter (Ilvara: 112 px darüber, Durchbruch ohne Platz) – nach 12 s ohne Treffer
-           „durchschaut“ ihn der Wächter: Säulen unter dem Sims treiben ihn herunter (lesbare Vorwarnung wie beim Stillstehen) */
-        if (!far && feet(e) - (P.y + P.h) > 60 && s.pat > 12 && P.onGround) { s.pat = 0; punish(e, P); }
-        /* 7. Runde (K12: Schmiedewächter 530 s): umgekehrt – der Wächter steht auf einem Sims ÜBER dem Spieler und kommt nicht herunter */
-        /* 8. Runde (K13: Chasme 515 s über einem Nahkampf-Bot): Flieger, die 12 s nur über dem Spieler schweben, stoßen herab */
-        else if (!far && (P.y + P.h) - feet(e) > 40 && s.pat > 12 && e.def.fly) {
-          s.pat = 0; const dv = Object.keys(e.def.moves).find(k => /stich|sturz|dive|blutsauger/.test(k)); if (dv) { e.nextMv = dv; e.idle = Math.min(e.idle || 0, 0.05); }
-        }
-        else if (!far && (P.y + P.h) - feet(e) > 60 && s.pat > 12 && P.onGround && !e.def.fly) {
-          s.pat = 0;
-          if (!breakThrough(e, P)) { const side = pcx(P) < cxOf(e) ? 1 : -1; e.x = pcx(P) + side * 70 - e.w / 2; e.y = standY(P) - e.h - 1; e.vx = 0; e.vy = 0; Z.unstick(e); FX.burst(cxOf(e), feet(e) - 6, 20, { col: [Z.dustCol || "#8a7a70", "#c8b8a0"], sp: 160, ang: -Math.PI / 2, spread: 2.4, life: 0.5, size: 3, kind: "smoke" }); A.play("quake", { vol: 0.5 }); }
-        }
-        /* W9 14. Runde (Chasme 300/600 s, 2 von ~45 Prüfstand-Kämpfen: Flieger nah am Spieler, aber 35 s ohne jeden Treffer): Flieger setzt sich
-           sichtbar auf Spielerhöhe neben ihn und stößt zu – nur bei echtem Stillstand, sonst greift nichts davon */
-        if (s.hp2 == null || e.hp < s.hp2 - 1) { s.hp2 = e.hp; s.pat2 = 0; } else s.pat2 = (s.pat2 || 0) + dt;
-        if (e.def.fly && !far && s.pat2 > 35) { s.pat2 = 0; const side = pcx(P) < cxOf(e) ? 1 : -1; FX.burst(cxOf(e), e.y + e.h / 2, 14, { col: ["#3a3030", "#5a4a40"], sp: 80, life: 0.5, size: 3, kind: "smoke" }); e.x = pcx(P) + side * 60 - e.w / 2; e.y = P.y + P.h - e.h - 6; e.vx = 0; e.vy = 0; Z.unstick(e); const dv = Object.keys(e.def.moves).find(k => /stich|sturz|dive|blutsauger/.test(k)); if (dv) { e.nextMv = dv; e.idle = Math.min(e.idle || 0, 0.3); } }
-        if (!far) s.pat = Math.min(s.pat, 12.5);
-        if (s.pat > 15 && (P.onGround || s.pat > 25)) {
-          s.pat = 0; const b = e.box, out = pcx(P) < b.x0 - 8 || pcx(P) > b.x1 + 8 || P.y + P.h > b.y1 + 260 || P.y < b.top - 80;
-          let ok = false;
-          if (!out) { b.top = Math.min(b.top, P.y - 60); b.y1 = Math.max(b.y1, P.y + P.h + 24); ok = breakThrough(e, P); }
-          if (!ok) {
-            const lv = Z.level; FX.burst(cxOf(e), e.y + e.h / 2, 30, { col: ["#3a3030", "#5a4a40"], sp: 90, life: 0.8, size: 5, kind: "smoke" });
-            e.dead = true; e.deadT = 99; Z.boss = null; Z.cam.lock = null; if (lv) lv.wardenSpawned = false; if (Z.music) Z.music.target = 0;
-            for (const o of Z.enemies) if (o.master === e && !o.dead) { o.dead = true; o.deadT = 99; }
-            Z.toast && Z.toast(L(["Der Wächter zieht sich in seinen Raum zurück …", "The warden withdraws into its chamber…"]), 2600);
-            return;
-          }
-        }
-      }
-      /* Unerreichbar? (zu groß für Durchgänge, Spieler auf Plattform/Gegenseite) – nach 5 s ohne Annäherung bricht der Bodenboss neben dem Spieler durch */
-      if (!e.def.fixed && !e.def.keepAway) { /* auch Flieger: der Vrock hing im Bot-Lauf 130 s über einer Decke fest */
-        const dd = Math.hypot(pcx(P) - cxOf(e), (P.y + P.h) - feet(e));
-        const blocked = !Z.world.los(cxOf(e), e.y + e.h / 2, pcx(P), P.y + P.h / 2) && !Z.world.los(cxOf(e), e.y + 4, pcx(P), P.y + 4);
-        /* Nahkampf-Bodenbosse: lange kein Kontakt (Riese auf Sims/hinter Stufe, Spieler bleibt stehen) zählt ebenfalls */
-        const touch = Math.abs(pcx(P) - cxOf(e)) < e.w / 2 + 44 && e.y < P.y + P.h && feet(e) > P.y - 10;
-        s.noTouch = touch ? 0 : (s.noTouch || 0) + dt;
-        if (blocked || (!e.def.fly && s.noTouch > 8)) s.farT += dt; /* Wand/Decke dazwischen: zählt immer */
-        else if (dd > (e.def.fly ? 190 : 150)) { if (s.best == null || dd < s.best - 20) { s.best = dd; s.farT = 0; } else s.farT += dt; } else { s.best = null; s.farT = 0; }
-        s.btCd = Math.max(0, (s.btCd || 0) - dt);
-        if (s.farT > (easy() ? 7 : 5) && !s.btCd && !e.mv && (P.onGround || s.farT > 7) && !(e.st.stun > 0)) { if (breakThrough(e, P, (s.btFail || 0) >= 4 ? 2 : (s.btFail || 0) >= 2 ? 1 : 0)) { s.farT = 0; s.best = null; s.btCd = 10; s.btN = (s.btN || 0) + 1; s.btFail = 0; } else { s.farT -= 1; s.btFail = (s.btFail || 0) + 1; } }
-      }
-      /* Wut */
+      kombination(e, s); s.ref = e.mv;
+      gegenStillstehen(e, P, dt, s); gegenKleben(e, P, dt, s);
+      festgelaufen(e, P, dt, s); nichtZuHoch(e, P); raumWaechstMit(e, P);
+      if (pattsituation(e, P, dt, s)) return;
+      unerreichbar(e, P, dt, s);
       if (!e.wut && e.hp < e.hpMax * 0.2 && e.hp > 0) enrage(e, P);
     };
     up.w9 = true; d.update = up;
@@ -1752,55 +1748,44 @@
     if (id === "chasme" && d.moves.summen && !d.moves.summen.w9h) { const t0 = d.moves.summen.tick; d.moves.summen = Object.assign({}, d.moves.summen, { w9h: true, tick: (e, P, dt, m) => { if (t0) t0(e, P, dt, m); const ty = P.y - 26, tx = pcx(P) - e.face * 44; e.vy = U.approach(e.vy, U.clamp((ty - e.y) * 2, -120, 120), 400 * dt); e.vx = U.approach(e.vx, U.clamp((tx - cxOf(e)) * 2, -90, 90), 300 * dt); } }); }
     if (!EXCL[id]) wrapUpdate(d);
   }
-  const se0 = Z.spawnEnemy;
-  Z.spawnEnemy = function (id) {
+  Z.zuvor("spawnEnemy", function (id) {
     if (B[id] && !B[id].w9) { try { patch(id); } catch (err) { console.error("W9-Boss:", err); } }
-    return se0.apply(this, arguments);
-  };
+  });
 
   /* ---------- Lebensraub gegen Bosse ---------- */
   const LS = { depth: 0, ctx: false, frame: -1, budget: 0, warnT: -9, told: false };
   const RATE = 0.012, CAP = 0.03, EFF = 0.5;
   const bossFight = () => { const b = Z.boss; return !!(b && !b.dead && !Z.bossDefeated && b.hp > 0 && !(b.intro > 0)); };
-  const ue0 = Z.updateEnemies;
-  Z.updateEnemies = function (dt) {
+  Z.zuvor("updateEnemies", function (dt) {
     FRAME++; CLOCK += dt || 0;
     const P = Z.player; if (P) LS.budget = Math.min(P.hpMax * CAP, LS.budget + P.hpMax * RATE * (dt || 0));
-    return ue0.apply(this, arguments);
-  };
+  });
   function dampNote(P, lost) {
     if (lost > 0.5 && CLOCK - LS.warnT > 2.5) { LS.warnT = CLOCK; FX.text(pcx(P), P.y - 22, L(["Lebensraub gedrosselt", "Life drain dampened"]), "#d87a6a"); }
     if (!LS.told) { LS.told = true; Z.bossSay && Z.bossSay(L(["Bosse widerstehen Lebensraub: halbe Wirkung, höchstens etwa 1 % Leben pro Sekunde.", "Bosses resist life drain: half effect, at most about 1% health per second."])); }
   }
   function install() {
     if (Z._w9ls) return; Z._w9ls = true;
-    const h0 = Z.hitEnemy;
-    Z.hitEnemy = function (e, v, o) {
-      if (!e || !e.def || e.dead) return h0.apply(this, arguments);
-      if ((e.def.boss || e.nmMini) && e.openT > 0 && !(o && o.dot) && v > 0) { v *= 1.5; if (R() < 0.5) FX.burst(cxOf(e), e.y + e.h * 0.4, 6, { col: ["#ffe08a", "#fff2d0"], sp: 120, life: 0.3, size: 2, kind: "spark", add: true }); }
+    Z.treffer("bosskampf", { vor(h) {
+      const e = h.e, o = h.o;
+      if ((e.def.boss || e.nmMini) && e.openT > 0 && !o.dot && h.dmg > 0) { h.dmg *= 1.5; if (R() < 0.5) FX.burst(cxOf(e), e.y + e.h * 0.4, 6, { col: ["#ffe08a", "#fff2d0"], sp: 120, life: 0.3, size: 2, kind: "spark", add: true }); }
       /* W9 (Abuse-Bot): auch Diener von Mini-Bossen/Bossen zählen – vorher gab es an Mini-Boss-Beschwörungen vollen Lebensraub */
-      const fight = !!(e.nmMini || (e.master && !e.master.dead && (e.master.nmMini || (e.master.def && e.master.def.boss))) || (bossFight() && !(o && o.dot)));
-      if (!fight) return h0.call(this, e, v, o);
-      LS.depth++; const c0 = LS.ctx; LS.ctx = true;
-      try { return h0.call(this, e, v, o); } finally { LS.depth--; LS.ctx = c0; LS.frame = FRAME; if (e.nmMini && e.nmGuardT > 0 && !(e.openT > 0)) { e.kbT = 0; e.stagger = 0; } }
-    };
+      const fight = !!(e.nmMini || (e.master && !e.master.dead && (e.master.nmMini || (e.master.def && e.master.def.boss))) || (bossFight() && !o.dot));
+      if (fight) { h.raub = [LS.ctx]; LS.depth++; LS.ctx = true; }
+    }, immer(n, { e, raub }) { /* Lebensraub innerhalb dieses Treffers läuft über den Deckel */
+      if (!raub) return; LS.depth--; LS.ctx = raub[0]; LS.frame = FRAME; if (e.nmMini && e.nmGuardT > 0 && !(e.openT > 0)) { e.kbT = 0; e.stagger = 0; }
+    } });
     /* W9: Kill-Heilungen (Blutdurst, Blut-Familie, Darkin-Ladung …) durch Gift-/Brand-Tode während eines Bosskampfs liefen am Deckel vorbei */
-    const k0 = Z.killEnemy;
-    Z.killEnemy = function (e, o) {
-      if (!e || e.dead || !(bossFight() || (e.master && (e.master.nmMini || (e.master.def && e.master.def.boss))))) return k0.apply(this, arguments);
-      LS.depth++; const c0 = LS.ctx; LS.ctx = true;
-      try { return k0.apply(this, arguments); } finally { LS.depth--; LS.ctx = c0; }
-    };
-    const hp0 = Z.healPlayer;
-    Z.healPlayer = function (n) {
-      const P = Z.player;
-      if (P && n > 0 && ((LS.depth > 0 && LS.ctx) || LS.frame === FRAME)) {
-        const want = n * EFF, give = Math.min(want, Math.max(0, LS.budget)); LS.budget -= give;
-        dampNote(P, want - give + n * (1 - EFF));
-        return give > 0.01 ? hp0.call(this, give) : 0;
-      }
-      return hp0.apply(this, arguments);
-    };
+    Z.tod("bosskampf", {
+      vor(h) { const e = h.e; if (bossFight() || (e.master && (e.master.nmMini || (e.master.def && e.master.def.boss)))) { h.raub = [LS.ctx]; LS.depth++; LS.ctx = true; } },
+      immer(r, { raub }) { if (raub) { LS.depth--; LS.ctx = raub[0]; } }
+    });
+    Z.heilung("bosskampf", { vor(h, P) {
+      const n = h.n; if (!P || !(n > 0) || !((LS.depth > 0 && LS.ctx) || LS.frame === FRAME)) return;
+      const want = n * EFF, give = Math.min(want, Math.max(0, LS.budget)); LS.budget -= give;
+      dampNote(P, want - give + n * (1 - EFF));
+      if (!(give > 0.01)) return false; h.n = give;
+    } });
   }
   if (document.readyState === "complete") install(); else window.addEventListener("load", install);
   /* W9 (4. Runde, Kontrollläufe): Wächterkämpfe mit frischer Meta endeten gehäuft am Chasme-Wächter (Zinnen) – ein großer Teil des
@@ -1830,19 +1815,8 @@
   };
   Z.w9 = { LS, openUp, SIG, patch, breakThrough: (e, P) => breakThrough(e, P) };
 
-  /* ---------- Zeichnen: Schwachpunkt und Wut ---------- */
-  const de0 = Z.drawEnemy;
-  Z.drawEnemy = function (c, e, time) {
-    if (e && e.def && (e.def.boss || e.nmMini) && !e.dead && !(e.hidden > 0) && e.wut) {
-      const pulse = 0.5 + 0.5 * Math.sin(time * 9 + e.anim);
-      Z.draw.glow(c, cxOf(e), e.y + e.h * 0.5, Math.max(e.w, e.h) * (0.7 + 0.2 * pulse), "#ff2a1a", 0.22 + 0.18 * pulse);
-      if (R() < 0.3) FX.p({ x: cxOf(e) + (R() - 0.5) * e.w, y: e.y + e.h * R(), vx: (R() - 0.5) * 30, vy: -60 - R() * 50, life: 0.5, size: 2, col: "#ff4a2a", kind: "glow", add: true });
-    }
-    return de0.apply(this, arguments);
-  };
-  const dp0 = Z.drawProjs;
-  Z.drawProjs = function (c) {
-    if (dp0) dp0.apply(this, arguments);
+  /* ---------- Zeichnen: Schwachpunkt (Wut steckt in der Gestalt, bossgestalt.js) ---------- */
+  Z.dazu("drawProjs", function (c) {
     const t = (Z.gfx && Z.gfx.time) || 0;
     for (const e of Z.enemies) {
       if (!e.def || !(e.def.boss || e.nmMini) || e.dead || !(e.openT > 0) || e.hidden > 0) continue;
@@ -1856,5 +1830,5 @@
       c.strokeStyle = "#ffe08a"; c.lineWidth = 1.6; c.beginPath(); c.arc(x, y, r * 2.2, -Math.PI / 2, -Math.PI / 2 + TAU * U.clamp(e.openT / (e.openMax || 1), 0, 1)); c.stroke();
       c.restore();
     }
-  };
+  });
 })();

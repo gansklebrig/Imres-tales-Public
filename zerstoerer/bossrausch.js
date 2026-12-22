@@ -17,8 +17,8 @@
 (function () {
   "use strict";
   const Z = window.Z, T = Z.TILE, A = Z.audio, L = v => Z.L(v);
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const lo = () => !!(Z.gq && Z.gq.level === 0);
+  const esc = Z.U.esc;
+  const lo = Z.U.schlank;
   const fmt = s => (Z.weltkarte ? Z.weltkarte.fmt(s) : Math.round(s || 0) + " s");
   const ROMAN = ["0", "I", "II", "III", "IV", "V", "VI", "VII"];
   const MIN = 3;
@@ -38,7 +38,7 @@
   const frei = () => besiegt().length >= MIN;
   const bossName = b => (Z.BOSSDEF && Z.BOSSDEF[b] && Z.BOSSDEF[b].n ? L(Z.BOSSDEF[b].n) : b);
   function regArenen(stages) {
-    for (const s of stages) if (s.warden && Z.BIOMES[s.base]) Z.ARENAS[s.area] = { tier: s.tier, boss: s.boss, name: Z.BIOMES[s.base].name, base: s.base, exits: [], music: "boss1", w: 46, h: 18, kind: KIND[s.base] || "lab", w21: true };
+    for (const s of stages) if (s.warden && Z.BIOMES[s.base]) Z.ARENAS[s.area] = { tier: s.tier, boss: s.boss, name: Z.BIOMES[s.base].name, base: s.base, exits: [], music: "boss1", w: 46, h: 18, kind: KIND[s.base] || "lab", bg: Z.BIOMES[s.base].bg, w21: true };
   }
   function wegArenen() { for (const k of Object.keys(Z.ARENAS)) if (Z.ARENAS[k] && Z.ARENAS[k].w21) delete Z.ARENAS[k]; }
 
@@ -210,9 +210,7 @@
   }
 
   /* ======================= Takt (Spielzeit) ======================= */
-  const bt0 = Z.bilanzTick;
-  Z.bilanzTick = function (dt) {
-    if (bt0) bt0.apply(this, arguments);
+  Z.dazu("bilanzTick", function (dt) {
     if (!RS || !Z.run || !Z.run.w21rausch) return;
     try {
       const lv = Z.level, P = Z.player; if (!lv || !P) return;
@@ -226,7 +224,7 @@
       }
       RS.hudT -= dt; if (RS.hudT <= 0) { RS.hudT = 0.2; hudText(); }
     } catch (e) { console.error("bossrausch", e); }
-  };
+  });
 
   /* ======================= Hüllen um Spielablauf ======================= */
   const load0 = Z.loadArea;
@@ -236,14 +234,11 @@
     try { const lv = Z.level; if (RS && Z.run && Z.run.w21rausch) onArea(id); else if (lv && lv.hub) placeCamp(lv); else camp = null; } catch (e) { console.error("bossrausch", e); }
     return r;
   };
-  const back0 = Z.backToCamp;
-  Z.backToCamp = function () { if (RS) finish(RS.ende || "abbruch", !RS.ende); return back0.apply(this, arguments); };
+  Z.zuvor("backToCamp", function () { if (RS) finish(RS.ende || "abbruch", !RS.ende); });
+  Z.fenster("ending", "bossrausch", { tor() { if (RS) return false; } }); /* Endbosse im Rausch: kein Abspann, weiter geht's */
+  Z.fenster("deathScreen", "bossrausch", { tor(h) { if (RS) { ergebnis(h.a && h.a.abort ? "abbruch" : "tod"); return false; } } });
   function wireUI() {
     if (!Z.ui || !Z.ui.ending || !Z.ui.deathScreen || !Z.ui.actions) return setTimeout(wireUI, 50);
-    const end0 = Z.ui.ending;
-    Z.ui.ending = function () { if (RS) return; return end0.apply(this, arguments); }; /* Endbosse im Rausch: kein Abspann, weiter geht's */
-    const ds0 = Z.ui.deathScreen;
-    Z.ui.deathScreen = function (o) { if (RS) return ergebnis(o && o.abort ? "abbruch" : "tod"); return ds0.apply(this, arguments); };
     if (Z.ui.toTitle) { const tt0 = Z.ui.toTitle; Z.ui.toTitle = function () { abbruchStill(); return tt0.apply(this, arguments); }; }
     const act = Z.ui.actions;
     act.br21Menu = () => { Z.ui.close(); setTimeout(menu, 40); };
@@ -294,11 +289,9 @@
     camp = { lv, x, y };
     (Z.interacts = Z.interacts || []).push({ x, y, r: 13, h: 34, w21: "horn", label: () => L(["Kriegshorn · Bossrausch", "War horn · boss rush"]), use: () => menu() });
   }
-  const wp0 = Z.drawWorldProps;
-  Z.drawWorldProps = function (c, t) {
-    if (wp0) wp0.apply(this, arguments);
+  Z.dazu("drawWorldProps", function (c, t) {
     try { const lv = Z.level; if (camp && lv && lv.hub && camp.lv === lv) drawHorn(c, camp.x, camp.y, t); } catch (e) { if (!dErr) { dErr = 1; console.error(e); } }
-  };
+  });
   let dErr = 0;
   function drawHorn(c, x, y, t) {
     const cam = Z.cam; if (cam && (x < cam.x - 40 || x > cam.x + cam.w + 40)) return;

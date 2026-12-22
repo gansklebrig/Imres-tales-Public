@@ -150,28 +150,14 @@
     barde: ["torhof", "hallen", "hafen", "wehrgang", "keller", "glocken"],
     mimik: ["keller", "hallen", "verlies", "glocken", "schlund", "glut"]
   };
-  function setup(lv) {
-    list = []; lvRef = lv; SPR.clear();
-    if (!lv || lv.hub || lv.arena || lv.passage || !lv.cells) return;
-    let bh = 0; for (const ch of String(lv.biome)) bh = (bh * 31 + ch.charCodeAt(0)) >>> 0;
-    const R = Z.Rng((((lv.seed || 1) * 2654435761) ^ bh) >>> 0);
-    const biome = lv.biome, used = new Set();
-    const near = (x, y) => (lv.doors || []).some(d => Math.abs(d.x - x) < 4 && Math.abs(d.y - y) < 3) || (lv.start && Math.abs(lv.start.x - x) < 8 && Math.abs(lv.start.y - y) < 5) || list.some(s => Math.abs(s.x - x) < 10 && Math.abs(s.y - y) < 6) || (lv.traps || []).some(t => Math.abs(t.x - x) < 2 && Math.abs(t.y - y) < 2);
-    const cells = Object.keys(lv.cells).map(k => lv.cells[k]).filter(c => c !== lv.startCell);
-    R.shuffle(cells);
-    const want = 3 + (R() < 0.6 ? 1 : 0) + (cells.length > 12 ? 1 : 0);
-    const add = (kind, x, y, extra) => { list.push(Object.assign({ kind, x, y, seed: R() * 1000, flip: R() < 0.5 ? -1 : 1, note: R.pick(NOTES[kind]), read: false }, extra || {})); };
+  function opferVerteilen(lv, R, add) {
     /* 1) Opfer einer Falle: direkt neben einer Falle */
     const traps = (lv.traps || []).filter(t => "kzpfr".includes(t.t));
     if (traps.length && R() < 0.85) {
       for (let i = 0; i < 12; i++) { const t = R.pick(traps); for (const dx of [-2, 2, -3, 3]) { const x = t.x + dx, y = t.t === "r" || t.t === "p" ? (() => { let yy = t.y; while (yy < t.y + 14 && lv.get(x, yy + 1) === 0) yy++; return yy; })() : t.y; if (Z.standable(lv, x, y, 2) && !list.some(s => Math.abs(s.x - x) < 10 && Math.abs(s.y - y) < 6) && !(lv.doors || []).some(d => Math.abs(d.x - x) < 4 && Math.abs(d.y - y) < 3)) { add("falle", x, y, { trap: t.t, flip: dx < 0 ? -1 : 1 }); i = 99; break; } } }
     }
-    /* 2) Sturz: Fuß einer hohen Kante */
-    for (const c of cells) {
-      if (list.length >= want) break; if (used.has(c)) continue;
-      const sp = floorSpots(lv, c).filter(([x, y]) => airAbove(lv, x, y) >= 9 && !near(x, y));
-      if (sp.length && R() < 0.5) { const [x, y] = R.pick(sp); add("sturz", x, y); used.add(c); break; }
-    }
+  }
+  function uebrigeVerteilen(lv, R, biome, used, near, cells, want, add) {
     /* 3) die übrigen nach Gebiet – je Gebiet höchstens eine der neuen Geschichten doppelt */
     const kinds = ["abenteurer", "abenteurer", "gefecht", "lager"];
     if (["verlies", "schmiede", "glut", "keller", "hallen"].includes(biome)) kinds.push("ritual");
@@ -192,6 +178,8 @@
       const [x, y] = R.pick(pick); const ws = wallSide(lv, x, y);
       add(kind, x, y, { wall: ws, flip: ws ? -ws : R() < 0.5 ? -1 : 1 }); used.add(c); count[kind] = (count[kind] || 0) + 1;
     }
+  }
+  function beuteLegen(R) {
     /* Beute: was der Tote zurückließ */
     for (const s of list) {
       const px = s.x * T + 8, py = (s.y + 1) * T, side = s.flip > 0 ? 14 : -14;
@@ -205,15 +193,33 @@
       else if (s.kind === "lager" || s.kind === "liebesbrief") Z.spawnPickup(R() < 0.5 ? "scroll" : "food", px + 16 * (s.flip || 1), py - 2, { vx: 0, vy: 0, float: true, stat: R.pick(["brut", "takt", "ueber"]), food: Z.FOOD && R.pick(Z.FOOD) });
     }
   }
-  const load0 = Z.loadArea;
-  Z.loadArea = function () { const r = load0.apply(this, arguments); try { setup(Z.level); } catch (e) { console.error(e); } return r; };
+  function setup(lv) {
+    list = []; lvRef = lv; SPR.clear();
+    if (!lv || lv.hub || lv.arena || lv.passage || !lv.cells) return;
+    let bh = 0; for (const ch of String(lv.biome)) bh = (bh * 31 + ch.charCodeAt(0)) >>> 0;
+    const R = Z.Rng((((lv.seed || 1) * 2654435761) ^ bh) >>> 0);
+    const biome = lv.biome, used = new Set();
+    const near = (x, y) => (lv.doors || []).some(d => Math.abs(d.x - x) < 4 && Math.abs(d.y - y) < 3) || (lv.start && Math.abs(lv.start.x - x) < 8 && Math.abs(lv.start.y - y) < 5) || list.some(s => Math.abs(s.x - x) < 10 && Math.abs(s.y - y) < 6) || (lv.traps || []).some(t => Math.abs(t.x - x) < 2 && Math.abs(t.y - y) < 2);
+    const cells = Object.keys(lv.cells).map(k => lv.cells[k]).filter(c => c !== lv.startCell);
+    R.shuffle(cells);
+    const want = 3 + (R() < 0.6 ? 1 : 0) + (cells.length > 12 ? 1 : 0);
+    const add = (kind, x, y, extra) => { list.push(Object.assign({ kind, x, y, seed: R() * 1000, flip: R() < 0.5 ? -1 : 1, note: R.pick(NOTES[kind]), read: false }, extra || {})); };
+    opferVerteilen(lv, R, add);
+    /* 2) Sturz: Fuß einer hohen Kante */
+    for (const c of cells) {
+      if (list.length >= want) break; if (used.has(c)) continue;
+      const sp = floorSpots(lv, c).filter(([x, y]) => airAbove(lv, x, y) >= 9 && !near(x, y));
+      if (sp.length && R() < 0.5) { const [x, y] = R.pick(sp); add("sturz", x, y); used.add(c); break; }
+    }
+    uebrigeVerteilen(lv, R, biome, used, near, cells, want, add);
+    beuteLegen(R);
+  }
+  Z.dazu("loadArea", function () { try { setup(Z.level); } catch (e) { console.error(e); } });
   (Z.rueckHooks = Z.rueckHooks || []).push({ id: "spuren", save: () => ({ list, lvRef }), load: s => { list = s.list; lvRef = s.lvRef; } }); /* W14 Rückweg-Gnade (rueckweg.js): Gebietszustand merken/einsetzen */
 
   /* ---------- Lesen ---------- */
-  const tick0 = Z.ebenenTick;
-  Z.ebenenTick = function (dt) {
-    if (tick0) tick0(dt);
-    const P = Z.player; if (!P || P.dead || Z.level !== lvRef) return;
+  Z.dazu("ebenenTick", function (dt) {
+    const P = Z.player; if (!P || P.dead || Z.level !== lvRef || Z.bossruhe()) return; /* mitten im Bosskampf liest niemand Inschriften */
     for (const s of list) {
       if (s.read) continue;
       const dx = s.x * T + 8 - (P.x + P.w / 2), dy = (s.y + 1) * T - (P.y + P.h);
@@ -225,7 +231,7 @@
         if (s.kind === "liebesbrief" && Z.healPlayer) { Z.healPlayer(P.hpMax * 0.1); Z.fx && Z.fx.text && Z.fx.text(P.x + P.w / 2, P.y - 10, L(["getröstet", "comforted"]), "#ffb0b0"); }
       }
     }
-  };
+  });
 
   /* ======================= Malwerkzeuge ======================= */
   const BONE = "#d8cfb8", BONE2 = "#a89e88", BONED = "#6a6250";
@@ -346,207 +352,194 @@
   const SITZ = { hip: [-3, -2.6], neck: [-4.8, -12.6], head: [-3.4, -16.4, 0.45], sh: [-4.6, -11.6], arms: [[[-1.6, -6.8], [2.6, -4.8]], [[-6.6, -7], [-7.6, -1.2]]], legs: [[[3.6, -7.2], [7.4, -0.8]], [[5.4, -3.4], [10.6, -0.8]]] };
   const LIEG = { hip: [2, -2.2], neck: [-8.4, -2.6], head: [-11.4, -2.8, 1.5], sh: [-7.6, -2.6], arms: [[[-4.6, -5.6], [-1.4, -4.4]], [[-9.6, -1], [-13.6, -0.6]]], legs: [[[7.4, -4.4], [12.4, -0.8]], [[8, -1.6], [14, -1]]], fuss: [0.2, 0.1] };
   const SPLAT = { hip: [1, -1.8], neck: [-7, -2.4], head: [-10.4, -2, 2.2], sh: [-6.4, -2.4], arms: [[[-5, -7.4], [-2, -10.6]], [[-9, -0.6], [-12.4, -0.4]]], legs: [[[6, -1.4], [9.6, -5.4]], [[5.6, -0.8], [11, -0.6]]], fuss: [-0.8, 0.1] };
+  const SPUR_BILD = {
+    abenteurer(c, R, tun, s, v) {
+      shadow(c, 0, 0.5, 16, 2, 0.4); fleck(c, 2, 0, 5, R);
+      if (s.wall) {
+        rucksack(c, -10, 0, "#6a4a2a", R);
+        skelett(c, SITZ, { tunika: [-7.6, -12.4, -2, -13.6, 0.6, -6, -0.4, -1.6, -6, -1.6], tunikaCol: tun, umhang: [-8, -14, -5, -14.6, -7, 0, -10.4, 0], umhangCol: "#3a2a26", guertel: true, beutel: v % 2, helm: v === 2 ? "eisen" : null, kiefer: 0.25 }, R);
+        c.strokeStyle = "rgba(230,224,236,.4)"; c.lineWidth = 0.2; for (let k = 0; k < 5; k++) { c.beginPath(); c.moveTo(-8, -19); c.lineTo(-3 + k * 1.2, -18 + k * 0.4); c.stroke(); }
+      } else skelett(c, LIEG, { tunika: [-8, -4.6, 1, -4.6, 2, -0.4, -8, -0.4], tunikaCol: tun, guertel: true, beutel: 1, kiefer: 0.4 }, R);
+      schwert(c, -12, -0.6, -1.45);
+      fackel(c, 9, -1, 0.05);
+      if (v === 3) { c.fillStyle = lg(c, 12, -10, 20, 0, ["#8a2a2a", "#4a1414"]); c.beginPath(); c.ellipse(16, -5, 4.4, 5.6, -0.25, 0, TAU); c.fill(); c.strokeStyle = "#c8b080"; c.lineWidth = 0.6; c.stroke(); E(c, 16, -5, 1.2, 1.2, "#c8a040"); }
+      else { c.fillStyle = "#8a6a3a"; c.beginPath(); c.ellipse(15, -1.4, 2.4, 1.6, 0, 0, TAU); c.fill(); B(c, 14.6, -3.6, 0.8, 1, "#3a2414"); E(c, 13.4, -2, 0.6, 0.4, "rgba(255,240,200,.3)"); }
+    },
+    sturz(c, R, tun) {
+      shadow(c, 0, 0.5, 16, 2, 0.4); fleck(c, -1, 0, 7, R);
+      skelett(c, SPLAT, { tunika: [-7, -4.4, 1.4, -4, 2, -0.2, -7, -0.4], tunikaCol: tun, umhang: [-6, -0.6, 4, -1, 10, -0.2, 6, 0.6, -4, 0.6], umhangCol: "#3a3030", guertel: true }, R);
+      stiefel(c, -16, -1, 1.3, "#4a3020");
+      /* gerissenes Seil: Rolle am Boden und ein Ende von oben */
+      c.strokeStyle = "#a08050"; c.lineWidth = 0.9; for (let k = 0; k < 4; k++) { c.beginPath(); c.ellipse(15, -1.4 - k * 0.6, 5 - k * 0.5, 1.4, 0, 0, TAU); c.stroke(); }
+      c.beginPath(); c.moveTo(15, -3); c.bezierCurveTo(19, -12, 11, -24, 17, -34); c.stroke(); for (let k = 0; k < 4; k++) Ln(c, "#c8a870", 0.25, [17, -34, 15.4 + k, -37 - k * 0.6]);
+      c.save(); c.translate(-20, -1.6); c.rotate(0.4); c.fillStyle = lg(c, -3, -3, 3, 0, ["#a09e9a", "#4a4a54"]); c.beginPath(); c.arc(0, 0, 3, PI, 0); c.fill(); B(c, -3.4, -0.2, 6.8, 0.9, "#3c3a38"); c.restore();
+      for (let k = 0; k < 6; k++) P(c, "#6a6068", [-6 + R() * 18, 0, -5 + R() * 18, -1 - R(), -4 + R() * 18, 0]);
+    },
+    falle(c, R, tun, s) {
+      shadow(c, 0, 0.5, 16, 2, 0.4); fleck(c, 0, 0, 7, R);
+      skelett(c, LIEG, { tunika: [-8, -4.6, 1, -4.6, 2, -0.4, -8, -0.4], tunikaCol: tun, guertel: true, kiefer: 0.5 }, R);
+      if (s.trap === "p" || s.trap === "f") { for (let k = 0; k < 3; k++) pfeil(c, -6 + k * 4, -4 - k, 0.3 + k * 0.4, 7); }
+      else { for (let k = 0; k < 4; k++) P(c, "#82807c", [-5 + k * 3, 0, -4 + k * 3, -5 - k % 2 * 2, -3 + k * 3, 0]); }
+      c.fillStyle = "#7a5a32"; c.beginPath(); c.ellipse(-16, -1.6, 2.8, 2.2, 0, 0, TAU); c.fill(); Ln(c, "#3a2414", 0.5, [-17.4, -3.4, -14.6, -3.4]); muenzen(c, -12, -0.2, 8, R);
+      c.save(); c.translate(14, -1.4); c.rotate(-0.05); B(c, -9, -0.5, 18, 1, "#8a6a40"); c.restore();
+    },
+    gefecht(c, R, tun) {
+      shadow(c, 0, 0.5, 30, 2.4, 0.4); fleck(c, -6, 0, 8, R);
+      for (let k = 0; k < 3; k++) { const bx = 14 + k * 9, h = 8 + (k % 2) * 6; kiste(c, bx - 4.5, -h, 9, h, "#6a4428", R); pfeil(c, bx - 2, -h + 3, PI - 0.15, 7); pfeil(c, bx + 2, -h + 6 + k, PI + 0.2, 6); }
+      B(c, 12, -15, 24, 1.4, "#5a3a22");
+      skelett(c, { hip: [3, -2.6], neck: [4.8, -12.6], head: [3.6, -16.2, -0.5], sh: [4.6, -11.6], arms: [[[1, -8], [-2.6, -5]], [[7, -7], [8, -1.4]]], legs: [[[-3.4, -7], [-7, -0.8]], [[-5, -3.4], [-10.6, -0.8]]] }, { tunika: [1.6, -13, 7.6, -12, 7, -1.6, 0.6, -1.6], tunikaCol: tun, guertel: true, helm: "eisen" }, R);
+      c.fillStyle = lg(c, -4, -14, 4, -2, ["#7a6a5a", "#4a3a2a"]); c.beginPath(); c.ellipse(-1.4, -8, 4.2, 6, 0, 0, TAU); c.fill(); c.strokeStyle = "#a08a6a"; c.lineWidth = 0.7; c.stroke(); E(c, -1.4, -8, 1.2, 1.2, "#8e8c8a");
+      for (let k = 0; k < 4; k++) pfeil(c, -2 + k * 0.6, -11 + k * 2, PI - 0.3 + k * 0.15, 6);
+      for (let k = 0; k < 3; k++) { const gx = -16 - k * 8, gy = -2.2; skull(c, gx, gy, 2.2, k * 0.7 - 0.6, 0.3, ["#d8e0b0", "#b8c090", "#6a7050"]); P(c, "#e8e0c8", [gx - 1, gy + 1.6, gx - 1.4, gy + 3, gx - 0.6, gy + 1.8]); P(c, "#e8e0c8", [gx + 1, gy + 1.6, gx + 1.4, gy + 3, gx + 0.6, gy + 1.8]); }
+      for (let k = 0; k < 7; k++) pfeil(c, -10 - k * 4, -0.6, -0.4 + R() * 0.6, 7);
+      c.save(); c.translate(-36, -1); c.rotate(-0.1); B(c, 0, -0.4, 14, 0.8, "#6a4a2a"); P(c, "#8e8c8a", [14, -1, 17, 0, 14, 1]); c.restore(); B(c, -28, -1.4, 5, 0.8, "#6a4a2a");
+    },
+    lager(c, R, tun, s, v) {
+      shadow(c, 0, 0.5, 24, 2, 0.35);
+      c.fillStyle = lg(c, -22, -3, -6, 0, ["#7a5040", "#4a2e24"]); c.beginPath(); c.moveTo(-22, 0); c.lineTo(-22, -2.4); c.quadraticCurveTo(-14, -3.6, -6, -2.4); c.lineTo(-6, 0); c.fill(); E(c, -21, -2.8, 2.4, 2, "#8a6a4a"); for (let k = 0; k < 4; k++) Ln(c, "rgba(0,0,0,.3)", 0.3, [-19 + k * 3.4, -3, -18.6 + k * 3.4, 0]);
+      for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; E(c, 4 + Math.cos(a) * 5.4, -0.8 + Math.sin(a) * 1, 1.6, 1.2, k % 2 ? "#5a5058" : "#6a6068"); }
+      E(c, 4, -0.8, 4, 0.8, "#1a1414"); for (const [a] of [[0.5], [-0.5], [0.1]]) { c.save(); c.translate(4, -1.4); c.rotate(a); B(c, -4, -0.6, 8, 1.2, "#2a1a14"); B(c, 2, -0.6, 2, 1.2, "#1a1010"); c.restore(); }
+      for (const sd of [-1, 1]) Ln(c, "#3a3436", 0.6, [4 + sd * 5, 0, 4 + sd * 1.6, -10]); Ln(c, "#3a3436", 0.6, [2, -10, 6, -10]);
+      c.fillStyle = lg(c, 14, -6, 20, 0, ["#5a5658", "#2a2628"]); c.beginPath(); c.arc(17, -3.6, 3.4, 0, PI); c.fill(); B(c, 13.4, -4, 7.2, 0.8, "#3a3436"); c.strokeStyle = "#3a3436"; c.lineWidth = 0.4; c.beginPath(); c.arc(17, -4, 3.6, PI, 0); c.stroke();
+      karte(c, -11, -0.6, 8, 5, -0.15, R);
+      E(c, 23, -1.6, 2.6, 1.6, "#a8783a"); E(c, 22.4, -2, 1.8, 0.9, "#c89a50"); /* Brot */
+      rucksack(c, -26, 0, "#5a4a3a", R);
+      if (v % 2) { c.save(); c.translate(10, -0.4); c.rotate(-0.2); E(c, 0, 0, 1.6, 2.4, "#6a4a2a"); B(c, -0.4, -3, 0.8, 1, "#3a2414"); c.restore(); }
+    },
+    ritual(c) {
+      c.strokeStyle = "rgba(232,224,208,.65)"; c.lineWidth = 0.7; c.beginPath(); c.ellipse(0, -0.6, 22, 3.2, 0, 0, TAU); c.stroke(); c.beginPath(); c.ellipse(0, -0.6, 16, 2.2, 0, 0, TAU); c.stroke();
+      for (let k = 0; k < 5; k++) { const a1 = -PI / 2 + k * TAU * 2 / 5, a2 = -PI / 2 + (k + 1) * TAU * 2 / 5; Ln(c, "rgba(232,224,208,.5)", 0.4, [Math.cos(a1) * 16, -0.6 + Math.sin(a1) * 2.2, Math.cos(a2) * 16, -0.6 + Math.sin(a2) * 2.2]); }
+      for (let k = 0; k < 12; k++) { const a = k / 12 * TAU, x = Math.cos(a) * 19, y = -0.6 + Math.sin(a) * 2.7; Ln(c, "rgba(232,224,208,.6)", 0.3, [x - 0.6, y - 0.3, x, y + 0.3, x + 0.6, y - 0.3]); }
+      c.fillStyle = "rgba(10,6,6,.75)"; c.beginPath(); c.ellipse(0, -0.8, 9, 1.8, 0, 0, TAU); c.fill();
+      skull(c, 1.6, -2.8, 2.4, 0.3, 0.5);
+      for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + 0.3, cx = Math.cos(a) * 20, cy = -1 + Math.sin(a) * 2.6; kerze(c, cx, cy, 3.4 + (k % 2), 1.4, k === 4 ? "#3a2a2a" : "#e8dcc0"); }
+      /* kniender Kultist in roter Robe am Rand */
+      c.save(); c.translate(-25, 0);
+      c.fillStyle = lg(c, -4, -12, 4, 0, ["#9a2a28", "#5a1414"]); c.beginPath(); c.moveTo(-4, 0); c.quadraticCurveTo(-5, -6, -2, -11); c.quadraticCurveTo(0, -13.4, 2.4, -11); c.quadraticCurveTo(5, -6, 5, 0); c.fill();
+      c.fillStyle = "#6a1a1a"; c.beginPath(); c.moveTo(-2, -11); c.quadraticCurveTo(1, -16, 4.4, -12); c.quadraticCurveTo(3, -9, 0, -9.4); c.fill(); E(c, 2.4, -11, 1.6, 1.4, "#1a0e0e"); skull(c, 2.6, -11.2, 1.3, 0.5);
+      hand(c, 5, -4, 0.2); c.restore();
+    },
+    ertrunken(c, R) {
+      c.fillStyle = "rgba(60,70,60,.35)"; c.beginPath(); c.ellipse(0, -0.2, 20, 1.6, 0, 0, TAU); c.fill(); E(c, -6, -0.6, 6, 0.4, "rgba(200,210,190,.2)");
+      skelett(c, LIEG, { tunika: [-8, -4.4, 1, -4.4, 2, -0.4, -8, -0.4], tunikaCol: "#3a4a3a", barfuss: true, kiefer: 0.6 }, R);
+      for (let k = 0; k < 9; k++) E(c, -10 + R() * 20, -1 - R() * 4, 0.7, 0.5, R() < 0.5 ? "#3a6a3a" : "#d8d0c0");
+      c.strokeStyle = "#5a5450"; c.lineWidth = 0.8; for (let k = 0; k < 7; k++) { c.beginPath(); c.ellipse(13 + k * 1.6, -1, 1, 0.6, 0, 0, TAU); c.stroke(); }
+      c.fillStyle = rg(c, 24, -4, 4, ["#6a6668", "#3a3436", "#1a1618"]); c.beginPath(); c.arc(25, -3, 3.2, 0, TAU); c.fill(); E(c, 24, -4.2, 1, 0.6, "rgba(255,255,255,.25)");
+    },
+    kartenzeichner(c, R) {
+      shadow(c, 0, 0.5, 24, 2, 0.4);
+      for (let k = 0; k < 6; k++) { const a = (R() - 0.5) * 0.6; if (k % 2) karte(c, -20 + k * 7 + R() * 2, -0.4, 6 + R() * 2, 4, a, R); else papier(c, -20 + k * 7, -0.3, 5, 3.6, a, R, 3); }
+      /* Schreibtisch aus Brettern auf Kisten */
+      kiste(c, 4, -8, 6, 8, "#6a4428", R); kiste(c, 15, -8, 6, 8, "#5a3a22", R);
+      c.fillStyle = lg(c, 0, -10, 0, -8, ["#8a6440", "#4a2e1a"]); c.fillRect(2, -9.6, 21, 1.8);
+      karte(c, 12, -10.6, 12, 1.6, 0, R);
+      /* Kartenzeichner sitzt auf einer Kiste und ist über den Tisch gesunken */
+      kiste(c, -10, -6, 7, 6, "#7a5432", R);
+      skelett(c, { hip: [-6.6, -6.6], neck: [1.6, -13], head: [4.4, -12.4, 0.9], sh: [1, -12.6], arms: [[[5.6, -10.6], [10, -10.4]], [[3.6, -9.4], [7.6, -10.2]]], legs: [[[-1.8, -7.4], [-1.4, -0.8]], [[-2.6, -6.6], [-3.4, -0.8]]] }, { tunika: [-8, -7.6, -4.6, -13, 2, -14, 1.6, -9.4, -3, -6], tunikaCol: "#4a3a5a", umhang: [-9, -6, -7, -13, -3, -14, -5, -6], umhangCol: "#2e2a2a" }, R);
+      c.fillStyle = "#3a2a4a"; c.beginPath(); c.moveTo(2.4, -14.6); c.quadraticCurveTo(4.4, -16.6, 7, -14.6); c.lineTo(6.6, -13.4); c.lineTo(2.6, -13.6); c.fill(); /* Kappe */
+      /* Tintenfass umgekippt, Feder, Zirkel, Kartenrolle */
+      c.save(); c.translate(20, -10.4); c.rotate(PI / 2); B(c, -1.2, -1, 2.4, 2, "#2a2228"); c.restore(); E(c, 20, -9.8, 3.2, 0.6, "rgba(20,14,24,.85)"); B(c, 22.6, -9.6, 0.5, 2.6, "rgba(20,14,24,.7)");
+      Ln(c, "#e8e0d0", 0.4, [14, -10.4, 18, -13.4]); Ln(c, "rgba(230,220,200,.6)", 1, [16, -12, 18, -13.4]);
+      Ln(c, "#9e9c9a", 0.4, [7, -10.4, 8.4, -13, 9.6, -10.4]); E(c, 8.4, -13, 0.4, 0.4, "#b8923a");
+      c.save(); c.translate(-18, -1.2); c.rotate(-0.1); c.fillStyle = lg(c, 0, -1.2, 0, 1.2, ["#8a5a3a", "#4a2a1a"]); c.fillRect(0, -1.2, 9, 2.4); E(c, 9, 0, 0.6, 1.2, "#3a2414"); E(c, 0, 0, 0.6, 1.2, "#b8923a"); c.restore();
+      c.save(); c.translate(26, -1); B(c, -1.6, -5, 3.2, 5, "#3a3032"); P(c, "#2e2628", [-2.2, -5, 0, -7, 2.2, -5]); B(c, -1.2, -4.4, 2.4, 3.4, "rgba(255,200,110,.75)"); c.restore();
+    },
+    haendler(c, R) {
+      shadow(c, 0, 0.5, 36, 2.4, 0.4);
+      /* umgestürzter Karren: Ladefläche schräg, ein Rad oben */
+      c.save(); c.translate(-12, -1); c.rotate(-0.55);
+      c.fillStyle = lg(c, 0, -14, 0, 0, ["#8a6440", "#5a3a22", "#3a2414"]); c.fillRect(-18, -14, 34, 13); for (let k = 0; k < 4; k++) Ln(c, "rgba(20,10,4,.5)", 0.35, [-18, -14 + k * 3.3, 16, -14 + k * 3.3]);
+      for (const x of [-16, 0, 14]) B(c, x, -14.6, 2, 14, "#4a2e1a");
+      c.restore();
+      c.save(); c.translate(-30, -14); const wr = 6.4; E(c, 0, 0, wr, wr, "rgba(0,0,0,0)"); c.strokeStyle = "#3a2414"; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, wr, 0, TAU); c.stroke(); c.strokeStyle = "#4a4446"; c.lineWidth = 0.6; c.beginPath(); c.arc(0, 0, wr + 0.6, 0, TAU); c.stroke(); for (let k = 0; k < 6; k++) { const a = k / 6 * PI; Ln(c, "#5a3820", 0.9, [Math.cos(a) * wr, Math.sin(a) * wr, -Math.cos(a) * wr, -Math.sin(a) * wr]); } rivet(c, 0, 0, 1.2); c.restore();
+      c.save(); c.translate(4, -2); c.rotate(-0.3); c.strokeStyle = "#3a2414"; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, 6.4, PI * 1.1, PI * 2.6); c.stroke(); c.restore();
+      /* Händler halb darunter */
+      skelett(c, { hip: [12, -2], neck: [3, -2.6], head: [0, -2.8, -1.4], sh: [3.6, -2.6], arms: [[[1.4, -6.6], [-3, -8.4]], null], legs: [[[17, -4.6], [21.4, -0.8]], [[17.4, -1.6], [22.6, -1]]], fuss: [0.2, 0] }, { tunika: [2, -5, 12.6, -4.4, 13, -0.4, 2, -0.4], tunikaCol: "#6a4a1a", guertel: true, beutel: 1 }, R);
+      c.fillStyle = "#7a2a3a"; c.beginPath(); c.moveTo(-2.4, -3.6); c.quadraticCurveTo(0, -7, 2.4, -4); c.lineTo(1.6, -1.8); c.fill(); /* Mütze */
+      /* verstreute Waren: Äpfel, Tonkrüge, Stoffballen, Münzen, Kassenbuch */
+      for (let k = 0; k < 7; k++) { const ax = -40 + R() * 28, ay = -1 - R() * 0.4; E(c, ax, ay, 1.3, 1.2, k % 3 ? "#a8302a" : "#b8a030"); E(c, ax - 0.4, ay - 0.4, 0.4, 0.3, "rgba(255,240,200,.5)"); }
+      for (let k = 0; k < 5; k++) P(c, "#9a5a3a", [-24 + k * 2.6, 0, -23 + k * 2.6, -1.6 - (k % 2) * 1.4, -21.6 + k * 2.6, 0]);
+      c.save(); c.translate(28, -2.4); c.rotate(0.1); c.fillStyle = lg(c, -6, -2.4, 6, 2.4, ["#7a3a6a", "#4a1a3a"]); c.fillRect(-6, -2.4, 12, 4.8); for (let k = -5; k < 6; k += 2) Ln(c, "rgba(0,0,0,.3)", 0.3, [k, -2.4, k + 0.5, 2.4]); E(c, 6, 0, 1, 2.4, "#5a2a4a"); c.restore();
+      c.save(); c.translate(36, -1.6); c.rotate(-0.2); c.fillStyle = "#c8a060"; c.fillRect(-5, -1.6, 10, 3.2); c.fillStyle = "#2a6a3a"; c.fillRect(-5, -1, 10, 0.6); c.restore();
+      muenzen(c, 30, -0.2, 9, R); muenzen(c, -6, -0.2, 5, R);
+      c.save(); c.translate(8, -1.2); c.rotate(-0.05); B(c, -3.6, -1.2, 7.2, 2.4, "#4a2a1a"); B(c, -3.2, -1.5, 6.4, 0.5, "#e8dcc0"); c.restore();
+      /* Schild „Waren aller Art“ */
+      c.save(); c.translate(42, -9); c.rotate(0.25); B(c, -0.5, 0, 1, 9, "#4a2e1a"); c.fillStyle = lg(c, -6, -5, 6, 0, ["#9a7448", "#6a4a2a"]); c.fillRect(-6, -5.6, 12, 5.2); for (let k = 0; k < 3; k++) B(c, -4.6, -4.6 + k * 1.4, 9 - k * 1.6, 0.5, "rgba(240,230,200,.75)"); c.restore();
+    },
+    liebesbrief(c, R) {
+      shadow(c, 0, 0.5, 14, 2, 0.4);
+      skelett(c, { hip: [-3, -2.6], neck: [-4.6, -12.6], head: [-3, -16, 0.75], sh: [-4.4, -11.6], arms: [[[-0.4, -8.6], [-2.6, -11.4]], [[-1.4, -7.6], [-3.4, -10.6]]], legs: [[[3.4, -7], [6.4, -0.8]], [[4.4, -6], [8, -0.8]]] }, { tunika: [-7.4, -12.4, -2, -13.4, 0.4, -6, -0.6, -1.6, -6, -1.6], tunikaCol: "#4a3a2a", umhang: [-8, -14, -5, -14.6, -7, 0, -10.4, 0], umhangCol: "#2a2a2a", kiefer: 0.15 }, R);
+      papier(c, -1.4, -11.4, 4.6, 5.6, -0.35, R, 4); B(c, -1.6, -10, 0.8, 0.8, "#a83030");
+      /* gepresste Rose, Medaillon, abgebrannte Kerze, Band */
+      c.save(); c.translate(8, -0.8); c.rotate(-0.15); Ln(c, "#4a5a2a", 0.4, [-4, 0, 3, -0.4]); for (let k = 0; k < 6; k++) E(c, 3.6 + Math.cos(k) * 0.8, -0.6 + Math.sin(k * 2) * 0.6, 0.9, 0.6, k % 2 ? "#7a2a3a" : "#5a1a2a", k); E(c, -1, 0.3, 1.1, 0.4, "#4a5a2a", 0.4); c.restore();
+      c.strokeStyle = "#c8a040"; c.lineWidth = 0.3; c.beginPath(); c.moveTo(14, -0.6); c.quadraticCurveTo(12, -3, 10, -1); c.stroke(); E(c, 14.6, -0.8, 1.6, 1.3, "#c8a040"); E(c, 14.6, -0.8, 1.1, 0.9, "#e8d8c0"); E(c, 14.6, -1, 0.5, 0.5, "#8a5a3a");
+      kerze(c, -12, 0, 1.6, 1.4); E(c, -12, -0.1, 2.2, 0.6, "rgba(232,220,192,.8)");
+      c.strokeStyle = "#a83030"; c.lineWidth = 0.5; c.beginPath(); c.moveTo(18, -0.3); c.bezierCurveTo(20, -2, 21, 0.4, 23, -0.6); c.stroke();
+      /* Herz in die Wand geritzt */
+      c.strokeStyle = "rgba(230,220,200,.4)"; c.lineWidth = 0.35; c.beginPath(); c.moveTo(-9, -22); c.bezierCurveTo(-12, -25, -14, -21, -9, -18); c.bezierCurveTo(-4, -21, -6, -25, -9, -22); c.stroke();
+    },
+    magier(c, R) {
+      /* Rußschatten an der Wand mit erhobenen Armen, Brandfleck am Boden */
+      c.fillStyle = rg(c, -4, -20, 26, ["rgba(10,8,8,.75)", "rgba(20,14,12,.45)", "rgba(20,14,12,0)"]); c.beginPath(); c.ellipse(-4, -18, 24, 26, 0, 0, TAU); c.fill();
+      c.fillStyle = "rgba(6,4,4,.6)"; c.beginPath(); c.moveTo(-8, -2); c.lineTo(-7, -18); c.lineTo(-14, -36); c.lineTo(-12, -37); c.lineTo(-5, -24); c.lineTo(-3, -28); c.quadraticCurveTo(-1, -33, 1, -28); c.lineTo(3, -24); c.lineTo(9, -37); c.lineTo(11, -36); c.lineTo(5, -18); c.lineTo(6, -2); c.fill();
+      for (let k = 0; k < 16; k++) { const a = -PI + R() * PI, r = 14 + R() * 16; Ln(c, "rgba(10,6,6,.35)", 0.6, [-1 + Math.cos(a) * 6, -18 + Math.sin(a) * 6, -1 + Math.cos(a) * r, -18 + Math.sin(a) * r]); }
+      c.fillStyle = "rgba(10,6,6,.6)"; c.beginPath(); c.ellipse(0, -0.4, 22, 2.2, 0, 0, TAU); c.fill();
+      skelett(c, SITZ, { tunika: [-8.4, -13, -1.6, -14, 1.4, -5, 1, -1, -7.4, -1], tunikaCol: "#2a1e2a", kiefer: 0.5, schaedelCol: ["#7a6e60", "#4a4238", "#1e1a16"] }, R);
+      /* Spitzhut, angesengt */
+      c.save(); c.translate(9, -1); c.rotate(0.5); c.fillStyle = lg(c, -4, -10, 4, 0, ["#4a2a6a", "#2a1a3a"]); c.beginPath(); c.moveTo(-5, 0); c.quadraticCurveTo(-1, -4, 0.6, -10); c.quadraticCurveTo(1, -7, 3, -6.4); c.quadraticCurveTo(2, -3, 5, 0); c.fill(); E(c, 0, 0, 6, 1.1, "#3a2050"); for (let k = 0; k < 3; k++) E(c, -1 + k * 1.6, -3 - k * 1.6, 0.4, 0.4, "#c8a040"); E(c, 3, -6.6, 1, 0.8, "#1a1010"); c.restore();
+      /* zerbrochener Stab mit Kristall */
+      c.save(); c.translate(-14, -0.8); c.rotate(-0.08); B(c, 0, -0.5, 10, 1, "#4a2e1a"); c.restore(); c.save(); c.translate(-20, -1.6); c.rotate(0.6); B(c, -6, -0.5, 7, 1, "#3a2414"); c.restore();
+      P(c, "#a87aff", [-27, -4.6, -25.4, -7.6, -23.6, -4.8, -25.2, -3]); P(c, "#d8b8ff", [-25.4, -7.6, -24.4, -6, -25.2, -4.4]);
+      /* Zauberbuch, verbrannte Seiten */
+      c.save(); c.translate(16, -1); c.rotate(-0.1); B(c, -5, -1.4, 10, 1.6, "#4a1a1a"); c.fillStyle = "#d8c8a0"; c.beginPath(); c.moveTo(-4.6, -1.4); c.quadraticCurveTo(-2, -3, 0, -1.8); c.quadraticCurveTo(2, -3, 4.6, -1.4); c.lineTo(4.6, -0.8); c.lineTo(-4.6, -0.8); c.fill(); c.fillStyle = "#1a1010"; c.beginPath(); c.moveTo(1, -2.4); c.lineTo(4.6, -1.6); c.lineTo(4.6, -0.8); c.lineTo(2.4, -1); c.fill(); c.restore();
+      for (let k = 0; k < 6; k++) papier(c, 20 + R() * 10, -0.3, 2.4, 1.8, R() * 2, R, 1);
+    },
+    zwerg(c, R) {
+      shadow(c, 0, 0.5, 16, 2, 0.4);
+      /* kurz und stämmig, an die Wand gelehnt */
+      const J = { hip: [-3, -2.4], neck: [-4.4, -10.4], head: [-3, -13.8, 0.3], sh: [-4.2, -9.6], arms: [[[0, -6], [3.4, -4.4]], [[-6.6, -5.8], [-7.6, -1]]], legs: [[[1.6, -5.2], [4.6, -0.8]], [[2.6, -2.6], [6.6, -0.8]]] };
+      skelett(c, J, { tunika: [-7.6, -11, -1.4, -11.4, 1, -5, 0.4, -1.4, -6.4, -1.4], tunikaCol: "#5a3a1a", guertel: true, beutel: 1, helm: "zwerg", kopf: 3, stiefel: "#3a2414" }, R);
+      /* geflochtener Bart mit Ringen */
+      c.fillStyle = "#b8643a"; c.beginPath(); c.moveTo(-5, -11.4); c.quadraticCurveTo(-3, -13, -0.6, -11.6); c.quadraticCurveTo(-0.6, -7, -2.4, -4.6); c.quadraticCurveTo(-4.6, -7, -5, -11.4); c.fill();
+      for (let k = 0; k < 5; k++) { E(c, -2.6 + Math.sin(k) * 0.3, -10 + k * 1.2, 1, 0.5, k % 2 ? "#a8542a" : "#c8743a"); } for (const y of [-7.6, -5.4]) B(c, -3.6, y, 2.2, 0.7, "#c8a040");
+      /* zerbrochene Spitzhacke */
+      c.save(); c.translate(10, -1.4); c.rotate(-0.1); B(c, -1, -0.5, 7, 1, "#6a4a28"); P(c, "#c8a870", [6, -0.5, 7, 0, 6, 0.5]); c.restore();
+      c.save(); c.translate(-14, -2); c.rotate(0.2); B(c, 0, -0.5, 4, 1, "#6a4a28"); c.fillStyle = lg(c, 0, -3, 0, 3, ["#9e9c98", "#4c4a48"]); c.beginPath(); c.moveTo(3, 0); c.quadraticCurveTo(5, -3.4, 10, -3); c.lineTo(4.6, -1); c.lineTo(4.6, 1); c.lineTo(8.6, 3.4); c.quadraticCurveTo(5, 3.6, 3, 0); c.fill(); c.restore();
+      /* Erzbrocken, Edelstein, Humpen, Laterne */
+      for (let k = 0; k < 5; k++) { const x = 13 + k * 2.2, y = -1 - (k % 2); P(c, "#4a3a3a", [x - 1.2, y + 1, x - 0.6, y - 1, x + 1, y - 0.8, x + 1.2, y + 1]); B(c, x - 0.2, y - 0.2, 0.5, 0.5, "#e8c060"); }
+      P(c, "#c84a6a", [20, -1.4, 21.2, -3, 22.4, -1.4, 21.2, -0.4]);
+      c.save(); c.translate(-12, -1); c.rotate(1.3); B(c, -1.6, -3, 3.2, 4, "#8e8c8a"); B(c, -1.6, -3, 3.2, 0.5, "#cccac6"); c.strokeStyle = "#8e8c8a"; c.lineWidth = 0.5; c.beginPath(); c.arc(1.8, -1, 1.2, -1.4, 1.4); c.stroke(); c.restore();
+      c.save(); c.translate(-20, -1); B(c, -1.6, -5, 3.2, 5, "#3a3032"); P(c, "#2e2628", [-2.2, -5, 0, -7, 2.2, -5]); B(c, -1.2, -4.4, 2.4, 3.4, "rgba(60,50,40,.9)"); c.restore();
+    },
+    barde(c, R) {
+      shadow(c, 0, 0.5, 14, 2, 0.4);
+      skelett(c, SITZ, { tunika: [-7.6, -12.4, -2, -13.6, 0.6, -6, -0.4, -1.6, -6, -1.6], tunikaCol: "#6a2a5a", umhang: [-8, -14, -5, -14.6, -7, 0, -10.4, 0], umhangCol: "#2a4a3a", guertel: true, kiefer: 0.45 }, R);
+      /* Federhut daneben, mit Münzen darin */
+      c.save(); c.translate(13, -0.6); c.fillStyle = "#4a2a4a"; c.beginPath(); c.ellipse(0, 0, 5, 1.4, 0, 0, TAU); c.fill(); c.fillStyle = "#3a1a3a"; c.beginPath(); c.ellipse(0, -0.4, 3.4, 1, 0, 0, TAU); c.fill(); for (let k = 0; k < 3; k++) E(c, -1 + k, -0.6, 0.6, 0.25, "#c8843a"); c.fillStyle = "#d8b040"; c.beginPath(); c.moveTo(3, -0.4); c.quadraticCurveTo(7, -5, 9, -8); c.quadraticCurveTo(7, -4, 4, 0); c.fill(); Ln(c, "#a88020", 0.2, [3.4, -0.6, 8.6, -7.6]); c.restore();
+      /* Laute mit gerissenen Saiten */
+      c.save(); c.translate(2, -5); c.rotate(-0.9);
+      c.fillStyle = lg(c, -5, -4, 5, 4, ["#c8905a", "#8a5a2a", "#5a3a1a"]); c.beginPath(); c.ellipse(0, 0, 5, 4, 0, 0, TAU); c.fill(); E(c, 0.6, 0, 1.3, 1.3, "#2a1a10"); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; E(c, 0.6 + Math.cos(a) * 1.7, Math.sin(a) * 1.7, 0.2, 0.2, "#e8c870"); }
+      B(c, 4.6, -0.8, 10, 1.6, "#5a3a1a"); c.save(); c.translate(14.6, 0); c.rotate(0.5); B(c, 0, -1, 3.4, 2, "#4a2a14"); for (let k = 0; k < 3; k++) B(c, 0.6 + k, -1.6, 0.4, 0.6, "#e8dcc0"); c.restore();
+      Ln(c, "rgba(240,230,200,.7)", 0.15, [-3, -0.4, 14.6, -0.4]); Ln(c, "rgba(240,230,200,.6)", 0.15, [-3, 0.4, 5, 0.6, 3, 3]); Ln(c, "rgba(240,230,200,.6)", 0.15, [12, 0.2, 9, 2.4]);
+      c.restore();
+      papier(c, -14, -0.5, 5, 3.6, 0.2, R, 0); c.save(); c.translate(-14, -0.5); c.rotate(0.2); for (let k = 0; k < 3; k++) { B(c, -2, -1.2 + k * 1, 4, 0.15, "rgba(40,30,20,.6)"); E(c, -1.4 + k * 1.3, -1 + k * 0.9, 0.3, 0.25, "#1a1210"); } c.restore();
+    },
+    mimik(c) {
+      shadow(c, 0, 0.5, 16, 2, 0.45);
+      /* Stiefel eines Opfers ragen heraus */
+      stiefel(c, -10, -1.4, -0.4, "#4a3020"); stiefel(c, -12, -3.4, -0.9, "#3a2414"); bone(c, -6, -5, -9.4, -2.6, 1);
+      const col = "#6a3a22";
+      c.fillStyle = lg(c, 0, -10, 0, 0, ["#8a5a32", col, "#3a2012"]); c.fillRect(-8, -9, 16, 9); for (let k = -6; k < 8; k += 3.4) Ln(c, "rgba(30,14,6,.4)", 0.25, [k, -9, k, 0]);
+      for (const x of [-6.5, 5.5]) { B(c, x, -9, 1, 9, "#4a4446"); rivet(c, x + 0.5, -7, 0.35); rivet(c, x + 0.5, -2, 0.35); }
+      /* Maul: Zähne, Zunge */
+      B(c, -7.6, -10.4, 15.2, 1.6, "#2a0a0a"); for (let k = 0; k < 8; k++) { P(c, "#efe6d0", [-7.4 + k * 1.9, -10.4, -6.6 + k * 1.9, -8.6, -5.8 + k * 1.9, -10.4]); P(c, "#efe6d0", [-7 + k * 1.9, -10.6, -6.2 + k * 1.9, -12.4, -5.4 + k * 1.9, -10.6]); }
+      c.fillStyle = lg(c, 0, -15, 0, -10, ["#9a6a3a", col]); c.beginPath(); c.moveTo(-8.4, -10.6); c.lineTo(-8, -14); c.quadraticCurveTo(0, -18, 8, -14); c.lineTo(8.4, -10.6); c.closePath(); c.fill(); B(c, -1.6, -11.4, 3.2, 2.4, "#b8923a");
+      E(c, -3, -14.4, 1.2, 0.9, "#e8d84a"); E(c, -3, -14.4, 0.4, 0.8, "#1a1010"); /* ein Auge im Deckel */
+    }
+  };
   function szene(c, s, R) {
     const v = (s.seed | 0) % 5, tun = TUNIKA[v];
-    switch (s.kind) {
-      case "abenteurer": {
-        shadow(c, 0, 0.5, 16, 2, 0.4); fleck(c, 2, 0, 5, R);
-        if (s.wall) {
-          rucksack(c, -10, 0, "#6a4a2a", R);
-          skelett(c, SITZ, { tunika: [-7.6, -12.4, -2, -13.6, 0.6, -6, -0.4, -1.6, -6, -1.6], tunikaCol: tun, umhang: [-8, -14, -5, -14.6, -7, 0, -10.4, 0], umhangCol: "#3a2a26", guertel: true, beutel: v % 2, helm: v === 2 ? "eisen" : null, kiefer: 0.25 }, R);
-          c.strokeStyle = "rgba(230,224,236,.4)"; c.lineWidth = 0.2; for (let k = 0; k < 5; k++) { c.beginPath(); c.moveTo(-8, -19); c.lineTo(-3 + k * 1.2, -18 + k * 0.4); c.stroke(); }
-        } else skelett(c, LIEG, { tunika: [-8, -4.6, 1, -4.6, 2, -0.4, -8, -0.4], tunikaCol: tun, guertel: true, beutel: 1, kiefer: 0.4 }, R);
-        schwert(c, -12, -0.6, -1.45);
-        fackel(c, 9, -1, 0.05);
-        if (v === 3) { c.fillStyle = lg(c, 12, -10, 20, 0, ["#8a2a2a", "#4a1414"]); c.beginPath(); c.ellipse(16, -5, 4.4, 5.6, -0.25, 0, TAU); c.fill(); c.strokeStyle = "#c8b080"; c.lineWidth = 0.6; c.stroke(); E(c, 16, -5, 1.2, 1.2, "#c8a040"); }
-        else { c.fillStyle = "#8a6a3a"; c.beginPath(); c.ellipse(15, -1.4, 2.4, 1.6, 0, 0, TAU); c.fill(); B(c, 14.6, -3.6, 0.8, 1, "#3a2414"); E(c, 13.4, -2, 0.6, 0.4, "rgba(255,240,200,.3)"); }
-        break;
-      }
-      case "sturz": {
-        shadow(c, 0, 0.5, 16, 2, 0.4); fleck(c, -1, 0, 7, R);
-        skelett(c, SPLAT, { tunika: [-7, -4.4, 1.4, -4, 2, -0.2, -7, -0.4], tunikaCol: tun, umhang: [-6, -0.6, 4, -1, 10, -0.2, 6, 0.6, -4, 0.6], umhangCol: "#3a3030", guertel: true }, R);
-        stiefel(c, -16, -1, 1.3, "#4a3020");
-        /* gerissenes Seil: Rolle am Boden und ein Ende von oben */
-        c.strokeStyle = "#a08050"; c.lineWidth = 0.9; for (let k = 0; k < 4; k++) { c.beginPath(); c.ellipse(15, -1.4 - k * 0.6, 5 - k * 0.5, 1.4, 0, 0, TAU); c.stroke(); }
-        c.beginPath(); c.moveTo(15, -3); c.bezierCurveTo(19, -12, 11, -24, 17, -34); c.stroke(); for (let k = 0; k < 4; k++) Ln(c, "#c8a870", 0.25, [17, -34, 15.4 + k, -37 - k * 0.6]);
-        c.save(); c.translate(-20, -1.6); c.rotate(0.4); c.fillStyle = lg(c, -3, -3, 3, 0, ["#a09e9a", "#4a4a54"]); c.beginPath(); c.arc(0, 0, 3, PI, 0); c.fill(); B(c, -3.4, -0.2, 6.8, 0.9, "#3c3a38"); c.restore();
-        for (let k = 0; k < 6; k++) P(c, "#6a6068", [-6 + R() * 18, 0, -5 + R() * 18, -1 - R(), -4 + R() * 18, 0]);
-        break;
-      }
-      case "falle": {
-        shadow(c, 0, 0.5, 16, 2, 0.4); fleck(c, 0, 0, 7, R);
-        skelett(c, LIEG, { tunika: [-8, -4.6, 1, -4.6, 2, -0.4, -8, -0.4], tunikaCol: tun, guertel: true, kiefer: 0.5 }, R);
-        if (s.trap === "p" || s.trap === "f") { for (let k = 0; k < 3; k++) pfeil(c, -6 + k * 4, -4 - k, 0.3 + k * 0.4, 7); }
-        else { for (let k = 0; k < 4; k++) P(c, "#82807c", [-5 + k * 3, 0, -4 + k * 3, -5 - k % 2 * 2, -3 + k * 3, 0]); }
-        c.fillStyle = "#7a5a32"; c.beginPath(); c.ellipse(-16, -1.6, 2.8, 2.2, 0, 0, TAU); c.fill(); Ln(c, "#3a2414", 0.5, [-17.4, -3.4, -14.6, -3.4]); muenzen(c, -12, -0.2, 8, R);
-        c.save(); c.translate(14, -1.4); c.rotate(-0.05); B(c, -9, -0.5, 18, 1, "#8a6a40"); c.restore();
-        break;
-      }
-      case "gefecht": {
-        shadow(c, 0, 0.5, 30, 2.4, 0.4); fleck(c, -6, 0, 8, R);
-        for (let k = 0; k < 3; k++) { const bx = 14 + k * 9, h = 8 + (k % 2) * 6; kiste(c, bx - 4.5, -h, 9, h, "#6a4428", R); pfeil(c, bx - 2, -h + 3, PI - 0.15, 7); pfeil(c, bx + 2, -h + 6 + k, PI + 0.2, 6); }
-        B(c, 12, -15, 24, 1.4, "#5a3a22");
-        skelett(c, { hip: [3, -2.6], neck: [4.8, -12.6], head: [3.6, -16.2, -0.5], sh: [4.6, -11.6], arms: [[[1, -8], [-2.6, -5]], [[7, -7], [8, -1.4]]], legs: [[[-3.4, -7], [-7, -0.8]], [[-5, -3.4], [-10.6, -0.8]]] }, { tunika: [1.6, -13, 7.6, -12, 7, -1.6, 0.6, -1.6], tunikaCol: tun, guertel: true, helm: "eisen" }, R);
-        c.fillStyle = lg(c, -4, -14, 4, -2, ["#7a6a5a", "#4a3a2a"]); c.beginPath(); c.ellipse(-1.4, -8, 4.2, 6, 0, 0, TAU); c.fill(); c.strokeStyle = "#a08a6a"; c.lineWidth = 0.7; c.stroke(); E(c, -1.4, -8, 1.2, 1.2, "#8e8c8a");
-        for (let k = 0; k < 4; k++) pfeil(c, -2 + k * 0.6, -11 + k * 2, PI - 0.3 + k * 0.15, 6);
-        for (let k = 0; k < 3; k++) { const gx = -16 - k * 8, gy = -2.2; skull(c, gx, gy, 2.2, k * 0.7 - 0.6, 0.3, ["#d8e0b0", "#b8c090", "#6a7050"]); P(c, "#e8e0c8", [gx - 1, gy + 1.6, gx - 1.4, gy + 3, gx - 0.6, gy + 1.8]); P(c, "#e8e0c8", [gx + 1, gy + 1.6, gx + 1.4, gy + 3, gx + 0.6, gy + 1.8]); }
-        for (let k = 0; k < 7; k++) pfeil(c, -10 - k * 4, -0.6, -0.4 + R() * 0.6, 7);
-        c.save(); c.translate(-36, -1); c.rotate(-0.1); B(c, 0, -0.4, 14, 0.8, "#6a4a2a"); P(c, "#8e8c8a", [14, -1, 17, 0, 14, 1]); c.restore(); B(c, -28, -1.4, 5, 0.8, "#6a4a2a");
-        break;
-      }
-      case "lager": {
-        shadow(c, 0, 0.5, 24, 2, 0.35);
-        c.fillStyle = lg(c, -22, -3, -6, 0, ["#7a5040", "#4a2e24"]); c.beginPath(); c.moveTo(-22, 0); c.lineTo(-22, -2.4); c.quadraticCurveTo(-14, -3.6, -6, -2.4); c.lineTo(-6, 0); c.fill(); E(c, -21, -2.8, 2.4, 2, "#8a6a4a"); for (let k = 0; k < 4; k++) Ln(c, "rgba(0,0,0,.3)", 0.3, [-19 + k * 3.4, -3, -18.6 + k * 3.4, 0]);
-        for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; E(c, 4 + Math.cos(a) * 5.4, -0.8 + Math.sin(a) * 1, 1.6, 1.2, k % 2 ? "#5a5058" : "#6a6068"); }
-        E(c, 4, -0.8, 4, 0.8, "#1a1414"); for (const [a] of [[0.5], [-0.5], [0.1]]) { c.save(); c.translate(4, -1.4); c.rotate(a); B(c, -4, -0.6, 8, 1.2, "#2a1a14"); B(c, 2, -0.6, 2, 1.2, "#1a1010"); c.restore(); }
-        for (const sd of [-1, 1]) Ln(c, "#3a3436", 0.6, [4 + sd * 5, 0, 4 + sd * 1.6, -10]); Ln(c, "#3a3436", 0.6, [2, -10, 6, -10]);
-        c.fillStyle = lg(c, 14, -6, 20, 0, ["#5a5658", "#2a2628"]); c.beginPath(); c.arc(17, -3.6, 3.4, 0, PI); c.fill(); B(c, 13.4, -4, 7.2, 0.8, "#3a3436"); c.strokeStyle = "#3a3436"; c.lineWidth = 0.4; c.beginPath(); c.arc(17, -4, 3.6, PI, 0); c.stroke();
-        karte(c, -11, -0.6, 8, 5, -0.15, R);
-        E(c, 23, -1.6, 2.6, 1.6, "#a8783a"); E(c, 22.4, -2, 1.8, 0.9, "#c89a50"); /* Brot */
-        rucksack(c, -26, 0, "#5a4a3a", R);
-        if (v % 2) { c.save(); c.translate(10, -0.4); c.rotate(-0.2); E(c, 0, 0, 1.6, 2.4, "#6a4a2a"); B(c, -0.4, -3, 0.8, 1, "#3a2414"); c.restore(); }
-        break;
-      }
-      case "ritual": {
-        c.strokeStyle = "rgba(232,224,208,.65)"; c.lineWidth = 0.7; c.beginPath(); c.ellipse(0, -0.6, 22, 3.2, 0, 0, TAU); c.stroke(); c.beginPath(); c.ellipse(0, -0.6, 16, 2.2, 0, 0, TAU); c.stroke();
-        for (let k = 0; k < 5; k++) { const a1 = -PI / 2 + k * TAU * 2 / 5, a2 = -PI / 2 + (k + 1) * TAU * 2 / 5; Ln(c, "rgba(232,224,208,.5)", 0.4, [Math.cos(a1) * 16, -0.6 + Math.sin(a1) * 2.2, Math.cos(a2) * 16, -0.6 + Math.sin(a2) * 2.2]); }
-        for (let k = 0; k < 12; k++) { const a = k / 12 * TAU, x = Math.cos(a) * 19, y = -0.6 + Math.sin(a) * 2.7; Ln(c, "rgba(232,224,208,.6)", 0.3, [x - 0.6, y - 0.3, x, y + 0.3, x + 0.6, y - 0.3]); }
-        c.fillStyle = "rgba(10,6,6,.75)"; c.beginPath(); c.ellipse(0, -0.8, 9, 1.8, 0, 0, TAU); c.fill();
-        skull(c, 1.6, -2.8, 2.4, 0.3, 0.5);
-        for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + 0.3, cx = Math.cos(a) * 20, cy = -1 + Math.sin(a) * 2.6; kerze(c, cx, cy, 3.4 + (k % 2), 1.4, k === 4 ? "#3a2a2a" : "#e8dcc0"); }
-        /* kniender Kultist in roter Robe am Rand */
-        c.save(); c.translate(-25, 0);
-        c.fillStyle = lg(c, -4, -12, 4, 0, ["#9a2a28", "#5a1414"]); c.beginPath(); c.moveTo(-4, 0); c.quadraticCurveTo(-5, -6, -2, -11); c.quadraticCurveTo(0, -13.4, 2.4, -11); c.quadraticCurveTo(5, -6, 5, 0); c.fill();
-        c.fillStyle = "#6a1a1a"; c.beginPath(); c.moveTo(-2, -11); c.quadraticCurveTo(1, -16, 4.4, -12); c.quadraticCurveTo(3, -9, 0, -9.4); c.fill(); E(c, 2.4, -11, 1.6, 1.4, "#1a0e0e"); skull(c, 2.6, -11.2, 1.3, 0.5);
-        hand(c, 5, -4, 0.2); c.restore();
-        break;
-      }
-      case "ertrunken": {
-        c.fillStyle = "rgba(60,70,60,.35)"; c.beginPath(); c.ellipse(0, -0.2, 20, 1.6, 0, 0, TAU); c.fill(); E(c, -6, -0.6, 6, 0.4, "rgba(200,210,190,.2)");
-        skelett(c, LIEG, { tunika: [-8, -4.4, 1, -4.4, 2, -0.4, -8, -0.4], tunikaCol: "#3a4a3a", barfuss: true, kiefer: 0.6 }, R);
-        for (let k = 0; k < 9; k++) E(c, -10 + R() * 20, -1 - R() * 4, 0.7, 0.5, R() < 0.5 ? "#3a6a3a" : "#d8d0c0");
-        c.strokeStyle = "#5a5450"; c.lineWidth = 0.8; for (let k = 0; k < 7; k++) { c.beginPath(); c.ellipse(13 + k * 1.6, -1, 1, 0.6, 0, 0, TAU); c.stroke(); }
-        c.fillStyle = rg(c, 24, -4, 4, ["#6a6668", "#3a3436", "#1a1618"]); c.beginPath(); c.arc(25, -3, 3.2, 0, TAU); c.fill(); E(c, 24, -4.2, 1, 0.6, "rgba(255,255,255,.25)");
-        break;
-      }
-      case "kartenzeichner": {
-        shadow(c, 0, 0.5, 24, 2, 0.4);
-        for (let k = 0; k < 6; k++) { const a = (R() - 0.5) * 0.6; if (k % 2) karte(c, -20 + k * 7 + R() * 2, -0.4, 6 + R() * 2, 4, a, R); else papier(c, -20 + k * 7, -0.3, 5, 3.6, a, R, 3); }
-        /* Schreibtisch aus Brettern auf Kisten */
-        kiste(c, 4, -8, 6, 8, "#6a4428", R); kiste(c, 15, -8, 6, 8, "#5a3a22", R);
-        c.fillStyle = lg(c, 0, -10, 0, -8, ["#8a6440", "#4a2e1a"]); c.fillRect(2, -9.6, 21, 1.8);
-        karte(c, 12, -10.6, 12, 1.6, 0, R);
-        /* Kartenzeichner sitzt auf einer Kiste und ist über den Tisch gesunken */
-        kiste(c, -10, -6, 7, 6, "#7a5432", R);
-        skelett(c, { hip: [-6.6, -6.6], neck: [1.6, -13], head: [4.4, -12.4, 0.9], sh: [1, -12.6], arms: [[[5.6, -10.6], [10, -10.4]], [[3.6, -9.4], [7.6, -10.2]]], legs: [[[-1.8, -7.4], [-1.4, -0.8]], [[-2.6, -6.6], [-3.4, -0.8]]] }, { tunika: [-8, -7.6, -4.6, -13, 2, -14, 1.6, -9.4, -3, -6], tunikaCol: "#4a3a5a", umhang: [-9, -6, -7, -13, -3, -14, -5, -6], umhangCol: "#2e2a2a" }, R);
-        c.fillStyle = "#3a2a4a"; c.beginPath(); c.moveTo(2.4, -14.6); c.quadraticCurveTo(4.4, -16.6, 7, -14.6); c.lineTo(6.6, -13.4); c.lineTo(2.6, -13.6); c.fill(); /* Kappe */
-        /* Tintenfass umgekippt, Feder, Zirkel, Kartenrolle */
-        c.save(); c.translate(20, -10.4); c.rotate(PI / 2); B(c, -1.2, -1, 2.4, 2, "#2a2228"); c.restore(); E(c, 20, -9.8, 3.2, 0.6, "rgba(20,14,24,.85)"); B(c, 22.6, -9.6, 0.5, 2.6, "rgba(20,14,24,.7)");
-        Ln(c, "#e8e0d0", 0.4, [14, -10.4, 18, -13.4]); Ln(c, "rgba(230,220,200,.6)", 1, [16, -12, 18, -13.4]);
-        Ln(c, "#9e9c9a", 0.4, [7, -10.4, 8.4, -13, 9.6, -10.4]); E(c, 8.4, -13, 0.4, 0.4, "#b8923a");
-        c.save(); c.translate(-18, -1.2); c.rotate(-0.1); c.fillStyle = lg(c, 0, -1.2, 0, 1.2, ["#8a5a3a", "#4a2a1a"]); c.fillRect(0, -1.2, 9, 2.4); E(c, 9, 0, 0.6, 1.2, "#3a2414"); E(c, 0, 0, 0.6, 1.2, "#b8923a"); c.restore();
-        c.save(); c.translate(26, -1); B(c, -1.6, -5, 3.2, 5, "#3a3032"); P(c, "#2e2628", [-2.2, -5, 0, -7, 2.2, -5]); B(c, -1.2, -4.4, 2.4, 3.4, "rgba(255,200,110,.75)"); c.restore();
-        break;
-      }
-      case "haendler": {
-        shadow(c, 0, 0.5, 36, 2.4, 0.4);
-        /* umgestürzter Karren: Ladefläche schräg, ein Rad oben */
-        c.save(); c.translate(-12, -1); c.rotate(-0.55);
-        c.fillStyle = lg(c, 0, -14, 0, 0, ["#8a6440", "#5a3a22", "#3a2414"]); c.fillRect(-18, -14, 34, 13); for (let k = 0; k < 4; k++) Ln(c, "rgba(20,10,4,.5)", 0.35, [-18, -14 + k * 3.3, 16, -14 + k * 3.3]);
-        for (const x of [-16, 0, 14]) B(c, x, -14.6, 2, 14, "#4a2e1a");
-        c.restore();
-        c.save(); c.translate(-30, -14); const wr = 6.4; E(c, 0, 0, wr, wr, "rgba(0,0,0,0)"); c.strokeStyle = "#3a2414"; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, wr, 0, TAU); c.stroke(); c.strokeStyle = "#4a4446"; c.lineWidth = 0.6; c.beginPath(); c.arc(0, 0, wr + 0.6, 0, TAU); c.stroke(); for (let k = 0; k < 6; k++) { const a = k / 6 * PI; Ln(c, "#5a3820", 0.9, [Math.cos(a) * wr, Math.sin(a) * wr, -Math.cos(a) * wr, -Math.sin(a) * wr]); } rivet(c, 0, 0, 1.2); c.restore();
-        c.save(); c.translate(4, -2); c.rotate(-0.3); c.strokeStyle = "#3a2414"; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, 6.4, PI * 1.1, PI * 2.6); c.stroke(); c.restore();
-        /* Händler halb darunter */
-        skelett(c, { hip: [12, -2], neck: [3, -2.6], head: [0, -2.8, -1.4], sh: [3.6, -2.6], arms: [[[1.4, -6.6], [-3, -8.4]], null], legs: [[[17, -4.6], [21.4, -0.8]], [[17.4, -1.6], [22.6, -1]]], fuss: [0.2, 0] }, { tunika: [2, -5, 12.6, -4.4, 13, -0.4, 2, -0.4], tunikaCol: "#6a4a1a", guertel: true, beutel: 1 }, R);
-        c.fillStyle = "#7a2a3a"; c.beginPath(); c.moveTo(-2.4, -3.6); c.quadraticCurveTo(0, -7, 2.4, -4); c.lineTo(1.6, -1.8); c.fill(); /* Mütze */
-        /* verstreute Waren: Äpfel, Tonkrüge, Stoffballen, Münzen, Kassenbuch */
-        for (let k = 0; k < 7; k++) { const ax = -40 + R() * 28, ay = -1 - R() * 0.4; E(c, ax, ay, 1.3, 1.2, k % 3 ? "#a8302a" : "#b8a030"); E(c, ax - 0.4, ay - 0.4, 0.4, 0.3, "rgba(255,240,200,.5)"); }
-        for (let k = 0; k < 5; k++) P(c, "#9a5a3a", [-24 + k * 2.6, 0, -23 + k * 2.6, -1.6 - (k % 2) * 1.4, -21.6 + k * 2.6, 0]);
-        c.save(); c.translate(28, -2.4); c.rotate(0.1); c.fillStyle = lg(c, -6, -2.4, 6, 2.4, ["#7a3a6a", "#4a1a3a"]); c.fillRect(-6, -2.4, 12, 4.8); for (let k = -5; k < 6; k += 2) Ln(c, "rgba(0,0,0,.3)", 0.3, [k, -2.4, k + 0.5, 2.4]); E(c, 6, 0, 1, 2.4, "#5a2a4a"); c.restore();
-        c.save(); c.translate(36, -1.6); c.rotate(-0.2); c.fillStyle = "#c8a060"; c.fillRect(-5, -1.6, 10, 3.2); c.fillStyle = "#2a6a3a"; c.fillRect(-5, -1, 10, 0.6); c.restore();
-        muenzen(c, 30, -0.2, 9, R); muenzen(c, -6, -0.2, 5, R);
-        c.save(); c.translate(8, -1.2); c.rotate(-0.05); B(c, -3.6, -1.2, 7.2, 2.4, "#4a2a1a"); B(c, -3.2, -1.5, 6.4, 0.5, "#e8dcc0"); c.restore();
-        /* Schild „Waren aller Art“ */
-        c.save(); c.translate(42, -9); c.rotate(0.25); B(c, -0.5, 0, 1, 9, "#4a2e1a"); c.fillStyle = lg(c, -6, -5, 6, 0, ["#9a7448", "#6a4a2a"]); c.fillRect(-6, -5.6, 12, 5.2); for (let k = 0; k < 3; k++) B(c, -4.6, -4.6 + k * 1.4, 9 - k * 1.6, 0.5, "rgba(240,230,200,.75)"); c.restore();
-        break;
-      }
-      case "liebesbrief": {
-        shadow(c, 0, 0.5, 14, 2, 0.4);
-        skelett(c, { hip: [-3, -2.6], neck: [-4.6, -12.6], head: [-3, -16, 0.75], sh: [-4.4, -11.6], arms: [[[-0.4, -8.6], [-2.6, -11.4]], [[-1.4, -7.6], [-3.4, -10.6]]], legs: [[[3.4, -7], [6.4, -0.8]], [[4.4, -6], [8, -0.8]]] }, { tunika: [-7.4, -12.4, -2, -13.4, 0.4, -6, -0.6, -1.6, -6, -1.6], tunikaCol: "#4a3a2a", umhang: [-8, -14, -5, -14.6, -7, 0, -10.4, 0], umhangCol: "#2a2a2a", kiefer: 0.15 }, R);
-        papier(c, -1.4, -11.4, 4.6, 5.6, -0.35, R, 4); B(c, -1.6, -10, 0.8, 0.8, "#a83030");
-        /* gepresste Rose, Medaillon, abgebrannte Kerze, Band */
-        c.save(); c.translate(8, -0.8); c.rotate(-0.15); Ln(c, "#4a5a2a", 0.4, [-4, 0, 3, -0.4]); for (let k = 0; k < 6; k++) E(c, 3.6 + Math.cos(k) * 0.8, -0.6 + Math.sin(k * 2) * 0.6, 0.9, 0.6, k % 2 ? "#7a2a3a" : "#5a1a2a", k); E(c, -1, 0.3, 1.1, 0.4, "#4a5a2a", 0.4); c.restore();
-        c.strokeStyle = "#c8a040"; c.lineWidth = 0.3; c.beginPath(); c.moveTo(14, -0.6); c.quadraticCurveTo(12, -3, 10, -1); c.stroke(); E(c, 14.6, -0.8, 1.6, 1.3, "#c8a040"); E(c, 14.6, -0.8, 1.1, 0.9, "#e8d8c0"); E(c, 14.6, -1, 0.5, 0.5, "#8a5a3a");
-        kerze(c, -12, 0, 1.6, 1.4); E(c, -12, -0.1, 2.2, 0.6, "rgba(232,220,192,.8)");
-        c.strokeStyle = "#a83030"; c.lineWidth = 0.5; c.beginPath(); c.moveTo(18, -0.3); c.bezierCurveTo(20, -2, 21, 0.4, 23, -0.6); c.stroke();
-        /* Herz in die Wand geritzt */
-        c.strokeStyle = "rgba(230,220,200,.4)"; c.lineWidth = 0.35; c.beginPath(); c.moveTo(-9, -22); c.bezierCurveTo(-12, -25, -14, -21, -9, -18); c.bezierCurveTo(-4, -21, -6, -25, -9, -22); c.stroke();
-        break;
-      }
-      case "magier": {
-        /* Rußschatten an der Wand mit erhobenen Armen, Brandfleck am Boden */
-        c.fillStyle = rg(c, -4, -20, 26, ["rgba(10,8,8,.75)", "rgba(20,14,12,.45)", "rgba(20,14,12,0)"]); c.beginPath(); c.ellipse(-4, -18, 24, 26, 0, 0, TAU); c.fill();
-        c.fillStyle = "rgba(6,4,4,.6)"; c.beginPath(); c.moveTo(-8, -2); c.lineTo(-7, -18); c.lineTo(-14, -36); c.lineTo(-12, -37); c.lineTo(-5, -24); c.lineTo(-3, -28); c.quadraticCurveTo(-1, -33, 1, -28); c.lineTo(3, -24); c.lineTo(9, -37); c.lineTo(11, -36); c.lineTo(5, -18); c.lineTo(6, -2); c.fill();
-        for (let k = 0; k < 16; k++) { const a = -PI + R() * PI, r = 14 + R() * 16; Ln(c, "rgba(10,6,6,.35)", 0.6, [-1 + Math.cos(a) * 6, -18 + Math.sin(a) * 6, -1 + Math.cos(a) * r, -18 + Math.sin(a) * r]); }
-        c.fillStyle = "rgba(10,6,6,.6)"; c.beginPath(); c.ellipse(0, -0.4, 22, 2.2, 0, 0, TAU); c.fill();
-        skelett(c, SITZ, { tunika: [-8.4, -13, -1.6, -14, 1.4, -5, 1, -1, -7.4, -1], tunikaCol: "#2a1e2a", kiefer: 0.5, schaedelCol: ["#7a6e60", "#4a4238", "#1e1a16"] }, R);
-        /* Spitzhut, angesengt */
-        c.save(); c.translate(9, -1); c.rotate(0.5); c.fillStyle = lg(c, -4, -10, 4, 0, ["#4a2a6a", "#2a1a3a"]); c.beginPath(); c.moveTo(-5, 0); c.quadraticCurveTo(-1, -4, 0.6, -10); c.quadraticCurveTo(1, -7, 3, -6.4); c.quadraticCurveTo(2, -3, 5, 0); c.fill(); E(c, 0, 0, 6, 1.1, "#3a2050"); for (let k = 0; k < 3; k++) E(c, -1 + k * 1.6, -3 - k * 1.6, 0.4, 0.4, "#c8a040"); E(c, 3, -6.6, 1, 0.8, "#1a1010"); c.restore();
-        /* zerbrochener Stab mit Kristall */
-        c.save(); c.translate(-14, -0.8); c.rotate(-0.08); B(c, 0, -0.5, 10, 1, "#4a2e1a"); c.restore(); c.save(); c.translate(-20, -1.6); c.rotate(0.6); B(c, -6, -0.5, 7, 1, "#3a2414"); c.restore();
-        P(c, "#a87aff", [-27, -4.6, -25.4, -7.6, -23.6, -4.8, -25.2, -3]); P(c, "#d8b8ff", [-25.4, -7.6, -24.4, -6, -25.2, -4.4]);
-        /* Zauberbuch, verbrannte Seiten */
-        c.save(); c.translate(16, -1); c.rotate(-0.1); B(c, -5, -1.4, 10, 1.6, "#4a1a1a"); c.fillStyle = "#d8c8a0"; c.beginPath(); c.moveTo(-4.6, -1.4); c.quadraticCurveTo(-2, -3, 0, -1.8); c.quadraticCurveTo(2, -3, 4.6, -1.4); c.lineTo(4.6, -0.8); c.lineTo(-4.6, -0.8); c.fill(); c.fillStyle = "#1a1010"; c.beginPath(); c.moveTo(1, -2.4); c.lineTo(4.6, -1.6); c.lineTo(4.6, -0.8); c.lineTo(2.4, -1); c.fill(); c.restore();
-        for (let k = 0; k < 6; k++) papier(c, 20 + R() * 10, -0.3, 2.4, 1.8, R() * 2, R, 1);
-        break;
-      }
-      case "zwerg": {
-        shadow(c, 0, 0.5, 16, 2, 0.4);
-        /* kurz und stämmig, an die Wand gelehnt */
-        const J = { hip: [-3, -2.4], neck: [-4.4, -10.4], head: [-3, -13.8, 0.3], sh: [-4.2, -9.6], arms: [[[0, -6], [3.4, -4.4]], [[-6.6, -5.8], [-7.6, -1]]], legs: [[[1.6, -5.2], [4.6, -0.8]], [[2.6, -2.6], [6.6, -0.8]]] };
-        skelett(c, J, { tunika: [-7.6, -11, -1.4, -11.4, 1, -5, 0.4, -1.4, -6.4, -1.4], tunikaCol: "#5a3a1a", guertel: true, beutel: 1, helm: "zwerg", kopf: 3, stiefel: "#3a2414" }, R);
-        /* geflochtener Bart mit Ringen */
-        c.fillStyle = "#b8643a"; c.beginPath(); c.moveTo(-5, -11.4); c.quadraticCurveTo(-3, -13, -0.6, -11.6); c.quadraticCurveTo(-0.6, -7, -2.4, -4.6); c.quadraticCurveTo(-4.6, -7, -5, -11.4); c.fill();
-        for (let k = 0; k < 5; k++) { E(c, -2.6 + Math.sin(k) * 0.3, -10 + k * 1.2, 1, 0.5, k % 2 ? "#a8542a" : "#c8743a"); } for (const y of [-7.6, -5.4]) B(c, -3.6, y, 2.2, 0.7, "#c8a040");
-        /* zerbrochene Spitzhacke */
-        c.save(); c.translate(10, -1.4); c.rotate(-0.1); B(c, -1, -0.5, 7, 1, "#6a4a28"); P(c, "#c8a870", [6, -0.5, 7, 0, 6, 0.5]); c.restore();
-        c.save(); c.translate(-14, -2); c.rotate(0.2); B(c, 0, -0.5, 4, 1, "#6a4a28"); c.fillStyle = lg(c, 0, -3, 0, 3, ["#9e9c98", "#4c4a48"]); c.beginPath(); c.moveTo(3, 0); c.quadraticCurveTo(5, -3.4, 10, -3); c.lineTo(4.6, -1); c.lineTo(4.6, 1); c.lineTo(8.6, 3.4); c.quadraticCurveTo(5, 3.6, 3, 0); c.fill(); c.restore();
-        /* Erzbrocken, Edelstein, Humpen, Laterne */
-        for (let k = 0; k < 5; k++) { const x = 13 + k * 2.2, y = -1 - (k % 2); P(c, "#4a3a3a", [x - 1.2, y + 1, x - 0.6, y - 1, x + 1, y - 0.8, x + 1.2, y + 1]); B(c, x - 0.2, y - 0.2, 0.5, 0.5, "#e8c060"); }
-        P(c, "#c84a6a", [20, -1.4, 21.2, -3, 22.4, -1.4, 21.2, -0.4]);
-        c.save(); c.translate(-12, -1); c.rotate(1.3); B(c, -1.6, -3, 3.2, 4, "#8e8c8a"); B(c, -1.6, -3, 3.2, 0.5, "#cccac6"); c.strokeStyle = "#8e8c8a"; c.lineWidth = 0.5; c.beginPath(); c.arc(1.8, -1, 1.2, -1.4, 1.4); c.stroke(); c.restore();
-        c.save(); c.translate(-20, -1); B(c, -1.6, -5, 3.2, 5, "#3a3032"); P(c, "#2e2628", [-2.2, -5, 0, -7, 2.2, -5]); B(c, -1.2, -4.4, 2.4, 3.4, "rgba(60,50,40,.9)"); c.restore();
-        break;
-      }
-      case "barde": {
-        shadow(c, 0, 0.5, 14, 2, 0.4);
-        skelett(c, SITZ, { tunika: [-7.6, -12.4, -2, -13.6, 0.6, -6, -0.4, -1.6, -6, -1.6], tunikaCol: "#6a2a5a", umhang: [-8, -14, -5, -14.6, -7, 0, -10.4, 0], umhangCol: "#2a4a3a", guertel: true, kiefer: 0.45 }, R);
-        /* Federhut daneben, mit Münzen darin */
-        c.save(); c.translate(13, -0.6); c.fillStyle = "#4a2a4a"; c.beginPath(); c.ellipse(0, 0, 5, 1.4, 0, 0, TAU); c.fill(); c.fillStyle = "#3a1a3a"; c.beginPath(); c.ellipse(0, -0.4, 3.4, 1, 0, 0, TAU); c.fill(); for (let k = 0; k < 3; k++) E(c, -1 + k, -0.6, 0.6, 0.25, "#c8843a"); c.fillStyle = "#d8b040"; c.beginPath(); c.moveTo(3, -0.4); c.quadraticCurveTo(7, -5, 9, -8); c.quadraticCurveTo(7, -4, 4, 0); c.fill(); Ln(c, "#a88020", 0.2, [3.4, -0.6, 8.6, -7.6]); c.restore();
-        /* Laute mit gerissenen Saiten */
-        c.save(); c.translate(2, -5); c.rotate(-0.9);
-        c.fillStyle = lg(c, -5, -4, 5, 4, ["#c8905a", "#8a5a2a", "#5a3a1a"]); c.beginPath(); c.ellipse(0, 0, 5, 4, 0, 0, TAU); c.fill(); E(c, 0.6, 0, 1.3, 1.3, "#2a1a10"); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; E(c, 0.6 + Math.cos(a) * 1.7, Math.sin(a) * 1.7, 0.2, 0.2, "#e8c870"); }
-        B(c, 4.6, -0.8, 10, 1.6, "#5a3a1a"); c.save(); c.translate(14.6, 0); c.rotate(0.5); B(c, 0, -1, 3.4, 2, "#4a2a14"); for (let k = 0; k < 3; k++) B(c, 0.6 + k, -1.6, 0.4, 0.6, "#e8dcc0"); c.restore();
-        Ln(c, "rgba(240,230,200,.7)", 0.15, [-3, -0.4, 14.6, -0.4]); Ln(c, "rgba(240,230,200,.6)", 0.15, [-3, 0.4, 5, 0.6, 3, 3]); Ln(c, "rgba(240,230,200,.6)", 0.15, [12, 0.2, 9, 2.4]);
-        c.restore();
-        papier(c, -14, -0.5, 5, 3.6, 0.2, R, 0); c.save(); c.translate(-14, -0.5); c.rotate(0.2); for (let k = 0; k < 3; k++) { B(c, -2, -1.2 + k * 1, 4, 0.15, "rgba(40,30,20,.6)"); E(c, -1.4 + k * 1.3, -1 + k * 0.9, 0.3, 0.25, "#1a1210"); } c.restore();
-        break;
-      }
-      case "mimik": {
-        shadow(c, 0, 0.5, 16, 2, 0.45);
-        /* Stiefel eines Opfers ragen heraus */
-        stiefel(c, -10, -1.4, -0.4, "#4a3020"); stiefel(c, -12, -3.4, -0.9, "#3a2414"); bone(c, -6, -5, -9.4, -2.6, 1);
-        const col = "#6a3a22";
-        c.fillStyle = lg(c, 0, -10, 0, 0, ["#8a5a32", col, "#3a2012"]); c.fillRect(-8, -9, 16, 9); for (let k = -6; k < 8; k += 3.4) Ln(c, "rgba(30,14,6,.4)", 0.25, [k, -9, k, 0]);
-        for (const x of [-6.5, 5.5]) { B(c, x, -9, 1, 9, "#4a4446"); rivet(c, x + 0.5, -7, 0.35); rivet(c, x + 0.5, -2, 0.35); }
-        /* Maul: Zähne, Zunge */
-        B(c, -7.6, -10.4, 15.2, 1.6, "#2a0a0a"); for (let k = 0; k < 8; k++) { P(c, "#efe6d0", [-7.4 + k * 1.9, -10.4, -6.6 + k * 1.9, -8.6, -5.8 + k * 1.9, -10.4]); P(c, "#efe6d0", [-7 + k * 1.9, -10.6, -6.2 + k * 1.9, -12.4, -5.4 + k * 1.9, -10.6]); }
-        c.fillStyle = lg(c, 0, -15, 0, -10, ["#9a6a3a", col]); c.beginPath(); c.moveTo(-8.4, -10.6); c.lineTo(-8, -14); c.quadraticCurveTo(0, -18, 8, -14); c.lineTo(8.4, -10.6); c.closePath(); c.fill(); B(c, -1.6, -11.4, 3.2, 2.4, "#b8923a");
-        E(c, -3, -14.4, 1.2, 0.9, "#e8d84a"); E(c, -3, -14.4, 0.4, 0.8, "#1a1010"); /* ein Auge im Deckel */
-        break;
-      }
-    }
+    if (SPUR_BILD[s.kind]) SPUR_BILD[s.kind](c, R, tun, s, v);
   }
   const SPR = new Map();
   (Z._cachesNeu = Z._cachesNeu || []).push(() => SPR.clear()); /* W22 Geist */
@@ -566,6 +559,59 @@
   const flamme = (x, y, sz, ph, k) => { if (Z.ausFlamme) Z.ausFlamme(x, y, sz, ph, k); };
   const schein = (x, y, r, a, k) => { if (Z.ausSchein) Z.ausSchein(x, y, r, a, k); };
   const licht = (x, y, r, a) => { if (Z.ausLicht) Z.ausLicht(x, y, r, a); };
+  const SPUR_LEBT = {
+    abenteurer(t, s, gy, c, X) {
+      const u = (t * 0.4 + s.seed) % 1; c.fillStyle = "rgba(120,110,110," + 0.25 * (1 - u) + ")"; c.beginPath(); c.arc(X(17) + Math.sin(u * 5) * 2, gy - 2 - u * 16, 1 + u * 3, 0, TAU); c.fill(); if (!scat(s)) fliegen(c, X(-3), gy - 14, t, 2, s.seed);
+    },
+    lager(t, s, gy, c, X) {
+      const e = 0.35 + 0.3 * Math.sin(t * 2 + s.seed); schein(X(4), gy - 1, 10, e * 0.6, "e");
+      for (let k = 0; k < 5; k++) E(c, X(1 + k * 1.6), gy - 1 - (k % 2) * 0.6, 0.6, 0.4, "rgba(255," + (90 + 60 * Math.sin(t * 3 + k) | 0) + ",30," + (0.5 + 0.4 * Math.sin(t * 2.3 + k * 1.7)) + ")");
+      rauch(c, X(4), gy - 3, t, s.seed, 3);
+    },
+    ritual(t, s, gy, c, X, f, x) {
+      c.save(); c.globalAlpha = 0.25 + 0.2 * Math.sin(t * 1.5 + s.seed); c.strokeStyle = "#e8b0ff"; c.lineWidth = 0.5; c.beginPath(); c.ellipse(x, gy - 0.6, 22, 3.2, 0, 0, TAU); c.stroke(); c.restore();
+      for (let k = 0; k < 4; k++) { const a = k / 5 * TAU + 0.3; flamme(x + Math.cos(a) * 20 * f, gy - 1 + Math.sin(a) * 2.6 - 3.8 - (k % 2), 0.55, k * 2 + s.seed); }
+      schein(x, gy - 3, 22, 0.25 + 0.1 * Math.sin(t * 3), "p"); licht(x, gy - 6, 50, 0.5);
+    },
+    kokon(t, s, gy, c, X, f, x) {
+      const wb = s.wob ? Math.max(0, 1 - (performance.now() - s.wob) / 1500) : 0;
+      const hy = gy - 46, sw = Math.sin(t * 0.8 + s.seed) * 2 + Math.sin(t * 9) * 5 * wb, tw = Math.sin(t * 4.3 + s.seed) > 0.96 ? Math.sin(t * 40) * 0.08 : 0;
+      c.strokeStyle = "rgba(230,224,236,.6)"; c.lineWidth = 0.5; c.beginPath(); c.moveTo(x, hy - 44); c.lineTo(x + sw, hy); c.stroke();
+      for (let k = 0; k < 8; k++) { c.strokeStyle = "rgba(230,224,236,.22)"; c.lineWidth = 0.3; c.beginPath(); c.moveTo(x + sw, hy); c.lineTo(x + Math.cos(k) * 30, hy - 30 + Math.sin(k * 2) * 10); c.stroke(); }
+      c.save(); c.translate(x + sw, hy + 13); c.rotate(sw * 0.03 + tw);
+      c.fillStyle = "#cfc6d6"; c.beginPath(); c.ellipse(0, 0, 6.4, 13.6, 0, 0, TAU); c.fill(); E(c, -2, -3, 2.4, 8, "rgba(255,255,255,.25)");
+      c.strokeStyle = "rgba(150,140,165,.85)"; c.lineWidth = 0.35; for (let k = -11; k < 12; k += 2.2) { c.beginPath(); c.moveTo(-6.2, k); c.quadraticCurveTo(0, k + 3, 6.2, k - 1); c.stroke(); }
+      B(c, -1.6, 12.4, 3.2, 4, "#3a2a1a"); B(c, -2.2, 15.4, 4.4, 1.6, "#2a1a10"); E(c, 4, 4, 1, 1.4, "#c8b8a0"); for (let k = 0; k < 3; k++) Ln(c, "#c8b8a0", 0.3, [4.6, 5, 5.6 + k * 0.4, 7]);
+      c.restore();
+      c.fillStyle = "rgba(230,224,236,.3)"; c.beginPath(); c.ellipse(x, gy - 0.4, 10, 1.4, 0, 0, TAU); c.fill(); for (let k = 0; k < 3; k++) { const bx = x - 6 + k * 6; Ln(c, BONE, 0.8, [bx - 2, gy - 0.8, bx + 2, gy - 1.2]); }
+    },
+    ertrunken(t, s, gy, c, X) {
+      c.lineCap = "round"; for (let k = 0; k < 4; k++) { const bx = X(-8 + k * 5); c.strokeStyle = k % 2 ? "#3a6a3a" : "#2e5a34"; c.lineWidth = 0.9; c.beginPath(); c.moveTo(bx, gy); c.quadraticCurveTo(bx + Math.sin(t * 1.4 + k) * 3, gy - 6, bx + Math.sin(t + k) * 2, gy - 10 - k); c.stroke(); } c.lineCap = "butt";
+      /* eine kleine Krabbe krabbelt aus den Rippen */
+      const u = (t * 0.12 + s.seed) % 1; if (u < 0.6) { const cx = X(-4 + u * 30), cy = gy - 1.2; for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) Ln(c, "#a8402a", 0.3, [cx + sd, cy, cx + sd * (2 + k * 0.5), cy + 1 + Math.sin(t * 30 + k) * 0.3]); E(c, cx, cy, 1.6, 0.9, "#c84a2a"); E(c, cx - 1.8, cy - 0.8, 0.6, 0.4, "#c84a2a"); E(c, cx + 1.8, cy - 0.8, 0.6, 0.4, "#c84a2a"); }
+    },
+    kartenzeichner(t, s, gy, c, X, f) {
+      const u = Math.sin(t * 1.3 + s.seed) * 0.5 + Math.sin(t * 3.1) * 0.2; c.save(); c.translate(X(-8), gy - 0.6); c.rotate(u * 0.25 * f); c.fillStyle = "#e8dcc0"; c.beginPath(); c.moveTo(0, 0); c.lineTo(4 * f, -0.4 - Math.max(0, u) * 2); c.lineTo(4.4 * f, 0.4); c.closePath(); c.fill(); c.restore(); flamme(X(26), gy - 2.6, 0.4, s.seed); licht(X(26), gy - 4, 30, 0.35);
+    },
+    haendler(t, s, gy, c, X) { if (!scat(s)) fliegen(c, X(-30), gy - 4, t, 3, s.seed); },
+    liebesbrief(t, s, gy, c, X) { const g = 0.5 + 0.5 * Math.sin(t * 0.9 + s.seed); schein(X(14.6), gy - 1, 3, 0.2 * g, "w"); },
+    magier(t, s, gy, c, X) {
+      const g = 0.5 + 0.5 * Math.sin(t * 2.2 + s.seed); schein(X(-25.2), gy - 5, 8, 0.35 * g + 0.1, "p");
+      rauch(c, X(9 + 3), gy - 7, t, s.seed, 3, "90,80,90");
+      for (let k = 0; k < 4; k++) { const u = (t * 0.3 + k * 0.25 + s.seed) % 1; E(c, X(-14 + k * 8 + Math.sin(u * 8 + k) * 2), gy - 1 - u * 14, 0.35, 0.35, "rgba(255," + (120 + k * 20) + ",50," + (1 - u) * 0.8 + ")"); }
+    },
+    zwerg(t, s, gy, c, X) {
+      const tw = Math.max(0, Math.sin(t * 2.4 + s.seed)) ** 8; if (tw > 0.05) { c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = "rgba(255,200,220," + tw + ")"; c.fillRect(X(21.2) - 0.2, gy - 4.6, 0.4, 2.6); c.fillRect(X(21.2) - 1.3, gy - 3.5, 2.6, 0.4); c.restore(); }
+    },
+    barde(t, s, gy, c, X, f) {
+      const k = Math.sin(t * 0.6 + s.seed) > 0.85; if (k) { c.save(); c.globalAlpha = 0.6; c.translate(X(2), gy - 5); c.rotate(-0.9 * f); Ln(c, "#fff0c0", 0.2, [-3 * f, -0.4 + Math.sin(t * 60) * 0.3, 14.6 * f, -0.4]); c.restore(); }
+    },
+    mimik(t, s, gy, c, X) {
+      const sn = s.snap ? (performance.now() - s.snap) / 1000 : 9; if (sn < 0.5) { const k = Math.sin(sn / 0.5 * PI); c.fillStyle = "rgba(20,10,8,.8)"; c.beginPath(); c.ellipse(X(0), gy - 9, 9, 2 + k * 3, 0, 0, TAU); c.fill(); for (let q = -3; q <= 3; q++) { c.fillStyle = "#e8e0d0"; c.beginPath(); c.moveTo(X(q * 2.4 - 0.8), gy - 9 - k * 2.6); c.lineTo(X(q * 2.4 + 0.8), gy - 9 - k * 2.6); c.lineTo(X(q * 2.4), gy - 9 - k * 0.6); c.fill(); } }
+      const br = Math.sin(t * 1.3 + s.seed); c.fillStyle = "#a83a4a"; c.beginPath(); c.moveTo(X(-2), gy - 9.6); c.quadraticCurveTo(X(4 + br), gy - 6 + br * 0.6, X(7 + br * 1.4), gy - 2); c.quadraticCurveTo(X(4), gy - 3.4, X(0), gy - 8.4); c.fill();
+      if (Math.sin(t * 0.7 + s.seed) > 0.97) { E(c, X(-3), gy - 14.4, 1.3, 0.25, "#6a3a22"); }
+    }
+  };
   function draw(c, t) {
     const cam = Z.cam;
     for (const s of list) {
@@ -573,58 +619,10 @@
       if (x < cam.x - 70 || x > cam.x + cam.w + 70 || gy < cam.y - 70 || gy > cam.y + cam.h + 110) continue;
       const f = s.flip || 1, sp = sprite(s), X = lx => x + lx * f;
       if (s.kind !== "kokon") { c.save(); c.translate(x, gy); c.scale(f, 1); c.drawImage(sp.cv, sp.l, sp.t, sp.w, sp.h); c.restore(); }
-      switch (s.kind) {
-        case "abenteurer": { const u = (t * 0.4 + s.seed) % 1; c.fillStyle = "rgba(120,110,110," + 0.25 * (1 - u) + ")"; c.beginPath(); c.arc(X(17) + Math.sin(u * 5) * 2, gy - 2 - u * 16, 1 + u * 3, 0, TAU); c.fill(); if (!scat(s)) fliegen(c, X(-3), gy - 14, t, 2, s.seed); break; }
-        case "lager": {
-          const e = 0.35 + 0.3 * Math.sin(t * 2 + s.seed); schein(X(4), gy - 1, 10, e * 0.6, "e");
-          for (let k = 0; k < 5; k++) E(c, X(1 + k * 1.6), gy - 1 - (k % 2) * 0.6, 0.6, 0.4, "rgba(255," + (90 + 60 * Math.sin(t * 3 + k) | 0) + ",30," + (0.5 + 0.4 * Math.sin(t * 2.3 + k * 1.7)) + ")");
-          rauch(c, X(4), gy - 3, t, s.seed, 3); break;
-        }
-        case "ritual": {
-          c.save(); c.globalAlpha = 0.25 + 0.2 * Math.sin(t * 1.5 + s.seed); c.strokeStyle = "#e8b0ff"; c.lineWidth = 0.5; c.beginPath(); c.ellipse(x, gy - 0.6, 22, 3.2, 0, 0, TAU); c.stroke(); c.restore();
-          for (let k = 0; k < 4; k++) { const a = k / 5 * TAU + 0.3; flamme(x + Math.cos(a) * 20 * f, gy - 1 + Math.sin(a) * 2.6 - 3.8 - (k % 2), 0.55, k * 2 + s.seed); }
-          schein(x, gy - 3, 22, 0.25 + 0.1 * Math.sin(t * 3), "p"); licht(x, gy - 6, 50, 0.5); break;
-        }
-        case "kokon": {
-          const wb = s.wob ? Math.max(0, 1 - (performance.now() - s.wob) / 1500) : 0;
-          const hy = gy - 46, sw = Math.sin(t * 0.8 + s.seed) * 2 + Math.sin(t * 9) * 5 * wb, tw = Math.sin(t * 4.3 + s.seed) > 0.96 ? Math.sin(t * 40) * 0.08 : 0;
-          c.strokeStyle = "rgba(230,224,236,.6)"; c.lineWidth = 0.5; c.beginPath(); c.moveTo(x, hy - 44); c.lineTo(x + sw, hy); c.stroke();
-          for (let k = 0; k < 8; k++) { c.strokeStyle = "rgba(230,224,236,.22)"; c.lineWidth = 0.3; c.beginPath(); c.moveTo(x + sw, hy); c.lineTo(x + Math.cos(k) * 30, hy - 30 + Math.sin(k * 2) * 10); c.stroke(); }
-          c.save(); c.translate(x + sw, hy + 13); c.rotate(sw * 0.03 + tw);
-          c.fillStyle = "#cfc6d6"; c.beginPath(); c.ellipse(0, 0, 6.4, 13.6, 0, 0, TAU); c.fill(); E(c, -2, -3, 2.4, 8, "rgba(255,255,255,.25)");
-          c.strokeStyle = "rgba(150,140,165,.85)"; c.lineWidth = 0.35; for (let k = -11; k < 12; k += 2.2) { c.beginPath(); c.moveTo(-6.2, k); c.quadraticCurveTo(0, k + 3, 6.2, k - 1); c.stroke(); }
-          B(c, -1.6, 12.4, 3.2, 4, "#3a2a1a"); B(c, -2.2, 15.4, 4.4, 1.6, "#2a1a10"); E(c, 4, 4, 1, 1.4, "#c8b8a0"); for (let k = 0; k < 3; k++) Ln(c, "#c8b8a0", 0.3, [4.6, 5, 5.6 + k * 0.4, 7]);
-          c.restore();
-          c.fillStyle = "rgba(230,224,236,.3)"; c.beginPath(); c.ellipse(x, gy - 0.4, 10, 1.4, 0, 0, TAU); c.fill(); for (let k = 0; k < 3; k++) { const bx = x - 6 + k * 6; Ln(c, BONE, 0.8, [bx - 2, gy - 0.8, bx + 2, gy - 1.2]); }
-          break;
-        }
-        case "ertrunken": {
-          c.lineCap = "round"; for (let k = 0; k < 4; k++) { const bx = X(-8 + k * 5); c.strokeStyle = k % 2 ? "#3a6a3a" : "#2e5a34"; c.lineWidth = 0.9; c.beginPath(); c.moveTo(bx, gy); c.quadraticCurveTo(bx + Math.sin(t * 1.4 + k) * 3, gy - 6, bx + Math.sin(t + k) * 2, gy - 10 - k); c.stroke(); } c.lineCap = "butt";
-          /* eine kleine Krabbe krabbelt aus den Rippen */
-          const u = (t * 0.12 + s.seed) % 1; if (u < 0.6) { const cx = X(-4 + u * 30), cy = gy - 1.2; for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) Ln(c, "#a8402a", 0.3, [cx + sd, cy, cx + sd * (2 + k * 0.5), cy + 1 + Math.sin(t * 30 + k) * 0.3]); E(c, cx, cy, 1.6, 0.9, "#c84a2a"); E(c, cx - 1.8, cy - 0.8, 0.6, 0.4, "#c84a2a"); E(c, cx + 1.8, cy - 0.8, 0.6, 0.4, "#c84a2a"); }
-          break;
-        }
-        case "kartenzeichner": { const u = Math.sin(t * 1.3 + s.seed) * 0.5 + Math.sin(t * 3.1) * 0.2; c.save(); c.translate(X(-8), gy - 0.6); c.rotate(u * 0.25 * f); c.fillStyle = "#e8dcc0"; c.beginPath(); c.moveTo(0, 0); c.lineTo(4 * f, -0.4 - Math.max(0, u) * 2); c.lineTo(4.4 * f, 0.4); c.closePath(); c.fill(); c.restore(); flamme(X(26), gy - 2.6, 0.4, s.seed); licht(X(26), gy - 4, 30, 0.35); break; }
-        case "haendler": if (!scat(s)) fliegen(c, X(-30), gy - 4, t, 3, s.seed); break;
-        case "liebesbrief": { const g = 0.5 + 0.5 * Math.sin(t * 0.9 + s.seed); schein(X(14.6), gy - 1, 3, 0.2 * g, "w"); break; }
-        case "magier": {
-          const g = 0.5 + 0.5 * Math.sin(t * 2.2 + s.seed); schein(X(-25.2), gy - 5, 8, 0.35 * g + 0.1, "p");
-          rauch(c, X(9 + 3), gy - 7, t, s.seed, 3, "90,80,90");
-          for (let k = 0; k < 4; k++) { const u = (t * 0.3 + k * 0.25 + s.seed) % 1; E(c, X(-14 + k * 8 + Math.sin(u * 8 + k) * 2), gy - 1 - u * 14, 0.35, 0.35, "rgba(255," + (120 + k * 20) + ",50," + (1 - u) * 0.8 + ")"); }
-          break;
-        }
-        case "zwerg": { const tw = Math.max(0, Math.sin(t * 2.4 + s.seed)) ** 8; if (tw > 0.05) { c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = "rgba(255,200,220," + tw + ")"; c.fillRect(X(21.2) - 0.2, gy - 4.6, 0.4, 2.6); c.fillRect(X(21.2) - 1.3, gy - 3.5, 2.6, 0.4); c.restore(); } break; }
-        case "barde": { const k = Math.sin(t * 0.6 + s.seed) > 0.85; if (k) { c.save(); c.globalAlpha = 0.6; c.translate(X(2), gy - 5); c.rotate(-0.9 * f); Ln(c, "#fff0c0", 0.2, [-3 * f, -0.4 + Math.sin(t * 60) * 0.3, 14.6 * f, -0.4]); c.restore(); } break; }
-        case "mimik": {
-          const sn = s.snap ? (performance.now() - s.snap) / 1000 : 9; if (sn < 0.5) { const k = Math.sin(sn / 0.5 * PI); c.fillStyle = "rgba(20,10,8,.8)"; c.beginPath(); c.ellipse(X(0), gy - 9, 9, 2 + k * 3, 0, 0, TAU); c.fill(); for (let q = -3; q <= 3; q++) { c.fillStyle = "#e8e0d0"; c.beginPath(); c.moveTo(X(q * 2.4 - 0.8), gy - 9 - k * 2.6); c.lineTo(X(q * 2.4 + 0.8), gy - 9 - k * 2.6); c.lineTo(X(q * 2.4), gy - 9 - k * 0.6); c.fill(); } }
-          const br = Math.sin(t * 1.3 + s.seed); c.fillStyle = "#a83a4a"; c.beginPath(); c.moveTo(X(-2), gy - 9.6); c.quadraticCurveTo(X(4 + br), gy - 6 + br * 0.6, X(7 + br * 1.4), gy - 2); c.quadraticCurveTo(X(4), gy - 3.4, X(0), gy - 8.4); c.fill();
-          if (Math.sin(t * 0.7 + s.seed) > 0.97) { E(c, X(-3), gy - 14.4, 1.3, 0.25, "#6a3a22"); } break;
-        }
-      }
+      if (SPUR_LEBT[s.kind]) SPUR_LEBT[s.kind](t, s, gy, c, X, f, x);
     }
   }
-  const dwp0 = Z.drawWorldProps;
-  Z.drawWorldProps = function (c, t) { if (dwp0) dwp0.apply(this, arguments); if (Z.level === lvRef) draw(c, t); };
+  Z.dazu("drawWorldProps", function (c, t) { if (Z.level === lvRef) draw(c, t); });
 
   /* ======================= Reaktionen auf Treffer =======================
      Die Szenen bleiben stehen (sie erzählen etwas und tragen Beute), aber sie reagieren: Knochen klappern und
@@ -653,11 +651,7 @@
     if (!r || Z.level !== lvRef) return;
     for (const sp of list) { const q = spurRect(sp); if (r.x < q.x + q.w && r.x + r.w > q.x && r.y < q.y + q.h && r.y + r.h > q.y) reactHit(sp, Math.max(q.x, Math.min(q.x + q.w, r.x + r.w / 2)), Math.max(q.y, Math.min(q.y + q.h, r.y + r.h / 2)), dir || 1, strong); }
   }
-  const hp0 = Z.hitProps;
-  Z.hitProps = function (r, dmg, act) { try { hitSpuren(r, act && Z.player ? Z.player.face : 0, !act); } catch (e) { console.error(e); } return hp0 ? hp0.apply(this, arguments) : undefined; };
-  const ex0 = Z.explode;
-  Z.explode = function (x, y, r, dmg, owner) { const res = ex0.apply(this, arguments); try { if (owner !== "p") { const R = r || 40; hitSpuren({ x: x - R, y: y - R, w: R * 2, h: R * 2 }, 0, true); } } catch (e) { console.error(e); } return res; };
+  Z.zuvor("hitProps", function (r, dmg, act) { try { hitSpuren(r, act && Z.player ? Z.player.face : 0, !act); } catch (e) { console.error(e); } });
+  Z.dazu("explode", function (x, y, r, dmg, owner) { try { if (owner !== "p") { const R = r || 40; hitSpuren({ x: x - R, y: y - R, w: R * 2, h: R * 2 }, 0, true); } } catch (e) { console.error(e); } });
   Z.spuren = () => list;
-  /* Prüfhilfe: alle Arten nebeneinander */
-  Z._spuren = { NOTES, szene, sprite, draw: (c, kind, t, extra) => { const s = Object.assign({ kind, x: 0, y: 0, seed: 7, flip: 1, wall: -1, trap: "p", note: NOTES[kind][0] }, extra || {}); const keep = list; list = [s]; const cam = Z.cam, cx = cam.x, cy = cam.y; cam.x = -200; cam.y = -200; draw(c, t || 0); cam.x = cx; cam.y = cy; list = keep; } };
 })();

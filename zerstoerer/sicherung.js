@@ -11,7 +11,7 @@
   "use strict";
   const Z = window.Z; if (!Z || !Z.ui || !Z.slots || Z.sicherung) return;
   const ui = Z.ui, L = v => Z.L(v);
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const esc = Z.U.esc;
   const SPIEL = "ezekiel-zerstoerer", FORMAT = 1, MAXTXT = 2000000, MAXRAW = 1000000, MAXN = 200000, MAXTIEFE = 40;
   const slotName = n => L(["Spielstand ", "Save "]) + n;
   const ls = {
@@ -199,9 +199,7 @@
   };
 
   /* ---------- Erinnerung alle 10 Läufe (im Lager, einmal je Zehner) ---------- */
-  const la0 = Z.loadArea;
-  if (la0) Z.loadArea = function () {
-    const r = la0.apply(this, arguments);
+  Z.dazu("loadArea", function () {
     try {
       const M = Z.meta, runs = M ? M.runs | 0 : 0;
       if (Z.level && Z.level.hub && runs >= 10 && Z.settings.sicherHinweis !== false && !window.__zsPCAuto) {
@@ -212,8 +210,7 @@
         }
       }
     } catch (e) { console.error("W39 Sicherung", e); }
-    return r;
-  };
+  });
 
   Z.sicherung = { paket, code, lesen, schreiben, sichern, kopierCode, MAXTXT };
 })();

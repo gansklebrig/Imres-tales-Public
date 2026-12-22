@@ -15,8 +15,8 @@
   const { phased, tele, later, zone, floorSweep, alive, PRE, minions, drift } = BP;
   const AR = () => K.arena();
   const TAU = Math.PI * 2, N = (de, en) => [de, en];
-  const pcx = P => P.x + P.w / 2, pcy = P => P.y + P.h / 2;
-  const cl = (v, a, b) => (v < a ? a : v > b ? b : v), lp = (a, b, k) => a + (b - a) * k;
+  const pcx = Z.U.mx, pcy = Z.U.my;
+  const cl = Z.U.clamp, lp = Z.U.lerp;
   const sstep = k => { k = cl(k, 0, 1); return k * k * (3 - 2 * k); };
   const low = () => (Z.lowGfx ? Z.lowGfx() : false);
   const isDemo = e => !!(e && e.def && e.def.boss && e.def.shape === "demogorgon");
@@ -141,7 +141,7 @@
     if (h.jaw > 0.35 && R() < dt * 4) { const m = mouth(h, 14, 9); FX.p({ x: m.x, y: m.y, vx: 0, vy: 10, g: 300, life: 0.8, size: 1.6, col: h.i ? "#e0a0a0" : "#c8e890", kind: "drop" }); }
   }
   /* Punkt im Kopf-Rahmen (Blickrichtung rechts) → Welt */
-  function mouth(h, lx, ly) { const fs = h.f >= 0 ? Math.max(0.6, h.f) : Math.min(-0.6, h.f), ca = Math.cos(h.ang), sa = Math.sin(h.ang); const X = lx * ca - ly * sa, Y = lx * sa + ly * ca; return { x: h.x + X * fs, y: h.y + Y }; }
+  function mouth(h, lx, ly) { const fs = h.f >= 0 ? Math.max(0.6, h.f) : Math.min(-0.6, h.f), ca = Math.cos(h.ang), sa = Math.sin(h.ang); const X = lx * ca - ly * sa, Y = lx * sa + ly * ca; return { x: h.x + X * fs * HK, y: h.y + Y * HK }; }
 
   /* ======================= 3. TREFFERZONEN, SEELENHUNGER, GRIFF, WAHNSINN ======================= */
   function parts(e) {
@@ -600,72 +600,29 @@
   /* --- Sprites (einmal gemalt, dann nur noch gestempelt) --- */
   const SPR = {};
   function mkCv(w, h, res) { const cv = document.createElement("canvas"); cv.width = Math.ceil(w * res); cv.height = Math.ceil(h * res); const g = cv.getContext("2d"); g.scale(res, res); return [cv, g]; }
-  const TOR = { w: 190, h: 150, ox: 95, oy: 136 };
-  function torsoPath(g) {
-    g.beginPath(); g.moveTo(-38, 16);
-    g.bezierCurveTo(-42, -10, -44, -34, -54, -50); g.bezierCurveTo(-68, -58, -84, -66, -82, -80);
-    g.bezierCurveTo(-80, -96, -56, -100, -36, -100); g.quadraticCurveTo(0, -110, 36, -100);
-    g.bezierCurveTo(56, -100, 80, -96, 82, -80); g.bezierCurveTo(84, -66, 68, -58, 54, -50);
-    g.bezierCurveTo(44, -34, 42, -10, 38, 16); g.closePath();
-  }
-  /* Fellmantel über Schultern und Nacken (Mandrill-Dämon) */
-  function mantlePath(g) {
-    g.beginPath(); g.moveTo(-88, -74);
-    for (let k = 0; k <= 26; k++) { const q = k / 26, x = lp(-88, 88, q), base = -84 - Math.sin(q * Math.PI) * 26, j = k % 2 ? 0 : 7 + Math.sin(k * 1.7) * 3; g.lineTo(x, base - j); }
-    g.lineTo(88, -74);
-    for (let k = 26; k >= 0; k--) { const q = k / 26, x = lp(-80, 80, q), y = -70 - Math.sin(q * Math.PI) * 18 + (k % 2 ? 6 : 0); g.lineTo(x, y); }
-    g.closePath();
-  }
-  function paintTorso(g, flash) {
-    g.translate(TOR.ox, TOR.oy); g.lineJoin = "round"; g.lineCap = "round";
-    const F = c => (flash ? "#fff6ea" : c);
-    /* Rückenstacheln über dem Mantel */
-    for (let i = -6; i <= 6; i++) {
-      const x = i * 12, by = -100 + Math.abs(i) * 2.4, tx = x + i * 2.2, ty = -128 + Math.abs(i) * 3.4;
-      g.fillStyle = F("#1a1219"); g.beginPath(); g.moveTo(x - 5, by); g.quadraticCurveTo(tx - 3, (by + ty) / 2, tx, ty); g.quadraticCurveTo(tx + 2, (by + ty) / 2 + 3, x + 5, by); g.closePath(); g.fill();
-      if (!flash) { g.strokeStyle = COL.ink; g.lineWidth = 0.9; g.stroke(); g.strokeStyle = "rgba(220,225,215,.28)"; g.lineWidth = 0.7; g.beginPath(); g.moveTo(x - 3, by - 1); g.quadraticCurveTo(tx - 2, (by + ty) / 2, tx, ty + 1); g.stroke(); }
-    }
-    torsoPath(g);
-    if (flash) { g.fillStyle = "#fff6ea"; g.fill(); mantlePath(g); g.fill(); return; }
-    const gr = g.createRadialGradient(-18, -70, 8, 0, -40, 120); gr.addColorStop(0, "#5e4a58"); gr.addColorStop(0.4, "#3a2b3e"); gr.addColorStop(1, "#130d16");
-    g.fillStyle = gr; g.fill();
-    g.save(); torsoPath(g); g.clip();
-    /* Brustmuskeln mit Glanz */
-    for (const s of [-1, 1]) {
-      g.beginPath(); g.moveTo(s * 3, -92); g.bezierCurveTo(s * 30, -100, s * 60, -86, s * 58, -62); g.bezierCurveTo(s * 44, -48, s * 18, -50, s * 4, -56); g.closePath();
-      const pg = g.createRadialGradient(s * 24 - 6, -80, 2, s * 28, -72, 34); pg.addColorStop(0, "#6a5462"); pg.addColorStop(1, "#33263a"); g.fillStyle = pg; g.fill();
-      g.strokeStyle = "rgba(12,7,14,.85)"; g.lineWidth = 1.3; g.stroke();
-      g.fillStyle = "rgba(235,238,230,.14)"; g.beginPath(); g.ellipse(s * 22 - 4, -82, 13, 5, s * 0.2, 0, TAU); g.fill();
-      /* Rippenwülste */
-      for (let r = 0; r < 4; r++) { const y = -44 + r * 9; g.strokeStyle = "rgba(10,6,12,.65)"; g.lineWidth = 1.4; g.beginPath(); g.moveTo(s * 20, y); g.quadraticCurveTo(s * 36, y - 6, s * (46 - r * 2), y + 2); g.stroke(); g.strokeStyle = "rgba(225,228,224,.16)"; g.lineWidth = 0.8; g.beginPath(); g.moveTo(s * 21, y - 2); g.quadraticCurveTo(s * 36, y - 8, s * (45 - r * 2), y); g.stroke(); }
-    }
-    /* Bauchplatten (wie beim Krokodil), überlappend, mit Glanzkante */
-    for (let r = 0; r < 8; r++) {
-      const y = -50 + r * 8.4, w = 16 - r * 0.6;
-      g.fillStyle = r % 2 ? "#54404e" : "#5c4654"; g.beginPath(); g.moveTo(-w, y); g.quadraticCurveTo(0, y - 4, w, y); g.lineTo(w - 1, y + 7.5); g.quadraticCurveTo(0, y + 4.5, -w + 1, y + 7.5); g.closePath(); g.fill();
-      g.strokeStyle = "rgba(10,6,12,.8)"; g.lineWidth = 0.9; g.stroke();
-      g.strokeStyle = "rgba(235,236,232,.3)"; g.lineWidth = 0.7; g.beginPath(); g.moveTo(-w + 3, y + 0.5); g.quadraticCurveTo(0, y - 3, w - 3, y + 0.5); g.stroke();
-    }
-    /* feine Schuppen an den Flanken */
-    g.fillStyle = "rgba(225,228,232,.12)";
-    for (let k = 0; k < 70; k++) { const s = k % 2 ? 1 : -1, y = -46 + ((k * 37) % 60), x = s * (24 + ((k * 13) % 20)); g.beginPath(); g.arc(x, y, 1.6, Math.PI, 0); g.fill(); }
-    /* Runenfurchen (leuchten im Leuchtdurchgang) */
-    g.strokeStyle = "#0e080e"; g.lineWidth = 2.4; runePath(g); g.stroke();
-    g.strokeStyle = "rgba(232,200,106,.3)"; g.lineWidth = 0.8; runePath(g); g.stroke();
-    /* nasser Glanz unten */
-    g.strokeStyle = "rgba(200,220,210,.18)"; g.lineWidth = 1.1;
-    for (let i = -4; i <= 4; i++) { g.beginPath(); g.moveTo(i * 8 + 2, -6 - Math.abs(i) * 2); g.quadraticCurveTo(i * 8 + 4, 4, i * 8 + 1, 16); g.stroke(); }
-    g.restore();
-    /* Randlicht (silbrig) */
-    g.strokeStyle = "rgba(220,228,220,.4)"; g.lineWidth = 1.4; g.beginPath(); g.moveTo(-54, -50); g.bezierCurveTo(-46, -30, -42, -10, -40, 10); g.stroke();
-    torsoPath(g); g.strokeStyle = COL.ink; g.lineWidth = 1.8; g.stroke();
-    /* Fellmantel */
-    mantlePath(g); const mg = g.createLinearGradient(0, -112, 0, -66); mg.addColorStop(0, "#2c2420"); mg.addColorStop(1, "#141012"); g.fillStyle = mg; g.fill();
-    g.strokeStyle = COL.ink; g.lineWidth = 1.2; g.stroke();
-    g.strokeStyle = "rgba(120,100,80,.35)"; g.lineWidth = 0.8;
-    for (let k = 0; k < 40; k++) { const q = k / 39, x = lp(-84, 84, q), y = -80 - Math.sin(q * Math.PI) * 20; g.beginPath(); g.moveTo(x, y + 6); g.lineTo(x + Math.sin(k) * 3, y - 6); g.stroke(); }
-    /* Schulterdornen */
-    for (const s of [-1, 1]) { g.fillStyle = "#cfc4b0"; g.beginPath(); g.moveTo(s * 64, -94); g.quadraticCurveTo(s * 80, -112, s * 92, -116); g.quadraticCurveTo(s * 84, -104, s * 76, -90); g.closePath(); g.fill(); g.strokeStyle = COL.ink; g.lineWidth = 0.9; g.stroke(); g.strokeStyle = "rgba(90,70,60,.8)"; g.lineWidth = 0.6; for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(s * (66 + k * 5), -96 - k * 4); g.lineTo(s * (70 + k * 5), -92 - k * 4); g.stroke(); } }
+  /* gemalt mit dem Werkzeugkasten der Bossgestalten (bossgestalt.js); die Maße hier bestimmen Rig und Treffer nicht */
+  const TOR = { w: 230, h: 176, ox: 115, oy: 156 }, HD = { w: 112, h: 104, ox: 56, oy: 56 }, HK = 1.34; /* HK: Kopfgröße */
+  const PAL = [{ fell: ["#5e5a34", "#2c2a18", "#7e7a48", "#1a180e"], haut: ["#7a6a5a", "#453a34", "#1c1614"], licht: "rgba(214,240,150,.4)", horn: ["#2e2618", "#8a7a5a", "#e0d4b0"] }, { fell: ["#6e302a", "#341414", "#90443a", "#1e0c0c"], haut: ["#7e5650", "#472a2a", "#1e1012"], licht: "rgba(255,170,130,.42)", horn: ["#2a1a18", "#8a6458", "#e8ccb8"] }];
+  function torsoPfad(M) { return M.pfad([[-40, 20], [-44, -14], [-48, -36], [-66, -56], [-92, -68], [-94, -88], [-70, -104], [-36, -108], [0, -114], [36, -108], [70, -104], [94, -88], [92, -68], [66, -56], [48, -36], [44, -14], [40, 20]]); }
+  function paintTorso(g, M) {
+    const H = Z.bossGestalt.malhilfe;
+    /* Rückenstacheln: Kranz aus Klingen */
+    for (let i = -6; i <= 6; i++) { const x = i * 13.5, by = -100 + Math.abs(i) * 2.2, l = 46 - Math.abs(i) * 2.6 + (i % 2 ? 6 : 0); M.horn(g, x, by, x + i * 1.6, by - l * 0.55, x + i * 5.4, by - l, 15, { f: M.verlauf(g, x, by, x + i * 5, by - l, ["#1a1018", "#4a3444", "#a88a94"]), licht: "rgba(235,215,225,.4)", rand: 1.4 }); }
+    const T = torsoPfad(M);
+    M.form(g, T, { f: M.verlauf(g, 0, -112, 0, 20, ["#7a5a6c", "#4a3246", "#26182a", "#0e0810"]), tief: 2.2, licht: "rgba(225,235,215,.32)", lb: 2.4, rand: 2, muster: () => {
+      M.schuppen(g, -96, -112, 96, 22, 6, "rgba(10,4,12,.5)", "rgba(230,205,220,.16)", 0, 5);
+      for (const q of [-1, 1]) { /* Brustplatten, Achsel, Rippen */
+        M.form(g, [[q * 3, -94], [q * 30, -104], [q * 62, -92], [q * 64, -68], [q * 46, -50], [q * 18, -52], [q * 4, -60]], { f: M.verlauf(g, 0, -104, 0, -50, ["#8a6a7a", "#54384e", "#2a1a2e"]), tief: 1.5, licht: "rgba(240,235,225,.35)", lb: 1.8, rand: 1.4, muster: () => { M.schuppen(g, q > 0 ? 0 : -66, -106, q > 0 ? 66 : 0, -48, 5, "rgba(10,4,12,.45)", "rgba(240,215,230,.2)", 0, 8 + q); M.riss(g, q * 50, -92, q * 20, -62, 1.4, "rgba(180,90,110,.6)", 14 + q, 3); } });
+        for (let r = 0; r < 5; r++) { const y = -46 + r * 10; M.linie(g, [[q * 19, y + 2], [q * 34, y - 5], [q * (49 - r * 2), y + 3]], 4, "rgba(8,3,10,.6)"); M.linie(g, [[q * 20, y - 1], [q * 34, y - 8], [q * (47 - r * 2), y]], 1.2, "rgba(240,220,225,.24)"); }
+      }
+      for (let r = 0; r < 9; r++) { const y = -56 + r * 8.8, w = 18 - r * 0.7; M.form(g, [[-w, y, 1], [0, y - 4.4], [w, y, 1], [w - 1, y + 8.4, 1], [0, y + 5], [-w + 1, y + 8.4, 1]], { f: M.verlauf(g, 0, y - 4, 0, y + 8, ["#8e6a72", "#4e3440"]), tief: 0.35, licht: "rgba(255,240,235,.4)", lb: 0.9, rand: 1 }); }
+      g.strokeStyle = "#0c050c"; g.lineWidth = 3.6; g.lineCap = "round"; runePath(g); g.stroke(); g.strokeStyle = "rgba(232,200,106,.35)"; g.lineWidth = 1; runePath(g); g.stroke();
+    } });
+    /* Fellmantel: dichte Zotteln über Schultern und Nacken */
+    const R = M.wuerfel(12), mant = M.pfad([[-98, -72], [-94, -96], [-60, -112], [0, -122], [60, -112], [94, -96], [98, -72], [70, -80], [34, -88], [0, -92], [-34, -88], [-70, -80]]); M.form(g, mant, { f: M.verlauf(g, 0, -122, 0, -72, ["#4a3c34", "#1c1412"]), tief: 1, rand: 1.6 });
+    for (let k = 0; k < 330; k++) { const q = R(), x = -96 + q * 192, y = -76 - Math.sin(q * Math.PI) * 18 - R() * 26, a = Math.PI / 2 + (x / 96) * 0.5 + (R() - 0.5) * 0.5, l = 8 + R() * 11; g.strokeStyle = ["#2a201c", "#5e4c40", "#120c0a", "#7a6454"][Math.floor(R() * 4)]; g.lineWidth = 1 + R() * 1.4; g.lineCap = "round"; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + 1.5, y + Math.sin(a) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+    for (const q of [-1, 1]) for (const [x, y, u, v, w] of [[70, -92, 108, -134, 17], [84, -84, 112, -104, 12], [58, -100, 82, -142, 13]]) M.horn(g, q * x, y, q * (x + u) / 2 - q * 6, (y + v) / 2 - 8, q * u, v, w, { f: M.verlauf(g, q * x, y, q * u, v, ["#3a2c28", "#9a8872", "#f0e4c8"]), ringe: 7, licht: "rgba(255,250,235,.5)", rand: 1.5 });
+    void H;
   }
   function runePath(g) {
     g.beginPath(); g.moveTo(0, -84); g.lineTo(0, -30);
@@ -674,61 +631,41 @@
     g.moveTo(-17, -66); g.quadraticCurveTo(-27, -60, -19, -52); g.moveTo(17, -66); g.quadraticCurveTo(27, -60, 19, -52);
     g.moveTo(-6, -92); g.lineTo(0, -86); g.lineTo(6, -92);
   }
-  const HD = { w: 70, h: 64, ox: 30, oy: 32, res: 3 };
-  function paintHead(g, i, flash) {
-    g.translate(HD.ox, HD.oy); g.lineJoin = "round"; g.lineCap = "round";
-    const F = c => (flash ? "#fff6ea" : c), fur = i ? "#2c1416" : "#1c1a12", fur2 = i ? "#4a2220" : "#2e2e1c";
-    /* Mähne */
-    g.beginPath();
-    const nS = i ? 18 : 15;
-    for (let k = 0; k <= nS; k++) { const a = -Math.PI * 0.95 + (k / nS) * Math.PI * 1.55, r = (k % 2 ? 17 : 25 + (i ? 3 : 0)) + Math.sin(k * 2.3) * 2; const x = -6 + Math.cos(a) * r * 1.05, y = 0 + Math.sin(a) * r; k ? g.lineTo(x, y) : g.moveTo(x, y); }
-    g.lineTo(-2, 16); g.closePath(); g.fillStyle = F(fur); g.fill(); if (!flash) { g.strokeStyle = COL.ink; g.lineWidth = 1; g.stroke(); g.strokeStyle = F(fur2); g.lineWidth = 0.8; for (let k = 0; k < 9; k++) { const a = -2.6 + k * 0.45; g.beginPath(); g.moveTo(-6 + Math.cos(a) * 10, Math.sin(a) * 9); g.lineTo(-6 + Math.cos(a) * 20, Math.sin(a) * 19); g.stroke(); } }
-    /* Hörner */
-    if (i === 0) { /* Aameul: Widderhörner, nach hinten gerollt */
-      g.strokeStyle = F("#bdb19a"); g.lineWidth = 4.2; g.beginPath(); g.moveTo(-4, -12); g.bezierCurveTo(-14, -26, -30, -22, -28, -10); g.quadraticCurveTo(-26, -2, -18, -6); g.stroke();
-      if (!flash) { g.strokeStyle = "rgba(60,50,40,.8)"; g.lineWidth = 0.7; for (let k = 0; k < 6; k++) { const t = k / 6; g.beginPath(); g.arc(lp(-6, -26, t), lp(-16, -18, t) - Math.sin(t * Math.PI) * 6, 2.2, 0, Math.PI); g.stroke(); } }
-    } else { /* Hathradiah: zwei gerade, gezackte Spieße */
-      for (const [x0, y0, x1, y1] of [[-2, -13, -14, -34], [-8, -10, -26, -24]]) { g.fillStyle = F("#d0c4ae"); g.beginPath(); g.moveTo(x0 - 2.5, y0); g.lineTo(x1, y1); g.lineTo(x0 + 2.5, y0 + 1); g.closePath(); g.fill(); if (!flash) { g.strokeStyle = COL.ink; g.lineWidth = 0.7; g.stroke(); } }
-    }
-    /* Schädel */
-    g.beginPath(); g.ellipse(-1, -3, 15, 12.5, -0.1, 0, TAU); g.fillStyle = F("#2e2228"); g.fill(); if (!flash) { g.strokeStyle = COL.ink; g.lineWidth = 1.1; g.stroke(); }
-    /* Ohr */
-    g.beginPath(); g.moveTo(-9, -10); g.lineTo(-15, -19); g.lineTo(-4, -13); g.closePath(); g.fillStyle = F("#3a2630"); g.fill(); if (!flash) { g.strokeStyle = COL.ink; g.lineWidth = 0.8; g.stroke(); }
-    /* Schnauze (Mandrill): langer Rücken, Wangenwülste */
-    g.beginPath(); g.moveTo(0, -9); g.quadraticCurveTo(14, -10, 24, -6); g.quadraticCurveTo(29, -1, 26, 6); g.lineTo(5, 9); g.quadraticCurveTo(-2, 4, 0, -9); g.closePath();
-    g.fillStyle = F("#3c2430"); g.fill();
-    if (!flash) {
-      /* roter Nasenrücken */
-      g.strokeStyle = "#a82436"; g.lineWidth = 3.6; g.beginPath(); g.moveTo(3, -8); g.quadraticCurveTo(15, -9, 25, -4); g.stroke();
-      g.strokeStyle = "#e0606a"; g.lineWidth = 1; g.beginPath(); g.moveTo(5, -9); g.quadraticCurveTo(15, -10.2, 23, -6); g.stroke();
-      /* violette Wülste */
-      for (let k = 0; k < 4; k++) { g.strokeStyle = k % 2 ? "#5e2c6c" : "#764488"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(4 + k, -4 + k * 2.4); g.quadraticCurveTo(14, -3 + k * 2.2, 23 - k * 1.5, -1 + k * 1.8); g.stroke(); }
-      g.strokeStyle = "rgba(230,200,240,.35)"; g.lineWidth = 0.6; g.beginPath(); g.moveTo(5, -3.5); g.quadraticCurveTo(14, -2.6, 22, -1); g.stroke();
-      /* Nüstern */
-      g.fillStyle = "#0a0608"; g.beginPath(); g.ellipse(26, 1, 1.6, 1.1, 0.3, 0, TAU); g.fill();
-      g.strokeStyle = COL.ink; g.lineWidth = 1.1; g.beginPath(); g.moveTo(0, -9); g.quadraticCurveTo(14, -10, 24, -6); g.quadraticCurveTo(29, -1, 26, 6); g.lineTo(5, 9); g.stroke();
-      /* Augenhöhle, Brauenwulst */
-      g.fillStyle = "#060406"; g.beginPath(); g.ellipse(3, -6, 4.4, 3.2, 0.15, 0, TAU); g.fill();
-      g.strokeStyle = "#140c12"; g.lineWidth = 3; g.beginPath(); g.moveTo(-4, -10); g.quadraticCurveTo(3, -13, 10, -9); g.stroke();
-      g.strokeStyle = "rgba(220,225,215,.3)"; g.lineWidth = 0.7; g.beginPath(); g.moveTo(-3, -12); g.quadraticCurveTo(3, -14.5, 9, -11); g.stroke();
-      /* obere Reißzähne */
-      g.fillStyle = "#efe6d0"; for (let k = 0; k < 5; k++) { const x = 9 + k * 3.4, l = k === 0 ? (i ? 7 : 5.5) : 2.4; g.beginPath(); g.moveTo(x - 1.2, 8); g.lineTo(x, 8 + l); g.lineTo(x + 1.2, 8); g.closePath(); g.fill(); }
-      /* Bart */
-      g.strokeStyle = F(fur2); g.lineWidth = 0.9; for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(-2 + k * 2, 8); g.lineTo(-5 + k * 2.4, 16 + k % 2 * 3); g.stroke(); }
-    }
+  function paintHead(g, i, M) {
+    const P = PAL[i], H = Z.bossGestalt.malhilfe, R = M.wuerfel(30 + i);
+    /* Mähne: Stachelfell, nach hinten gelegt */
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 19; k++) { const a = -Math.PI * 1.02 + k / 18 * Math.PI * 1.62 - 0.55, l = (r ? 23 : 31) + R() * 7; M.horn(g, -7 + Math.cos(a) * 9, Math.sin(a) * 8, -8 + Math.cos(a) * l * 0.7, Math.sin(a) * l * 0.66, -9 + Math.cos(a - 0.16) * l, Math.sin(a - 0.16) * l * 0.94, 8, { f: P.fell[(k + r) % 4], rand: 0.8, licht: r ? P.licht : null }); }
+    /* Hörner: Aameul gerollte Widderhörner, Hathradiah gezackte Spieße */
+    if (i === 0) { M.horn(g, -2, -13, -20, -48, -44, -22, 13, { f: M.verlauf(g, -2, -13, -44, -22, P.horn), ringe: 11, licht: "rgba(255,250,225,.5)", rand: 1.3, w1: 7, n: 18 }); M.horn(g, -44, -22, -46, -4, -29, -6, 7.4, { f: M.verlauf(g, -44, -22, -29, -6, [P.horn[1], P.horn[2]]), ringe: 5, licht: "rgba(255,250,225,.5)", rand: 1.3 }); }
+    else for (const [x, y, a, b, u, v, w] of [[2, -15, -2, -34, -14, -52, 9], [-7, -12, -22, -26, -38, -36, 9], [-3, -24, -14, -30, -20, -40, 5], [-14, -20, -30, -22, -44, -18, 5]]) M.horn(g, x, y, a, b, u, v, w, { f: M.verlauf(g, x, y, u, v, P.horn), ringe: 6, licht: "rgba(255,240,225,.5)", rand: 1.2 });
+    /* Schädel und Schnauze in einem Zug */
+    M.form(g, [[-15, 7], [-18, -5], [-11, -16], [1, -18], [11, -13], [23, -9], [30, -3], [29, 5, 1], [16, 7], [4, 9.6], [-6, 13]], { f: M.verlauf(g, 0, -18, 0, 12, P.haut), tief: 1, licht: P.licht, lb: 1.5, rand: 1.4, muster: () => {
+      H.fell(g, M, -20, -18, 2, 12, 90, 7, Math.PI * 0.86, P.fell, 40 + i);
+      /* Mandrill-Zeichnung: blutiger Nasenrücken, Wangenwülste */
+      M.linie(g, [[5, -13], [15, -10], [28, -4.6]], 4.4, "#5a0e18"); M.linie(g, [[5, -13.6], [15, -10.8], [27, -5.6]], 2.4, "#c02a34"); for (let k = 0; k < 4; k++) { M.linie(g, [[6 + k, -5 + k * 2.7], [15, -5.4 + k * 2.6], [24 - k * 1.6, -2.4 + k * 2]], 2.2, "rgba(14,4,12,.75)"); M.linie(g, [[6 + k, -6 + k * 2.7], [15, -6.4 + k * 2.6], [24 - k * 1.6, -3.4 + k * 2]], 1.2, i ? "#9a4a5a" : "#7a4a78"); }
+      const v = g.createRadialGradient(4, -7, 1, 4, -7, 9); v.addColorStop(0, "rgba(4,1,4,1)"); v.addColorStop(0.5, "rgba(6,2,5,.8)"); v.addColorStop(1, "rgba(6,2,5,0)"); g.fillStyle = v; g.fillRect(-7, -18, 22, 22);
+    } });
+    M.form(g, [[-6, -12], [2, -15.6], [11, -11], [13, -7, 1], [5, -10.4], [-3, -8.6]], { f: M.verlauf(g, 0, -15, 0, -7, [P.haut[0], P.haut[2]]), tief: 0.15, licht: P.licht, lb: 1, rand: 1.1 });
+    g.fillStyle = "#080204"; for (const x of [25.6, 29]) { g.beginPath(); g.ellipse(x, -1.6, 1.5, 1, 0.5, 0, Math.PI * 2); g.fill(); }
+    M.zaehne(g, 8, 7.6, 30, 4.6, 8, 6.4, 0.05, 1, { f: "#efe2c2", seed: 5 + i, fang: true }); M.horn(g, 10, 7, 11, 13, 8, 20, 5, { f: "#f4ead0", rand: 0.8 });
+    M.linie(g, [[3, 9.6], [16, 7.4], [30, 4.8]], 1.4, "rgba(10,2,4,.9)");
   }
+  function paintJaw(g, i, M) { const P = PAL[i], H = Z.bossGestalt.malhilfe; M.zaehne(g, 4, 0.6, 24, -0.8, 7, 6, 0.04, -1, { f: "#efe2c2", seed: 9 + i, fang: true }); M.horn(g, 20, 0, 23, -7, 21, -14, 5.4, { f: "#f4ead0", rand: 0.8 }); M.form(g, [[-5, -3], [7, 0], [20, -1.6], [27, 1], [25, 7], [14, 10], [0, 9]], { f: M.verlauf(g, 0, -3, 0, 10, P.haut), tief: 0.7, licht: P.licht, lb: 1.1, rand: 1.3 }); H.fell(g, M, -4, 5, 18, 10, 40, 9, Math.PI * 0.62, P.fell, 60 + i); }
+  function paintNeck(g, i, M) { const P = PAL[i], H = Z.bossGestalt.malhilfe; M.form(g, [[-5, -13], [8, -13.4], [19, -12], [19, 12], [8, 13.4], [-5, 13]], { f: M.verlauf(g, 0, -13, 0, 13, [P.fell[0], P.fell[1], "#0c0808"]), tief: 1, licht: P.licht, lb: 1.4, rand: 1.3, muster: () => H.fell(g, M, -7, -14, 14, 12, 70, 10, 0.15, P.fell, 70 + i) }); H.fell(g, M, -2, 9, 16, 13, 26, 9, Math.PI * 0.42, P.fell, 74 + i); }
+  function paintArm(g, M) { M.form(g, [[-10, -13], [14, -16], [34, -13], [40, 0], [34, 13], [14, 16], [-10, 13]], { f: M.verlauf(g, 0, -16, 0, 16, ["#7a5a6c", "#3e2a3c", "#150c16"]), tief: 1.2, licht: "rgba(225,235,215,.32)", lb: 1.8, rand: 1.8, muster: () => M.schuppen(g, -12, -17, 42, 17, 5, "rgba(10,4,12,.5)", "rgba(230,205,220,.2)", 0, 9) }); for (const x of [2, 14, 26]) M.horn(g, x, -13, x + 2, -20, x - 3, -25, 7, { f: M.verlauf(g, x, -13, x, -25, ["#2a1c26", "#a88a94"]), rand: 1 }); }
   function sprites() {
     if (SPR.ok) return SPR;
-    const res = 2;
-    let [cv, g] = mkCv(TOR.w, TOR.h, res); paintTorso(g, false); SPR.torso = cv;
-    [cv, g] = mkCv(TOR.w, TOR.h, res); paintTorso(g, true); SPR.torsoF = cv;
-    SPR.head = []; SPR.headF = [];
-    for (let i = 0; i < 2; i++) { [cv, g] = mkCv(HD.w, HD.h, HD.res); paintHead(g, i, false); SPR.head[i] = cv; [cv, g] = mkCv(HD.w, HD.h, HD.res); paintHead(g, i, true); SPR.headF[i] = cv; }
-    [cv, g] = mkCv(12, 12, 4); g.translate(6, 6);
+    const M = Z.bossGestalt.M, bild = (w, h, ox, oy, res, mal) => { const [cv, g] = mkCv(w, h, res); g.translate(ox, oy); mal(g); const [cf, f] = mkCv(w, h, res); f.setTransform(1, 0, 0, 1, 0, 0); f.drawImage(cv, 0, 0); f.globalCompositeOperation = "source-atop"; f.fillStyle = "rgba(255,240,220,.72)"; f.fillRect(0, 0, cf.width, cf.height); return [cv, cf]; };
+    [SPR.torso, SPR.torsoF] = bild(TOR.w, TOR.h, TOR.ox, TOR.oy, 3, g => paintTorso(g, M));
+    SPR.head = []; SPR.headF = []; SPR.jaw = []; SPR.neck = [];
+    for (let i = 0; i < 2; i++) { [SPR.head[i], SPR.headF[i]] = bild(HD.w, HD.h, HD.ox, HD.oy, 4, g => paintHead(g, i, M)); SPR.jaw[i] = bild(40, 40, 8, 18, 4, g => paintJaw(g, i, M)); SPR.neck[i] = bild(38, 46, 10, 20, 3, g => paintNeck(g, i, M)); }
+    SPR.arm = bild(58, 50, 14, 28, 3, g => paintArm(g, M));
+    const [cv, g] = mkCv(12, 12, 4); g.translate(6, 6);
     g.fillStyle = COL.suck; g.beginPath(); g.ellipse(0, 0, 5.4, 4.6, 0, 0, TAU); g.fill(); g.strokeStyle = "rgba(40,10,20,.8)"; g.lineWidth = 0.8; g.stroke();
     g.fillStyle = COL.suck2; g.beginPath(); g.ellipse(0, 0.4, 2.6, 2.1, 0, 0, TAU); g.fill(); g.fillStyle = "rgba(255,240,240,.75)"; g.beginPath(); g.ellipse(-1.8, -1.8, 1.4, 0.8, -0.5, 0, TAU); g.fill();
     SPR.suck = cv; SPR.ok = true; return SPR;
   }
+
   /* --- Tentakel --- */
   const TL = new Float32Array(64), TR = new Float32Array(64), NX = new Float32Array(32), NY = new Float32Array(32);
   function tentacle(c, p, n, w0, w1, flash, t, ph, lowQ, hurtK) {
@@ -834,28 +771,23 @@
     for (const r of d.ripples) { if (r.floor || r.t < 0) continue; const k = r.t / r.life; c.globalAlpha = (1 - k) * 0.6; c.lineWidth = 1; c.beginPath(); c.ellipse(r.x, r.y + 1, r.r * k + 4, (r.r * k + 4) * 0.08, 0, 0, TAU); c.stroke(); }
     c.globalAlpha = 1;
   }
+  /* Bild mit hellem Schimmer darüber (Treffer): nur ein Anteil, sonst wird der ganze Koloss weiß wie Papier */
+  function hell(c, bild, hellbild, k, x, y, w, h) { c.drawImage(bild, x, y, w, h); if (k > 0) { const a = c.globalAlpha; c.globalAlpha = a * k; c.drawImage(hellbild, x, y, w, h); c.globalAlpha = a; } }
   function headDraw(c, e, h, t) {
     const d = e.dg, S = SPR, fs = h.f >= 0 ? Math.max(0.6, h.f) : Math.min(-0.6, h.f), flash = (e.flash > 0 && e.dgPart && e.dgPart.hd === h) || h.hit > 0.6;
     const nb = neckBase(e, h), hb = mouth(h, -12, 8), lowQ = low();
-    /* Hals: dicker, zottiger Schlauch */
-    const mx = (nb.x + hb.x) / 2 + h.side * 8, my = Math.min(nb.y, hb.y) - 8 + sstep(h.lunge) * 30;
-    c.lineCap = "round";
-    c.strokeStyle = COL.ink; c.lineWidth = 21; c.beginPath(); c.moveTo(nb.x, nb.y); c.quadraticCurveTo(mx, my, hb.x, hb.y); c.stroke();
-    c.strokeStyle = flash ? "#fff6ea" : h.i ? "#2a1618" : "#1e1c14"; c.lineWidth = 18.5; c.stroke();
-    if (!lowQ && !flash) { c.strokeStyle = h.i ? "#4a2420" : "#30301e"; c.lineWidth = 1; for (let k = -2; k <= 2; k++) { c.beginPath(); c.moveTo(nb.x + k * 3, nb.y); c.quadraticCurveTo(mx + k * 3, my, hb.x + k * 2, hb.y); c.stroke(); } }
-    c.save(); c.translate(h.x, h.y); c.scale(fs, 1); c.rotate(h.ang);
-    /* Maul innen + Unterkiefer (hinter dem Kopf-Sprite) */
+    /* Hals: Fellglieder auf einer Kurve */
+    const mx = (nb.x + hb.x) / 2 + h.side * 8, my = Math.min(nb.y, hb.y) - 8 + sstep(h.lunge) * 30, nN = 7, nk = S.neck[h.i][0];
+    for (let k = 0, px = nb.x, py = nb.y + 6; k < nN; k++) { const q = (k + 1) / nN, u = 1 - q, x = u * u * nb.x + 2 * u * q * mx + q * q * hb.x, y = u * u * (nb.y + 6) + 2 * u * q * my + q * q * hb.y, l = Math.hypot(x - px, y - py) || 1, br = 1.18 - q * 0.3; c.save(); c.translate(px, py); c.rotate(Math.atan2(y - py, x - px)); c.scale(l / 13, br * (h.side > 0 ? 1 : -1)); c.drawImage(nk, -10, -20, 38, 46); c.restore(); px = x; py = y; }
+    c.save(); c.translate(h.x, h.y); c.scale(fs * HK, HK); c.rotate(h.ang);
+    /* Rachen und Unterkiefer (hinter dem Kopf-Sprite) */
     const ja = h.jaw * 0.8;
     if (h.jaw > 0.05) {
-      c.fillStyle = "#2a060c"; c.beginPath(); c.moveTo(3, 7); c.lineTo(26, 5); c.lineTo(Math.cos(ja) * 22 + 3, Math.sin(ja) * 22 + 9); c.closePath(); c.fill();
+      c.fillStyle = "#2a060c"; c.beginPath(); c.moveTo(1, 5); c.lineTo(27, 4); c.lineTo(Math.cos(ja) * 23 + 3, Math.sin(ja) * 23 + 9); c.lineTo(0, 13); c.closePath(); c.fill();
       if (h.throat > 0.05) { const col = h.i ? "rgba(255,90,58," : "rgba(184,255,74,"; draw.glow(c, 12, 9 + ja * 6, 12 + 8 * h.throat, col + (0.55 * h.throat).toFixed(2) + ")", 1); }
     }
-    c.save(); c.translate(3, 8); c.rotate(ja);
-    c.fillStyle = flash ? "#fff6ea" : "#2c1c24"; c.beginPath(); c.moveTo(0, -1); c.lineTo(21, 0); c.quadraticCurveTo(22, 4, 18, 6); c.lineTo(2, 6); c.closePath(); c.fill();
-    c.strokeStyle = COL.ink; c.lineWidth = 1; c.stroke();
-    if (!flash) { c.fillStyle = "#efe6d0"; for (let k = 0; k < 5; k++) { const x = 5 + k * 3.4, l = k === 4 ? (h.i ? 6 : 4.5) : 2.2; c.beginPath(); c.moveTo(x - 1.1, 0); c.lineTo(x, -l); c.lineTo(x + 1.1, 0); c.closePath(); c.fill(); } }
-    c.restore();
-    c.drawImage(flash ? S.headF[h.i] : S.head[h.i], -HD.ox, -HD.oy, HD.w, HD.h);
+    c.save(); c.translate(3, 8); c.rotate(ja); hell(c, S.jaw[h.i][0], S.jaw[h.i][1], flash ? 0.45 : 0, -8, -18, 40, 40); c.restore();
+    hell(c, S.head[h.i], S.headF[h.i], flash ? 0.45 : 0, -HD.ox, -HD.oy, HD.w, HD.h);
     /* Geifer-Fäden bei offenem Maul */
     if (h.jaw > 0.4 && !lowQ) { c.strokeStyle = h.i ? "rgba(230,180,180,.55)" : "rgba(200,240,150,.55)"; c.lineWidth = 0.6; for (let k = 0; k < 2; k++) { const x = 10 + k * 7; c.beginPath(); c.moveTo(x, 8); c.quadraticCurveTo(x + 1, 8 + 10 * h.jaw, x - 1 + Math.cos(ja) * 2, Math.sin(ja) * (x + 1) + 9); c.stroke(); } }
     /* Auge (Glühen kommt im Leuchtdurchgang dazu) */
@@ -870,17 +802,14 @@
     /* Arme (Oberarm von der Schulter bis zum Ansatz der Tentakel) */
     for (const s of [-1, 1]) {
       const sh = shoulder(e, s), w = wrist(e, s);
-      c.lineCap = "round"; c.strokeStyle = COL.ink; c.lineWidth = 25; c.beginPath(); c.moveTo(sh.x, sh.y); c.quadraticCurveTo(sh.x + s * 26, sh.y + 4, w.x, w.y); c.stroke();
-      c.strokeStyle = "#2e2232"; c.lineWidth = 22; c.stroke();
-      if (!lowQ) { c.strokeStyle = "rgba(225,228,232,.22)"; c.lineWidth = 1; c.beginPath(); c.moveTo(sh.x + s * 4, sh.y - 9); c.quadraticCurveTo(sh.x + s * 28, sh.y - 6, w.x + s * 2, w.y - 10); c.stroke(); }
-      /* Manschette aus kleinen Fühlern am Übergang */
-      c.fillStyle = "#3a2a3c"; c.beginPath(); c.ellipse(w.x, w.y, 13, 11, s * 0.5, 0, TAU); c.fill(); c.strokeStyle = COL.ink; c.lineWidth = 1.2; c.stroke();
+      const l = Math.hypot(w.x - sh.x, w.y - sh.y), im = S.arm[0]; c.save(); c.translate(sh.x, sh.y); c.rotate(Math.atan2(w.y - sh.y, w.x - sh.x)); c.scale(l / 34, s > 0 ? 1 : -1); c.drawImage(im, -14, -28, 58, 50); c.restore();
     }
     /* Rumpf (gecachtes Sprite) mit Atmen */
     const br = 1 + Math.sin(d.t * 1.6) * 0.012 + (e.trans ? 0.03 * Math.sin(d.t * 20) * (e.trans.t < 1 ? 1 : 0) : 0);
     c.save(); c.translate(d.bx, d.by); c.rotate(d.lean * 0.035); c.scale(1, br);
-    c.drawImage(flashT ? S.torsoF : S.torso, -TOR.ox, -TOR.oy, TOR.w, TOR.h);
+    hell(c, S.torso, S.torsoF, flashT ? 0.14 : 0, -TOR.ox, -TOR.oy, TOR.w, TOR.h);
     c.restore();
+    if (e.flash > 0 && e.tref) draw.glow(c, e.tref[0], e.tref[1], 34, "#ffd9a0", 0.6);
     /* Köpfe: der hintere zuerst */
     const hs = d.heads.slice().sort((a, b) => b.lunge - a.lunge);
     for (const h of hs) headDraw(c, e, h, t);
@@ -890,6 +819,17 @@
       Z.addLight(d.bx, d.by - 60, 70, COL.rune, 0.18 + 0.12 * d.rage);
     }
   }
+  /* Standbild für Fundbuch, Titelband und Bosswahl: derselbe Leib, aus dem Wasser gehoben, beide Mäuler offen. Im Kampf
+     zeichnet er weiter selbst (hinter und vor den Kacheln), deshalb nurBild. */
+  Z.bossGestalt.reg("demogorgon", { nurBild: true, hoehe: 224, breite: 330, gr: 1, mitte: 0, kopf: { x: 52, y: -146, r: 62 }, bau: () => ({}), zeichne(c, B) {
+    const e = { dg: { t: 1, bx: 0, by: -18, sy: -110, lean: 0, rage: 0.6, heads: [mkHead(0), mkHead(1)], arms: [mkArm(-1, 1), mkArm(1, 1), mkArm(-1, 0), mkArm(1, 0)] }, phase: 1, flash: 0 };
+    sprites();
+    for (const a of e.dg.arms) { const w = armRoot(e, a), s = a.side, k = a.k; bez(a.p, a.n, w.x, w.y, w.x + s * (k ? 26 : 62), w.y - (k ? -30 : 34), s * (k ? 96 : 150), k ? -2 : -22); wobble(a.p, a.n, 1.3 + a.ph, k ? 5 : 8, 2); if (k) tentacle(c, a.p, a.n, 21, 5, false, 1, a.ph, false, 0); }
+    for (const h of e.dg.heads) { const r = headRest(e, h); h.x = r.x; h.y = r.y; h.jaw = 0.75; h.throat = 0.8; h.glow = 1; h.ang = h.i ? -0.12 : 0.1; }
+    const li = Z.addLight; Z.addLight = null; try { bodyDraw(c, e, null, 1); } finally { Z.addLight = li; }
+    for (const a of e.dg.arms) if (!a.k) tentacle(c, a.p, a.n, 24, 5, false, 1, a.ph, false, 0);
+    B.danach(c, g => { for (const h of e.dg.heads) { const m = mouth(h, 3.4, -6); draw.glow(g, m.x, m.y, 15, EYE[h.i], 0.8); } g.strokeStyle = COL.rune; g.lineWidth = 1.2; g.globalAlpha *= 0.6; g.translate(0, e.dg.by); runePath(g); g.stroke(); });
+  } });
   /* Wasserlinie vor dem Leib: Schaumkranz und Spiegelungen */
   function waterFront(c, e, t) {
     const d = e.dg, FY = d.FY, wl = d.wl, lowQ = low();
@@ -1055,9 +995,7 @@
   D.init = e => { st(e); placeBox(e, Z.player); };
   D.noBlock = true;
   /* Hintergrund: hinter den Kacheln */
-  const bt0 = Z.drawBehindTiles;
-  Z.drawBehindTiles = function (c, cam, t) {
-    if (bt0) bt0.apply(this, arguments);
+  Z.dazu("drawBehindTiles", function (c, cam, t) {
     if (!inArena()) return;
     const e = Z.enemies.find(isDemo);
     try {
@@ -1068,7 +1006,7 @@
       else d.lastDraw = null;
       sprites(); bodyDraw(c, e, cam, t); waterFront(c, e, t);
     } catch (err) { if (!Z._dgErr) { Z._dgErr = 1; console.error("Demogorgon-Bild:", err); } }
-  };
+  });
   /* Vordergrund (bild.js ruft drawEnemy für Demogorgon in einem eigenen Durchgang) */
   const de0 = Z.drawEnemy;
   Z.drawEnemy = function (c, e, time) {
@@ -1076,9 +1014,7 @@
     return de0.apply(this, arguments);
   };
   /* Leuchten, Beschriftung und Bildschirmeffekte nach dem Licht */
-  const al0 = Z.drawAfterLight;
-  Z.drawAfterLight = function (c, cam, W2, H2, t) {
-    if (al0) al0.apply(this, arguments);
+  Z.dazu("drawAfterLight", function (c, cam, W2, H2, t) {
     if (!inArena()) return;
     const e = Z.enemies.find(isDemo); if (!e || !e.dg) return;
     try {
@@ -1088,37 +1024,29 @@
       c.restore();
       if (!e.dead) screenDraw(c, e, W2, H2, t);
     } catch (err) { if (!Z._dgErr3) { Z._dgErr3 = 1; console.error("Demogorgon-Leuchten:", err); } }
-  };
+  });
   /* Treffer: Schuppenpanzer am Rumpf, Schwachpunkte an Tentakeln und Köpfen */
-  const hit0 = Z.hitEnemy;
-  Z.hitEnemy = function (e, v, o) {
-    if (!isDemo(e) || !e.dg || e.dead || (o && o.src === "cap")) return hit0.apply(this, arguments);
-    const d = e.dg, q = e.dgPart, P = Z.player; o = o || {};
-    let m = q ? q.mul : 1; if (o.dot) m = Math.min(1, m);
+  Z.treffer("demogorgon", { vor(h, P) {
+    const e = h.e; if (!isDemo(e) || !e.dg || h.o.src === "cap") return;
+    const q = e.dgPart, m = q ? q.mul : 1; h.dmg *= h.o.dot ? Math.min(1, m) : m;
     /* Heilung innerhalb des Treffers (Gegenwehr, Vampirisch …) gesammelt messen, damit der Seelenhunger sie einmal anteilig frisst */
-    const hp0 = e.hp, php0 = P ? P.hp : 0; inHit++;
-    let r; try { r = hit0.call(this, e, v * m, o); } finally { inHit--; }
-    const done = hp0 - e.hp;
+    h.dg = [q, e.hp, P ? P.hp : 0]; inHit++;
+  }, immer(n, { e, o, dg }, P) {
+    if (!dg) return; inHit--;
+    const [q, hp0, php0] = dg, d = e.dg, done = hp0 - e.hp;
     if (P && !P.dead && P.hp > php0 && !(e.intro > 0)) { const gain = P.hp - php0, stolen = gain * (skulls() >= 2 ? 0.6 : 0.5); P.hp -= stolen; try { hunger(e, stolen, P); } catch (_) {} }
     if (done > 0 && q) {
       if (q.k === "arm") { q.a.hit = 1; q.a.stuckDmg += done; if (q.a.stuckDmg > e.hpMax * 0.035 && q.a.mode === "stuck") rip(e, q.a); }
       else if (q.k === "head") { q.hd.hit = 1; q.hd.shake = 0.6; }
       else if (!o.dot) { d.torsoHit = 1; if (P && once(e, "armor")) FX.text(pcx(P), P.y - 24, L(["Schuppenpanzer! Tentakel und Köpfe sind verwundbarer.", "Scale armour! Tentacles and heads are softer."]), "#d8c8b0", true); }
     }
-    return r;
-  };
+  } });
   /* Seelenhunger: Heilung (außer Tränken) wird zum Teil gefressen */
   let inHit = 0;
-  const heal0 = Z.healPlayer;
-  Z.healPlayer = function (n) {
-    const b = live(), P = Z.player;
-    if (b && P && !inHit && !(b.intro > 0) && typeof n === "number" && isFinite(n) && n > 0) {
-      const share = skulls() >= 2 ? 0.6 : 0.5, stolen = n * share, r = heal0.call(this, n - stolen);
-      try { hunger(b, stolen, P); } catch (_) {}
-      return r;
-    }
-    return heal0.apply(this, arguments);
-  };
+  Z.heilung("seelenhunger", {
+    vor(h, P) { const b = live(); if (b && P && !inHit && !(b.intro > 0) && h.n > 0 && isFinite(h.n)) { h.hunger = [b, h.n * (skulls() >= 2 ? 0.6 : 0.5)]; h.n -= h.hunger[1]; } },
+    immer(r, h, P) { if (h.hunger) hunger(h.hunger[0], h.hunger[1], P); }
+  });
   /* Griff (Eingaben gesperrt, Hämmern befreit) und Wahnsinn (links/rechts vertauscht) */
   const swapLR = o => { if (!o) return; const l = o.left; o.left = o.right; o.right = l; };
   const up0 = Z.updatePlayer;
@@ -1139,6 +1067,4 @@
     }
     return up0.apply(this, arguments);
   };
-  /* Prüfstand/Galerie: Technik erzwingen */
-  Z.demoForce = id => { const b = live(); if (!b || !MV[id]) return false; if (b.mv) { const mv = MV[b.mv.id]; if (mv && mv.abort) try { mv.abort(b, Z.player, b.mv); } catch (_) {} } b.mv = null; b.idle = 0; b.nextMv = id; return true; };
 })();

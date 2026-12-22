@@ -53,7 +53,7 @@
   };
   /* Bossarenen: eigene Stimmung nach Art (Demogorgon liegt HINTER den Kacheln: dort keine Ferne, nur Farbe) */
   const A = {
-    labor: Object.assign({}, P.verlies, { s: "kolben", f: null }), herz: Object.assign({}, P.schlund, { f: null }),
+    labor: Object.assign({}, P.verlies, { s: "kolben", f: null }), herz: Object.assign({}, P.schlund, { h: ["210,60,90", "150,40,90", 0.3], s: null, n: "120,50,80", p: ["sporen", "255,170,170", 22, 1, -4], f: null }),
     erzpriesterin: Object.assign({}, P.hafen, { f: null }), wachturm: Object.assign({}, P.glocken, { s: "tuerme", f: null }),
     demogorgon: Object.assign({}, P.see, { s: null, na: 0, r: null, p: null, f: null }), themberchaud: Object.assign({}, P.glut, { s: null, f: null }),
     venomfang: Object.assign({}, P.sturm, { s: null, f: null })
@@ -430,24 +430,10 @@
   /* ---------- Schalter in „Grafik & Leistung“ ---------- */
   function neuMalen() { if (G.chunks) G.chunks.clear(); }
   function setze(v) { Z.settings.stimmung105 = !!v; neuMalen(); }
-  function menue() {
-    const ui = Z.ui; if (!ui || !ui.graphics) return setTimeout(menue, 60);
-    const g0 = ui.graphics;
-    ui.graphics = function () {
-      const r = g0.apply(this, arguments);
-      try {
-        const m = document.getElementById("modal"); if (!m || m.querySelector("[data-stimmung105]")) return r;
-        const ref = m.querySelector("[data-pracht92]"), lab = ref && ref.closest("label");
-        const html = '<label class="schalter" title="' + L(["Jedes Gebiet mit eigener Stimmung im Hintergrund: Farbverlauf, ferne Silhouetten, Nebel, Lichtschächte, Schwebeteilchen – alles hinter der Spielfläche. Handheld: nur die statische Ebene", "Each area gets its own mood in the background: colour gradient, distant silhouettes, fog, light shafts, floating motes – all behind the playfield. Handheld: static layer only"]) + '"><input type="checkbox" data-stimmung105="1"' + (an() ? " checked" : "") + "> " +
-          L(["Gebiets-Atmosphäre (Ferne, Nebel, Lichtschächte)", "Area atmosphere (distance, fog, light shafts)"]) + "</label>";
-        if (lab) lab.insertAdjacentHTML("afterend", html); else { const e = m.querySelector(".einst"); if (e) e.insertAdjacentHTML("beforeend", html); }
-        const cb = m.querySelector("[data-stimmung105]");
-        if (cb) cb.onchange = () => { setze(cb.checked); Z.saveSettings && Z.saveSettings(); };
-      } catch (e) { console.error("stimmung105", e); }
-      return r;
-    };
-  }
-  menue();
+  Z.menue.haken({ wo: "graphics", k: "stimmung105", s: "stimmung105", unter: ['[data-pracht92]'],
+    text: ["Gebiets-Atmosphäre (Ferne, Nebel, Lichtschächte)", "Area atmosphere (distance, fog, light shafts)"],
+    info: ["Jedes Gebiet mit eigener Stimmung im Hintergrund: Farbverlauf, ferne Silhouetten, Nebel, Lichtschächte, Schwebeteilchen – alles hinter der Spielfläche. Handheld: nur die statische Ebene", "Each area gets its own mood in the background: colour gradient, distant silhouettes, fog, light shafts, floating motes – all behind the playfield. Handheld: static layer only"],
+    danach: neuMalen });
 
   /* ---------- Prüfhilfen ---------- */
   function messen(n) {

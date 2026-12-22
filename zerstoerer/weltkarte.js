@@ -13,9 +13,9 @@
    Farbregel: Pergament, Tinte, Rost, Gold, Rot, Grün, Violett – kein Blau. Grafikstufe 0 (Handheld): ohne Papierkorn und Kompassrose. */
 (function () {
   "use strict";
-  const Z = window.Z, T = Z.TILE, A = Z.audio, L = v => Z.L(v), inp = Z.input;
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const lo = () => !!(Z.gq && Z.gq.level === 0);
+  const Z = window.Z, T = Z.TILE, A = Z.audio, L = v => Z.L(v);
+  const esc = Z.U.esc;
+  const lo = Z.U.schlank;
   const TAU = Math.PI * 2;
   const rausch = () => !!(Z.run && Z.run.w21rausch); /* Bossrausch (bossrausch.js) schreibt nichts in die Karte */
 
@@ -102,14 +102,10 @@
   }
 
   /* Laufstart: bekannte Gebiete merken (streng: ohne meta.gebiet/letzte Route) – daran misst sich „neu entdeckt“ */
-  const nr0 = Z.newRun;
-  Z.newRun = function () { const r = nr0.apply(this, arguments); try { if (Z.run) { Z.run._wk = null; RK(Z.run); } } catch (e) { console.error("weltkarte", e); } return r; };
-  const load0 = Z.loadArea;
-  Z.loadArea = function (id, opts) {
-    const r = load0.apply(this, arguments);
+  Z.dazu("newRun", function () { try { if (Z.run) { Z.run._wk = null; RK(Z.run); } } catch (e) { console.error("weltkarte", e); } });
+  Z.dazu("loadArea", function (id, opts) {
     try { const lv = Z.level; if (lv && lv.hub) placeCamp(lv); else { camp = null; onArea(id, opts); } } catch (e) { console.error("weltkarte", e); }
-    return r;
-  };
+  });
   const death0 = Z.onPlayerDeath;
   Z.onPlayerDeath = function () {
     const P = Z.player, was = !P || P.dead;
@@ -117,16 +113,9 @@
     try { if (!was && Z.player && Z.player.dead) finish("tod"); } catch (e) { console.error("weltkarte", e); }
     return r;
   };
-  function wireUI() {
-    if (!Z.ui || !Z.ui.ending || !Z.ui.deathScreen) return setTimeout(wireUI, 50);
-    const end0 = Z.ui.ending;
-    Z.ui.ending = function (key) { try { if (!rausch()) finish("sieg", key); } catch (e) { console.error(e); } return end0.apply(this, arguments); };
-    const ds0 = Z.ui.deathScreen;
-    Z.ui.deathScreen = function (o) { try { if (o && o.abort && !rausch()) finish("abbruch"); } catch (e) { console.error(e); } return ds0.apply(this, arguments); };
-    const back0 = Z.backToCamp;
-    Z.backToCamp = function () { try { if (Z.run && !rausch() && Z.level && !Z.level.hub) finish(Z.player && Z.player.dead ? "tod" : "abbruch"); } catch (e) { console.error(e); } return back0.apply(this, arguments); };
-  }
-  wireUI();
+  Z.fenster("ending", "weltkarte", { vor(h) { if (!rausch()) finish("sieg", h.a); } });
+  Z.fenster("deathScreen", "weltkarte", { vor(h) { if (h.a && h.a.abort && !rausch()) finish("abbruch"); } });
+  Z.zuvor("backToCamp", function () { try { if (Z.run && !rausch() && Z.level && !Z.level.hub) finish(Z.player && Z.player.dead ? "tod" : "abbruch"); } catch (e) { console.error(e); } });
 
   /* ======================= Zustand (eigene Daten + vorhandene Fortschrittsdaten) ======================= */
   let solo = null; /* Gegner → einziges Gebiet, in dem sie leben (Bestiarium als Hinweis auf Besuche) */
@@ -195,35 +184,68 @@
     c.strokeStyle = "rgba(60,30,10,.75)"; c.lineWidth = Math.max(1.5, m * 0.35); c.stroke();
     parchCache.set(key, cv); return cv;
   }
+  const KARTENZEICHEN = {
+    lager(fillIt, c, r, P) { P([-0.7, 0.5, 0, -0.65, 0.7, 0.5]); fillIt(); c.beginPath(); c.moveTo(0, -0.65 * r); c.lineTo(0, 0.5 * r); c.stroke(); },
+    torhof(fillIt, c, r, P, mode) {
+      P([-0.6, 0.6, -0.6, -0.2, 0, -0.65, 0.6, -0.2, 0.6, 0.6]); fillIt(); if (mode === "fill") { c.save(); c.globalCompositeOperation = "destination-out"; P([-0.25, 0.6, -0.25, 0.05, 0, -0.2, 0.25, 0.05, 0.25, 0.6]); c.fill(); c.restore(); }
+    },
+    keller(fillIt, c, r, P, mode) {
+      c.beginPath(); c.ellipse(0, 0, 0.45 * r, 0.62 * r, 0, 0, TAU); fillIt(); c.beginPath(); c.moveTo(-0.45 * r, -0.2 * r); c.lineTo(0.45 * r, -0.2 * r); c.moveTo(-0.45 * r, 0.2 * r); c.lineTo(0.45 * r, 0.2 * r); c.save(); if (mode === "fill") c.strokeStyle = "rgba(40,24,12,.55)"; c.stroke(); c.restore();
+    },
+    hallen(fillIt, c, r, P) { P([-0.5, -0.6, 0.5, -0.6, 0.5, -0.45, 0.3, -0.45, 0.3, 0.45, 0.5, 0.45, 0.5, 0.6, -0.5, 0.6, -0.5, 0.45, -0.3, 0.45, -0.3, -0.45, -0.5, -0.45]); fillIt(); },
+    wehrgang(fillIt, c, r, P) {
+      P([-0.7, 0.5, -0.7, -0.4, -0.45, -0.4, -0.45, -0.15, -0.15, -0.15, -0.15, -0.4, 0.15, -0.4, 0.15, -0.15, 0.45, -0.15, 0.45, -0.4, 0.7, -0.4, 0.7, 0.5]); fillIt();
+    },
+    zinnen(fillIt, c, r, P) {
+      P([-0.6, 0.6, -0.6, 0, -0.35, 0, -0.35, 0.2, -0.1, 0.2, -0.1, 0, 0.15, 0, 0.15, 0.2, 0.4, 0.2, 0.4, 0, 0.6, 0, 0.6, 0.6]); fillIt(); c.beginPath(); c.moveTo(0.4, 0); c.lineTo(0.4, -0.7 * 1); c.stroke(); P([0.4, -0.7, -0.05, -0.55, 0.4, -0.4]); fillIt();
+    },
+    verlies(fillIt, c, r) {
+      c.beginPath(); c.rect(-0.55 * r, -0.6 * r, 1.1 * r, 1.2 * r); c.stroke(); c.beginPath(); for (const x of [-0.27, 0, 0.27]) { c.moveTo(x * r, -0.6 * r); c.lineTo(x * r, 0.6 * r); } c.stroke();
+    },
+    hafen(fillIt, c, r) {
+      c.beginPath(); c.moveTo(0, -0.6 * r); c.lineTo(0, 0.6 * r); c.moveTo(-0.3 * r, -0.35 * r); c.lineTo(0.3 * r, -0.35 * r); c.moveTo(-0.6 * r, 0.15 * r); c.quadraticCurveTo(-0.5 * r, 0.65 * r, 0, 0.62 * r); c.quadraticCurveTo(0.5 * r, 0.65 * r, 0.6 * r, 0.15 * r); c.stroke(); c.beginPath(); c.arc(0, -0.68 * r, 0.12 * r, 0, TAU); c.stroke();
+    },
+    glocken(fillIt, c, r) {
+      c.beginPath(); c.moveTo(-0.55 * r, 0.4 * r); c.quadraticCurveTo(-0.4 * r, 0.3 * r, -0.38 * r, -0.1 * r); c.quadraticCurveTo(-0.35 * r, -0.6 * r, 0, -0.6 * r); c.quadraticCurveTo(0.35 * r, -0.6 * r, 0.38 * r, -0.1 * r); c.quadraticCurveTo(0.4 * r, 0.3 * r, 0.55 * r, 0.4 * r); c.closePath(); fillIt(); c.beginPath(); c.arc(0, 0.5 * r, 0.12 * r, 0, TAU); fillIt();
+    },
+    labor(fillIt, c, r, P) { P([-0.15, -0.65, 0.15, -0.65, 0.15, -0.2, 0.55, 0.55, -0.55, 0.55, -0.15, -0.2]); fillIt(); },
+    erzpriesterin(fillIt, c, r, P) {
+      P([-0.7, -0.25, 0, -0.7, 0.7, -0.25]); fillIt(); c.beginPath(); for (const x of [-0.5, -0.17, 0.17, 0.5]) { c.moveTo(x * r, -0.15 * r); c.lineTo(x * r, 0.45 * r); } c.moveTo(-0.65 * r, 0.58 * r); c.lineTo(0.65 * r, 0.58 * r); c.stroke();
+    },
+    wachturm(fillIt, c, r, P) {
+      P([-0.35, 0.65, -0.35, -0.4, -0.45, -0.4, -0.45, -0.65, -0.22, -0.65, -0.22, -0.5, 0, -0.5, 0, -0.65, 0.22, -0.65, 0.22, -0.5, 0.45, -0.5, 0.45, -0.4, 0.35, -0.4, 0.35, 0.65]); fillIt();
+    },
+    schlund(fillIt, c, r, P, mode) {
+      c.beginPath(); c.arc(0, 0, 0.58 * r, 0, TAU); fillIt(); c.save(); c.strokeStyle = mode === "fill" ? "rgba(40,20,10,.8)" : c.strokeStyle; c.beginPath(); for (let i = 0; i < 6; i++) { const a = -Math.PI * 0.85 + i * 0.34; c.moveTo(Math.cos(a) * 0.58 * r, Math.sin(a) * 0.58 * r); c.lineTo(Math.cos(a + 0.17) * 0.25 * r, Math.sin(a + 0.17) * 0.25 * r); } c.stroke(); c.restore();
+    },
+    schmiede(fillIt, c, r, P) { P([-0.7, -0.35, 0.5, -0.35, 0.7, -0.15, 0.2, -0.05, 0.2, 0.25, 0.45, 0.55, -0.45, 0.55, -0.2, 0.25, -0.2, -0.05, -0.55, -0.15]); fillIt(); },
+    see(fillIt, c, r) {
+      c.beginPath(); for (const y of [-0.35, 0, 0.35]) { c.moveTo(-0.65 * r, y * r); for (let i = 0; i < 4; i++) c.quadraticCurveTo((-0.65 + 0.1625 + i * 0.325) * r, (y - (i % 2 ? -0.18 : 0.18)) * r, (-0.65 + (i + 1) * 0.325) * r, y * r); } c.stroke();
+    },
+    glut(fillIt, c, r) {
+      c.beginPath(); c.moveTo(0, -0.7 * r); c.quadraticCurveTo(0.6 * r, -0.1 * r, 0.45 * r, 0.3 * r); c.quadraticCurveTo(0.3 * r, 0.65 * r, 0, 0.65 * r); c.quadraticCurveTo(-0.3 * r, 0.65 * r, -0.45 * r, 0.3 * r); c.quadraticCurveTo(-0.55 * r, -0.05 * r, -0.15 * r, -0.25 * r); c.quadraticCurveTo(-0.05 * r, -0.45 * r, 0, -0.7 * r); fillIt();
+    },
+    sturm(fillIt, c, r, P) { P([0.15, -0.7, -0.4, 0.05, 0, 0.05, -0.2, 0.7, 0.45, -0.15, 0.05, -0.15, 0.3, -0.7]); fillIt(); },
+    demogorgon(fillIt, c, r, P, mode) {
+      c.beginPath(); c.moveTo(-0.7 * r, 0); c.quadraticCurveTo(0, -0.6 * r, 0.7 * r, 0); c.quadraticCurveTo(0, 0.6 * r, -0.7 * r, 0); c.closePath(); fillIt(); c.save(); if (mode === "fill") { c.fillStyle = "#2a0a1a"; c.beginPath(); c.ellipse(0, 0, 0.12 * r, 0.28 * r, 0, 0, TAU); c.fill(); } c.restore();
+    },
+    themberchaud(fillIt, c, r, P) {
+      P([-0.7, 0.55, -0.45, 0.2, -0.2, 0.35, 0, 0.05, 0.2, 0.35, 0.45, 0.2, 0.7, 0.55]); fillIt(); P([-0.35, -0.05, -0.35, -0.55, -0.15, -0.3, 0, -0.65, 0.15, -0.3, 0.35, -0.55, 0.35, -0.05]); fillIt();
+    },
+    venomfang(fillIt, c, r) {
+      c.beginPath(); c.moveTo(-0.4 * r, -0.6 * r); c.quadraticCurveTo(0.35 * r, -0.55 * r, 0.15 * r, 0.3 * r); c.lineTo(0.05 * r, 0.7 * r); c.quadraticCurveTo(-0.15 * r, 0.1 * r, -0.4 * r, -0.6 * r); fillIt();
+    },
+    herz(fillIt, c, r) {
+      c.beginPath(); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; c.moveTo(0, 0); c.lineTo(Math.cos(a) * 0.65 * r, Math.sin(a) * 0.65 * r); } c.stroke(); for (const rr of [0.25, 0.45, 0.65]) { c.beginPath(); for (let i = 0; i <= 8; i++) { const a = (i / 8) * TAU; (i ? c.lineTo : c.moveTo).call(c, Math.cos(a) * rr * r, Math.sin(a) * rr * r); } c.stroke(); }
+    },
+    _sonst(fillIt, c, r) { c.beginPath(); c.arc(0, 0, 0.4 * r, 0, TAU); fillIt(); }
+  };
   /* Symbol je Gebiet, Mittelpunkt (0,0), Radius r; mode "fill" (besucht) oder "line" (nur gesehen) */
   function glyph(c, id, r, mode) {
     const fillIt = () => (mode === "fill" ? c.fill() : c.stroke());
     const lw = Math.max(1, r * 0.13); c.lineWidth = lw; c.lineCap = "round"; c.lineJoin = "round";
     const P = (arr, close) => { c.beginPath(); for (let i = 0; i < arr.length; i += 2) (i ? c.lineTo(arr[i] * r, arr[i + 1] * r) : c.moveTo(arr[i] * r, arr[i + 1] * r)); if (close !== false) c.closePath(); };
-    switch (id) {
-      case "lager": P([-0.7, 0.5, 0, -0.65, 0.7, 0.5]); fillIt(); c.beginPath(); c.moveTo(0, -0.65 * r); c.lineTo(0, 0.5 * r); c.stroke(); break;
-      case "torhof": P([-0.6, 0.6, -0.6, -0.2, 0, -0.65, 0.6, -0.2, 0.6, 0.6]); fillIt(); if (mode === "fill") { c.save(); c.globalCompositeOperation = "destination-out"; P([-0.25, 0.6, -0.25, 0.05, 0, -0.2, 0.25, 0.05, 0.25, 0.6]); c.fill(); c.restore(); } break;
-      case "keller": c.beginPath(); c.ellipse(0, 0, 0.45 * r, 0.62 * r, 0, 0, TAU); fillIt(); c.beginPath(); c.moveTo(-0.45 * r, -0.2 * r); c.lineTo(0.45 * r, -0.2 * r); c.moveTo(-0.45 * r, 0.2 * r); c.lineTo(0.45 * r, 0.2 * r); c.save(); if (mode === "fill") c.strokeStyle = "rgba(40,24,12,.55)"; c.stroke(); c.restore(); break;
-      case "hallen": P([-0.5, -0.6, 0.5, -0.6, 0.5, -0.45, 0.3, -0.45, 0.3, 0.45, 0.5, 0.45, 0.5, 0.6, -0.5, 0.6, -0.5, 0.45, -0.3, 0.45, -0.3, -0.45, -0.5, -0.45]); fillIt(); break;
-      case "wehrgang": P([-0.7, 0.5, -0.7, -0.4, -0.45, -0.4, -0.45, -0.15, -0.15, -0.15, -0.15, -0.4, 0.15, -0.4, 0.15, -0.15, 0.45, -0.15, 0.45, -0.4, 0.7, -0.4, 0.7, 0.5]); fillIt(); break;
-      case "zinnen": P([-0.6, 0.6, -0.6, 0, -0.35, 0, -0.35, 0.2, -0.1, 0.2, -0.1, 0, 0.15, 0, 0.15, 0.2, 0.4, 0.2, 0.4, 0, 0.6, 0, 0.6, 0.6]); fillIt(); c.beginPath(); c.moveTo(0.4, 0); c.lineTo(0.4, -0.7 * 1); c.stroke(); P([0.4, -0.7, -0.05, -0.55, 0.4, -0.4]); fillIt(); break;
-      case "verlies": c.beginPath(); c.rect(-0.55 * r, -0.6 * r, 1.1 * r, 1.2 * r); c.stroke(); c.beginPath(); for (const x of [-0.27, 0, 0.27]) { c.moveTo(x * r, -0.6 * r); c.lineTo(x * r, 0.6 * r); } c.stroke(); break;
-      case "hafen": c.beginPath(); c.moveTo(0, -0.6 * r); c.lineTo(0, 0.6 * r); c.moveTo(-0.3 * r, -0.35 * r); c.lineTo(0.3 * r, -0.35 * r); c.moveTo(-0.6 * r, 0.15 * r); c.quadraticCurveTo(-0.5 * r, 0.65 * r, 0, 0.62 * r); c.quadraticCurveTo(0.5 * r, 0.65 * r, 0.6 * r, 0.15 * r); c.stroke(); c.beginPath(); c.arc(0, -0.68 * r, 0.12 * r, 0, TAU); c.stroke(); break;
-      case "glocken": c.beginPath(); c.moveTo(-0.55 * r, 0.4 * r); c.quadraticCurveTo(-0.4 * r, 0.3 * r, -0.38 * r, -0.1 * r); c.quadraticCurveTo(-0.35 * r, -0.6 * r, 0, -0.6 * r); c.quadraticCurveTo(0.35 * r, -0.6 * r, 0.38 * r, -0.1 * r); c.quadraticCurveTo(0.4 * r, 0.3 * r, 0.55 * r, 0.4 * r); c.closePath(); fillIt(); c.beginPath(); c.arc(0, 0.5 * r, 0.12 * r, 0, TAU); fillIt(); break;
-      case "labor": P([-0.15, -0.65, 0.15, -0.65, 0.15, -0.2, 0.55, 0.55, -0.55, 0.55, -0.15, -0.2]); fillIt(); break;
-      case "erzpriesterin": P([-0.7, -0.25, 0, -0.7, 0.7, -0.25]); fillIt(); c.beginPath(); for (const x of [-0.5, -0.17, 0.17, 0.5]) { c.moveTo(x * r, -0.15 * r); c.lineTo(x * r, 0.45 * r); } c.moveTo(-0.65 * r, 0.58 * r); c.lineTo(0.65 * r, 0.58 * r); c.stroke(); break;
-      case "wachturm": P([-0.35, 0.65, -0.35, -0.4, -0.45, -0.4, -0.45, -0.65, -0.22, -0.65, -0.22, -0.5, 0, -0.5, 0, -0.65, 0.22, -0.65, 0.22, -0.5, 0.45, -0.5, 0.45, -0.4, 0.35, -0.4, 0.35, 0.65]); fillIt(); break;
-      case "schlund": c.beginPath(); c.arc(0, 0, 0.58 * r, 0, TAU); fillIt(); c.save(); c.strokeStyle = mode === "fill" ? "rgba(40,20,10,.8)" : c.strokeStyle; c.beginPath(); for (let i = 0; i < 6; i++) { const a = -Math.PI * 0.85 + i * 0.34; c.moveTo(Math.cos(a) * 0.58 * r, Math.sin(a) * 0.58 * r); c.lineTo(Math.cos(a + 0.17) * 0.25 * r, Math.sin(a + 0.17) * 0.25 * r); } c.stroke(); c.restore(); break;
-      case "schmiede": P([-0.7, -0.35, 0.5, -0.35, 0.7, -0.15, 0.2, -0.05, 0.2, 0.25, 0.45, 0.55, -0.45, 0.55, -0.2, 0.25, -0.2, -0.05, -0.55, -0.15]); fillIt(); break;
-      case "see": c.beginPath(); for (const y of [-0.35, 0, 0.35]) { c.moveTo(-0.65 * r, y * r); for (let i = 0; i < 4; i++) c.quadraticCurveTo((-0.65 + 0.1625 + i * 0.325) * r, (y - (i % 2 ? -0.18 : 0.18)) * r, (-0.65 + (i + 1) * 0.325) * r, y * r); } c.stroke(); break;
-      case "glut": c.beginPath(); c.moveTo(0, -0.7 * r); c.quadraticCurveTo(0.6 * r, -0.1 * r, 0.45 * r, 0.3 * r); c.quadraticCurveTo(0.3 * r, 0.65 * r, 0, 0.65 * r); c.quadraticCurveTo(-0.3 * r, 0.65 * r, -0.45 * r, 0.3 * r); c.quadraticCurveTo(-0.55 * r, -0.05 * r, -0.15 * r, -0.25 * r); c.quadraticCurveTo(-0.05 * r, -0.45 * r, 0, -0.7 * r); fillIt(); break;
-      case "sturm": P([0.15, -0.7, -0.4, 0.05, 0, 0.05, -0.2, 0.7, 0.45, -0.15, 0.05, -0.15, 0.3, -0.7]); fillIt(); break;
-      case "demogorgon": c.beginPath(); c.moveTo(-0.7 * r, 0); c.quadraticCurveTo(0, -0.6 * r, 0.7 * r, 0); c.quadraticCurveTo(0, 0.6 * r, -0.7 * r, 0); c.closePath(); fillIt(); c.save(); if (mode === "fill") { c.fillStyle = "#2a0a1a"; c.beginPath(); c.ellipse(0, 0, 0.12 * r, 0.28 * r, 0, 0, TAU); c.fill(); } c.restore(); break;
-      case "themberchaud": P([-0.7, 0.55, -0.45, 0.2, -0.2, 0.35, 0, 0.05, 0.2, 0.35, 0.45, 0.2, 0.7, 0.55]); fillIt(); P([-0.35, -0.05, -0.35, -0.55, -0.15, -0.3, 0, -0.65, 0.15, -0.3, 0.35, -0.55, 0.35, -0.05]); fillIt(); break;
-      case "venomfang": c.beginPath(); c.moveTo(-0.4 * r, -0.6 * r); c.quadraticCurveTo(0.35 * r, -0.55 * r, 0.15 * r, 0.3 * r); c.lineTo(0.05 * r, 0.7 * r); c.quadraticCurveTo(-0.15 * r, 0.1 * r, -0.4 * r, -0.6 * r); fillIt(); break;
-      case "herz": c.beginPath(); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; c.moveTo(0, 0); c.lineTo(Math.cos(a) * 0.65 * r, Math.sin(a) * 0.65 * r); } c.stroke(); for (const rr of [0.25, 0.45, 0.65]) { c.beginPath(); for (let i = 0; i <= 8; i++) { const a = (i / 8) * TAU; (i ? c.lineTo : c.moveTo).call(c, Math.cos(a) * rr * r, Math.sin(a) * rr * r); } c.stroke(); } break;
-      default: c.beginPath(); c.arc(0, 0, 0.4 * r, 0, TAU); fillIt();
-    }
+    (KARTENZEICHEN[id] || KARTENZEICHEN._sonst)(fillIt, c, r, P, mode);
   }
   function seal(c, x, y, r, kind) {
     c.save(); c.translate(x, y);
@@ -444,11 +466,9 @@
     camp = { lv, x, y };
     (Z.interacts = Z.interacts || []).push({ x, y, r: 16, h: 32, w21: "karte", label: () => L(["Kartentisch · Weltkarte", "Map table · world map"]), use: () => open() });
   }
-  const wp0 = Z.drawWorldProps;
-  Z.drawWorldProps = function (c, t) {
-    if (wp0) wp0.apply(this, arguments);
+  Z.dazu("drawWorldProps", function (c, t) {
     try { const lv = Z.level; if (camp && lv && lv.hub && camp.lv === lv) drawTable(c, camp.x, camp.y, t); } catch (e) { if (!drawErr) { drawErr = 1; console.error(e); } }
-  };
+  });
   let drawErr = 0;
   function drawTable(c, x, y, t) {
     const cam = Z.cam; if (cam && (x < cam.x - 40 || x > cam.x + cam.w + 40)) return;

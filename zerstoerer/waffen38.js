@@ -20,7 +20,7 @@
   const { limb, circ, poly, ell, glow } = Z.draw;
   const offFx = () => !!(Z.gfx && Z.gfx.off && Z.gfx.off.w38waffen);
   const lvl = id => (Z.metaLvl ? Z.metaLvl(id) : 0);
-  const alive = e => e && !e.dead && !(e.intro > 0);
+  const alive = Z.U.lebt;
   const errN = {};
   const safe = (tag, fn) => { try { return fn(); } catch (e) { if (!errN[tag]) { errN[tag] = 1; console.error("W38 Waffen", tag, e); } } };
   const players = () => [Z.player, Z.koop && Z.koop.p2].filter(p => p && !p.dead);
@@ -93,8 +93,7 @@
     if (n >= LMAX && lvl("ladeschild") >= 3 && !(Z.koop && P === Z.koop.p2)) Z.healPlayer(P.hpMax * 0.05);
     if (n >= 3 && FX.text) FX.text(P.x + P.w / 2, P.y - 12, L(["Entladung!", "Discharge!"]), "#ffd27a", true);
   }
-  const sh0 = Z.shieldHook;
-  Z.shieldHook = function (ev, P, o, dmg) {
+  Z.zuvor("shieldHook", function (ev, P, o, dmg) {
     safe("schild", () => {
       const act = P && P.act, it = (o && o.it) || (act && act.it);
       if (!it || it.id !== "ladeschild") return;
@@ -102,8 +101,7 @@
       else if (ev === "parry") laden(P, 2);
       else if (ev === "bashStart") entladen(P, it);
     });
-    return sh0 ? sh0.apply(this, arguments) : undefined;
-  };
+  });
 
   /* ---------- Kettensichel ---------- */
   Z.SHOT_FX = Z.SHOT_FX || {};
@@ -158,9 +156,7 @@
   };
 
   /* ---------- Takt: Glut/Ladung/Haken altern, Lichtblitz auslösen ---------- */
-  const ue0 = Z.updateEnemies;
-  Z.updateEnemies = function (dt) {
-    const r = ue0.apply(this, arguments);
+  Z.dazu("updateEnemies", function (dt) {
     safe("takt", () => {
       for (const P of players()) {
         if (P.w38glutT > 0) { P.w38glutT -= dt; if (P.w38glutT <= 0) P.w38glut = 0; }
@@ -170,8 +166,7 @@
         if (a && a.type === "melee" && a.def && a.def.w38blitz && a.phase === "act" && !a.w38b) { a.w38b = true; blitz(P, a); }
       }
     });
-    return r;
-  };
+  });
 
   /* ======================= BILDER ======================= */
   /* Waffensymbole im Stil von figuren.js (Griff bei 0, Waffe zeigt nach +x) */
@@ -210,36 +205,35 @@
       c.beginPath(); c.ellipse(x, y, 1.6, 1, Math.atan2(y1 - y0, x1 - x0) + (i % 2 ? 0 : 1.2), 0, 6.283); c.stroke();
     }
   }
-  const dp0 = Z.drawProjs;
-  Z.drawProjs = function (c) {
-    if (dp0) dp0.apply(this, arguments);
+  /* Bilder der eigenen Geschosse (Tafel aus gefahrenbild.js; Ursprung = Geschoss) */
+  Z.geschossBild.w38licht = function (c, p, t) {
+    /* Lichtfächer vom Laternenkopf aus: heller Kegel + Strahlen, wächst und verblasst */
+    const u = U.clamp(p.t / (p.life || 0.25), 0, 1), g3 = p.w38g || 0, r = 34 + u * 46 + g3 * 8, dir = p.dir || U.sign(p.vx) || 1, fa = 1 - u * u;
+    const ox = -dir * (p.t * Math.abs(p.vx || 360)), a0 = dir > 0 ? -0.62 : Math.PI - 0.62, a1 = dir > 0 ? 0.62 : Math.PI + 0.62;
+    c.save(); c.globalCompositeOperation = "lighter"; c.translate(ox, 0);
+    const g = c.createRadialGradient(0, 0, 2, 0, 0, r);
+    g.addColorStop(0, "rgba(255,252,230," + (0.95 * fa).toFixed(2) + ")"); g.addColorStop(0.45, "rgba(255,215,120," + (0.6 * fa).toFixed(2) + ")"); g.addColorStop(1, "rgba(255,180,60,0)");
+    c.fillStyle = g; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, r, a0, a1); c.closePath(); c.fill();
+    c.strokeStyle = "rgba(255,244,200," + (0.7 * fa).toFixed(2) + ")"; c.lineWidth = 1.2;
+    for (let i = 0; i < 7; i++) { const an = a0 + (a1 - a0) * (i + 0.5) / 7 + Math.sin(p.t * 40 + i) * 0.03, l0 = 6 + u * 10, l1 = r * (0.75 + (i % 2) * 0.2); c.beginPath(); c.moveTo(Math.cos(an) * l0, Math.sin(an) * l0); c.lineTo(Math.cos(an) * l1, Math.sin(an) * l1); c.stroke(); }
+    c.fillStyle = "rgba(255,255,240," + fa.toFixed(2) + ")"; c.beginPath(); c.arc(0, 0, 3 + g3, 0, 6.283); c.fill();
+    c.restore();
+    if (Z.addLight) Z.addLight(p.x, p.y, 60 + (p.w38g || 0) * 15, "#ffd890", 0.6 * (1 - u));
+  };
+  Z.geschossBild.w38ladung = function (c, p, t) {
+    const u = U.clamp(p.t / (p.life || 0.2), 0, 1), n = p.w38n || 1, dir = p.dir || U.sign(p.vx) || 1;
+    c.save(); c.globalCompositeOperation = "lighter";
+    for (let i = 0; i < Math.min(3, n); i++) { c.strokeStyle = "rgba(255," + (200 + i * 15) + ",120," + ((0.75 - i * 0.18) * (1 - u)).toFixed(2) + ")"; c.lineWidth = 2.4 - i * 0.6; c.beginPath(); c.arc(-dir * (6 + i * 5), 0, 8 + n * 2 + i * 3, dir > 0 ? -0.9 : Math.PI - 0.9, dir > 0 ? 0.9 : Math.PI + 0.9); c.stroke(); }
+    c.restore();
+  };
+  Z.geschossBild.w38sichel = function (c, p, t) {
+    const P = p.w38von === 2 && Z.koop && Z.koop.p2 ? Z.koop.p2 : Z.player;
+    if (P) kette(c, P.x + P.w / 2 + P.face * 4 - p.x, P.y + 11 - p.y, 0, 0, t);
+    c.save(); c.rotate(p.rot || 0); drawSichel(c, 1); c.restore();
+  };
+  Z.dazu("drawProjs", function (c) {
     safe("bild", () => {
       const t = (Z.gfx && Z.gfx.time) || 0;
-      for (const p of Z.projs) {
-        if (p.kind === "w38licht") {
-          /* Lichtfächer vom Laternenkopf aus: heller Kegel + Strahlen, wächst und verblasst */
-          const u = U.clamp(p.t / (p.life || 0.25), 0, 1), g3 = p.w38g || 0, r = 34 + u * 46 + g3 * 8, dir = p.dir || U.sign(p.vx) || 1, fa = 1 - u * u;
-          const ox = -dir * (p.t * Math.abs(p.vx || 360)), a0 = dir > 0 ? -0.62 : Math.PI - 0.62, a1 = dir > 0 ? 0.62 : Math.PI + 0.62;
-          c.save(); c.globalCompositeOperation = "lighter"; c.translate(p.x + ox, p.y);
-          const g = c.createRadialGradient(0, 0, 2, 0, 0, r);
-          g.addColorStop(0, "rgba(255,252,230," + (0.95 * fa).toFixed(2) + ")"); g.addColorStop(0.45, "rgba(255,215,120," + (0.6 * fa).toFixed(2) + ")"); g.addColorStop(1, "rgba(255,180,60,0)");
-          c.fillStyle = g; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, r, a0, a1); c.closePath(); c.fill();
-          c.strokeStyle = "rgba(255,244,200," + (0.7 * fa).toFixed(2) + ")"; c.lineWidth = 1.2;
-          for (let i = 0; i < 7; i++) { const an = a0 + (a1 - a0) * (i + 0.5) / 7 + Math.sin(p.t * 40 + i) * 0.03, l0 = 6 + u * 10, l1 = r * (0.75 + (i % 2) * 0.2); c.beginPath(); c.moveTo(Math.cos(an) * l0, Math.sin(an) * l0); c.lineTo(Math.cos(an) * l1, Math.sin(an) * l1); c.stroke(); }
-          c.fillStyle = "rgba(255,255,240," + fa.toFixed(2) + ")"; c.beginPath(); c.arc(0, 0, 3 + g3, 0, 6.283); c.fill();
-          c.restore();
-          if (Z.addLight) Z.addLight(p.x, p.y, 60 + (p.w38g || 0) * 15, "#ffd890", 0.6 * (1 - u));
-        } else if (p.kind === "w38ladung") {
-          const u = U.clamp(p.t / (p.life || 0.2), 0, 1), n = p.w38n || 1, dir = p.dir || U.sign(p.vx) || 1;
-          c.save(); c.translate(p.x, p.y); c.globalCompositeOperation = "lighter";
-          for (let i = 0; i < Math.min(3, n); i++) { c.strokeStyle = "rgba(255," + (200 + i * 15) + ",120," + ((0.75 - i * 0.18) * (1 - u)).toFixed(2) + ")"; c.lineWidth = 2.4 - i * 0.6; c.beginPath(); c.arc(-dir * (6 + i * 5), 0, 8 + n * 2 + i * 3, dir > 0 ? -0.9 : Math.PI - 0.9, dir > 0 ? 0.9 : Math.PI + 0.9); c.stroke(); }
-          c.restore();
-        } else if (p.kind === "w38sichel") {
-          const P = p.w38von === 2 && Z.koop && Z.koop.p2 ? Z.koop.p2 : Z.player;
-          if (P) kette(c, P.x + P.w / 2 + P.face * 4, P.y + 11, p.x, p.y, t);
-          c.save(); c.translate(p.x, p.y); c.rotate(p.rot || 0); drawSichel(c, 1); c.restore();
-        }
-      }
       for (const P of players()) {
         const h = P.w38hook;
         if (h && h.t > 0) {
@@ -264,7 +258,7 @@
         }
       }
     });
-  };
+  });
 
   /* ---------- W46 Optik (nur Bild, keine Werte) ----------
      Laternenstab: Glut sah man nur an kleinen Punkten über dem Kopf – jetzt glimmt die Laterne in der Hand selbst heller
@@ -280,10 +274,8 @@
     li0(c, col, t);
     if (glut46 > 0 && !offFx()) { const f = 0.85 + Math.sin((t || 0) * 9) * 0.15; glow(c, 21, 1, 7 + glut46 * 3.5 * f, "rgba(255,205,110," + (0.2 + glut46 * 0.14).toFixed(2) + ")"); circ(c, 21, 1.3, 1.2 + glut46 * 0.4, glut46 >= 3 ? "#fffbe8" : "#fff4c8"); }
   };
-  const leanQ = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini || Z.gq.level === 0));
-  const dp1 = Z.drawProjs;
-  Z.drawProjs = function (c) {
-    if (dp1) dp1.apply(this, arguments);
+  const leanQ = Z.U.schlank;
+  Z.dazu("drawProjs", function (c) {
     if (offFx()) return;
     safe("bild46", () => {
       const t = (Z.gfx && Z.gfx.time) || 0, lo = leanQ();
@@ -300,7 +292,6 @@
         c.restore();
       }
     });
-  };
+  });
 
-  Z.w38waffen = { ids: ["laternenstab", "ladeschild", "kettensichel"] };
 })();

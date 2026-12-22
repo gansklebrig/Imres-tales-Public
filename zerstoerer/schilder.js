@@ -27,11 +27,11 @@
      Z.schilder.aktiv()          → true, solange Lernschilder gezeigt werden (Hinweise ≠ „keine“) */
 (function () {
   "use strict";
-  const Z = window.Z, T = Z.TILE, CW = Z.CW, CH = Z.CH, L = v => Z.L(v), inp = Z.input, FX = Z.fx;
+  const Z = window.Z, T = Z.TILE, L = v => Z.L(v), inp = Z.input, FX = Z.fx;
   const TAU = Math.PI * 2, PI = Math.PI;
-  const lo = () => !!(Z.gq && Z.gq.level === 0);
+  const lo = Z.U.schlank;
   const FB = "'Alegreya Sans','Trebuchet MS',sans-serif", FD = "'IM Fell English SC','Palatino Linotype',Georgia,serif";
-  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const clamp = Z.U.clamp;
 
   /* ======================= LERNFORTSCHRITT ======================= */
   const NEED = { lauf: 2, sprung: 3, doppel: 2, steg: 1, leiter: 1, rolle: 2, h1: 2, h2: 2, faeh: 1, trank: 1, karte: 1, sturz: 1, aufwaerts: 1, parade: 1, aufheben: 1, amboss: 1, schloss: 1, pruefung: 1, hebel: 1 };
@@ -590,10 +590,7 @@
   const solidFloor = v => v === 1 || v === 2 || v === 8 || v === 12 || v === 10;
   /* weich = Figuren und Bedienstellen: dahinter darf ein Pfosten hochgehen, aber keine Tafel hängen */
   function addObst(x0, y0, x1, y1, soft) { if ([x0, y0, x1, y1].every(Number.isFinite)) { const o = [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)]; o.soft = !!soft; S.obst.push(o); } }
-  function gatherObstacles(lv) {
-    S.obst = [];
-    const P = (x, y, r, hh) => addObst(x - r, y - (hh || r * 2), x + r, y + 2);
-    for (const d of lv.doors || []) addObst(d.x * T - 26, (d.y - 3) * T, d.x * T + 42, (d.y + 1) * T);
+  function hindernisRequisiten(lv, P) {
     /* Requisiten mit ihrer gemalten Ausdehnung (Anker: Kachelmitte unten, wie in bild.js drawDecor) */
     const DEC = { torch: [6, 34, 6], banner: [9, 35, 1], window: [11, 36, 0], chain: [5, 70, 0], web: [26, 42, -6], candle: [4, 12, 0], candelabra: [7, 20, 0], chandelier: [12, 40, -10], lantern: [6, 28, 0], statue: [8, 34, 0], shelf: [11, 30, 0], tent: [44, 44, 0], cart: [26, 22, 0], hay: [16, 18, 0], weapons: [18, 24, 0], barrel: [8, 18, 0], crate: [8, 16, 0], pot: [6, 10, 0], sack: [7, 10, 0], bones: [8, 6, 0], brazier: [8, 14, 0], greenfire: [6, 14, 0] };
     for (const d of lv.decor || []) { const px = d.x * T + 8, py = d.y * T + 16, q = DEC[d.kind] || [10, 24, 0]; addObst(px - q[0], py - q[1], px + q[0], py - q[2] + 2); }
@@ -601,6 +598,8 @@
     for (const o of Z.interacts || []) if (o && Number.isFinite(o.x)) addObst(o.x - (o.r || 20), o.y - (o.h || 34), o.x + (o.r || 20), o.y + 2, true);
     for (const a of Z.anvils || []) P(a.x, a.y, 26, 34);
     for (const p of lv.props || []) addObst(p.x * T + 8 - 22, (p.y + 1) * T - 40, p.x * T + 8 + 22, (p.y + 1) * T, p.kind === "npc" || p.kind === "station");
+  }
+  function hindernisAusstattung(lv, P) {
     /* Raumausstattung (ausstattung.js): Möbel, Wandschmuck, Hängendes */
     try { for (const p of (Z.ausstattung ? Z.ausstattung() : [])) { if (!p || p.gone) continue; const x = p.x * T + 8, hw = (p.w || 1) * 8 + 8; if (p.L === 2 || p.L === 4) addObst(x - hw, p.y * T, x + hw, p.y * T + 52); else addObst(x - hw, (p.y + 1) * T - 40, x + hw, (p.y + 1) * T + 2); } } catch (_) {}
     for (const l of lv.loot || []) P(l.x * T + 8, (l.y + 1) * T, 14, 24);
@@ -630,6 +629,13 @@
     }
     for (const p of lv.plots || []) addObst(p.x0 * T, (p.gy + 1) * T - 90, (p.x0 + p.w) * T, (p.gy + 1) * T);
     if (lv.terrace && lv.terrace.ladders) for (const lx of lv.terrace.ladders) addObst(lx * T - 6, lv.terrace.y * T - 12, lx * T + 22, 12 * T);
+  }
+  function gatherObstacles(lv) {
+    S.obst = [];
+    const P = (x, y, r, hh) => addObst(x - r, y - (hh || r * 2), x + r, y + 2);
+    for (const d of lv.doors || []) addObst(d.x * T - 26, (d.y - 3) * T, d.x * T + 42, (d.y + 1) * T);
+    hindernisRequisiten(lv, P);
+    hindernisAusstattung(lv, P);
   }
   const hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
   function signRect(x, by, gy, w, h, mount) { return [x - w / 2 - 6, by - h - (mount === "wand" ? 4 : 6), x + w / 2 + 6, mount === "wand" ? by + 3 : gy]; }
@@ -849,10 +855,8 @@
     prev.g = P.onGround; prev.aj = P.airJumps; prev.drop = P.dropT; prev.cl = P.climbing; prev.roll = P.rollT; prev.drink = P.drinkT; prev.pl = P.plunge; prev.up = !!(P.act && P.act.up);
     prev.a1 = H.a1; prev.a2 = H.a2; prev.s1 = H.s1; prev.s2 = H.s2; prev.map = H.map;
   }
-  const sh0 = Z.shieldHook;
-  Z.shieldHook = function (ev, P, o, dmg) { if (ev === "parry") learn("parade"); return sh0 ? sh0(ev, P, o, dmg) : undefined; };
-  const op0 = Z.onPlaced;
-  Z.onPlaced = function (it, slot, p) { try { if (p && p.rack) learn("aufheben"); } catch (_) {} return op0 ? op0.apply(this, arguments) : undefined; };
+  Z.zuvor("shieldHook", function (ev, P, o, dmg) { if (ev === "parry") learn("parade"); });
+  Z.zuvor("onPlaced", function (it, slot, p) { try { if (p && p.rack) learn("aufheben"); } catch (_) {} });
 
   /* ======================= ZEICHNEN ======================= */
   function globalSig() {
@@ -910,21 +914,17 @@
   const dwp0 = Z.drawWorldProps;
   Z.drawWorldProps = function (c, t) { try { drawAll(c, t); } catch (e) { console.error(e); } if (dwp0) return dwp0.apply(this, arguments); };
   /* Licht: nahe Schilder bekommen ein kleines Leselicht, Laternen leuchten immer */
-  const le0 = Z.lightExtra;
-  Z.lightExtra = function (hole) {
-    if (le0) le0(hole);
+  Z.dazu("lightExtra", function (hole) {
     if (Z.level !== S.lv) return;
     for (const s of S.list) { if (s.a < 0.05) continue; if (s.n > 0.08) hole(s.x, s.by - s.h / 2, 34 + 26 * s.n, 0.42 * s.n * s.a, s.tone === "rune" ? "#c890ff" : "#ffcf8a"); if (s.lantern) hole(s.lantern === 1 ? s.x + s.w / 2 + 3 : s.x - s.w / 2 - 3, s.by - s.h + 8, 36, 0.55 * s.a, "#ffb060"); }
-  };
+  });
   /* Lernen im Spielablauf */
-  const tick0 = Z.ebenenTick;
   /* Lernen beobachten: auf Handheld einmal pro Bild (Eingaben ändern sich ohnehin nur je Bild) */
   const wTakt = Z.bildTakt ? Z.bildTakt() : (d => d);
-  Z.ebenenTick = function (dt) { if (tick0) tick0(dt); const d = wTakt(dt); if (!d) return; try { watch(Z.player, d); } catch (e) { console.error(e); } };
+  Z.dazu("ebenenTick", function (dt) { const d = wTakt(dt); if (!d) return; try { watch(Z.player, d); } catch (e) { console.error(e); } });
   /* Gebietswechsel: neu aufbauen (nach allen anderen Modulen) */
-  const load0 = Z.loadArea;
   /* Plätze erst beim ersten Bild suchen: dann haben alle Module (auch die später geladenen) ihr Gebiet aufgebaut */
-  Z.loadArea = function () { const r = load0.apply(this, arguments); S.lv = null; S.list = []; return r; };
+  Z.dazu("loadArea", function () { S.lv = null; S.list = []; });
   (Z.rueckHooks = Z.rueckHooks || []).push({ id: "schilder", load: () => { S.lv = null; S.list = []; } }); /* W14 Rückweg-Gnade (rueckweg.js): Gebietszustand merken/einsetzen */
   /* Hinweis-Stufe geändert: Lernschilder neu aufbauen (z. B. „keine“ → „alle“) */
   /* … und bei Sprachwechsel (andere Textbreiten) die Plätze neu suchen */

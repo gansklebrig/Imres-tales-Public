@@ -6,7 +6,7 @@
   "use strict";
   const Z = window.Z, U = Z.U, T = Z.TILE, FX = Z.fx, A = Z.audio, W = Z.world, L = v => Z.L(v);
   const { limb, circ, poly, ell, glow } = Z.draw;
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
   const M = () => Z.meta;
   const inp = Z.input;
   function metaInit() { const m = M(); m.ach = m.ach || {}; m.runes = m.runes || {}; m.heroes = m.heroes || { Z: 1 }; m.capes = m.capes || { rot: 1 }; m.cape = m.cape || "rot"; m.hero = m.hero || "Z"; m.pactSel = m.pactSel || []; m.deaths = m.deaths || 0; m.bonus = m.bonus || {}; m.totalKills = m.totalKills || 0; m.totalGold = m.totalGold || 0;
@@ -28,7 +28,6 @@
     sm: { n: ["Schwert & Wurfmesser", "Sword & throwing knives"], d: ["Zuschlagen und Messer werfen – die Messer markieren mit einem Faden, das Schwert vollstreckt.", "Strike and throw knives – the knives mark with a thread, the sword executes."], a1: "kurzschwert", a2: "wurfmesser" },
     bs: { n: ["Bogen & Schild", "Bow & shield"], d: ["Für Geübte: Abstand halten, Geschosse zurückwerfen – keine Nahkampfwaffe.", "For the skilled: keep your distance, deflect projectiles – no melee weapon."], a1: "jagdbogen", a2: "holzschild" }
   };
-  Z.KITS = KITS;
   const PACTS = {
     glas: { n: ["Glasknochen", "Glass Bones"], d: ["35 % weniger Leben.", "35% less health."] },
     durst: { n: ["Ewiger Durst", "Endless Thirst"], d: ["Keine Heiltränke.", "No healing potions."] },
@@ -56,7 +55,6 @@
     gold: { n: ["Goldader", "Gold Vein"], d: ["+60 % Gold, ein Goldgoblin treibt sich herum – aber Gegner treffen 15 % härter.", "+60% gold, a gold goblin roams about – but enemies hit 15% harder."], ico: "●", gold: 0.6, dmg: 1.15 }
   };
   const VAR = { chance: 0.18, max: 2 };
-  Z.VARIANTEN = VARIANTEN; Z.VARIANTE_OPT = VAR;
   function varAktiv(k) { const v = Z.run && Z.run._var; if (!v || v.id !== k) return false; return Z.run._varLaden || (Z.level && Z.level.id === v.area); }
   Z.gebietVariante = () => { const v = Z.run && Z.run._var; return v && Z.level && Z.level.id === v.area ? Object.assign({ id: v.id }, VARIANTEN[v.id]) : null; };
   function varWahl(id) {
@@ -101,7 +99,7 @@
       }
     }
   }
-  Z.einsturzTest = () => { einsturzT = 0; }; Z.brockenN = () => brocken.length; Z.brockenListe = () => brocken;
+  Z.brockenListe = () => brocken;
   function drawBrocken(c) {
     if (brocken.length && Z.brockenGemalt && Z.brockenGemalt(c, brocken, VARIANTEN.einsturz)) return; /* W11 R39 (Grafik): gemalte Fassung in effekte.js */
     for (const b of brocken) {
@@ -337,7 +335,6 @@
     ins("nh_voll", ids.map(id => { const nm = bossN(id); return mk("makellos", "nh_" + id, ["Unberührt: " + nm[0], "Untouched: " + nm[1]], [nm[0] + " besiegen, ohne getroffen zu werden.", "Defeat " + enThe(nm[1]) + " without being hit."], () => !!X().nhB[id], TT("Tänzer", "the Dancer")); }));
     enrich();
   }
-  Z.achBuild = buildDyn;
   /* Klang/Grafik-Schnittstelle: kat (Kategorie), selten (Fanfare), siegel {motiv, stufe} je Erfolg */
   const KATN = { tempo: "tempo", kampf: "technik", makellos: "nohit", erkunden: "erkundung", bosse: "bosse", sammeln: "sammeln", spass: "kurios", geschichte: "geschichte" };
   const SELTEN = ["nh_lauf", "t_lauf12", "b_schaedel5", "b_alle", "k_meister", "wahr", "alle", "nh_gebiet3", "b_mini", "s_feste", "e_gebiete", "k_rollkette", "nh_weberin", "nh_demogorgon"];
@@ -443,14 +440,7 @@
     if ((run.skulls || 0) >= 3) give("b_schaedel3"); if ((run.skulls || 0) >= 5) give("b_schaedel5");
   }
   let lvLoaded = null;
-  /* Beobachtung pro Bild: Zeit/Treffer je Gebiet, Paraden-/Rollen-Ketten, Kran, Kronleuchter, Fässer, Bosskampf */
-  function trackTick(dt) {
-    const run = Z.run, P = Z.player, lv = Z.level; if (!run || !P || !lv || lv.hub) return;
-    const A2 = RA();
-    if (run.gnade) A2.gnade = true;
-    /* Gebietswechsel ohne Z.loadArea = Rückweg (rueckweg.js setzt den Zustand direkt ein) */
-    if (lv !== A2.lv) { if (A2.lv && lv !== lvLoaded && !A2.lv.hub) give("e_rueck"); A2.lv = lv; }
-    const s = S();
+  function zaehleTreffer(dt, P, lv, A2) {
     /* Treffer über erlittenen Schaden (zählt alles, auch Fallen und Stürze) */
     const dm = P.dmgTaken || 0;
     if (A2.dmg == null || dm < A2.dmg) A2.dmg = dm;
@@ -462,20 +452,22 @@
       const ck = Math.floor((P.x + P.w / 2) / T / Z.CW) + "," + Math.floor((P.y + P.h / 2) / T / Z.CH);
       if (lv.cells && lv.cells[ck]) rec.cells[ck] = 1;
     }
+  }
+  function zaehleKetten(A2, s) {
     /* Ketten */
     const pa = s.parries || 0, dg = s.dodges || 0;
     if (A2.par == null || pa < A2.par) A2.par = pa; if (A2.dod == null || dg < A2.dod) A2.dod = dg;
     if (pa > A2.par) { A2.parC += pa - A2.par; A2.parB = Math.max(A2.parB, A2.parC); } A2.par = pa;
     if (dg > A2.dod) { A2.dodC += dg - A2.dod; A2.dodB = Math.max(A2.dodB, A2.dodC); } A2.dod = dg;
+  }
+  function zaehleWucht(A2, s) {
     /* Wucht-Risse, morsche Böden (Laufzähler aus erkundung.js) → dauerhaft */
     const wu = s.wucht || 0, mo = s.morsch || 0;
     if (A2.wu == null || wu < A2.wu) A2.wu = wu; if (A2.mo == null || mo < A2.mo) A2.mo = mo;
     if (wu > A2.wu) { X().wu = (X().wu || 0) + wu - A2.wu; A2.wu = wu; }
     if (mo > A2.mo) { X().mo = (X().mo || 0) + mo - A2.mo; A2.mo = mo; }
-    /* Sturzangriff */
-    if (P.plunge) A2.plT = run.time || 0;
-    /* Kran */
-    if (P._kran && !A2.kran) X().kran = (X().kran || 0) + 1; A2.kran = !!P._kran;
+  }
+  function zaehleLeuchter(run, P, A2) {
     /* Kronleuchter: Griff, Loslassen, Kette ohne Bodenkontakt */
     if ((P._swing || null) !== A2.swCur) { /* undefined ≠ null zählte sonst beim ersten Bild als „losgelassen“ (Fehlvergabe Aus dem Leuchter) */
       if (P._swing) { if (!A2.swGround && A2.swLast && A2.swLast !== P._swing && (run.time || 0) - A2.swRel < 3) { A2.swChain++; if (A2.swChain >= 1) give("f_tarzan"); } else A2.swChain = 0; A2.swLast = P._swing; A2.swGround = false; }
@@ -483,6 +475,23 @@
       A2.swCur = P._swing || null;
     }
     if (P.onGround) { A2.swGround = true; A2.fassC = 0; }
+  }
+  /* Beobachtung pro Bild: Zeit/Treffer je Gebiet, Paraden-/Rollen-Ketten, Kran, Kronleuchter, Fässer, Bosskampf */
+  function trackTick(dt) {
+    const run = Z.run, P = Z.player, lv = Z.level; if (!run || !P || !lv || lv.hub) return;
+    const A2 = RA();
+    if (run.gnade) A2.gnade = true;
+    /* Gebietswechsel ohne Z.loadArea = Rückweg (rueckweg.js setzt den Zustand direkt ein) */
+    if (lv !== A2.lv) { if (A2.lv && lv !== lvLoaded && !A2.lv.hub) give("e_rueck"); A2.lv = lv; }
+    const s = S();
+    zaehleTreffer(dt, P, lv, A2);
+    zaehleKetten(A2, s);
+    zaehleWucht(A2, s);
+    /* Sturzangriff */
+    if (P.plunge) A2.plT = run.time || 0;
+    /* Kran */
+    if (P._kran && !A2.kran) X().kran = (X().kran || 0) + 1; A2.kran = !!P._kran;
+    zaehleLeuchter(run, P, A2);
     /* Bosskampf */
     const b = Z.boss;
     if (b && (!A2.fight || A2.fight.e !== b)) A2.fight = { e: b, id: b.id, warden: !!b.warden, t0: run.time || 0, dmg: 0, done: false };
@@ -631,9 +640,7 @@
   }
 
   /* Lauf beginnt: Held, Pakte, Boni anwenden */
-  const start0 = Z.startRun;
-  Z.startRun = function () {
-    start0.apply(this, arguments);
+  Z.dazu("startRun", function () {
     const m = M(), run = Z.run, P = Z.player;
     run.pacts = (m.pactSel || []).slice(); run.hero = m.heroes[m.hero] ? m.hero : "Z";
     Z.recalcPlayer(); P.hp = P.hpMax;
@@ -641,30 +648,29 @@
     if (m.bonus.trank && !pact("durst")) { P.potMax++; P.potions++; }
     run.heroGiven = false; run.events = 0;
     Z.stats.dives = 0;
-  };
-  const recalc0 = Z.recalcPlayer;
-  Z.recalcPlayer = function () {
-    recalc0.apply(this, arguments);
+  });
+  Z.dazu("recalcPlayer", function () {
     const P = Z.player; if (!P || !Z.run) return;
     let f = 1; if (pact("glas")) f *= 0.65; if (Z.run.hero === "G") f *= 0.9;
     const add = M().bonus.leben ? 10 : 0;
     if (f !== 1 || add) { const r = P.hp / P.hpMax; P.hpMax = Math.round(P.hpMax * f + add); P.hp = Math.min(P.hpMax, Math.max(1, Math.round(P.hpMax * r))); }
-  };
+  });
   /* Gegner unter Pakten */
-  const spawn0 = Z.spawnEnemy;
-  Z.spawnEnemy = function (id, x, y, o) {
-    o = o || {};
-    if (pact("elite") && !o.elite && Z.R() < 0.25 && Z.ENEMIES[id] && !Z.ENEMIES[id].boss) o = Object.assign({}, o, { elite: true });
-    if (varAktiv("brut") && !o.elite && Z.R() < VARIANTEN.brut.elite && Z.ENEMIES[id] && !Z.ENEMIES[id].boss && !/^mb_/.test(id)) o = Object.assign({}, o, { elite: true });
-    const e = spawn0(id, x, y, o);
-    if (e && !e.def.boss) {
-      if (pact("raserei")) e.def = Object.assign({}, e.def, { spd: (e.def.spd || 80) * 1.3 });
-      if (pact("blutzoll")) e.dmgMul *= 1.5;
+  Z.erscheinen("pakte", {
+    vor(h) {
+      const d = Z.ENEMIES[h.id], klein = d && !d.boss, elite = p => { if (!h.o.elite && Z.R() < p && klein) h.o = Object.assign({}, h.o, { elite: true }); };
+      if (pact("elite")) elite(0.25);
+      if (varAktiv("brut")) elite(/^mb_/.test(h.id) ? 0 : VARIANTEN.brut.elite);
+    },
+    nach(e) {
+      if (!e.def.boss) {
+        if (pact("raserei")) e.def = Object.assign({}, e.def, { spd: (e.def.spd || 80) * 1.3 });
+        if (pact("blutzoll")) e.dmgMul *= 1.5;
+      }
+      if (e.def.boss && pact("blutzoll")) e.dmgMul *= 1.25;
+      if (!e.def.boss && varAktiv("gold")) e.dmgMul *= VARIANTEN.gold.dmg;
     }
-    if (e && e.def.boss && pact("blutzoll")) e.dmgMul *= 1.25;
-    if (e && !e.def.boss && varAktiv("gold")) e.dmgMul *= VARIANTEN.gold.dmg;
-    return e;
-  };
+  });
   const roll0 = Z.rollItem;
   Z.rollItem = function (o) { o = Object.assign({}, o || {}); const n = npacts() + (Z.gebietVariante() ? 1 : 0); /* Variante: Beute wie ein Pakt mehr */ if (n) { const r = (o.rar || [70, 24, 5, 1]).slice(); r[0] /= 1 + 0.35 * n; r[2] *= 1 + 0.2 * n; r[3] *= 1 + 0.25 * n; o.rar = r; } return roll0(o); };
 
@@ -696,8 +702,7 @@
     for (const k of ["s1", "s2"]) { if (P.cd[k] > prev.cd[k] + 0.3 && pact("ungeduld")) P.cd[k] *= 1.5; prev.cd[k] = P.cd[k]; }
   }
   /* Pfeile von Friedrich härter */
-  const hit0 = Z.hitEnemy;
-  Z.hitEnemy = function (e, dmg, o) { o = o || {}; if (Z.run && Z.run.hero === "G" && o.src === "ranged" && !o.dot) dmg *= 1.2; return hit0(e, dmg, o); };
+  Z.treffer("gunter", { vor(h) { if (Z.run && Z.run.hero === "G" && h.o.src === "ranged" && !h.o.dot) h.dmg *= 1.2; } });
   /* Tode zählen, Sturzangriffe zählen */
   const death0 = Z.onPlayerDeath;
   Z.onPlayerDeath = function () { if (Z.player && Z.player.dead) return; M().deaths = (M().deaths || 0) + 1; return death0.apply(this, arguments); };
@@ -732,12 +737,7 @@
     for (let i = 0; i < 400; i++) { const x = 3 + ((Math.random() * (lv.W - 6)) | 0), y = 3 + ((Math.random() * (lv.H - 6)) | 0); if (Z.standable(lv, x, y, 3) && Z.standable(lv, x - 1, y, 3) && Z.standable(lv, x + 1, y, 3) && Math.abs(x - from.x) + Math.abs(y - from.y) > (n || 30) && !(lv.doors || []).some(d => Math.abs(d.x - x) < 5 && Math.abs(d.y - y) < 4) && !belegt(lv, x, y)) return { x, y }; }
     return null;
   }
-  function setupEvents(lv) {
-    evs = []; Z.abEvents = evs;
-    if (lv && lv.arena && Z.ARENAS[lv.arena] && Z.ARENAS[lv.arena].final && M().bonus.riss) lv.riftPending = true;
-    if (!lv || lv.hub || lv.arena || lv.passage || !Z.run) return;
-    const n = (Math.random() < 0.65 ? 1 : 0) + (Math.random() < (M().bonus.glueck ? 0.5 : 0.22) ? 1 : 0);
-    const kinds = ["brunnen", "wette", "kaefig", "dieb"];
+  function ereignisHaendlerin(lv, n, kinds) {
     /* Händlerin und Schrein mit „Mitleidszähler“: ca. jedes 2.–3. Gebiet, spätestens nach drei Gebieten ohne */
     const run = Z.run, plan = [];
     run.sinceTrader = (run.sinceTrader || 0) + 1; run.sinceShrine = (run.sinceShrine || 0) + 1;
@@ -751,16 +751,13 @@
       if (k === "dieb") { const e = Z.spawnEnemy("goblin", x, y); if (e) { e.thief = true; e.hpMax = e.hp = Math.round(e.hpMax * 2.5); e.def = Object.assign({}, e.def, { spd: 135, atks: [] }); e.t0 = 0; evs.push({ k, e, x, y, done: false }); } }
       else evs.push({ k, x, y, done: false, t: 0 });
     }
-    /* W13: seltene Zeitrennen-Kammer (Sanduhr-Sockel, Ringe in der Nähe einsammeln) */
-    const PF = Z.ladeProfil = Z.ladeProfil || {}, tm = (k, f) => { const t0 = performance.now(); try { f(); } catch (err) { console.error(err); } PF[k] = (PF[k] || 0) + performance.now() - t0; };
-    if (Math.random() < (Z.rennenChance != null ? Z.rennenChance : 0.14)) tm("rennen", () => { const ev = setupRennen(lv); if (ev) { evs.push(ev); rennenInteract(ev); } });
-    /* W13 R13: lange Nebenketten beleben (leere Enden → Fundstelle, lange Ketten → Vorratsnische) */
-    if (Z.kettenAn !== false) tm("ketten", () => setupKetten(lv));
-    /* W13 R11: Heilquelle an einer Kreuzung des Hauptwegs (Stufe 1–3): jetzt trinken oder Flasche füllen */
-    if (Math.random() < (Z.quelleChance != null ? Z.quelleChance : QUELLE.chance(lv))) tm("quelle", () => { const ev = setupQuelle(lv); if (ev) { evs.push(ev); quelleInteract(ev); } });
+  }
+  function ereignisHebel(lv, tm) {
     /* W13 R9: Hebelrätsel in einem Geheimraum (nie auf dem Hauptweg) */
     if (Math.random() < (Z.raetselChance != null ? Z.raetselChance : 0.45)) tm("raetsel", () => { const ev = setupRaetsel(lv); if (ev) { evs.push(ev); raetselInteract(ev); } });
     if (evs.some(e => e.k === "haendler")) setTimeout(() => { if (Z.level === lv && Z.ui && Z.ui.notify) Z.ui.notify("⚖ <b>" + L(["Fahrende Händlerin", "Wandering Trader"]) + "</b><br><small>" + L(["Irgendwo klimpert ihr Karren – folge der Laterne (Karte).", "Her cart is jingling somewhere – follow the lantern (map)."]) + "</small>", { prio: 2, art: "gold", dauer: 3400 }); }, 9000);
+  }
+  function ereignisRunen(lv) {
     /* Runen-Fragmente in Geheimräumen */
     const RUNE = { verlies: "tiefe", schmiede: "glut", zinnen: "himmel" };
     const rk = RUNE[lv.biome];
@@ -769,6 +766,23 @@
       if (!cell) for (const key in lv.cells) if (lv.cells[key].kind === "side") { cell = lv.cells[key]; break; }
       if (cell) { for (let i = 0; i < 300; i++) { const x = cell.x * Z.CW + 2 + ((Math.random() * (Z.CW - 4)) | 0), y = cell.y * Z.CH + 2 + ((Math.random() * (Z.CH - 4)) | 0); if (Z.standable(lv, x, y, 2)) { evs.push({ k: "rune", rk, x: x * T + 8, y: (y + 1) * T, done: false, t: 0 }); break; } } }
     }
+  }
+  function setupEvents(lv) {
+    evs = []; Z.abEvents = evs;
+    if (lv && lv.arena && Z.ARENAS[lv.arena] && Z.ARENAS[lv.arena].final && M().bonus.riss) lv.riftPending = true;
+    if (!lv || lv.hub || lv.arena || lv.passage || !Z.run) return;
+    const n = (Math.random() < 0.65 ? 1 : 0) + (Math.random() < (M().bonus.glueck ? 0.5 : 0.22) ? 1 : 0);
+    const kinds = ["brunnen", "wette", "kaefig", "dieb"];
+    ereignisHaendlerin(lv, n, kinds);
+    /* W13: seltene Zeitrennen-Kammer (Sanduhr-Sockel, Ringe in der Nähe einsammeln) */
+    const PF = Z.ladeProfil = Z.ladeProfil || {}, tm = (k, f) => { const t0 = performance.now(); try { f(); } catch (err) { console.error(err); } PF[k] = (PF[k] || 0) + performance.now() - t0; };
+    if (Math.random() < (Z.rennenChance != null ? Z.rennenChance : 0.14)) tm("rennen", () => { const ev = setupRennen(lv); if (ev) { evs.push(ev); rennenInteract(ev); } });
+    /* W13 R13: lange Nebenketten beleben (leere Enden → Fundstelle, lange Ketten → Vorratsnische) */
+    if (Z.kettenAn !== false) tm("ketten", () => setupKetten(lv));
+    /* W13 R11: Heilquelle an einer Kreuzung des Hauptwegs (Stufe 1–3): jetzt trinken oder Flasche füllen */
+    if (Math.random() < (Z.quelleChance != null ? Z.quelleChance : QUELLE.chance(lv))) tm("quelle", () => { const ev = setupQuelle(lv); if (ev) { evs.push(ev); quelleInteract(ev); } });
+    ereignisHebel(lv, tm);
+    ereignisRunen(lv);
     /* Riss im Netz nach einem Endboss */
     if (lv.arena && Z.ARENAS[lv.arena] && Z.ARENAS[lv.arena].final && M().bonus.riss) lv.riftPending = true;
   }
@@ -806,16 +820,6 @@
   }
   Z.rennenFaktor = 1;
   /* Test (R20): Weg und Limit für die Ringe des aktuellen Zeitrennens neu berechnen – voll (ganze Karte) oder Ausschnitt */
-  Z.rennenMessen = voll => {
-    const lv = Z.level, ev = (Z.abEvents || []).find(e => e.k === "rennen"); if (!ev) return null;
-    const v0 = Z.rennenVoll; Z.rennenVoll = !!voll;
-    try {
-      const p = { x: Math.floor(ev.x / T), y: Math.floor(ev.y / T) - 1 }, G = rennenGraph(lv, p), W = lv.W;
-      let dc = G.dist(p.y * W + p.x), left = ev.rings.map(r => ({ x: Math.floor(r.x / T), y: Math.floor(r.y / T) })), way = 0;
-      while (left.length) { let bi = -1, bd = 1e9; left.forEach((r, i) => { const v = dc[r.y * W + r.x]; if (v < bd) { bd = v; bi = i; } }); if (bi < 0 || bd >= 1e8) return { unerreichbar: true }; way += bd; const cur = left.splice(bi, 1)[0]; if (left.length) dc = G.dist(cur.y * W + cur.x); }
-      return { way: Math.round(way), limit: Math.max(8, Math.round((way * T / Z.PC.RUN * 1.15 + 2) * Z.rennenFaktor)) };
-    } finally { Z.rennenVoll = v0; }
-  };
   function setupRennen(lv) {
     const p = spotFar(lv, lv.start, 24); if (!p) return null;
     const cellOf = (x, y) => lv.cells && lv.cells[Math.floor(x / Z.CW) + "," + Math.floor(y / Z.CH)];
@@ -918,7 +922,7 @@
   /* Der Käfig-Gefangene dankt nicht nur: er zieht seinen Dolch und kämpft eine Weile an Ezekiels Seite (folgt, greift den nächsten
      Gegner an, kann nicht sterben), bis die Zeit um ist oder das Gebiet wechselt. Werte als Vorschlag für Balance in HELFER. */
   const HELFER = { dauer: 35, dmg: t => 7 + 4 * t, takt: 0.8, reichweite: 220, splitter: 25 };
-  Z.HELFER = HELFER; Z.helferTest = ev => { helferStart(ev); return helfer; }; Z.helferAktiv = () => !!helfer;
+  Z.HELFER = HELFER; Z.helferAktiv = () => !!helfer;
   let helfer = null;
   const HELFERSPRUCH = [["„Ich hab noch eine Rechnung offen. Lass mich mitkommen!“", "\"I've got a score to settle. Let me come along!\""], ["„Zwei Klingen sind besser als eine. Na ja – eine Klinge und ein Dolch.“", "\"Two blades beat one. Well – one blade and a dagger.\""], ["„Ich decke dir den Rücken, Gehörnter.“", "\"I've got your back, horned one.\""]];
   function helferStart(ev) {
@@ -1139,38 +1143,43 @@
       else Z.toast(L(["Zu langsam (" + got + "/" + ev.rings.length + "). Noch " + (3 - ev.tries) + " Versuch(e) am Sockel.", "Too slow (" + got + "/" + ev.rings.length + "). " + (3 - ev.tries) + " more tr" + (3 - ev.tries === 1 ? "y" : "ies") + " at the pedestal."]), 2800);
     }
   }
+  const EREIGNIS_NUTZEN = {
+    dieb(ev, use, dt) {
+      const e = ev.e; if (!e) return;
+      if (e.dead) { finish(ev); for (let i = 0; i < 12; i++) Z.spawnPickup("gold", e.x + e.w / 2, e.y + e.h / 2, { n: 8 + ((Math.random() * 10) | 0), vx: (Math.random() - 0.5) * 220, vy: -200 - Math.random() * 160 }); Z.dropItem(e.x + e.w / 2, e.y, { elite: true }); FX.text(e.x + e.w / 2, e.y - 10, L(["Mein Gold!", "My gold!"]), "#ffd27a", true); return; }
+      e.aware = true; e.st.fear = 1; e.cd = 9;
+      ev.t0 += dt; if (Math.random() < dt * 6) FX.p({ x: e.x + e.w / 2, y: e.y + 4, vx: (Math.random() - 0.5) * 30, vy: -40, g: 300, life: 0.5, size: 1.6, col: "#ffd27a", kind: "spark", add: true });
+      if (ev.t0 > 24) { FX.burst(e.x + e.w / 2, e.y + e.h / 2, 16, { col: ["#a99a8b", "#ffd27a"], sp: 80, life: 0.5, size: 3, kind: "smoke" }); e.dead = true; e.deadT = 9; ev.done = true; FX.text(e.x + e.w / 2, e.y - 10, L(["Hihihi!", "Teehee!"]), "#ffd27a"); }
+    },
+    schrein(ev, use) { if (!ev.welt && near(ev, 110)) shrineChoice(ev); else if (!ev.welt && near(ev) && use) { inp.consume("use"); shrineChoice(ev); } },
+    haendler(ev, use) { if (!ev.welt && near(ev, 120)) traderEvent(ev); else if (!ev.welt && near(ev, 26) && use) { inp.consume("use"); traderEvent(ev); } },
+    brunnen(ev, use, dt, P) {
+      if (near(ev) && use) { inp.consume("use"); if (P.gold >= 60) { P.gold -= 60; const r = Math.random(); A.play("splash", { vol: 0.6 }); FX.burst(ev.x, ev.y - 10, 16, { col: ["#ffd27a", "#c0e0d0"], sp: 80, up: 60, life: 0.7, size: 2, kind: "glow", add: true }); if (r < 0.35) { Z.healPlayer(P.hpMax); Z.toast(L(["Das Wasser heilt dich vollständig.", "The water heals you completely."]), 2600); } else if (r < 0.7) { Z.dropItem(ev.x, ev.y - 10, { chest: true }); Z.toast(L(["Etwas glänzt im Wasser …", "Something glitters in the water…"]), 2600); } else if (r < 0.9) { P.potions = Math.min(P.potMax + 1, P.potions + 1); P.potMax = Math.max(P.potMax, P.potions); Z.toast(L(["Ein voller Trank treibt nach oben.", "A full potion floats up."]), 2600); } else { Z.toast(L(["Nichts. Echo kichert irgendwo.", "Nothing. Somewhere, Echo giggles."]), 2600); } finish(ev); } else { Z.toast(L(["Der Brunnen will 60 Gold.", "The well wants 60 gold."]), 2000); } }
+    },
+    kaefig(ev, use) {
+      if (near(ev, 26) && use) { inp.consume("use"); finish(ev); A.play("chain", { vol: 0.8 }); FX.burst(ev.x, ev.y - 10, 18, { col: ["#9a8a7a", "#5a4a40"], sp: 120, life: 0.5, size: 2.4, kind: "shard", g: 500 }); Z.dropShards(ev.x, ev.y - 8, HELFER.splitter); helferStart(ev); }
+    },
+    wette(ev, use, dt, P) {
+      if (!ev.on && near(ev, 26) && use) { inp.consume("use"); ev.on = true; ev.left = 30; ev.hp0 = P.dmgTaken; ev.k0 = Z.stats.kills || 0; Z.toast(L(["Barradin: „30 Sekunden, drei Kills, kein Kratzer. Ich wette meine Laute dagegen.“", "Barradin: \"30 seconds, three kills, not a scratch. I bet my lute you can't.\""]), 3600); }
+      else if (ev.on) {
+        const sec = Math.ceil(ev.left); ev.left -= dt; if (Math.ceil(ev.left) !== sec) FX.text(P.x + P.w / 2, P.y - 18, sec - 1 + " s · " + Math.max(0, 3 - ((Z.stats.kills || 0) - ev.k0)) + L([" Kills", " kills"]), "#ffc24a");
+        if (P.dmgTaken > ev.hp0) { ev.on = false; finish(ev); Z.toast(L(["Barradin: „Ha! Ein Kratzer! Die Laute bleibt bei mir.“", "Barradin: \"Ha! A scratch! The lute stays with me.\""]), 3000); A.play("laugh", { vol: 0.5 }); }
+        else if ((Z.stats.kills || 0) - ev.k0 >= 3 && ev.left <= 0 || ((Z.stats.kills || 0) - ev.k0 >= 3 && ev.left < 25)) { ev.on = false; finish(ev); M().betWon = 1; Z.dropItem(P.x + P.w / 2, P.y, { boss: true }); P.gold += 150; Z.toast(L(["Barradin: „… gut. GUT. Nimm. Und erzähl es niemandem.“", "Barradin: \"…fine. FINE. Take it. And tell no one.\""]), 3200); A.play("holy", { vol: 0.5 }); }
+        else if (ev.left <= 0) { ev.on = false; finish(ev); Z.toast(L(["Barradin: „Zu langsam. Die Ballade wird kürzer.“", "Barradin: \"Too slow. The ballad gets shorter.\""]), 3000); }
+      }
+    },
+    rennen(ev, use, dt) { rennenTick(ev, dt, use); },
+    raetsel(ev, use, dt) { raetselTick(ev, dt); },
+    rune(ev) {
+      if (near(ev, 18)) { ev.done = true; M().runes[ev.rk] = 1; Z.saveMeta(); FX.flashScreen("#d8d0e8", 0.5); A.play("holy", { vol: 0.8 }); FX.burst(ev.x, ev.y - 10, 30, { col: ["#d8d0e8", "#c03a5a", "#fff"], sp: 120, up: 40, life: 1, size: 2.4, kind: "glow", add: true }); const n = Object.keys(M().runes).length; Z.toast("◆ <b>" + L(["Runen-Fragment gefunden", "Rune fragment found"]) + " (" + n + "/3)</b><br><small>" + L(n >= 3 ? ["Alle drei! Nach dem nächsten Endboss öffnet sich ein Riss im Netz …", "All three! After the next final boss, a rift in the web will open…"] : ["Irgendwo im Netz zuckt etwas.", "Somewhere in the web, something twitches."]) + "</small>", 4600); }
+    }
+  };
   function evTick(dt) {
     const P = Z.player; if (!P || !Z.level) return;
     const use = inp.pressed.use && !Z.interactTarget && !(Z.ui && (Z.ui.modalOpen || Z.ui.choiceActive));
     for (const ev of evs) {
       if (ev.done) continue; ev.t = (ev.t || 0) + dt;
-      switch (ev.k) {
-        case "dieb": {
-          const e = ev.e; if (!e) break;
-          if (e.dead) { finish(ev); for (let i = 0; i < 12; i++) Z.spawnPickup("gold", e.x + e.w / 2, e.y + e.h / 2, { n: 8 + ((Math.random() * 10) | 0), vx: (Math.random() - 0.5) * 220, vy: -200 - Math.random() * 160 }); Z.dropItem(e.x + e.w / 2, e.y, { elite: true }); FX.text(e.x + e.w / 2, e.y - 10, L(["Mein Gold!", "My gold!"]), "#ffd27a", true); break; }
-          e.aware = true; e.st.fear = 1; e.cd = 9;
-          ev.t0 += dt; if (Math.random() < dt * 6) FX.p({ x: e.x + e.w / 2, y: e.y + 4, vx: (Math.random() - 0.5) * 30, vy: -40, g: 300, life: 0.5, size: 1.6, col: "#ffd27a", kind: "spark", add: true });
-          if (ev.t0 > 24) { FX.burst(e.x + e.w / 2, e.y + e.h / 2, 16, { col: ["#a99a8b", "#ffd27a"], sp: 80, life: 0.5, size: 3, kind: "smoke" }); e.dead = true; e.deadT = 9; ev.done = true; FX.text(e.x + e.w / 2, e.y - 10, L(["Hihihi!", "Teehee!"]), "#ffd27a"); }
-          break;
-        }
-        /* Schrein und Händlerin: keine Fenster – beim Näherkommen liegen die Wahlen in der Welt */
-        case "schrein": if (!ev.welt && near(ev, 110)) shrineChoice(ev); else if (!ev.welt && near(ev) && use) { inp.consume("use"); shrineChoice(ev); } break;
-        case "haendler": if (!ev.welt && near(ev, 120)) traderEvent(ev); else if (!ev.welt && near(ev, 26) && use) { inp.consume("use"); traderEvent(ev); } break;
-        case "brunnen": if (near(ev) && use) { inp.consume("use"); if (P.gold >= 60) { P.gold -= 60; const r = Math.random(); A.play("splash", { vol: 0.6 }); FX.burst(ev.x, ev.y - 10, 16, { col: ["#ffd27a", "#c0e0d0"], sp: 80, up: 60, life: 0.7, size: 2, kind: "glow", add: true }); if (r < 0.35) { Z.healPlayer(P.hpMax); Z.toast(L(["Das Wasser heilt dich vollständig.", "The water heals you completely."]), 2600); } else if (r < 0.7) { Z.dropItem(ev.x, ev.y - 10, { chest: true }); Z.toast(L(["Etwas glänzt im Wasser …", "Something glitters in the water…"]), 2600); } else if (r < 0.9) { P.potions = Math.min(P.potMax + 1, P.potions + 1); P.potMax = Math.max(P.potMax, P.potions); Z.toast(L(["Ein voller Trank treibt nach oben.", "A full potion floats up."]), 2600); } else { Z.toast(L(["Nichts. Echo kichert irgendwo.", "Nothing. Somewhere, Echo giggles."]), 2600); } finish(ev); } else { Z.toast(L(["Der Brunnen will 60 Gold.", "The well wants 60 gold."]), 2000); } } break;
-        case "kaefig": if (near(ev, 26) && use) { inp.consume("use"); finish(ev); A.play("chain", { vol: 0.8 }); FX.burst(ev.x, ev.y - 10, 18, { col: ["#9a8a7a", "#5a4a40"], sp: 120, life: 0.5, size: 2.4, kind: "shard", g: 500 }); Z.dropShards(ev.x, ev.y - 8, HELFER.splitter); helferStart(ev); } break;
-        case "wette":
-          if (!ev.on && near(ev, 26) && use) { inp.consume("use"); ev.on = true; ev.left = 30; ev.hp0 = P.dmgTaken; ev.k0 = Z.stats.kills || 0; Z.toast(L(["Barradin: „30 Sekunden, drei Kills, kein Kratzer. Ich wette meine Laute dagegen.“", "Barradin: \"30 seconds, three kills, not a scratch. I bet my lute you can't.\""]), 3600); }
-          else if (ev.on) {
-            const sec = Math.ceil(ev.left); ev.left -= dt; if (Math.ceil(ev.left) !== sec) FX.text(P.x + P.w / 2, P.y - 18, sec - 1 + " s · " + Math.max(0, 3 - ((Z.stats.kills || 0) - ev.k0)) + L([" Kills", " kills"]), "#ffc24a");
-            if (P.dmgTaken > ev.hp0) { ev.on = false; finish(ev); Z.toast(L(["Barradin: „Ha! Ein Kratzer! Die Laute bleibt bei mir.“", "Barradin: \"Ha! A scratch! The lute stays with me.\""]), 3000); A.play("laugh", { vol: 0.5 }); }
-            else if ((Z.stats.kills || 0) - ev.k0 >= 3 && ev.left <= 0 || ((Z.stats.kills || 0) - ev.k0 >= 3 && ev.left < 25)) { ev.on = false; finish(ev); M().betWon = 1; Z.dropItem(P.x + P.w / 2, P.y, { boss: true }); P.gold += 150; Z.toast(L(["Barradin: „… gut. GUT. Nimm. Und erzähl es niemandem.“", "Barradin: \"…fine. FINE. Take it. And tell no one.\""]), 3200); A.play("holy", { vol: 0.5 }); }
-            else if (ev.left <= 0) { ev.on = false; finish(ev); Z.toast(L(["Barradin: „Zu langsam. Die Ballade wird kürzer.“", "Barradin: \"Too slow. The ballad gets shorter.\""]), 3000); }
-          }
-          break;
-        case "rennen": rennenTick(ev, dt, use); break;
-        case "raetsel": raetselTick(ev, dt); break;
-        case "rune": if (near(ev, 18)) { ev.done = true; M().runes[ev.rk] = 1; Z.saveMeta(); FX.flashScreen("#d8d0e8", 0.5); A.play("holy", { vol: 0.8 }); FX.burst(ev.x, ev.y - 10, 30, { col: ["#d8d0e8", "#c03a5a", "#fff"], sp: 120, up: 40, life: 1, size: 2.4, kind: "glow", add: true }); const n = Object.keys(M().runes).length; Z.toast("◆ <b>" + L(["Runen-Fragment gefunden", "Rune fragment found"]) + " (" + n + "/3)</b><br><small>" + L(n >= 3 ? ["Alle drei! Nach dem nächsten Endboss öffnet sich ein Riss im Netz …", "All three! After the next final boss, a rift in the web will open…"] : ["Irgendwo im Netz zuckt etwas.", "Somewhere in the web, something twitches."]) + "</small>", 4600); } break;
-      }
+      if (EREIGNIS_NUTZEN[ev.k]) EREIGNIS_NUTZEN[ev.k](ev, use, dt, P);
     }
   }
   /* Verfluchter Schrein: Wahl zwischen zwei Segen (oder keinem). Preis: ein Fünftel des Lebens. */
@@ -1247,9 +1256,7 @@
     if (ev.sold && ev.bagUsed) finish(ev);
   }
 
-  /* Zeichnen der Ereignisse */
-  function drawEvents(c, t) {
-    const lab = inp.device === "touch" ? "✋" : inp.label("use");
+  function ereignisHinweise(c, t) {
     /* Benutzen-Hinweis im gemeinsamen Stil (Eisenplakette + Tastenkappe) */
     const tag = (ev, txt) => { if (!near(ev, 30) || ev.done || ev.welt || (Z.ui && Z.ui.choiceActive)) return; if (Z.ui && Z.ui.worldLabel) Z.ui.worldLabel("ev" + Math.round(ev.x) + "_" + Math.round(ev.y), { x: ev.x, y: ev.y - 36, html: (Z.ui.key("use") || "✋") + " " + esc(txt), jetzt: true }); };
     const cam = Z.cam;
@@ -1285,43 +1292,48 @@
       }
       if (ev.k === "rune" && !ev.done) { const b = Math.sin(t * 2) * 2; c.save(); c.globalCompositeOperation = "lighter"; glow(c, x, y - 12 + b, 16, "rgba(220,200,255,.55)"); c.restore(); poly(c, [x, y - 20 + b, x + 5, y - 12 + b, x, y - 4 + b, x - 5, y - 12 + b], "#d8d0e8"); poly(c, [x, y - 17 + b, x + 2.5, y - 12 + b, x, y - 7 + b, x - 2.5, y - 12 + b], "#c03a5a"); }
     }
+  }
+  function rissNetz(c, t) {
     /* Riss im Netz */
     const lv = Z.level; if (lv && lv.rift) { const r = lv.rift, P = Z.player;
       if (P && Math.abs(P.x + P.w / 2 - r.x) < 40 && Math.abs(P.y + P.h - r.y) < 40) { if (Z.ui && Z.ui.worldLabel) Z.ui.worldLabel("riss", { x: r.x, y: r.y - 54, html: (Z.ui.key("use") || "✋") + " " + esc(L(["Hindurchgehen", "Step through"])), art: "magie", jetzt: true }); }
       c.save(); c.globalCompositeOperation = "lighter"; glow(c, r.x, r.y - 20, 34 + Math.sin(t * 4) * 4, "rgba(200,60,110,.5)"); c.restore(); c.strokeStyle = "rgba(230,220,240,.8)"; c.lineWidth = 0.7; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + t * 0.3; c.beginPath(); c.moveTo(r.x, r.y - 20); c.lineTo(r.x + Math.cos(a) * 22, r.y - 20 + Math.sin(a) * 26); c.stroke(); } ell(c, r.x, r.y - 20, 6, 16, "#120810"); }
   }
-  const hz0 = Z.drawParcours;
-  Z.drawParcours = function (c, t) { if (hz0) hz0(c, t); drawEvents(c, t); try { drawHelfer(c, t); drawBrocken(c); } catch (err) { console.error(err); } };
+  /* Zeichnen der Ereignisse */
+  function drawEvents(c, t) {
+    const lab = inp.device === "touch" ? "✋" : inp.label("use");
+    ereignisHinweise(c, t);
+    rissNetz(c, t);
+  }
+  Z.dazu("drawParcours", function (c, t) { drawEvents(c, t); try { drawHelfer(c, t); drawBrocken(c); } catch (err) { console.error(err); } });
 
   /* ======================= DAS WAHRE ENDE ======================= */
-  Z.ARENAS.herz = { tier: 7, boss: "weberin", final: "wahr", name: ["Das Herz der Fäden", "The Heart of Threads"], base: "schlund", exits: [], music: "final", w: 56, h: 20, kind: "lab" };
+  Z.ARENAS.herz = { tier: 7, boss: "weberin", final: "wahr", name: ["Das Herz der Fäden", "The Heart of Threads"], base: "schlund", exits: [], music: "final", w: 56, h: 20, kind: "lab", bg: "fadenbg", weit: 1.26 };
   const B = Z.BOSSDEF, pickMv = (b, ids) => { const o = {}; for (const id of ids) if (B[b] && B[b].moves[id]) o[id] = B[b].moves[id]; return o; };
   const summonSp = (e, n) => { for (let i = 0; i < n; i++) { const m = Z.spawnEnemy("spinnchen", e.x + e.w / 2 + (i - (n - 1) / 2) * 26, e.y + e.h - 4, { tier: e.tier }); if (m) { m.aware = true; m.master = e; m.spawnT = 0.4; } } };
   B.weberin = Object.assign({}, { boss: true, poise: 99, heavy: true, sight: 999, atks: [], update: B.riese.update }, {
-    n: ["Die Weberin", "The Weaver"], title: ["Die die Fäden spann", "Who Spun the Threads"], shape: "spider", c: "#2a1a2a", t: "#c03a5a", w: 58, h: 30, size: 3.1, hp: 78, dmg: 1.4, spd: 70, idleT: 0.45, demon: true,
+    n: ["Die Weberin", "The Weaver"], title: ["Die die Fäden spann", "Who Spun the Threads"], shape: "spider", c: "#2a1a2a", t: "#c03a5a", w: 88, h: 84, size: 1, noBlock: true, /* unter ihr hindurch: ja, wer sich traut */ hp: 78, dmg: 1.4, spd: 70, idleT: 0.45, demon: true,
     intro: ["Acht Augen öffnen sich im Dunkel. „Du hast meine Fäden durchtrennt, Zerstörer. Alle drei. Wie … aufmerksam.“", "Eight eyes open in the dark. \"You've cut my threads, Destroyer. All three. How… thoughtful.\""],
     outro: ["Die Weberin zerfällt zu Seide und Staub. Das ganze Netz der Feste erschlafft, Faden um Faden.", "The Weaver falls apart into silk and dust. The keep's entire web goes slack, thread by thread."],
     phases: [{ at: 1, moves: ["stampf", "strahl", "felswurf", "brut", "netzfaecher"] }, { at: 0.6, moves: ["stampf", "strahl", "runenregen", "brut", "netzfaecher", "erdbeben"], enter: e => { e.rage = true; Z.bossSay && Z.bossSay(L(["„Dann eben ohne Netz.“", "\"Then I'll do without a net.\""])); A.play("roar", { vol: 0.8 }); FX.addShake(8); } }, { at: 0.25, moves: ["strahl", "runenregen", "netzfaecher", "erdbeben", "brut", "felswurf"], enter: e => { e.rage = true; e.dmgMul *= 1.2; Z.bossSay && Z.bossSay(L(["„ICH BIN DAS NETZ.“", "\"I AM THE WEB.\""])); A.play("roar", { vol: 1 }); FX.addShake(10); FX.flashScreen("#c03a5a", 0.4); } }],
-    moves: Object.assign({}, pickMv("schmiedewaechter", ["stampf", "strahl", "runenregen"]), pickMv("riese", ["felswurf", "erdbeben"]), {
+    moves: Object.assign({}, pickMv("schmiedewaechter", ["strahl", "runenregen"]), pickMv("riese", ["felswurf", "erdbeben"]), {
+      /* die erhobenen Vorderbeine fahren nieder: Reichweite wie im Bild, unter dem Leib ist Platz */
+      stampf: { pre: 0.85, dur: 0.25, post: 0.7, sfx: "swingHeavy", range: [0, 190], act: e => { const K = Z.bossKit; K.melee(e, K.box(e, 34, -70, 116, 70), 1.4); FX.addShake(9); A.play("quake", { vol: 0.8 }); for (const s of [-1, 1]) for (let i = 0; i < (e.rage ? 2 : 1); i++) Z.spawnProj("e_welle", K.cxOf(e) + s * 90, K.feet(e) - 6, s, { dmg: K.dmg(e, 0.8), life: 2, speed: 200 + i * 60 }); } },
       brut: { pre: 0.7, dur: 0.2, post: 0.6, sfx: "insect", cond: e => Z.enemies.filter(o => o.master === e && !o.dead).length < 4, act: e => summonSp(e, e.rage ? 4 : 3) },
       netzfaecher: { pre: 0.75, dur: 0.3, post: 0.6, sfx: "web", act: (e, P) => { const cx = e.x + e.w / 2, cy = e.y + e.h * 0.4; for (let i = -2; i <= 2; i++) { const a = Math.atan2(P.y + 10 - cy, P.x + P.w / 2 - cx) + i * 0.22; Z.spawnProj(i % 2 ? "e_netz" : "e_kugel", cx, cy, 1, { vx: Math.cos(a) * 220, vy: Math.sin(a) * 220, dmg: e.dmgMul * 0.9, owner: "e" }); } } }
     })
   });
   const WAHR = [["Der letzte Faden", "The Last Thread"], ["Als die Weberin zu Seide zerfällt, wird es in der ganzen Feste still. Kein Summen in den Wänden, kein Ziehen an den Gelenken. Zum ersten Mal seit Jahren gehört Ezekiels Schritt nur ihm selbst.<br><br>Draußen, am Lagerfeuer, schaut Barradin auf. „Du bist … anders.“ Ezekiel zuckt mit den Schultern. Rex wedelt.<br><br><i>Das Netz ist zerrissen. Die Geschichte nicht.</i>", "As the Weaver crumbles into silk, the whole keep falls silent. No humming in the walls, no tugging at the joints. For the first time in years, Ezekiel's steps belong only to him.<br><br>Outside, by the campfire, Barradin looks up. \"You're… different.\" Ezekiel shrugs. Rex wags his tail.<br><br><i>The web is torn. The story is not.</i>"]];
   /* Nach einem Endboss: statt sofort zu enden, kann man durch den Riss gehen */
-  function wireEnding() {
-    const end0 = Z.ui.ending;
-    Z.ui.ending = function (key) {
-      if (key !== "wahr" && M().bonus.riss && Z.level && Z.level.riftPending && !Z.level.rift) {
-        const P = Z.player; Z.level.rift = { x: P.x + P.w / 2 + 60, y: P.y + P.h };
-        Z.toast(L(["Ein Riss im Netz öffnet sich … Hindurchgehen für das wahre Ende – oder warten, und die Geschichte endet hier.", "A rift in the web opens… Step through for the true ending – or wait, and the story ends here."]), 6000);
-        Z.level.riftKey = key; Z.level.riftT = 25; return;
-      }
-      if (pact && npacts() >= 3) Z.grantAch("pakt");
-      try { endCheck(); } catch (err) { console.error(err); }
-      return end0.apply(this, arguments);
-    };
-  }
+  Z.fenster("ending", "riss", {
+    tor({ a: key }) {
+      if (key === "wahr" || !M().bonus.riss || !Z.level || !Z.level.riftPending || Z.level.rift) return;
+      const P = Z.player; Z.level.rift = { x: P.x + P.w / 2 + 60, y: P.y + P.h };
+      Z.toast(L(["Ein Riss im Netz öffnet sich … Hindurchgehen für das wahre Ende – oder warten, und die Geschichte endet hier.", "A rift in the web opens… Step through for the true ending – or wait, and the story ends here."]), 6000);
+      Z.level.riftKey = key; Z.level.riftT = 25; return false;
+    },
+    vor() { if (npacts() >= 3) Z.grantAch("pakt"); endCheck(); }
+  });
   function riftTick(dt) {
     const lv = Z.level; if (!lv || !lv.rift) return;
     const P = Z.player, r = lv.rift;
@@ -1331,22 +1343,13 @@
   }
 
   /* ======================= Schritt & Verkabelung ======================= */
+  Z.fenster("pause", "erfolge", { nach(r, h) { Z.fenster.knopf(h.m, "abAchP", "🏆 " + L(["Erfolge", "Achievements"]), 2); } });
   Z.abenteuerTick = function (dt) { heroTick(dt); evTick(dt); riftTick(dt); try { trackTick(dt); helferTick(dt); varTick(dt); } catch (err) { console.error(err); } achTick(dt); };
   /* Erfolge II: äußerste Wrapper (erst nach allen Dateien), damit sie das Endergebnis sehen */
   function wireAch() {
     buildDyn();
-    const k0 = Z.killEnemy;
-    Z.killEnemy = function (e, o) {
-      const was = !!(e && e.dead); const r = k0.apply(this, arguments);
-      try { if (e && e.dead && !was && !e._achK && !e.dummy) { e._achK = 1; onKill(e, o || {}); } } catch (err) { console.error(err); }
-      return r;
-    };
-    const h0 = Z.hitEnemy;
-    Z.hitEnemy = function (e, dmg, o) {
-      const s0 = e ? e.surpN || 0 : 0; const r = h0.apply(this, arguments);
-      try { if (e && (e.surpN || 0) > s0) { const A2 = RA(); if (A2) A2.surp++; } } catch (_) {}
-      return r;
-    };
+    Z.tod("erfolge", { nach(r, { e, o }) { if (!e._achK && !e.dummy) { e._achK = 1; onKill(e, o); } } });
+    Z.treffer("ueberrumpelt", { vor(h) { h.surp0 = h.e.surpN || 0; }, immer(n, h) { if ((h.e.surpN || 0) > h.surp0) { const A2 = RA(); if (A2) A2.surp++; } } });
     const l0 = Z.loadArea;
     Z.loadArea = function (id, opts) {
       try { areaDone(id, opts); } catch (err) { console.error(err); }
@@ -1357,7 +1360,7 @@
     };
   }
   function late() {
-    if (!Z.ui || !Z.ui.actions || !Z.TX) return setTimeout(late, 50); wire(); wireEnding(); wireAch(); Z.TX.endings.wahr = WAHR;
+    if (!Z.ui || !Z.ui.actions || !Z.TX) return setTimeout(late, 50); wire(); wireAch(); Z.TX.endings.wahr = WAHR;
     /* W13 R18: Lager-Zusatzstufen, die die neuen Lauf-Elemente stärken (Werte als Vorschlag für Balance) */
     if (Z.lager && Z.lager.addUpgrade) {
       Z.lager.addUpgrade("quirin", "quellwasser", { n: ["Quellwasser", "Spring Water"], max: 1, cost: [100], req: () => Z.lager.level("quirin") >= 1,
@@ -1365,9 +1368,6 @@
       Z.lager.addUpgrade("jori", "funken", { n: ["Funkenschlag", "Spark Strike"], max: 1, cost: [120], req: () => Z.lager.level("jori") >= 1,
         d: ["Jori lehrt dich, Glut zu erkennen: Überreste von Abenteurern geben mit 40 % Schmiedeglut, gelöste Hebelrätsel immer.", "Jori teaches you to spot embers: adventurers' remains give forge embers 40% of the time, solved lever puzzles always."] });
     }
-    /* Erfolge auch im Pause-Menü */
-    const pause0 = Z.ui.pause;
-    Z.ui.pause = function () { const r = pause0.apply(this, arguments); const k = document.querySelector("#modal .pausenmenue .knoepfe") || (document.querySelector("#modal .pausenmenue") ? document.querySelector("#modal .knoepfe") : null); if (k && !k.querySelector('[data-act="abAchP"]')) { const b = document.createElement("button"); b.dataset.act = "abAchP"; b.textContent = "🏆 " + L(["Erfolge", "Achievements"]); k.insertBefore(b, k.children[2] || null); } return r; };
     Z.ui.actions.abAchP = () => { Z.ui.close(); achModal(false); };
   }
   late();

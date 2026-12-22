@@ -14,7 +14,7 @@
   "use strict";
   const Z = window.Z, T = Z.TILE, CW = Z.CW, CH = Z.CH;
   const TAU = Math.PI * 2, PI = Math.PI;
-  const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const hash = Z.U.streuS;
   const strSeed = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
   const simple = () => Z.gq && Z.gq.level === 0;
 
@@ -177,14 +177,6 @@
     c.strokeStyle = sh(col, -0.3); c.lineWidth = 0.7; c.beginPath(); c.arc(x + w * 0.48, y - h * 0.58, h * 0.2, -1.3, 1.3); c.stroke();
     B(c, x - w * 0.5, y - h * 0.55, w, 0.35, "rgba(0,0,0,.2)"); B(c, x - w * 0.28, y - h * 0.75, 0.4, h * 0.4, "rgba(255,240,220,.35)");
   }
-  /* Stoffbahn mit Faltenwurf */
-  function stoff(c, x, y, w, h, col, R, folds) {
-    folds = folds || Math.max(2, Math.round(w / 3));
-    const g = c.createLinearGradient(x, 0, x + w, 0);
-    for (let k = 0; k <= folds * 2; k++) g.addColorStop(k / (folds * 2), k % 2 ? sh(col, -0.32) : sh(col, 0.1));
-    c.fillStyle = g; c.fillRect(x, y, w, h);
-    B(c, x, y + h - 0.5, w, 0.5, "rgba(0,0,0,.3)");
-  }
   /* Holzbein gedrechselt */
   function drechsel(c, x, y, h, w, col, R) { wood(c, x - w / 2, y - h, w, h, col, R, true); for (const f of [0.2, 0.55, 0.85]) E(c, x, y - h * f, w * 0.75, 0.6, sh(col, -0.15)); E(c, x - w * 0.3, y - h * 0.55, w * 0.2, 0.3, "rgba(255,230,190,.3)"); }
 
@@ -236,8 +228,7 @@
     }
     c.restore(); c.globalAlpha = 1;
   }
-  const le0 = Z.lightExtra;
-  Z.lightExtra = function (holeFn) { if (le0) le0(holeFn); if (Z.level === lvRef) for (let i = 0; i < HQn; i++) { const q = HQ[i]; holeFn(q.x, q.y, q.r, q.a); } };
+  Z.dazu("lightExtra", function (holeFn) { if (Z.level === lvRef) for (let i = 0; i < HQn; i++) { const q = HQ[i]; holeFn(q.x, q.y, q.r, q.a); } });
 
   /* Fliegen, die um Essen oder Aas kreisen */
   function fliegen(c, x, y, t, n, ph) {
@@ -2080,8 +2071,7 @@
   }
   const WARM = [];
   function warmTick() { let budget = 3; while (WARM.length && budget > 0) { const w = WARM.shift(); if (w[0] === "fg") { if (!simple()) fgSprite(w[1], w[2], w[3]); budget -= 3; } else { spriteOf(w[0], w[1]); budget--; } } }
-  const load0 = Z.loadArea;
-  Z.loadArea = function () { const r = load0.apply(this, arguments); try { setup(Z.level); initBreak(); } catch (e) { console.error(e); } return r; };
+  Z.dazu("loadArea", function () { try { setup(Z.level); initBreak(); } catch (e) { console.error(e); } });
   (Z.rueckHooks = Z.rueckHooks || []).push({ id: "ausstattung", save: () => ({ props, lvRef }), load: s => { props = s.props; lvRef = s.lvRef; UNR = []; initBreak(); } }); /* W14 Rückweg-Gnade (rueckweg.js): Gebietszustand merken/einsetzen */
 
   /* ======================= Zeichnen ======================= */
@@ -2105,8 +2095,7 @@
     if (d.a && !(simple() && d.crit && !d.must)) d.a(c, p, t);
     c.restore(); curP = null; curRot = 0; curPy = 0;
   }
-  const dwp0 = Z.drawWorldProps;
-  Z.drawWorldProps = function (c, t) {
+  Z.zuvor("drawWorldProps", function (c, t) {
     FQn = 0; GQn = 0; HQn = 0; TT = t;
     if (WARM.length && Z.level === lvRef) warmTick();
     if (Z.level === lvRef && props.length) {
@@ -2120,8 +2109,7 @@
       }
       if (!simple()) try { drawLayerFront(c, t); } catch (e) { console.error(e); }
     }
-    if (dwp0) dwp0.apply(this, arguments);
-  };
+  });
 
   /* ======================= Gemalter Vordergrund =======================
      Dunkle Silhouetten mit Binnenzeichnung, Randlicht von oben links (Farbe je Gebiet) und weicher Unschärfe.
@@ -2559,11 +2547,11 @@
      Wandschmuck, der herunterfällt und schief lehnt, Hängendes, das reißt, Kerzen, die verlöschen, kurze Flämmchen,
      Tiere, die vor dem Kampf fliehen. Alles rein dekorativ: keine Kollision, kein Schaden, gedeckte Farben.
      Grafikstufe 0: zerbricht schlicht (kurzer Splitterregen, keine Trümmer, keine Pfützen). */
-  const SOLID = v => v === 1 || v === 7 || v === 12, PLAT = v => v === 2 || v === 8 || v === 10;
+  const SOLID = Z.U.festT, PLAT = v => v === 2 || v === 8 || v === 10;
   const tileAt = (tx, ty) => { const lv = Z.level; return lv ? lv.get(tx, ty) : 1; };
   function groundY(x, y) { const tx = Math.floor(x / T); let ty = Math.floor(y / T); for (let k = 0; k < 40; k++, ty++) { const v = tileAt(tx, ty); if (SOLID(v)) return ty * T; if (PLAT(v) && ty * T >= y - 3) return ty * T; } return y + 4000; }
   function floorRun(x, gy) { const ty = Math.round(gy / T), t0 = Math.floor(x / T); let a = t0, b = t0; const ok = tx => { const v = tileAt(tx, ty); return (SOLID(v) || PLAT(v)) && !SOLID(tileAt(tx, ty - 1)); }; while (a > t0 - 8 && ok(a - 1)) a--; while (b < t0 + 8 && ok(b + 1)) b++; return [a * T, (b + 1) * T]; }
-  const rnd = Math.random, sgn = v => (v > 0 ? 1 : v < 0 ? -1 : 0), clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const rnd = Math.random, sgn = v => (v > 0 ? 1 : v < 0 ? -1 : 0), clamp = Z.U.clamp;
   const lvl = () => (Z.gq ? Z.gq.level : 2);
   const WS = () => (Z.weltspuren && Z.level === lvRef ? Z.weltspuren : null);
   const playS = (n, vol, rate, x, gap) => { if (A()) A().play(n, { vol, rate, x, gap }); };
@@ -3203,8 +3191,7 @@
   }
 
   /* ---------- Einhängen: Waffentreffer, Explosionen, Gegnertreffer ---------- */
-  const hp0 = Z.hitProps;
-  Z.hitProps = function (r, dmg, act) {
+  Z.zuvor("hitProps", function (r, dmg, act) {
     try {
       if (r && Z.level === lvRef && props.length) {
         const expl = !act && r.w >= 70 && r.h >= 50, P = Z.player;
@@ -3213,25 +3200,16 @@
         hitArea(r, { hits: expl ? 9 : act ? (heavy ? 2 : 1) : 2, dir: act && P ? P.face : 0, expl, set, src: "p" });
       }
     } catch (e) { console.error(e); }
-    return hp0 ? hp0.apply(this, arguments) : undefined;
-  };
-  const he0 = Z.hitEnemy;
-  Z.hitEnemy = function (e, dmg, o) {
-    const n = he0.apply(this, arguments);
-    try { if (n > 0 && e && !(o && (o.dot || o.fx)) && Z.level === lvRef) impulse(e.x + e.w / 2, e.y + e.h / 2, o && (o.heavy || o.crit) ? 0.7 : 0.35, o && o.dir); } catch (err) { console.error(err); }
-    return n;
-  };
-  const ex0 = Z.explode;
-  Z.explode = function (x, y, r, dmg, owner, eff) {
-    const res = ex0.apply(this, arguments);
+  });
+  Z.treffer("ausstattung", { nach(n, { e, o }) { if (!o.dot && !o.fx && Z.level === lvRef) impulse(e.x + e.w / 2, e.y + e.h / 2, o.heavy || o.crit ? 0.7 : 0.35, o.dir); } });
+  Z.dazu("explode", function (x, y, r, dmg, owner, eff) {
     try {
       if (Z.level === lvRef) {
         const R = r || 40; impulse(x, y, 1.4, 0);
         if (owner !== "p") hitArea({ x: x - R, y: y - R, w: R * 2, h: R * 2 }, { hits: 9, expl: true, src: "e" });
       }
     } catch (err) { console.error(err); }
-    return res;
-  };
+  });
 
   /* ---------- Takt: Gegnerschläge, Geschosse, Physik ---------- */
   function enemyHits() {
@@ -3278,8 +3256,7 @@
     }
   }
   let physN = 0, UNR = [];
-  function physics(dt) {
-    const g = 900;
+  function wackelnUndSchwingen(dt) {
     /* Wackeln und Schwingen. Handheld: ruhende Requisiten außerhalb des Bildes werden übersprungen – gerechnet werden die im Bild
        (Rand 32 px + Ausdehnung) und alle, die sich noch bewegen (UNR); jeder 8. Schritt geht die ganze Liste durch und sammelt UNR neu */
     let list = props, cullP = auCull() && Z.cam;
@@ -3298,6 +3275,8 @@
       if (p.fst) for (const st of p.fst) if (st) { st.v += (-st.l * 60 - st.v * 7) * dt; st.l = clamp(st.l + st.v * dt, -1.6, 1.6); }
     }
     if (unr) UNR = unr;
+  }
+  function stueckeFallen(dt, g) {
     /* Stücke */
     let rest = 0;
     for (let i = PCS.length - 1; i >= 0; i--) {
@@ -3323,6 +3302,8 @@
       if (q.y > q.gy + 600 || q.t > 14) PCS.splice(i, 1);
     }
     if (rest > maxRest()) { let k = rest - maxRest(); for (const q of PCS) { if (k <= 0) break; if (q.st === 2 && !q.fade) { q.fade = 1; k--; } } }
+  }
+  function tropfenFallen(dt, g) {
     /* Tropfen und Pfützen */
     for (let i = EMIT.length - 1; i >= 0; i--) {
       const e = EMIT[i]; e.t += dt; if (e.t >= e.life) { EMIT.splice(i, 1); continue; }
@@ -3338,6 +3319,12 @@
     for (let i = SMOKE.length - 1; i >= 0; i--) { const s = SMOKE[i]; s.t += dt; if (s.t > s.life) SMOKE.splice(i, 1); }
     for (let i = SPID.length - 1; i >= 0; i--) { const s = SPID[i]; s.t += dt; const nx = s.x + s.vx * dt; if (SOLID(tileAt(Math.floor(nx / T), Math.floor((s.y - 2) / T))) || !(SOLID(tileAt(Math.floor(nx / T), Math.floor(s.y / T))) || PLAT(tileAt(Math.floor(nx / T), Math.floor(s.y / T))))) s.vx = -s.vx; else s.x = nx; if (s.t > s.life) SPID.splice(i, 1); }
   }
+  function physics(dt) {
+    const g = 900;
+    wackelnUndSchwingen(dt);
+    stueckeFallen(dt, g);
+    tropfenFallen(dt, g);
+  }
   /* zur Ruhe kommen: flach hinlegen, Ganzstücke lehnen schief, Papier liegt flach */
   function settle(q) {
     q.vx = 0; q.vy = 0; q.vr = 0;
@@ -3350,13 +3337,11 @@
     if (!q.dark && q.cv) { q.dark = 1; const g = q.cv.getContext("2d"); g.globalCompositeOperation = "source-atop"; g.fillStyle = q.big ? "rgba(10,6,4,.22)" : "rgba(12,8,6,.38)"; g.fillRect(0, 0, q.cv.width, q.cv.height); g.globalCompositeOperation = "source-over"; }
   }
 
-  const tk0 = Z.ebenenTick;
-  Z.ebenenTick = function (dt) {
-    if (tk0) tk0(dt);
+  Z.dazu("ebenenTick", function (dt) {
     if (Z.level !== lvRef || !props.length) return;
     CLK += dt;
     try { enemyHits(); projHits(); playerTouch(dt); physics(dt); } catch (e) { console.error(e); }
-  };
+  });
 
   /* ---------- Zeichnen ---------- */
   function paintBroken(c, p, t, x, y, d, flip) {
@@ -3421,7 +3406,6 @@
   Z.ausstattungImpuls = (x, y, s, dir) => { try { impulse(x, y, s || 0.5, dir || 0); } catch (e) { console.error(e); } };
   /* ein Rechteck trifft die Ausstattung (z. B. für neue Waffen oder Fallen) */
   Z.ausstattungTreffer = (r, o) => hitArea(r, Object.assign({ hits: 1, dir: 0 }, o || {}));
-  Z._zerbr = { C, MAT, LQ, HANG, rectOf, hitProp, breakProp: p => { const cfg = C[p.kind]; if (!cfg || p.broken) return; const r = rectOf(p); breakProp(p, { hits: 9, dir: 1, x: r.x + r.w / 2, y: r.y + r.h / 2 }, r, cfg, MAT[cfg.m] || MAT.holz); }, state: () => ({ pieces: PCS.length, flying: PCS.filter(q => q.st < 2).length, drops: DROPS.length, puddles: PUD.length, fires: FIRES.length, emit: EMIT.length, broken: props.filter(p => p.broken).length, swings: swingList.length }), lists: () => ({ PCS, PUD, FIRES, DROPS }) };
 
   /* nach dem Aufbau eines Gebiets: Schwinger anlegen, Listen leeren */
   function initBreak() {
@@ -3441,7 +3425,4 @@
   Z.ausSchein = (x, y, r, al, k) => { const a = cx0, b = cy0, f = cf0, v = cvis; cx0 = x; cy0 = y; cf0 = 1; cvis = Z.sightAt ? Math.min(1, Z.sightAt(x, y - 6) * 1.4) : 1; glow(0, 0, r, al, k); cx0 = a; cy0 = b; cf0 = f; cvis = v; };
   Z.ausLicht = (x, y, r, al) => { const a = cx0, b = cy0, f = cf0; cx0 = x; cy0 = y; cf0 = 1; hole(0, 0, r, al); cx0 = a; cy0 = b; cf0 = f; };
   Z.ausstattung = () => props;
-  Z._ausIX = () => { const I = index(); return { M: I.M, cols: I.cols.size, crit: I.crit.length, n: I.n }; };
-  /* Prüfhilfe: einzelnes Stück an den Ursprung malen */
-  Z._aus = { K, SETS, SCN, spriteOf, SPR, FGD, fgSprite, paint: (c, kind, v, f, t) => { FQn = GQn = HQn = 0; cvis = 1; const p = { kind, v: v || 0, s: (v || 0) / 3 + 0.1, f: f || 1, x: 0, y: 0, ra: -40, rb: 40, fall: 60 }; paint(c, p, t || 0, 0, 0); flush(c, t || 0); }, flushNow: flush };
 })();

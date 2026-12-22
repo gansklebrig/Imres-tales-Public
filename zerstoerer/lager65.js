@@ -16,9 +16,9 @@
   "use strict";
   const Z = window.Z; if (!Z || Z.w65) return;
   const T = Z.TILE || 16, L = v => Z.L(v), FX = Z.fx, A = Z.audio;
-  const lo = () => !!(Z.gq && Z.gq.level === 0);
+  const lo = Z.U.schlank;
   const ui = () => Z.ui || {};
-  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
   const later = (fn, ms) => window.setTimeout(fn, ms);
   const snd = (k, o) => { try { A && A.play && A.play(k, o || {}); } catch (_) {} };
 
@@ -478,13 +478,7 @@
     return '<p class="w65-fort">🏕 ' + L(["Lager: ", "Camp: "]) + "<b>" + st.n + "/" + st.max + "</b> · " + L(["Gefährten ", "Companions "]) + st.gef + "/" + st.gefMax + " · " + L(["Bewohner ", "Residents "]) + st.bew + "/" + st.bewMax +
       (fehlt.length ? '<small>' + esc(L(["Noch in der Feste: ", "Still in the keep: "]) + fehlt.join(", ")) + "</small>" : "") + "</p>";
   }
-  function pauseHaken() {
-    const u = Z.ui; if (!u || !u.pause) return setTimeout(pauseHaken, 80);
-    if (u.pause._w65) return;
-    const p0 = u.pause;
-    u.pause = function () { const r = p0.apply(this, arguments); try { const box = document.querySelector("#modal .pausenmenue .p-info"); const h = pauseZeile(); if (box && h && !box.querySelector(".w65-fort")) box.insertAdjacentHTML("afterbegin", h); } catch (e) { console.error("W65 Lager", e); } return r; };
-    u.pause._w65 = true;
-  }
+  Z.fenster("pause", "lager", { nach(r, { m }) { const box = m.querySelector(".pausenmenue .p-info"), h = pauseZeile(); if (box && h && !box.querySelector(".w65-fort")) box.insertAdjacentHTML("afterbegin", h); } });
 
   /* ---------- Erfolg: das volle Lager ---------- */
   function erfolg() {
@@ -516,6 +510,6 @@
     _cap: () => cap, _gcap: () => gcap, _besuch: () => besuch, _befreien: () => befreien(), _hostStand: () => hostStand,
     alle: () => { const s = W(); for (const g of GEF) { if (s.frei[g.id] == null) s.frei[g.id] = runs(); s.wie[g.id] = s.wie[g.id] || "test"; s.gesehen[g.id] = 1; } s.gruss = 1; save(); }
   };
-  erfolg(); pauseHaken();
-  window.addEventListener("load", () => { erfolg(); pauseHaken(); });
+  erfolg();
+  window.addEventListener("load", erfolg);
 })();

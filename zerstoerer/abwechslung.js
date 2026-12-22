@@ -25,10 +25,10 @@
   "use strict";
   const Z = window.Z; if (!Z || Z.abw) return;
   const T = Z.TILE, FX = Z.fx, A = Z.audio, L = v => Z.L(v), TAU = Math.PI * 2;
-  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const lo = () => !!(Z.gq && (Z.gq.level === 0 || Z.gq.lean));
-  const gast = () => { const s = Z.online && Z.online.S; return !!(s && s.role === "guest" && s.playing); };
-  const later = (fn, ms) => (Z.bossLater ? Z.bossLater(fn, ms) : setTimeout(fn, ms));
+  const esc = Z.U.esc;
+  const lo = Z.U.schlank;
+  const gast = Z.U.gast;
+  const later = Z.U.spaeter;
   const tierOf = () => (Z.run && Z.run.tier) || 0;
   const goldMul = () => (Z.BAL && Z.BAL.goldMul ? Z.BAL.goldMul(tierOf()) : 1);
   const note = (html, o) => { try { return Z.ui && Z.ui.notify ? Z.ui.notify(html, o) : Z.toast && Z.toast(html); } catch (e) { console.error(e); } };
@@ -106,30 +106,18 @@
     return lv;
   };
   const onlyElite = o => !o || Object.keys(o).every(k => k === "elite");
-  const sp0 = Z.spawnEnemy;
-  Z.spawnEnemy = function (id, x, y, o) {
-    const W = WIN; let inv = false;
-    try {
-      if (W && Z.level === W.lv && Z.biome && Z.biome.foes && Z.biome.foes[id] != null && onlyElite(o) && okFoe(id)) {
-        const d = Z.ENEMIES[id];
-        if (W.lg.k === "besetzt" && W.R() < 0.5) {
-          const pl = d.fly && Object.keys(W.pool.f).length ? W.pool.f : W.pool.g;
-          if (Object.keys(pl).length) { id = W.R.weighted(pl); inv = true; }
-        }
-      }
-    } catch (e) { console.error("W38 Abwechslung", e); }
-    const e = sp0.call(this, id, x, y, o);
-    try {
-      if (e) {
-        if (inv) e.w38inv = 1;
-        const lg = Z.level && Z.level.w38;
-        if (lg && !e.def.boss && !gast()) {
-          if (lg.k === "seelenflut") { e.hp = Math.round(e.hp * 1.15); e.hpMax = Math.round(e.hpMax * 1.15); }
-        }
-      }
-    } catch (err) { console.error("W38 Abwechslung", err); }
-    return e;
-  };
+  Z.erscheinen("abwechslung", {
+    vor(h) { /* besetztes Gebiet: jeder zweite gehört zur Besatzung */
+      const W = WIN, id = h.id;
+      if (!W || Z.level !== W.lv || !Z.biome || !Z.biome.foes || Z.biome.foes[id] == null || !onlyElite(h.o) || !okFoe(id) || W.lg.k !== "besetzt" || !(W.R() < 0.5)) return;
+      const pl = Z.ENEMIES[id].fly && Object.keys(W.pool.f).length ? W.pool.f : W.pool.g;
+      if (Object.keys(pl).length) { h.id = W.R.weighted(pl); h.besatzung = true; }
+    },
+    nach(e, h) {
+      if (h.besatzung) e.w38inv = 1; const lg = Z.level && Z.level.w38;
+      if (lg && lg.k === "seelenflut" && !e.def.boss && !gast()) { e.hp = Math.round(e.hp * 1.15); e.hpMax = Math.round(e.hpMax * 1.15); }
+    }
+  });
 
   /* nach dem Laden: Zahlmeister / Gezeichnete bestimmen, ansagen */
   function candidates(lv) {
@@ -276,26 +264,15 @@
     A.play("holy", { x: e.x, vol: 0.4 });
     FX.addShake && FX.addShake(2);
   }
-  const k0 = Z.killEnemy;
-  Z.killEnemy = function (e, o) {
-    const was = !e || e.dead;
-    const r = k0.apply(this, arguments);
-    try { if (!was && e && e.dead && !gast() && Z.run) { onKill(e, o || {}); mirror(Z.level); } } catch (err) { console.error("W38 Abwechslung", err); }
-    return r;
-  };
-  const h0 = Z.hitEnemy;
-  Z.hitEnemy = function (e, dmg, o) {
-    o = o || {};
-    if (typeof dmg === "number" && dmg > 0 && tag() && tag().rules.includes("glas") && e && !e.dead && o.src !== "trap" && o.src !== "enemy" && o.src !== "self") dmg *= 1.35;
-    const res = h0.call(this, e, dmg, o);
-    try {
-      if (res > 0 && e && e.w38 === "zahl" && !e.dead && Z.level && Z.level.w38 && !gast()) {
-        const lg = Z.level.w38, cap = lg.kasse * 0.45;
-        if ((lg.spritz || 0) < cap) { const n = Math.max(1, Math.round(lg.kasse * 0.05)); lg.spritz = (lg.spritz || 0) + n; Z.dropGold(e.x + e.w / 2, e.y + 4, n); A.play("coin", { x: e.x, vol: 0.3, rate: 1.1 + Math.random() * 0.2 }); }
-      }
-    } catch (err) { console.error("W38 Abwechslung", err); }
-    return res;
-  };
+  Z.tod("abwechslung", { nach(r, { e, o }) { if (!gast() && Z.run) { onKill(e, o); mirror(Z.level); } } });
+  Z.treffer("abwechslung", {
+    vor(h) { if (tag() && tag().rules.includes("glas") && h.o.src !== "trap" && h.o.src !== "enemy" && h.o.src !== "self") h.dmg *= 1.35; },
+    nach(res, { e }) { /* Zahlmeister verliert bei jedem Treffer Münzen */
+      if (e.w38 !== "zahl" || e.dead || !Z.level || !Z.level.w38 || gast()) return;
+      const lg = Z.level.w38; if ((lg.spritz || 0) >= lg.kasse * 0.45) return;
+      const n = Math.max(1, Math.round(lg.kasse * 0.05)); lg.spritz = (lg.spritz || 0) + n; Z.dropGold(e.x + e.w / 2, e.y + 4, n); A.play("coin", { x: e.x, vol: 0.3, rate: 1.1 + Math.random() * 0.2 });
+    }
+  });
   const dg0 = Z.dropGold;
   Z.dropGold = function (x, y, n) {
     if (typeof n === "number") {
@@ -383,12 +360,9 @@
     pushHist(t); try { Z.saveMeta(); } catch (_) {}
     setTimeout(() => note("<b>☀ " + esc(L(["Tagesprüfung: ", "Daily trial: "]) + p + L([" Punkte", " points"])) + (hl ? " " + plus() : "") + "</b><br><small>" + esc(neu ? L(["Neue Tagesbestleistung!", "New best for today!"]) : L(["Heute bisher bestes: ", "Today's best so far: "]) + t.best) + "</small>", { prio: 2, art: "gold", dauer: 7000, key: "w38tag" }), 2200);
   }
-  const btc0 = Z.backToCamp;
-  Z.backToCamp = function () { try { if (tag()) finish(!!Z.run.w38sieg); } catch (e) { console.error("W38 Abwechslung", e); } return btc0.apply(this, arguments); };
+  Z.zuvor("backToCamp", function () { try { if (tag()) finish(!!Z.run.w38sieg); } catch (e) { console.error("W38 Abwechslung", e); } });
   /* Regeln am Spieler */
-  const rc0 = Z.recalcPlayer;
-  Z.recalcPlayer = function () {
-    const r = rc0.apply(this, arguments);
+  Z.dazu("recalcPlayer", function () {
     try {
       const tg = tag(), P = Z.player;
       if (tg && P) {
@@ -396,15 +370,9 @@
         if (k !== 1) { P.hpMax = Math.max(1, Math.round(P.hpMax * k)); if (P.hp > P.hpMax) P.hp = P.hpMax; }
       }
     } catch (e) { console.error("W38 Abwechslung", e); }
-    return r;
-  };
+  });
   function applyPots() { const tg = tag(), P = Z.player; if (tg && P && tg.rules.includes("durst")) { P.potMax = 1; if (P.potions > 1) P.potions = 1; } }
-  const hu0 = Z.hurtPlayer;
-  Z.hurtPlayer = function (dmg, o) {
-    const tg = tag();
-    if (tg && typeof dmg === "number" && dmg > 0) { if (tg.rules.includes("gold")) dmg *= 1.15; if (tg.rules.includes("blut")) dmg *= 1.2; }
-    return hu0.call(this, dmg, o);
-  };
+  Z.wunde("tagespruefung", { vor(h) { const tg = tag(); if (!tg) return; if (tg.rules.includes("gold")) h.dmg *= 1.15; if (tg.rules.includes("blut")) h.dmg *= 1.2; } });
 
   /* Gebietswechsel: Lage-Nachbereitung, Eilbote */
   const la0 = Z.loadArea;
@@ -425,12 +393,10 @@
     } catch (e) { console.error("W38 Abwechslung", e); }
     return r;
   };
-  const tk0 = Z.ebenenTick;
-  Z.ebenenTick = function (dt) {
-    if (tk0) tk0.apply(this, arguments);
+  Z.dazu("ebenenTick", function (dt) {
     const tg = tag(); if (tg && Z.level && !Z.level.passage && !Z.level.hub && Z.player && !Z.player.dead) tg.areaT += dt || 0;
     if (stoneFx > 0) stoneFx -= dt || 0;
-  };
+  });
 
   /* Sonnenstein im Lager */
   let stone = null, stoneFx = 0;
@@ -461,36 +427,21 @@
   function wireUI() {
     if (!Z.ui || !Z.ui.actions || !Z.ui.ending) return setTimeout(wireUI, 60);
     Z.ui.actions.w38Los = () => { try { return los(); } catch (e) { console.error("W38 Abwechslung", e); } }; /* W38: Knopf-Aktion abgesichert */
-    const end0 = Z.ui.ending;
-    Z.ui.ending = function () { if (Z.run && Z.run.w38tag) Z.run.w38sieg = true; return end0.apply(this, arguments); };
-    if (typeof Z.ui.pause === "function" && !Z.ui.pause._w38) {
-      const p0 = Z.ui.pause;
-      Z.ui.pause = function () {
-        const r = p0.apply(this, arguments);
-        try {
-          const lv = Z.level, lg = lgOf(lv), tg = tag(), box = document.querySelector("#modal .knoepfe.senk") || document.querySelector("#modal .knoepfe");
-          if (box && (lg || tg) && !document.querySelector("#modal .w38-pause")) {
-            const p = document.createElement("p"); p.className = "w38-pause";
-            let s = "";
-            if (lg && LAGEN[lg.k]) s += "<b>" + esc(LAGEN[lg.k].icon + " " + name(lg)) + "</b> – " + esc(desc(lg)) + (lg.k === "gezeichnet" ? " (" + (lg.got | 0) + "/" + lg.need + ")" : lg.k === "schatz" && !lg.paid ? " (" + esc(richtung(lg)) + ")" : lg.k === "besetzt" && !lg.paid && !lg.gast ? " (" + Z.enemies.filter(e => e.w38inv && !e.dead).length + ")" : "") + (lg.paid ? " ✓" : "");
-            if (tg) s += (s ? "<br>" : "") + "<b>☀ " + esc(L(["Tagesprüfung", "Daily trial"])) + "</b> – " + esc(tg.rules.map(r => L(GESETZE[r].n)).join(" · ")) + " · " + punkte(Z.run, false) + " " + esc(L(["Punkte", "points"])) + (mitHilfen(Z.run) ? " " + plus() : "");
-            p.innerHTML = s; box.parentNode.insertBefore(p, box);
-          }
-        } catch (e) { console.error("W38 Abwechslung", e); }
-        return r;
-      };
-      Z.ui.pause._w38 = true;
-    }
   }
   wireUI();
+  Z.fenster("ending", "tagespruefung", { vor() { if (Z.run && Z.run.w38tag) Z.run.w38sieg = true; } });
+  Z.fenster("pause", "abwechslung", { nach(r, h) {
+    const lg = lgOf(Z.level), tg = tag(); let s = "";
+    if (lg && LAGEN[lg.k]) s += "<b>" + esc(LAGEN[lg.k].icon + " " + name(lg)) + "</b> – " + esc(desc(lg)) + (lg.k === "gezeichnet" ? " (" + (lg.got | 0) + "/" + lg.need + ")" : lg.k === "schatz" && !lg.paid ? " (" + esc(richtung(lg)) + ")" : lg.k === "besetzt" && !lg.paid && !lg.gast ? " (" + Z.enemies.filter(e => e.w38inv && !e.dead).length + ")" : "") + (lg.paid ? " ✓" : "");
+    if (tg) s += (s ? "<br>" : "") + "<b>☀ " + esc(L(["Tagesprüfung", "Daily trial"])) + "</b> – " + esc(tg.rules.map(r => L(GESETZE[r].n)).join(" · ")) + " · " + punkte(Z.run, false) + " " + esc(L(["Punkte", "points"])) + (mitHilfen(Z.run) ? " " + plus() : "");
+    Z.fenster.zeile(h.m, "w38-lage", s);
+  } });
 
   /* ======================= 3. ZEICHNEN ======================= */
-  const wp0 = Z.drawWorldProps;
-  Z.drawWorldProps = function (c, t) {
-    if (wp0) wp0.apply(this, arguments);
+  Z.dazu("drawWorldProps", function (c, t) {
     try { if (stone && Z.level === stone.lv && Z.level.hub) drawStone(c, stone.x, stone.y, t); } catch (e) { if (!dErr) { dErr = 1; console.error(e); } }
     try { const lg = lgOf(Z.level); if (lg && lg.k === "schatz" && lg.sx != null && !lg.paid) drawX(c, lg.sx, lg.sy, t, lg); } catch (e) { if (!dErr) { dErr = 1; console.error(e); } }
-  };
+  });
   let dErr = 0;
   function drawStone(c, x, y, t) {
     const cam = Z.cam; if (cam && (x < cam.x - 40 || x > cam.x + cam.w + 40)) return;
@@ -544,11 +495,9 @@
     c.restore();
   }
   /* Markierungen über Gegnern und Lage-Schleier (nach dem Licht, damit lesbar) */
-  const al0 = Z.drawAfterLight;
-  Z.drawAfterLight = function (c, cam, Wd, Hd, t) {
-    if (al0) al0.apply(this, arguments);
+  Z.dazu("drawAfterLight", function (c, cam, Wd, Hd, t) {
     try { drawMarks(c, cam, Wd, Hd, t); } catch (e) { if (!dErr2) { dErr2 = 1; console.error(e); } }
-  };
+  });
   let dErr2 = 0;
   function drawMarks(c, cam, Wd, Hd, t) {
     const lv = Z.level; if (!lv || lv.hub || !cam) return;

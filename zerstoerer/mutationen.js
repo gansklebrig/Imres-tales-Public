@@ -12,7 +12,7 @@
 (function () {
   "use strict";
   const Z = window.Z, U = Z.U, T = Z.TILE, FX = Z.fx, A = Z.audio, L = v => Z.L(v);
-  const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+  const esc = Z.U.esc;
   const MAXM = 3;
   const FAM = {
     glas: { n: ["Glaskanone", "Glass Cannon"], col: "#e05a3a", ico: "✦" },
@@ -115,115 +115,153 @@
 
   /* Messzähler (Prüfstand/Bilanz): Grundschaden, Schaden mit Gaben, Zusatztreffer, verhinderter Schaden, Kontrollsekunden, Ladezeit, Gold, Heilfunde */
   const MS = { base: 0, mut: 0, extra: 0, verh: 0, ctrl: 0, cd: 0, gold: 0, heil: 0 };
-  const xhit = (ctx, q, d, o) => { const h = q.hp; hit0.call(ctx, q, d, o); MS.extra += Math.max(0, h - Math.max(0, q.hp)); };
-  /* ---------- Wirkungen ---------- */
-  const now = () => (Z.player && Z.player.time) || (Z.run && Z.run.time) || 0;
-  const pcx = P => P.x + P.w / 2;
-  const hit0 = Z.hitEnemy;
-  Z.hitEnemy = function (e, dmg, o) {
-    o = o || {};
-    const koop = o.src === "koop" && Z.koop && Z.koop.p2, P = koop ? Z.koop.p2 : Z.player; /* Koop: Treffer von Spieler 2 nutzen SEINE Gaben */
-    const srcOrig = o.src; if (koop) o = Object.assign({}, o, { src: o.ranged || o.proj ? "ranged" : "melee" });
-    if (!P || !P.mut || !P.mut.length || !e || e.dummy && !o.mutTest || typeof dmg !== "number" || o.mut || o.self || o.dot || !(o.src === "melee" || o.src === "ranged" || o.src === "skill" || (o.it && P.slots && (o.it === P.slots.s1 || o.it === P.slots.s2)))) return hit0.apply(this, arguments);
-    const S = st(P); let m = 1; const t = now(), boss = !!(e.def && e.def.boss), skl = src0 => src0 === "skill" || (src0 === "ranged" && !o.it) /* Bomben/Phiolen/Türme fliegen ohne Waffe */ || !!(o.it && P.slots && (o.it === P.slots.s1 || o.it === P.slots.s2)), src = skl(o.src) ? "skill" : o.src;
-    if (hat(P, "henker") && e.hp < e.hpMax * 0.3) m *= boss ? 1.3 : 1.6;
-    if (hat(P, "ruhm")) m *= 1 + 0.03 * (S.ruhm || 0);
-    if (hat(P, "blutzoll")) m *= 1 + 0.01 * Math.min(30, S.zoll || 0);
-    if (hat(P, "gegenstoss") && S.konter) { m *= 2; S.konter = 0; Z.addStatus(e, "stun", 0.5); MS.ctrl += 0.5; }
-    if (hat(P, "kettenstoss")) { if (e.kbT > 0) m *= 1.6; if (o.kb) o = Object.assign({}, o, { kb: o.kb * 1.5 }); }
-    if (hat(P, "scharfschuetze") && src === "ranged" && Math.abs(pcx(P) - (e.x + e.w / 2)) > 110) m *= 1.35;
-    if (hat(P, "markierung")) { if (src === "ranged") e._mutMark = t + 4; else if (src === "melee" && e._mutMark > t) { m *= 1.4; e._mutMark = 0; } }
-    if (hat(P, "koecher") && src === "ranged" && S.koecher > 0) { m *= 1.3; S.koecher--; }
-    if (hat(P, "runenhunger")) m *= 1 + Math.min(0.3, 0.06 * runen(P));
-    if (hat(P, "luftjaeger") && !P.onGround && !P.climbing) m *= 1.3;
-    if (hat(P, "schwung") && S.schwung) { m *= 1.4; S.schwung = 0; S.runT = 0; }
-    if (hat(P, "windlaeufer") && S.wind > t) m *= 1.25;
-    if (hat(P, "goldrausch") && S.gold > 0) m *= 1 + 0.015 * Math.min(12, S.gold);
-    let add = 0;
-    if (hat(P, "wutstau") && S.wut > 0) { add = Math.min(S.wut, dmg * 1.5); S.wut = 0; }
-    /* Deckel: alle Mutationen zusammen höchstens ×2,0 auf einen Treffer (+ Wutstau höchstens bis ×2,5) – Stapeln mit Segen/Runen bleibt im Rahmen */
-    m = Math.min(m, 2); const d2 = Math.min(dmg * m + add, dmg * 2.5); MS.base += dmg; MS.mut += d2;
-    const hp0 = e.hp, r = hit0.call(this, e, d2, Object.assign({}, o, { mutM: m, src: srcOrig }));
-    if (e.hp < hp0) {
-      e._mutSrc = src;
-      if (hat(P, "ruhm") && t - (S.ruhmT || -9) > 0.12) { S.ruhm = Math.min(10, (S.ruhm || 0) + 1); S.ruhmT = t; }
-      if (hat(P, "eisengriff") && ((e.st.stun || 0) > 0 || (e.st.root || 0) > 0)) { e._mutGrip = (e.st.stun > 0 || e.st.root > 0) ? (e._mutGrip || 0) : 0; if ((e._mutGrip || 0) < 1.2) { const k = e.st.stun > 0 ? "stun" : "root"; e.st[k] += boss ? 0.15 : 0.4; MS.ctrl += boss ? 0.15 : 0.4; e._mutGrip = (e._mutGrip || 0) + 0.4; } }
-      if (hat(P, "frostbiss")) { e._mutFrost = (e._mutFrost || 0) + 1; if (e._mutFrost % 3 === 0) { Z.addStatus(e, "slow", 2); MS.ctrl += 2 * 0.45; FX.text(e.x + e.w / 2, e.y - 6, L(["Frost!", "Frost!"]), "#c8d0d8"); } }
-      if (hat(P, "ueberladung") && src === "melee") { S.ul = (S.ul || 0) + 1; if (S.ul % 4 === 0) {
-        const cx = e.x + e.w / 2, cy = e.y + e.h / 2; FX.ring(cx, cy, 48, "#ff8a3a", 0.35, 3); FX.burst(cx, cy, 14, { col: ["#ff8a3a", "#ffd27a"], sp: 120, life: 0.4, size: 2.4, kind: "spark", add: true }); A.play("explode", { vol: 0.35 });
-        for (const q of Z.enemies) if (q !== e && !q.dead && !q.dummy && Math.hypot(q.x + q.w / 2 - cx, q.y + q.h / 2 - cy) < 48 + q.w / 2) xhit(this, q, dmg * 0.6, { src: "melee", mut: true, kb: 60 }); } }
-      if (hat(P, "querschlaeger") && src === "ranged") { S.qs = (S.qs || 0) + 1; if (S.qs % 4 === 0) { let b = null, bd = 120; for (const q of Z.enemies) { if (q === e || q.dead || q.dummy) continue; const dd = Math.hypot(q.x - e.x, q.y - e.y); if (dd < bd) { bd = dd; b = q; } }
-        if (b) { FX.beam ? FX.beam(e.x + e.w / 2, e.y + e.h / 2, b.x + b.w / 2, b.y + b.h / 2, "#8ab04a") : FX.burst(b.x + b.w / 2, b.y + b.h / 2, 8, { col: "#8ab04a", sp: 80, life: 0.3, size: 2, kind: "spark", add: true }); xhit(this, b, dmg * 0.5, { src: "ranged", mut: true, kb: 20 }); } } }
-      if (hat(P, "echo") && src === "skill" && Z.R() < 0.25) (S.echoQ = S.echoQ || []).push({ e, d: dmg * 0.5, t: t + 0.4 });
-    }
-    return r;
-  };
-  const hurt0 = Z.hurtPlayer;
-  Z.hurtPlayer = function (d, o) {
-    const P = Z.player;
-    if (!P || !P.mut || !P.mut.length || typeof d !== "number" || d <= 0) return hurt0.apply(this, arguments);
-    const S = st(P), hp0 = P.hp;
-    const d0 = d; if (hat(P, "letzterstand") && P.hp < P.hpMax * 0.25) d *= 0.6;
-    if (hat(P, "panzerhaut") && S.schild > 0 && !(o && o.force && o.fall)) { const a = Math.min(S.schild, d); S.schild -= a; d -= a; if (S.schild <= 0) { S.schildPause = now() + 8; FX.text(pcx(P), P.y - 14, L(["Schild bricht", "Shield breaks"]), "#c8a060"); } S.ruheT = 0; if (d <= 0) { MS.verh += d0; FX.ring(pcx(P), P.y + 12, 18, "#c8a060", 0.25, 2); return; } }
-    MS.verh += d0 - d;
-    const r = hurt0.call(this, d, o);
-    const lost = hp0 - P.hp;
-    if (lost > 0) { S.ruheT = 0; if (hat(P, "ruhm")) S.ruhm = 0; if (hat(P, "wutstau")) S.wut = Math.min((S.wut || 0) + lost * 3, 400); }
-    return r;
-  };
-  /* Gegenstoß: Parade oder Block über den Schild-Haken (kampf.js ruft Z.shieldHook("parry"|"block", P, o, dmg)) */
-  const sh0 = Z.shieldHook;
-  Z.shieldHook = function (k, P, o, dd) { try { if ((k === "parry" || k === "block") && P && hat(P, "gegenstoss")) st(P).konter = 1; } catch (_) {} return sh0 ? sh0.apply(this, arguments) : undefined; };
-  const kill0 = Z.killEnemy;
-  Z.killEnemy = function (e, o) {
-    const was = e && !e.dead && !e.dummy;
-    const r = kill0.apply(this, arguments);
-    try {
-      const P = Z.player; if (!was || !P || !P.mut || !P.mut.length) return r;
-      const S = st(P), cx = e.x + e.w / 2, cy = e.y + e.h / 2, tier = (Z.run && Z.run.tier) || 0;
-      if (hat(P, "blutzoll")) S.zoll = (S.zoll || 0) + 1;
-      if (hat(P, "kraftquell")) for (const k of ["s1", "s2"]) if (P.cd && P.cd[k] > 0) { MS.cd += Math.min(1, P.cd[k]); P.cd[k] = Math.max(0, P.cd[k] - 1); }
-      if (hat(P, "koecher") && e._mutSrc === "ranged") S.koecher = 3;
-      if (hat(P, "schrecken")) for (const q of Z.enemies) if (q !== e && !q.dead && !(q.def && q.def.boss) && Math.hypot(q.x + q.w / 2 - cx, q.y + q.h / 2 - cy) < 120) { MS.ctrl += 1.5 - Math.max(0, q.st.fear || 0); q.st.fear = Math.max(q.st.fear || 0, 1.5); }
-      if (hat(P, "beutejaeger") && e.elite) { if (Z.spawnPickup) for (let i = 0; i < 3; i++) { Z.spawnPickup("gold", cx, cy, { n: 4 + 2 * tier, vx: (Z.R() - 0.5) * 160, vy: -180 }); MS.gold += 4 + 2 * tier; } if (Z.R() < 0.25 && Z.spawnReward) Z.spawnReward("glut", cx, cy, { n: 1 }); }
-      if (hat(P, "gluecksfund") && !(e.def && e.def.boss) && Z.R() < 0.06 && Z.spawnReward) { Z.spawnReward("heil", cx, cy, { drop: true }); MS.heil++; }
-    } catch (err) { console.error("mutationen", err); }
-    return r;
-  };
-  if (Z.recalcPlayer) { const rc0 = Z.recalcPlayer; Z.recalcPlayer = function () { const r = rc0.apply(this, arguments); const P = Z.player; if (P && hat(P, "zaeh")) { const ratio = P.hp / P.hpMax; P.hpMax = Math.round(P.hpMax * 1.25); P.hp = Math.max(1, Math.round(P.hpMax * ratio)); } return r; }; }
-
-  /* jeder Rechenschritt: Zeitgeber, Bewegungs-Auslöser, Gold, Widerhall */
-  const up0 = Z.updatePickups;
-  Z.updatePickups = function (dt) {
-    const r = up0.apply(this, arguments);
-    try {
-      for (const P of players()) {
-        if (!P.mut || !P.mut.length || P.dead) { if (P) P._mutG = P.gold; continue; }
-        const S = st(P), t = now();
-        if (hat(P, "panzerhaut")) { S.ruheT = (S.ruheT || 0) + dt; if (!(S.schild > 0) && S.ruheT >= 2.5 && !(S.schildPause > t)) { S.schild = Math.round(P.hpMax * 0.12); FX.ring(pcx(P), P.y + 12, 16, "#c8a060", 0.3, 2); } }
-        if (hat(P, "schwung")) { if (P.onGround && Math.abs(P.vx) > 100 && !P.act) { S.runT = (S.runT || 0) + dt; if (S.runT >= 0.7 && !S.schwung) { S.schwung = 1; FX.burst(pcx(P), P.y + P.h, 6, { col: "#e0c060", sp: 50, life: 0.3, size: 2, kind: "spark", add: true }); } } else if (!P.act) S.runT = 0; }
-        if (hat(P, "windlaeufer")) { if (P.onGround || P.climbing) S.aj = P.airJumps; else { if (S.aj != null && P.airJumps < S.aj) { S.wind = t + 2; FX.ring(pcx(P), P.y + P.h, 14, "#e0c060", 0.25, 2); } S.aj = P.airJumps; } }
-        if (hat(P, "ausweichkunst")) { const ad = (P.st && P.st.adrenalin) || 0; if (ad > 0 && !(S.adr > 0)) for (const k of ["s1", "s2"]) if (P.cd && P.cd[k] > 0) { MS.cd += Math.min(2, P.cd[k]); P.cd[k] = Math.max(0, P.cd[k] - 2); } S.adr = ad; }
-        if (hat(P, "resonanz") && P.cd) { for (const k of ["s1", "s2"]) { const o2 = k === "s1" ? "s2" : "s1", prev = (S.cdPrev || {})[k] || 0; if (P.cd[k] > prev + 0.5 && P.cd[o2] > 0) { MS.cd += P.cd[o2] * 0.25; P.cd[o2] *= 0.75; } } S.cdPrev = { s1: P.cd.s1 || 0, s2: P.cd.s2 || 0 }; }
-        if (hat(P, "goldrausch")) { if (P._mutG != null && P.gold > P._mutG) { S.gold = Math.min(12, (S.gold || 0) + 1); S.goldT = t + 8; } if (S.goldT && t > S.goldT) { S.gold = 0; S.goldT = 0; } }
-        P._mutG = P.gold;
-        if (hat(P, "rollschnitt") && P.rollT > 0) { S.rollHit = S.rollHit || new Set(); for (const e of Z.enemies) if (!e.dead && !e.dummy && !S.rollHit.has(e) && U.overlap(P, e)) { S.rollHit.add(e); const it = P.slots && P.slots.a1, base = 14 * (it ? Z.itemMul(it) : 1); xhit(Z, e, base * 0.4 * 2.2, { src: "melee", mut: true, kb: 40, dir: P.face }); FX.smear && FX.smear({ x: pcx(P), y: P.y + 14, dir: P.face, r: 16, a0: -0.4, a1: 0.4, th: 4 }); } } else if (S.rollHit) S.rollHit = null;
-        if (S.echoQ && S.echoQ.length) { for (let i = S.echoQ.length - 1; i >= 0; i--) { const q = S.echoQ[i]; if (t >= q.t) { S.echoQ.splice(i, 1); if (!q.e.dead) { FX.ring(q.e.x + q.e.w / 2, q.e.y + q.e.h / 2, 16, "#d89a3a", 0.25, 2); xhit(Z, q.e, q.d, { src: "skill", mut: true, kb: 10 }); } } } }
+  /* ---------- Wirkungen: je Gabe ein Block ----------
+     staerker(k)  vor dem eigenen Treffer: Schadensfaktor (nichts = 1); darf k.o ändern oder k.dazu (festen Zusatzschaden) setzen
+     traf(k)      nach einem Treffer, der Leben gekostet hat
+     schutz(P, S, d, o) → d   vor dem Schaden an Ezekiel     verletzt(P, S, verloren)   danach
+     sieg(k)      eigener Kill     takt(P, S, dt, t)   jeder Rechenschritt     gebiet(P)   neues Gebiet
+     k = { P, S (Zustand der Gaben), e, o, art: melee|ranged|skill, t, boss, dmg } – Reihenfolge der Tafel = Reihenfolge der Wirkung */
+  const now = () => (Z.player && Z.player.time) || (Z.run && Z.run.time) || 0, mitte = e => [e.x + e.w / 2, e.y + e.h / 2];
+  const pcx = Z.U.mx, PLAETZE = ["s1", "s2"];
+  const andere = (e, x, y, r) => Z.enemies.filter(q => q !== e && !q.dead && Math.hypot(q.x + q.w / 2 - x, q.y + q.h / 2 - y) < r);
+  const ladung = (P, k, um) => { if (!(P.cd && P.cd[k] > 0)) return; MS.cd += Math.min(um, P.cd[k]); P.cd[k] = Math.max(0, P.cd[k] - um); };
+  const WIRKUNG = {
+    henker: { staerker: k => k.e.hp < k.e.hpMax * 0.3 && (k.boss ? 1.3 : 1.6) },
+    ruhm: {
+      staerker: k => 1 + 0.03 * (k.S.ruhm || 0),
+      traf(k) { const S = k.S; if (k.t - (S.ruhmT || -9) > 0.12) { S.ruhm = Math.min(10, (S.ruhm || 0) + 1); S.ruhmT = k.t; } },
+      verletzt(P, S) { S.ruhm = 0; }
+    },
+    blutzoll: { staerker: k => 1 + 0.01 * Math.min(30, k.S.zoll || 0), sieg(k) { k.S.zoll = (k.S.zoll || 0) + 1; } },
+    gegenstoss: { staerker(k) { if (!k.S.konter) return 1; k.S.konter = 0; Z.addStatus(k.e, "stun", 0.5); MS.ctrl += 0.5; return 2; } }, /* geladen über den Schild-Haken unten */
+    kettenstoss: { staerker(k) { const f = k.e.kbT > 0 ? 1.6 : 1; if (k.o.kb) k.o = Object.assign({}, k.o, { kb: k.o.kb * 1.5 }); return f; } },
+    scharfschuetze: { staerker: k => k.art === "ranged" && Math.abs(pcx(k.P) - (k.e.x + k.e.w / 2)) > 110 && 1.35 },
+    markierung: { staerker(k) { if (k.art === "ranged") k.e._mutMark = k.t + 4; else if (k.art === "melee" && k.e._mutMark > k.t) { k.e._mutMark = 0; return 1.4; } } },
+    kraftquell: { sieg(k) { for (const s of PLAETZE) ladung(k.P, s, 1); } },
+    koecher: { staerker(k) { if (k.art === "ranged" && k.S.koecher > 0) { k.S.koecher--; return 1.3; } }, sieg(k) { if (k.e._mutSrc === "ranged") k.S.koecher = 3; } },
+    runenhunger: { staerker: k => 1 + Math.min(0.3, 0.06 * runen(k.P)) },
+    luftjaeger: { staerker: k => !k.P.onGround && !k.P.climbing && 1.3 },
+    letzterstand: { schutz: (P, S, d) => (P.hp < P.hpMax * 0.25 ? d * 0.6 : d) },
+    panzerhaut: {
+      schutz(P, S, d, o) {
+        if (!(S.schild > 0) || (o && o.force && o.fall)) return d;
+        const a = Math.min(S.schild, d); S.schild -= a; d -= a; S.ruheT = 0;
+        if (S.schild <= 0) { S.schildPause = now() + 8; FX.text(pcx(P), P.y - 14, L(["Schild bricht", "Shield breaks"]), "#c8a060"); }
+        if (d <= 0) FX.ring(pcx(P), P.y + 12, 18, "#c8a060", 0.25, 2);
+        return d;
+      },
+      takt(P, S, dt, t) { S.ruheT = (S.ruheT || 0) + dt; if (!(S.schild > 0) && S.ruheT >= 2.5 && !(S.schildPause > t)) { S.schild = Math.round(P.hpMax * 0.12); FX.ring(pcx(P), P.y + 12, 16, "#c8a060", 0.3, 2); } }
+    },
+    schwung: {
+      staerker(k) { if (!k.S.schwung) return 1; k.S.schwung = 0; k.S.runT = 0; return 1.4; },
+      takt(P, S, dt) {
+        if (P.onGround && Math.abs(P.vx) > 100 && !P.act) { S.runT = (S.runT || 0) + dt; if (S.runT >= 0.7 && !S.schwung) { S.schwung = 1; FX.burst(pcx(P), P.y + P.h, 6, { col: "#e0c060", sp: 50, life: 0.3, size: 2, kind: "spark", add: true }); } }
+        else if (!P.act) S.runT = 0;
       }
-    } catch (err) { console.error("mutationen", err); }
-    return r;
+    },
+    windlaeufer: { staerker: k => k.S.wind > k.t && 1.25, takt(P, S, dt, t) { if (!P.onGround && !P.climbing && S.aj != null && P.airJumps < S.aj) { S.wind = t + 2; FX.ring(pcx(P), P.y + P.h, 14, "#e0c060", 0.25, 2); } S.aj = P.airJumps; } },
+    ausweichkunst: { takt(P, S) { const ad = (P.st && P.st.adrenalin) || 0; if (ad > 0 && !(S.adr > 0)) for (const s of PLAETZE) ladung(P, s, 2); S.adr = ad; } },
+    resonanz: {
+      takt(P, S) {
+        if (!P.cd) return; const vor = S.cdPrev || {};
+        for (const [s, a] of [["s1", "s2"], ["s2", "s1"]]) if (P.cd[s] > (vor[s] || 0) + 0.5 && P.cd[a] > 0) { MS.cd += P.cd[a] * 0.25; P.cd[a] *= 0.75; }
+        S.cdPrev = { s1: P.cd.s1 || 0, s2: P.cd.s2 || 0 };
+      }
+    },
+    goldrausch: {
+      staerker: k => k.S.gold > 0 && 1 + 0.015 * Math.min(12, k.S.gold),
+      takt(P, S, dt, t) { if (P._mutG != null && P.gold > P._mutG) { S.gold = Math.min(12, (S.gold || 0) + 1); S.goldT = t + 8; } if (S.goldT && t > S.goldT) { S.gold = 0; S.goldT = 0; } }
+    },
+    wutstau: { staerker(k) { if (k.S.wut > 0) { k.dazu = Math.min(k.S.wut, k.dmg * 1.5); k.S.wut = 0; } }, verletzt(P, S, weniger) { S.wut = Math.min((S.wut || 0) + weniger * 3, 400); } },
+    eisengriff: { traf(k) { const e = k.e, art = e.st.stun > 0 ? "stun" : e.st.root > 0 ? "root" : ""; if (!art || (e._mutGrip || 0) >= 1.2) return; const mehr = k.boss ? 0.15 : 0.4; e.st[art] += mehr; MS.ctrl += mehr; e._mutGrip = (e._mutGrip || 0) + 0.4; } },
+    frostbiss: { traf(k) { const e = k.e; e._mutFrost = (e._mutFrost || 0) + 1; if (e._mutFrost % 3 === 0) { Z.addStatus(e, "slow", 2); MS.ctrl += 2 * 0.45; FX.text(e.x + e.w / 2, e.y - 6, L(["Frost!", "Frost!"]), "#c8d0d8"); } } },
+    ueberladung: {
+      traf(k) {
+        if (k.art !== "melee") return; k.S.ul = (k.S.ul || 0) + 1; if (k.S.ul % 4) return;
+        const [x, y] = mitte(k.e); FX.ring(x, y, 48, "#ff8a3a", 0.35, 3); FX.burst(x, y, 14, { col: ["#ff8a3a", "#ffd27a"], sp: 120, life: 0.4, size: 2.4, kind: "spark", add: true }); A.play("explode", { vol: 0.35 });
+        for (const q of Z.enemies) if (q !== k.e && !q.dead && !q.dummy && Math.hypot(q.x + q.w / 2 - x, q.y + q.h / 2 - y) < 48 + q.w / 2) xhit(q, k.dmg * 0.6, { src: "melee", mut: true, kb: 60 });
+      }
+    },
+    querschlaeger: {
+      traf(k) {
+        if (k.art !== "ranged") return; k.S.qs = (k.S.qs || 0) + 1; if (k.S.qs % 4) return;
+        let b = null, bd = 120; for (const q of Z.enemies) { if (q === k.e || q.dead || q.dummy) continue; const d = Math.hypot(q.x - k.e.x, q.y - k.e.y); if (d < bd) { bd = d; b = q; } }
+        if (!b) return; const [x, y] = mitte(b);
+        if (FX.beam) { const [ex, ey] = mitte(k.e); FX.beam(ex, ey, x, y, "#8ab04a"); } else FX.burst(x, y, 8, { col: "#8ab04a", sp: 80, life: 0.3, size: 2, kind: "spark", add: true });
+        xhit(b, k.dmg * 0.5, { src: "ranged", mut: true, kb: 20 });
+      }
+    },
+    rollschnitt: {
+      takt(P, S) {
+        if (!(P.rollT > 0)) { S.rollHit = null; return; } S.rollHit = S.rollHit || new Set();
+        for (const e of Z.enemies) if (!e.dead && !e.dummy && !S.rollHit.has(e) && U.overlap(P, e)) {
+          S.rollHit.add(e); const it = P.slots && P.slots.a1; xhit(e, 14 * (it ? Z.itemMul(it) : 1) * 0.4 * 2.2, { src: "melee", mut: true, kb: 40, dir: P.face });
+          if (FX.smear) FX.smear({ x: pcx(P), y: P.y + 14, dir: P.face, r: 16, a0: -0.4, a1: 0.4, th: 4 });
+        }
+      }
+    },
+    echo: {
+      traf(k) { if (k.art === "skill" && Z.R() < 0.25) (k.S.echoQ = k.S.echoQ || []).push({ e: k.e, d: k.dmg * 0.5, t: k.t + 0.4 }); },
+      takt(P, S, dt, t) { const Q = S.echoQ || []; for (let i = Q.length - 1; i >= 0; i--) { const q = Q[i]; if (t < q.t) continue; Q.splice(i, 1); if (q.e.dead) continue; const [x, y] = mitte(q.e); FX.ring(x, y, 16, "#d89a3a", 0.25, 2); xhit(q.e, q.d, { src: "skill", mut: true, kb: 10 }); } }
+    },
+    schrecken: { sieg(k) { for (const q of andere(k.e, k.x, k.y, 120)) if (!(q.def && q.def.boss)) { MS.ctrl += 1.5 - Math.max(0, q.st.fear || 0); q.st.fear = Math.max(q.st.fear || 0, 1.5); } } },
+    beutejaeger: { sieg(k) { if (!k.e.elite) return; const n = 4 + 2 * k.tier; if (Z.spawnPickup) for (let i = 0; i < 3; i++) { Z.spawnPickup("gold", k.x, k.y, { n, vx: (Z.R() - 0.5) * 160, vy: -180 }); MS.gold += n; } if (Z.R() < 0.25 && Z.spawnReward) Z.spawnReward("glut", k.x, k.y, { n: 1 }); } },
+    gluecksfund: { sieg(k) { if (!(k.e.def && k.e.def.boss) && Z.R() < 0.06 && Z.spawnReward) { Z.spawnReward("heil", k.x, k.y, { drop: true }); MS.heil++; } } },
+    zinsen: { gebiet(P) { const g = P.gold > 0 ? Math.min(120, Math.round(P.gold * 0.08)) : 0; if (g > 0) { P.gold += g; MS.gold += g; FX.text(pcx(P), P.y - 16, "+" + g + " ● " + L(["Zinsen", "interest"]), "#e8b43a", true); } } },
+    zaeh: { } /* +25 % Leben: siehe recalcPlayer unten */
   };
+  /* alle Blöcke des Spielers, die etwas zu „wann“ zu sagen haben, in Tafelreihenfolge */
+  const WANN = {}; for (const id in WIRKUNG) for (const w in WIRKUNG[id]) (WANN[w] = WANN[w] || []).push([id, WIRKUNG[id][w]]);
+  const jede = (P, wann, tun) => { for (const [id, f] of WANN[wann]) if (hat(P, id)) tun(f); };
+
+  /* ---------- Einhängen ---------- */
+  const xhit = (q, d, o) => { const h = q.hp; ohneGaben({ e: q, dmg: d, o }); MS.extra += Math.max(0, h - Math.max(0, q.hp)); }; /* Zusatztreffer: ohne Gaben, sonst Kette ohne Ende */
+  /* Fähigkeit? Bomben/Phiolen/Türme fliegen ohne Waffe; Waffen auf einem Fähigkeitsplatz zählen auch */
+  const vonPlatz = (P, o) => !!(o.it && P.slots && (o.it === P.slots.s1 || o.it === P.slots.s2));
+  const trefferArt = (P, o) => (o.src === "skill" || (o.src === "ranged" && !o.it) || vonPlatz(P, o) ? "skill" : o.src);
+  const ohneGaben = Z.treffer("gaben", { vor(h) {
+    const { e, dmg } = h, src0 = h.o.src, koop = src0 === "koop" && Z.koop && Z.koop.p2, P = koop ? Z.koop.p2 : Z.player; /* Koop: Treffer von Spieler 2 nutzen SEINE Gaben */
+    const o = koop ? Object.assign({}, h.o, { src: h.o.ranged || h.o.proj ? "ranged" : "melee" }) : h.o;
+    if (!P || !P.mut || !P.mut.length || e.dummy && !o.mutTest || typeof dmg !== "number" || o.mut || o.self || o.dot || !(o.src === "melee" || o.src === "ranged" || o.src === "skill" || vonPlatz(P, o))) return;
+    const k = { P, S: st(P), e, o, art: trefferArt(P, o), t: now(), boss: !!(e.def && e.def.boss), dmg, dazu: 0 };
+    let m = 1; jede(P, "staerker", f => { m *= f(k) || 1; });
+    /* Deckel: alle Mutationen zusammen höchstens ×2,0 auf einen Treffer (+ Wutstau höchstens bis ×2,5) – Stapeln mit Segen/Runen bleibt im Rahmen */
+    m = Math.min(m, 2); const d2 = Math.min(dmg * m + k.dazu, dmg * 2.5); MS.base += dmg; MS.mut += d2;
+    h.dmg = d2; h.o = Object.assign({}, k.o, { mutM: m, src: src0 }); h.gabe = [k, e.hp];
+  }, immer(n, { e, gabe }) {
+    if (gabe && e.hp < gabe[1]) { const k = gabe[0]; e._mutSrc = k.art; jede(k.P, "traf", f => f(k)); }
+  } });
+  Z.wunde("gaben", {
+    vor(h, P) {
+      if (!P.mut || !P.mut.length || !(h.dmg > 0)) return;
+      const S = st(P), d0 = h.dmg; h.gaben = S; jede(P, "schutz", f => { h.dmg = f(P, S, h.dmg, h.o); });
+      MS.verh += d0 - Math.max(0, h.dmg); if (h.dmg <= 0) return false;
+    },
+    nach(r, { gaben: S, verlust }, P) { if (S) { S.ruheT = 0; jede(P, "verletzt", f => f(P, S, verlust)); } }
+  });
+  /* Gegenstoß: Parade oder Block über den Schild-Haken (kampf.js ruft Z.shieldHook("parry"|"block", P, o, dmg)) */
+  Z.zuvor("shieldHook", function (k, P) { if ((k === "parry" || k === "block") && P && hat(P, "gegenstoss")) st(P).konter = 1; });
+  Z.tod("gaben", { nach(r, { e }, P) {
+    if (e.dummy || !P || !P.mut || !P.mut.length) return;
+    const [x, y] = mitte(e), k = { P, S: st(P), e, x, y, tier: (Z.run && Z.run.tier) || 0 }; jede(P, "sieg", f => f(k));
+  } });
+  Z.dazu("recalcPlayer", function () { const P = Z.player; if (P && hat(P, "zaeh")) { const ratio = P.hp / P.hpMax; P.hpMax = Math.round(P.hpMax * 1.25); P.hp = Math.max(1, Math.round(P.hpMax * ratio)); } });
+  Z.dazu("updatePickups", function (dt) {
+    for (const P of players()) {
+      if (P.mut && P.mut.length && !P.dead) try { const S = st(P), t = now(); jede(P, "takt", f => f(P, S, dt, t)); } catch (err) { console.error("mutationen", err); }
+      P._mutG = P.gold;
+    }
+  });
 
   /* ---------- Gebiete: Zinsen, Blutzoll zurücksetzen, Schrein im Durchgang, Lager ---------- */
   const la0 = Z.loadArea;
   Z.loadArea = function (id, opts) {
-    const from = Z.level && Z.level.id, fromNorm = Z.level && !Z.level.hub && !Z.level.passage && !Z.level.arena;
+    const fromNorm = Z.level && !Z.level.hub && !Z.level.passage && !Z.level.arena;
     const r = la0.apply(this, arguments);
     try {
       const lv = Z.level;
       if (lv && lv.hub) { for (const P of players()) reset(P); spiegel(); }
-      for (const P of players()) { const S = st(P); S.zoll = 0; S.ruhm = 0; }
-      if (lv && !lv.hub && !lv.passage && !lv.arena) for (const P of players()) if (hat(P, "zinsen") && P.gold > 0) { const g = Math.min(120, Math.round(P.gold * 0.08)); if (g > 0) { P.gold += g; MS.gold += g; FX.text(pcx(P), P.y - 16, "+" + g + " ● " + L(["Zinsen", "interest"]), "#e8b43a", true); } }
+      for (const P of players()) { const S = st(P); S.zoll = 0; S.ruhm = 0; if (lv && !lv.hub && !lv.passage && !lv.arena) jede(P, "gebiet", f => f(P)); }
       if (lv && lv.passage && (fromNorm || (opts && opts.from && opts.from !== "lager")) && Z.run) schrein(lv);
       hud(true);
     } catch (err) { console.error("mutationen", err); }
@@ -278,9 +316,7 @@
   }
 
   /* ---------- Zeichnen: Schrein im Durchgang ---------- */
-  const wp0 = Z.drawWorldProps;
-  Z.drawWorldProps = function (c, t) {
-    if (wp0) wp0.apply(this, arguments);
+  Z.dazu("drawWorldProps", function (c, t) {
     try {
       const lv = Z.level, s = lv && lv._mut; if (!s) return;
       const x = s.x, y = s.y, done = !!s.wahl[pIdx(Z.player)], tt = t || 0;
@@ -297,7 +333,7 @@
         c.fillStyle = col; c.beginPath(); c.arc(sx, sy, 2.4, 0, Math.PI * 2); c.fill(); }
       c.restore();
     } catch (err) { /* still */ }
-  };
+  });
 
   /* ---------- HUD: aktive Gaben unter den Segen ---------- */
   let hudKey = "";
@@ -356,7 +392,7 @@
   ].join("\n");
   document.head.appendChild(css);
 
-  Z.mut = { mess: () => Object.assign({}, MS), messReset: () => { for (const k in MS) MS[k] = 0; }, liste: G, FAM, gib, weg, of, angebot, oeffne, hat, reset, offen: id => !!BY[id] && offen(BY[id]), MAX: MAXM };
+  Z.mut = { wirkung: WIRKUNG, mess: () => Object.assign({}, MS), messReset: () => { for (const k in MS) MS[k] = 0; }, liste: G, FAM, gib, weg, of, angebot, oeffne, hat, reset, offen: id => !!BY[id] && offen(BY[id]), MAX: MAXM };
   /* W69 Synergie: weitere Gaben anmelden (synergie69.js) – neu(gabe, [familienId, familie]) */
   Z.mut.neu = (g, fid, fam) => { if (!g || !g.id || BY[g.id]) return false; if (fid && fam && !FAM[fid]) FAM[fid] = fam; if (!FAM[g.f]) return false; G.push(g); BY[g.id] = g; return true; };
 })();

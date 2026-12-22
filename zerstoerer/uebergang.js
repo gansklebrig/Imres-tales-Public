@@ -19,8 +19,8 @@
   const Z = window.Z, FX = Z.fx, A = Z.audio, inp = Z.input, ui = Z.ui, T = Z.TILE;
   const L = v => Z.L(v);
   const TAU = Math.PI * 2, PI = Math.PI;
-  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-  const lerp = (a, b, t) => a + (b - a) * t;
+  const clamp = Z.U.clamp;
+  const lerp = Z.U.lerp;
   const span = (u, a, b) => clamp((u - a) / (b - a), 0, 1);
   const easeIO = u => (u <= 0 ? 0 : u >= 1 ? 1 : u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
   const easeOut = u => (u <= 0 ? 0 : u >= 1 ? 1 : 1 - Math.pow(1 - u, 3));
@@ -558,84 +558,46 @@
     c.restore();
   }
 
-  /* ======================= BOSSAUFTRITT: NAMENSBAND ======================= */
+  /* ======================= BOSSAUFTRITT: TITEL =======================
+     Der Name steht in glühenden Lettern im unteren Drittel – der Boss selbst bleibt frei. (Früher ein aufgerolltes
+     Pergamentband quer über dem Boss: gemütlich, wo es bedrohlich sein soll.) */
   let plate = null;
   function buildPlate(W, H, e) {
-    const s = Math.min(W, H) / 100, name = L(e.def.n), title = e.def.title ? L(e.def.title) : "";
-    const tmp = mk(4, 4).getContext("2d");
-    let fs = s * 7.4; tmp.font = fs + "px " + FD; fs = fitFont(tmp, name, "$px " + FD, fs, W * 0.6);
-    const tw = tmp.measureText(name).width;
-    /* W11 R27 (Grafik): gemaltes Boss-Porträt (figuren.js) als Wappen am linken Bandende; das Band wird dafür breiter */
-    let por = null; try { por = Z.bossPortraetBild ? Z.bossPortraetBild(e.def) : null; } catch (_) { por = null; }
-    const bh0 = title ? s * 14.5 : s * 10.5, md = por ? bh0 * 1.32 : 0;
-    const tail = s * 11, pad = s * 3, bw = clamp(tw + s * 26 + md * 1.3, W * 0.34, Math.min(W * 0.86, W - 2 * (tail + pad))), bh = bh0; /* W24 Auflösung: hochkant/schmal ragte das Band samt Enden aus dem Bild */
-    const cv = mk(bw + tail * 2 + pad * 2, bh + s * 10), c = cv.getContext("2d"), x0 = pad + tail, y0 = s * 3.5;
-    /* Bandenden (hinten, gefaltet): ragen nach außen, gegabelt */
-    for (const k of [-1, 1]) {
-      const ex = k < 0 ? x0 + s * 2 : x0 + bw - s * 2, oy = y0 + s * 4.5, th = bh * 0.86;
-      c.fillStyle = "#6a160e";
-      c.beginPath(); c.moveTo(ex, oy); c.lineTo(ex + k * tail, oy); c.lineTo(ex + k * tail * 0.62, oy + th * 0.5); c.lineTo(ex + k * tail, oy + th); c.lineTo(ex, oy + th); c.closePath(); c.fill();
-      c.fillStyle = "#3a0a06"; c.beginPath(); c.moveTo(ex, y0 + bh); c.lineTo(ex - k * s * 2, y0 + bh); c.lineTo(ex, oy + th); c.closePath(); c.fill();
-      c.strokeStyle = rgba(GOLD, 0.8); c.lineWidth = s * 0.3; c.beginPath(); c.moveTo(ex + k * s, oy + s * 1.2); c.lineTo(ex + k * (tail - s * 1.5), oy + s * 1.2); c.moveTo(ex + k * s, oy + th - s * 1.2); c.lineTo(ex + k * (tail - s * 1.5), oy + th - s * 1.2); c.stroke();
-    }
-    /* Hauptband: Pergament mit leichter Wölbung */
-    const g = c.createLinearGradient(0, y0, 0, y0 + bh); g.addColorStop(0, "#f4e6c4"); g.addColorStop(0.45, "#e7d2a2"); g.addColorStop(1, "#b88f56");
-    c.fillStyle = g; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(x0 + bw / 2, y0 - s * 2.2, x0 + bw, y0); c.lineTo(x0 + bw, y0 + bh); c.quadraticCurveTo(x0 + bw / 2, y0 + bh - s * 2.2, x0, y0 + bh); c.closePath(); c.fill();
-    if (parch) { c.save(); c.clip(); c.globalAlpha = 0.35; c.globalCompositeOperation = "multiply"; c.drawImage(parch, 0, 0, parch.width * 0.3, parch.height * 0.3, x0, y0 - s * 3, bw, bh + s * 3); c.restore(); }
-    c.strokeStyle = RED; c.lineWidth = s * 0.55;
-    for (const off of [s * 1.3, bh - s * 1.3]) { c.beginPath(); c.moveTo(x0 + s * 2, y0 + off); c.quadraticCurveTo(x0 + bw / 2, y0 + off - s * 2.2, x0 + bw - s * 2, y0 + off); c.stroke(); }
-    c.strokeStyle = INK2; c.lineWidth = s * 0.3; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(x0 + bw / 2, y0 - s * 2.2, x0 + bw, y0); c.lineTo(x0 + bw, y0 + bh); c.quadraticCurveTo(x0 + bw / 2, y0 + bh - s * 2.2, x0, y0 + bh); c.closePath(); c.stroke();
-    /* Schrift */
-    c.textAlign = "center"; c.textBaseline = "alphabetic";
-    /* W30 Grafik: schmale Schirme (Handy hochkant) – Name neben das Medaillon setzen und in den freien Platz einpassen, sonst verdeckt das Wappen den ersten Buchstaben */
-    let cx = x0 + bw / 2, tw2 = tw;
-    if (por && tw + md * 1.3 + s * 10 > bw) { const free = bw - md * 0.95 - s * 8; cx = x0 + md * 0.95 + free / 2 + s * 2; c.font = fs.toFixed(1) + "px " + FD; fs = fitFont(c, name, "$px " + FD, fs, free - s * 8, 6); tw2 = c.measureText(name).width; }
-    const ny = y0 + (title ? bh * 0.55 : bh * 0.68);
-    c.font = fs.toFixed(1) + "px " + FD; c.fillStyle = INK; c.fillText(name, cx, ny);
-    c.fillStyle = RED; c.font = (fs * 1.0).toFixed(1) + "px " + FD; c.fillText(name.charAt(0), cx - tw2 / 2 + c.measureText(name.charAt(0)).width / 2, ny);
-    for (const k of [-1, 1]) { c.fillStyle = RED; diamond(c, cx + k * (tw2 / 2 + s * 4), ny - fs * 0.3, s * 1.4); c.fillStyle = GOLD; diamond(c, cx + k * (tw2 / 2 + s * 4), ny - fs * 0.3, s * 0.6); }
-    if (title) { c.fillStyle = "#5a2a18"; fitFont(c, title, "italic $px " + FI, s * 3.6, cx === x0 + bw / 2 ? bw * 0.8 : (x0 + bw - cx) * 1.6); c.fillText(title, cx, y0 + bh * 0.83); } /* W30 Grafik: tw2/cx */
-    if (por) {
-      const mx = x0 + md * 0.42, my = y0 + bh / 2;
-      /* Schlagschatten auf dem Band, dann das Medaillon */
-      c.save(); c.fillStyle = "rgba(40,10,4,.45)"; c.beginPath(); c.ellipse(mx + s * 0.6, my + s * 1.1, md / 2, md / 2, 0, 0, TAU); c.fill(); c.restore();
-      c.drawImage(por, mx - md / 2, my - md / 2, md, md);
-    }
-    return { cv, s, bh, y0 };
+    const s = Math.min(W, H) / 100, name = L(e.def.n), title = e.def.title ? L(e.def.title) : "", col = nb(baDef(e).col || e.def.t || "#ff7a2a");
+    const tmp = mk(4, 4).getContext("2d"), sp = 1.16; /* gesperrt gesetzt: Buchstaben einzeln */
+    let fs = s * 11; tmp.font = fs + "px " + FD; fs = fitFont(tmp, name, "$px " + FD, fs, W * 0.8 / sp); tmp.font = fs.toFixed(1) + "px " + FD;
+    const w = [], pos = []; let x = 0; for (const ch of name) { const b = tmp.measureText(ch).width; pos.push(x); w.push(b); x += b + fs * 0.11; } const tw = x - fs * 0.11;
+    /* zwei Fassungen: gemeißelte Lettern und ihr Glutschein */
+    const mal = glut => { const cv = mk(tw + fs, fs * 1.7), c = cv.getContext("2d"); c.font = fs.toFixed(1) + "px " + FD; c.textBaseline = "alphabetic"; const y = fs * 1.15;
+      const g = c.createLinearGradient(0, y - fs * 0.8, 0, y + fs * 0.1); if (glut) { g.addColorStop(0, rgba(col, 0.9)); g.addColorStop(1, rgba("#fff2d0", 1)); } else { g.addColorStop(0, "#fff4dc"); g.addColorStop(0.5, "#e2c9a0"); g.addColorStop(1, mix("#8a5a3a", col, 0.45)); }
+      [...name].forEach((ch, i) => { const px = fs * 0.5 + pos[i]; if (glut) { c.shadowColor = col; c.shadowBlur = fs * 0.28; } else { c.shadowColor = "rgba(0,0,0,.95)"; c.shadowBlur = fs * 0.1; c.shadowOffsetY = fs * 0.04; } c.fillStyle = g; c.fillText(ch, px, y); if (!glut) { c.shadowColor = "transparent"; c.lineWidth = Math.max(1, fs * 0.018); c.strokeStyle = "rgba(20,6,4,.8)"; c.strokeText(ch, px, y); } }); return cv; };
+    return { s, fs, tw, pos, w, title, col, cv: mal(false), glut: mal(true) };
   }
   function drawPlate(c, W, H) {
     const p = plate; if (!p) return;
-    const t = p.t, dur = p.dur, s = Math.min(W, H) / 100;
+    const t = p.t, dur = p.dur, q = p.pl, s = q.s, fs = q.fs, aus = 1 - easeIn(span(t, dur - 0.7, dur - 0.1));
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
     /* Kinobalken */
     const bar = easeIO(span(t, 0, 0.45)) * (1 - easeIO(span(t, dur - 0.55, dur))) * H * 0.085;
-    if (bar > 0.5) { c.fillStyle = "#0a0605"; c.fillRect(0, 0, W, bar); c.fillRect(0, H - bar, W, bar); c.fillStyle = rgba(GOLD, 0.35); c.fillRect(0, bar - 1, W, 1); c.fillRect(0, H - bar, W, 1); }
-    /* Band rollt sich auf */
-    const open = easeOut(span(t, 0.15, 0.75)) * (1 - easeIn(span(t, dur - 0.6, dur - 0.1)));
-    const pw = p.pl.cv.width, ph = p.pl.cv.height, px = W / 2 - pw / 2;
-    /* W24 Auflösung: Band unter die Boss-Lebensleiste (HTML, wächst mit --hud) – auf kleinen Schirmen lag sie über dem Band */
-    let py = H * 0.2; try { const bb = document.getElementById("bossbar"); if (bb && bb.offsetParent) { const r = bb.getBoundingClientRect(), k = W / (innerWidth || W); if (r.height > 0) py = Math.min(Math.max(py, (r.bottom + 4) * k), H * 0.32); } } catch (_) {}
-    /* W30 Grafik: hochkant (Handy) liegen Musik-/Ton-Knöpfe (.ton-regler, ersetzt #tonplatz) rechts unter der Bossleiste – überdecken sie das Band, rutscht es darunter */
-    try { const tp = document.querySelector("#hud .ton-regler") || document.getElementById("tonplatz"); if (tp && tp.offsetParent) { const r = tp.getBoundingClientRect(), k = W / (innerWidth || W); if (r.height > 0 && r.left * k < W / 2 + pw / 2 && r.bottom * k > py) py = Math.min(Math.max(py, (r.bottom + 4) * k), H * 0.4); } } catch (_) {}
-    if (open > 0.01) {
-      const vis = pw * open;
-      c.save(); c.beginPath(); c.rect(W / 2 - vis / 2, 0, vis, H); c.clip(); c.drawImage(p.pl.cv, px, py); c.restore();
-      if (open < 0.999) for (const k of [-1, 1]) {
-        const rx = W / 2 + k * vis / 2, rw = s * 3, rh = p.pl.bh * 1.1, ry = py + p.pl.y0 - rh * 0.05;
-        const g = c.createLinearGradient(rx - rw / 2, 0, rx + rw / 2, 0); g.addColorStop(0, "#8a6436"); g.addColorStop(0.45, "#f4e4c0"); g.addColorStop(1, "#7a5228");
-        c.fillStyle = g; c.beginPath(); c.ellipse(rx, ry, rw / 2, rw * 0.3, 0, PI, 0); c.lineTo(rx + rw / 2, ry + rh); c.ellipse(rx, ry + rh, rw / 2, rw * 0.3, 0, 0, PI); c.closePath(); c.fill();
-        c.strokeStyle = "rgba(60,30,10,.6)"; c.lineWidth = 1; c.stroke();
+    if (bar > 0.5) { c.fillStyle = "#050203"; c.fillRect(0, 0, W, bar); c.fillRect(0, H - bar, W, bar); }
+    if (t > 0 && aus > 0.01) {
+      const y = H * (W < H ? 0.56 : 0.66), n = q.pos.length, wucht = 1 + 0.22 * Math.pow(1 - span(t, 0, 0.32), 3);
+      /* dunkler Streifen, damit der Name auf jedem Grund steht */
+      const v = c.createLinearGradient(0, y - fs * 1.1, 0, y + fs * 1.9); v.addColorStop(0, "rgba(4,1,2,0)"); v.addColorStop(0.45, "rgba(4,1,2,.78)"); v.addColorStop(1, "rgba(4,1,2,0)");
+      c.globalAlpha = easeOut(span(t, 0, 0.3)) * aus; c.fillStyle = v; c.fillRect(0, y - fs * 1.1, W, fs * 3);
+      c.save(); c.translate(W / 2, y); c.scale(wucht, wucht);
+      for (let i = 0; i < n; i++) { /* Lettern glühen von links nach rechts auf und kühlen ab */
+        const a = span(t, i * 0.035, i * 0.035 + 0.16), h = 1 - span(t, 0.25 + i * 0.035, 1.3 + i * 0.035), sx = q.pos[i] + fs * 0.5 - fs * 0.05, sw = q.w[i] + fs * 0.1; if (a <= 0) continue;
+        const dx = q.pos[i] - q.tw / 2 - fs * 0.05; c.globalAlpha = a * aus; c.drawImage(q.cv, sx, 0, sw, q.cv.height, dx, -fs * 0.75, sw, q.cv.height);
+        if (h > 0.01) { c.globalCompositeOperation = "lighter"; c.globalAlpha = a * h * aus; const m = fs * 0.12; c.drawImage(q.glut, sx - m, 0, sw + m * 2, q.glut.height, dx - m, -fs * 0.75, sw + m * 2, q.glut.height); c.globalCompositeOperation = "source-over"; }
       }
-      /* Einleitungssatz */
-      const ia = span(t, 0.7, 1.1) * (1 - span(t, dur - 0.6, dur - 0.2));
-      if (ia > 0 && p.intro) {
-        c.font = "italic " + (s * 3.3).toFixed(1) + "px " + FI; const lines = wrap(c, p.intro, W * (W < H ? 0.86 : 0.62), W < H ? 4 : 2); /* W24 Auflösung: hochkant breiter/mehr Zeilen statt abgeschnitten */
-        const ly = py + ph + s * 2.5;
-        const gb = c.createLinearGradient(0, ly - s * 3, 0, ly + lines.length * s * 4.4 + s * 2); gb.addColorStop(0, "rgba(10,5,3,0)"); gb.addColorStop(0.3, "rgba(10,5,3,.55)"); gb.addColorStop(1, "rgba(10,5,3,0)");
-        c.globalAlpha = ia; c.fillStyle = gb; c.fillRect(W * 0.12, ly - s * 3, W * 0.76, lines.length * s * 4.4 + s * 5);
-        c.fillStyle = "#f2e2c2"; c.textAlign = "center"; c.textBaseline = "alphabetic"; c.shadowColor = "rgba(0,0,0,.9)"; c.shadowBlur = s;
-        lines.forEach((ln, i) => c.fillText(ln, W / 2, ly + s * 1.6 + i * s * 4.4)); c.shadowBlur = 0; c.globalAlpha = 1;
-      }
+      c.restore();
+      /* Glutlinie, Beiname, Einleitungssatz */
+      const l = easeOut(span(t, 0.3, 0.9)) * Math.min(W * 0.42, q.tw * 0.62), ly = y + fs * 0.62; if (l > 1) { const g = c.createLinearGradient(W / 2 - l, 0, W / 2 + l, 0); g.addColorStop(0, rgba(q.col, 0)); g.addColorStop(0.5, rgba(q.col, 0.95)); g.addColorStop(1, rgba(q.col, 0)); c.globalAlpha = aus; c.fillStyle = g; c.fillRect(W / 2 - l, ly, l * 2, Math.max(1, s * 0.25)); }
+      c.textAlign = "center"; c.textBaseline = "alphabetic"; c.shadowColor = "rgba(0,0,0,.95)"; c.shadowBlur = s;
+      if (q.title) { c.globalAlpha = span(t, 0.55, 0.95) * aus; c.fillStyle = "#f0c890"; fitFont(c, q.title, "italic $px " + FI, s * 4.2, W * 0.84); c.fillText(q.title, W / 2, ly + s * 5.4); }
+      const ia = span(t, 1.0, 1.5) * aus;
+      if (ia > 0 && p.intro) { c.globalAlpha = ia; c.font = "italic " + (s * 3).toFixed(1) + "px " + FI; c.fillStyle = "#d8c4a4"; wrap(c, p.intro, W * (W < H ? 0.86 : 0.66), W < H ? 4 : 2).forEach((ln, i) => c.fillText(ln, W / 2, ly + s * (10.4 + i * 4))); }
     }
     c.restore();
   }
@@ -910,14 +872,12 @@
 
   /* ======================= EINHÄNGEN: Bild ======================= */
   let lastT = 0, tScale = 1;
-  const al0 = Z.drawAfterLight;
-  Z.drawAfterLight = function (c, camR, W, H, t) {
-    if (al0) al0.apply(this, arguments);
+  Z.dazu("drawAfterLight", function (c, camR, W, H, t) {
     if (!on()) return;
     try { drawLegend(c, camR); } catch (e) { console.error(e); }
     if (low()) return;
     try { drawClimaxWorld(c, camR); drawSuck(c); drawPanWorld(c); } catch (e) { console.error(e); }
-  };
+  });
   const r0 = Z.gfx.render;
   /* liegt die Seite vollständig über dem Bild, braucht die Welt darunter nicht gemalt zu werden */
   function covered() {
@@ -1050,13 +1010,10 @@
     }
     return r;
   };
-  const end0 = ui.ending;
-  ui.ending = function () {
-    const old = (Z.meta.best && Z.meta.best.time) || 0;
-    const r = end0.apply(this, arguments);
-    try { const nt = Z.meta.best.time; if (on() && old > 0 && nt < old) setTimeout(() => Z.toast("✦ " + L(["Neuer Rekord: schnellster Sieg ", "New record: fastest win "]) + fmtTime(nt) + " ✦", 3400), 400); } catch (_) {}
-    return r;
-  };
+  Z.fenster("ending", "rekord", {
+    vor(h) { h.alt = (Z.meta.best && Z.meta.best.time) || 0; },
+    nach(r, { alt: old }) { const nt = Z.meta.best.time; if (on() && old > 0 && nt < old) setTimeout(() => Z.toast("✦ " + L(["Neuer Rekord: schnellster Sieg ", "New record: fastest win "]) + fmtTime(nt) + " ✦", 3400), 400); }
+  });
 
   /* Pergament schon im Leerlauf vorbereiten (Titelbild), damit der erste Übergang nicht stockt */
   const idle = window.requestIdleCallback || (fn => setTimeout(fn, 200));
@@ -1079,17 +1036,17 @@
   const BA = {
     glasstab: { g: "blink", col: "#c0283a", v: "zerfall" },
     erzpriesterin: { g: "saeule", col: "#ffe0a0", v: "licht" },
-    bugbear: { g: "sprung", col: "#c87a3a", v: "sturz" },
+    bugbear: { g: "eigen", col: "#c87a3a", v: "sturz" },
     nezna: { g: "schatten", col: "#b080ff", v: "zerfall" },
     wraith: { g: "geist", col: "#c8b0d0", v: "zerfall" },
     schmiedewaechter: { g: "runen", col: "#ff8a3a", v: "sturz", fire: 1 },
     chasme: { g: "sturz", col: "#b8c050", v: "zerfall" },
     ilvaraW: { g: "laub", col: "#a8c060", v: "zerfall" },
-    riese: { g: "fall", col: "#c8a070", v: "sturz", h: 150 },
+    riese: { g: "eigen", col: "#c8a070", v: "sturz" },
     vrock: { g: "kreisen", col: "#c0503a", v: "zerfall" },
     demogorgon: { g: "eigen", col: "#b050a0", v: "sturz", live: 1 }, /* steigt mit eigener Animation (demogorgon.js) aus dem See: Welt läuft weiter, keine Versatz-Geste */
-    themberchaud: { g: "fall", col: "#ff6a1a", v: "sturz", fire: 1, coins: 1, h: 300 },
-    venomfang: { g: "sturz", col: "#9ac040", v: "sturz" },
+    themberchaud: { g: "eigen", col: "#ff6a1a", v: "sturz", fire: 1, coins: 1 },
+    venomfang: { g: "eigen", col: "#9ac040", v: "sturz" },
     weberin: { g: "faden", col: "#c03a5a", v: "zerfall" }
   };
   const baDef = e => BA[e && e.id] || { g: "geist", col: nb((e && e.def && e.def.t) || "#ffd27a"), v: "zerfall" };
@@ -1121,14 +1078,15 @@
     const ps = w30Players(), koop = ps.length > 1;
     if (koop) for (const p of ps) { const px = p.x + p.w / 2, py = p.y + p.h / 2; tx = clamp(tx, px - cm.w / 2 + 30, px + cm.w / 2 - 30); ty = clamp(ty, py - cm.h / 2 + 34, py + cm.h / 2 - 34); }
     let D = short ? 1.7 : 3.3, Ti = short ? 0.85 : 1.65, g0 = short ? 0.2 : 0.55;
-    if (d.live) { D = Math.min(D, 1.6); Ti = Math.min(Ti, 0.9); g0 = 0.15; } /* Welt läuft weiter: nie länger als die Auftritts-Schonfrist des Bosses (e.intro 1,8 s) */
+    /* Bosse mit eigenem Skelett (bossgestalt.js): zuerst Dunkelheit und Augen, dann erhebt sich die Gestalt, beim Brüllen der Name */
+    const rig = Z.bossGestalt ? Z.bossGestalt.fuer(e) : null; if (rig && !short) { D = e.warden ? 3.7 : 4.8; Ti = e.warden ? 1.8 : 2.5; g0 = 0.3; }
+    if (d.live) { D = short ? 1.6 : 3.8; Ti = short ? 0.9 : 2.9; g0 = 0.15; } /* Welt läuft weiter: Name erst beim Brüllen (demogorgon.js introT 2,9 s), nie länger als seine Auftritts-Schonfrist (4 s) */
     /* die Welt steht während der Szene: ein laufendes Erscheinen (spawnT, Boden-Aufstieg) bliebe sonst halb sichtbar stehen – die Geste ersetzt es */
     e.spawnT = 0; if (e.partner) e.partner.spawnT = 0;
-    sc = { e, partner: e.partner || null, d, t: 0, D, Ti, g0, short, cheap: low(), hx: cm.x + cm.w / 2, hy: cm.y + cm.h / 2, tx, ty, imp: false, done: false, skip: false, lv: Z.level, parts: [] };
+    sc = { e, rig, partner: e.partner || null, d, t: 0, D, Ti, g0, short, cheap: low(), hx: cm.x + cm.w / 2, hy: cm.y + cm.h / 2, tx, ty, imp: false, done: false, skip: false, lv: Z.level, parts: [] };
     if (Z.music && Z.music.duck) try { Z.music.duck(0.45, Ti); } catch (_) {}
     A.play("shadow", { vol: 0.25, rate: 0.7 });
-    if (d.g === "auftauchen") A.play("splash", { vol: 0.4, rate: 0.6, delay: Ti * 0.6 });
-    if (d.g === "fall" || d.g === "sturz" || d.g === "kreisen") A.play("bat", { vol: 0.35, rate: 0.6, delay: Math.max(0, Ti - 0.5) });
+    if (d.g === "sturz" || d.g === "kreisen") A.play("bat", { vol: 0.35, rate: 0.6, delay: Math.max(0, Ti - 0.5) });
   }
   /* Fortschritt der Geste 0..1 (1 = Aufprall) und Nachfedern 0..1 */
   const scU = s => clamp((s.t - s.g0) / Math.max(0.05, s.Ti - s.g0), 0, 1);
@@ -1136,7 +1094,8 @@
   function w30Impact(s) {
     s.imp = true;
     const e = s.e, d = s.d, x = e.x + e.w / 2, fy = e.y + e.h, col = d.col;
-    const big = d.g === "fall" || d.g === "sprung" || d.g === "sturz" || d.g === "auftauchen";
+    if (s.rig) { A.play(e.def.roar || "roar", { vol: 1, rate: s.rig.stimme || 0.8 }); FX.addShake(12, 14); }
+    const big = true;
     FX.addShake(big ? 9 : 5);
     inp.rumble && inp.rumble(big ? 0.7 : 0.35, 260);
     A.play(big ? "quake" : "magic", { vol: big ? 0.55 : 0.4 });
@@ -1147,7 +1106,6 @@
       FX.ring(x, e.y + e.h * 0.45, 120 + e.w, "#fff2d0", 0.7, 2);
       if (big) { FX.burst(x, fy - 2, 14, { col: [Z.dustCol || "#8a7a70", "#b8a890", "#6a5a50"], sp: 210, ang: -Math.PI / 2, spread: 2.9, life: 0.7, size: 3.2, kind: "smoke", g: 80, jit: e.w * 0.8 }); }
       if (d.coins) FX.burst(x, fy - 6, 30, { col: ["#ffd27a", "#e8a530", "#fff0b0"], sp: 220, ang: -Math.PI / 2, spread: 1.8, life: 1.1, size: 2, kind: "spark", g: 520, add: true });
-      if (d.g === "auftauchen") FX.burst(x, fy - 4, 30, { col: ["#d8c8d8", "#9a7a9a", "#5a4a5a"], sp: 200, ang: -Math.PI / 2, spread: 1.2, life: 0.9, size: 3, kind: "drop", g: 520 });
       if (d.g === "saeule" || d.g === "runen" || d.g === "geist" || d.g === "laub") FX.burst(x, e.y + e.h * 0.5, 30, { col: [col, "#fff2d0"], sp: 150, life: 0.8, size: 2.2, kind: "spark", add: true });
     }
     try { if (plate && plate.e === e && plate.t < 0) plate.t = 0.1; } catch (_) {}
@@ -1165,8 +1123,6 @@
       else if (d.g === "geist" || d.g === "schatten") FX.p({ x: x + (Math.random() - 0.5) * e.w * 1.6, y: e.y + e.h, vx: 0, vy: -35 - Math.random() * 30, life: 0.9, size: 3, col: d.g === "geist" ? "#8a7a90" : "#2a1a30", kind: "smoke", a: 0.55 });
       else if (d.g === "laub") { const a = Math.random() * TAU, r = 30 + e.w * 0.6; FX.p({ x: x + Math.cos(a) * r, y: e.y + e.h * 0.5 + Math.sin(a) * r * 0.6, vx: -Math.sin(a) * 90, vy: Math.cos(a) * 50 - 10, life: 0.7, size: 2.2, col: Math.random() < 0.5 ? "#8aa040" : "#c8a040", kind: "leaf" }); }
       else if (d.g === "runen") { const a = Math.random() * TAU, r = 40 + e.w * 0.7; FX.p({ x: x + Math.cos(a) * r, y: e.y + e.h * 0.5 + Math.sin(a) * r * 0.7, vx: -Math.cos(a) * 60, vy: -Math.sin(a) * 50, life: 0.5, size: 2, col: "#ffb060", kind: "glow", add: true }); }
-      else if (d.g === "auftauchen") FX.p({ x: x + (Math.random() - 0.5) * e.w * 1.4, y: e.y + e.h - 2, vx: (Math.random() - 0.5) * 50, vy: -90 - Math.random() * 80, life: 0.6, size: 2, col: "#b8a0b8", kind: "drop", g: 500 });
-      else if (d.g === "fall" && d.fire) FX.p({ x: x + o.dx + (Math.random() - 0.5) * e.w, y: e.y + o.dy + e.h * Math.random(), vx: (Math.random() - 0.5) * 30, vy: -80, life: 0.5, size: 2.4, col: Math.random() < 0.5 ? "#ff8a2a" : "#ffd27a", kind: "glow", add: true });
     }
     if (s.t >= s.D) { sc = null; }
   }
@@ -1176,29 +1132,19 @@
     s.skip = true; s.t = Math.max(s.t, s.D - 0.3);
     try { if (plate && plate.t < 0.1) plate.t = 0.1; } catch (_) {}
   }
+  /* Fortschritt des Auftritts für die Gestalt: 0 → 0,6 bis zum Brüllen, 1 = fertig; dunkel = Schwärze vor dem Erwachen */
+  const w30Szene = e => { const s = sc; if (!s || (e && s.e !== e && s.partner !== e)) return null; return { auf: s.t < s.Ti ? 0.6 * s.t / s.Ti : Math.min(1, 0.6 + 0.4 * (s.t - s.Ti) / Math.max(0.2, s.D - s.Ti - 0.4)), dunkel: (s.rig || s.d.live) && !s.short ? easeOut(span(s.t, 0, 0.3)) * (1 - easeIO(span(s.t, s.Ti * 0.42, s.Ti * 0.95))) : 0, col: s.d.col, e: s.e, versatz: w30Off(s, s.e) }; };
   const w30Block = () => !!(sc && !sc.skip && !sc.d.live && sc.t < sc.D - 0.25);
-  /* Zeichen-Versatz des Bosses während der Geste */
-  const OFF = { dx: 0, dy: 0, a: 1, sx: 1, sy: 1, clipY: null };
+  /* Zeichen-Versatz des Bosses während der Geste: nur Gestalten mit „geste“ (bossgestalt.js) fliegen oder schweben zusätzlich
+     herein; alle anderen spielen ihren Auftritt mit dem eigenen Skelett. BG.zeichne liest ihn über w30Szene. */
+  const OFF = { dx: 0, dy: 0, a: 1 };
   function w30Off(s, e) {
-    const d = s.d, u = scU(s), v = scV(s), o = OFF; o.dx = 0; o.dy = 0; o.a = 1; o.sx = 1; o.sy = 1; o.clipY = null;
-    const f = e.face || 1, g = d.g;
-    if (g === "eigen") return o;
-    if (s.t < s.g0 && g !== "runen") { /* vor der Geste: noch nicht da */
-      if (g === "fall" || g === "sturz" || g === "kreisen" || g === "faden") { o.a = 0; return o; }
-      if (g === "auftauchen") { o.dy = e.h * 1.1; o.clipY = e.y + e.h; return o; }
-      if (g !== "sprung") { o.a = 0; return o; }
-    }
-    if (g === "fall") { const k = 1 - easeIn(u); o.dy = -(d.h || 220) * k; }
-    else if (g === "sturz") { const k = 1 - easeIn(u); o.dy = -200 * k; o.dx = -f * 170 * k; }
-    else if (g === "sprung") { o.dx = -f * 70 * (1 - u); o.dy = -110 * Math.sin(u * PI); }
+    const g = s.d.g, u = scU(s), o = OFF, f = e.face || 1; o.dx = 0; o.dy = 0; o.a = 1;
+    if (!s.rig || !s.rig.geste) return o;
+    if (s.t < s.g0) { o.a = 0; return o; }
+    if (g === "sturz") { const k = 1 - easeIn(u); o.dy = -200 * k; o.dx = -f * 170 * k; }
     else if (g === "kreisen") { const a = u * PI * 2.5, r = 110 * (1 - easeOut(u)); o.dx = Math.cos(a) * r; o.dy = -150 * (1 - easeOut(u)) + Math.sin(a) * r * 0.25; }
-    else if (g === "auftauchen") { o.dy = e.h * 1.1 * (1 - easeOut(u)); o.clipY = e.y + e.h; }
-    else if (g === "faden") { o.dy = -230 * (1 - easeOut(u)) + Math.sin(s.t * 5) * 4 * (1 - u); }
     else if (g === "geist") { o.a = u * u; o.dy = 8 * (1 - u); o.dx = Math.sin(s.t * 23) * 2 * (1 - u); }
-    else if (g === "blink") { o.a = (Z.flashK && Z.flashK() < 0.5) || (Z.blitzArm && Z.blitzArm()) ? easeIO(u) : u > 0.85 ? 1 : (Math.sin(s.t * 40) > 0.3 ? 0.55 * u : 0.08); } /* W31: „Blitzen reduzieren“ → weiches Einblenden statt Flackern */
-    else if (g === "saeule" || g === "schatten" || g === "laub") { o.a = easeIO(u); }
-    /* Aufprall: Stauchen und Nachfedern */
-    if (s.imp && (g === "fall" || g === "sturz" || g === "sprung" || g === "kreisen")) { const q = (1 - v) * Math.sin(v * PI * 2.2) * 0.5 + (1 - v) * (1 - v) * 0.5; o.sy = 1 - 0.16 * q; o.sx = 1 + 0.12 * q; }
     return o;
   }
   /* Szene im Weltbild: Lichtsäule, Faden, Schatten am Boden, Runenkreis (nach dem Licht, additiv) */
@@ -1207,7 +1153,7 @@
     const e = s.e, d = s.d, x = e.x + e.w / 2, fy = e.y + e.h, u = scU(s), t = s.t, o = w30Off(s, e);
     c.save();
     /* Schlagschatten am Boden wächst, während der Boss von oben kommt */
-    if (d.g === "fall" || d.g === "sturz" || d.g === "kreisen" || d.g === "faden") {
+    if (d.g === "sturz" || d.g === "kreisen") {
       const k = t < s.g0 ? 0 : s.imp ? 1 - scV(s) : u;
       if (k > 0.01) { c.globalAlpha = 0.45 * k; c.fillStyle = "#0a0505"; c.beginPath(); c.ellipse(x, fy, e.w * (0.4 + 0.6 * k), 3 + 3 * k, 0, 0, TAU); c.fill(); }
     }
@@ -1234,10 +1180,6 @@
         for (let i = 0; i < 8; i++) { const ang = t * 0.8 + i * TAU / 8, px = x + Math.cos(ang) * r, py = cy + Math.sin(ang) * r * 0.75, on = span(t, 0.1 + i * 0.12 * (s.Ti / 1.65), 0.3 + i * 0.12 * (s.Ti / 1.65)); if (on <= 0) continue; c.globalAlpha = on; c.beginPath(); c.moveTo(px, py - 4); c.lineTo(px + 2.4, py); c.lineTo(px, py + 4); c.lineTo(px - 2.4, py); c.closePath(); c.fill(); }
         c.globalAlpha = 1;
       }
-    } else if (d.g === "auftauchen" && !s.imp) {
-      const k = u; c.strokeStyle = rgba("#e0c8e0", 0.5 * k); c.lineWidth = 1.2;
-      for (let i = 0; i < 3; i++) { const r = ((t * 40 + i * 18) % 54) + e.w * 0.3; c.globalAlpha = 1 - ((t * 40 + i * 18) % 54) / 54; c.beginPath(); c.ellipse(x, fy, r, r * 0.16, 0, 0, TAU); c.stroke(); }
-      c.globalAlpha = 1;
     }
     /* Bossfarbiges Licht beim Aufprall */
     if (s.imp) { const v = scV(s); if (v < 1) { const g = c.createRadialGradient(x, e.y + e.h * 0.5, 0, x, e.y + e.h * 0.5, 90 + e.w); g.addColorStop(0, rgba(d.col, 0.35 * (1 - v) * (Z.flashK ? Z.flashK("licht") : 1))); g.addColorStop(1, rgba(d.col, 0)); c.fillStyle = g; c.fillRect(x - 100 - e.w, e.y + e.h * 0.5 - 100 - e.w, 200 + 2 * e.w, 200 + 2 * e.w); } }
@@ -1248,7 +1190,7 @@
     const s = sc;
     if (s && !s.cheap) {
       const t = s.t, inA = easeIO(span(t, 0, Math.min(0.5, s.Ti * 0.5))), outA = 1 - easeIO(span(t, s.D - 0.6, s.D));
-      const dark = inA * outA * (s.imp ? lerp(1, 0.45, easeOut(scV(s))) : 1);
+      const dark = inA * outA * (s.imp ? lerp(1, 0.45, easeOut(scV(s))) : 1) * (s.rig ? 0.6 : 1);
       if (dark > 0.01) {
         c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
         const S = Z.gfx.scale || 1, cm = Z.cam, bx = (s.e.x + s.e.w / 2 - cm.x) * S, by = (s.e.y + s.e.h * 0.5 - cm.y) * S;
@@ -1266,6 +1208,8 @@
     w30PhaseScreen(c, W, H);
   }
   /* Kamera: zum Boss und zurück (über dem Schwenk/Atmen aus diesem Modul) */
+  /* Nähe der Kamera zum Kopf: erst dicht an den Augen, beim Aufbäumen reißt sie zurück und zeigt die ganze Größe */
+  const szNah = s => (s.short ? 0.25 : 1) * (1 - easeIO(span(s.t, s.Ti - 0.85, s.Ti + 0.1)));
   const cuW30 = cam.update;
   cam.update = function (dt, p) {
     const r = cuW30.apply(this, arguments);
@@ -1274,6 +1218,7 @@
     const k = s.t < go ? easeIO(s.t / go) : s.t > s.D - back ? 1 - easeIO((s.t - (s.D - back)) / back) : 1;
     /* Startpunkt folgt der normalen Kamera (Rückweg landet dort, wo die Kamera sonst wäre) */
     const hx = cam.x + cam.w / 2, hy = cam.y + cam.h / 2;
+    if (s.rig) { const z = Z.bossGestalt.blickpunkt(s.e, szNah(s)); s.tx = z[0]; s.ty = z[1]; }
     cam.x = lerp(hx, s.tx, k) - cam.w / 2; cam.y = lerp(hy, s.ty, k) - cam.h / 2; cam.clamp();
     return r;
   };
@@ -1281,7 +1226,7 @@
     const s = sc;
     if (s && !s.cheap) {
       const go = s.short ? 0.4 : 0.7, k = easeOut(span(s.t, 0, go)) * (1 - easeIO(span(s.t, s.D - 0.5, s.D)));
-      const fx = s.e.x + s.e.w / 2, fy = s.e.y + s.e.h * 0.45, zm = s.short ? 1.1 : 1.2;
+      const fx = s.e.x + s.e.w / 2, fy = s.e.y + s.e.h * 0.45, zm = s.rig ? 1.02 + 0.6 * szNah(s) : s.short ? 1.1 : 1.2;
       if (k > 0.001) put(1 + (w30FitZoom(zm, fx, fy) - 1) * k, fx, fy);
     }
     const ph = phx; if (ph && ph.e && !ph.e.dead && !low()) {
@@ -1373,19 +1318,6 @@
         c.restore();
       }
     }
-    /* Wut-Aura (ab Phase 2): züngelnde Flammenkrone in Aurafarbe um den Boss */
-    const b = Z.boss;
-    if (b && !b.dead && !(b.hidden > 0) && (b.phase || 0) >= 1 && b.def && b.def.phases && b.def.phases.length > 1 && !(sc && sc.e === b)) {
-      const col = nb(b.aura || baDef(b).col), x = b.x + b.w / 2, fy = b.y + b.h, k = Math.min(1, (b.phase || 0) / 2 + 0.4);
-      c.save(); c.globalCompositeOperation = "lighter";
-      const n = qLevel() >= 2 ? 9 : 5;
-      for (let i = 0; i < n; i++) {
-        const u = i / (n - 1), bx = x + (u - 0.5) * b.w * 1.1, hh = (b.h * 0.35 + 6) * k * (0.6 + 0.4 * Math.sin(t * 6 + i * 2.1));
-        const g = c.createLinearGradient(0, fy - hh, 0, fy); g.addColorStop(0, rgba(col, 0)); g.addColorStop(1, rgba(col, 0.22 * k));
-        c.fillStyle = g; c.beginPath(); c.moveTo(bx - 4, fy); c.quadraticCurveTo(bx - 3, fy - hh * 0.5, bx + Math.sin(t * 5 + i) * 3, fy - hh); c.quadraticCurveTo(bx + 3, fy - hh * 0.5, bx + 4, fy); c.closePath(); c.fill();
-      }
-      c.restore();
-    }
   }
   /* Bildschirm: Abdunkeln beim Aufladen, danach dauerhafte Farbstimmung je Phase */
   function w30PhaseScreen(c, W, H) {
@@ -1443,61 +1375,13 @@
       }
     }
   }
-  /* Abgang am Boss selbst (Zeichen-Hülle): Zerfall schneidet von oben weg, Sturz sackt zusammen, Licht überstrahlt */
-  function w30DrawDead(c, e, run) {
-    const k = win, dT = e.deadT || 0, v = k.d.v;
-    if (v === "zerfall") {
-      const line = k.top + k.h * clamp(dT / 1.4, 0, 1) - 2;
-      c.save(); c.beginPath(); c.rect(e.x - 200, line, e.w + 400, 400); c.clip();
-      const r = run(); c.restore();
-      if (!k.cheap && dT < 1.45) { c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = rgba(k.d.col, 0.55); c.fillRect(k.x - k.w * 0.6, line - 0.6, k.w * 1.2, 1.3); c.restore(); }
-      return r;
-    }
-    if (v === "sturz") {
-      const q = easeIn(clamp(dT / 1.2, 0, 1));
-      c.save(); c.translate(k.x, k.fy); c.rotate((e.face || 1) * -0.22 * q); c.scale(1 + 0.08 * q, 1 - 0.28 * q); c.translate(-k.x, -k.fy);
-      try { return run(); } finally { c.restore(); }
-    }
-    /* licht: Gestalt streckt sich leicht nach oben und überstrahlt */
-    const q = easeOut(clamp(dT / 1.2, 0, 1));
-    c.save(); c.translate(k.x, k.fy); c.scale(1 - 0.12 * q, 1 + 0.1 * q); c.translate(-k.x, -k.fy);
-    let r; try { r = run(); } finally { c.restore(); }
-    if (!k.cheap) { c.save(); c.globalCompositeOperation = "lighter"; const g = c.createRadialGradient(k.x, k.top + k.h * 0.5, 0, k.x, k.top + k.h * 0.5, k.h * 0.9 + 6); g.addColorStop(0, rgba("#fff6e0", 0.6 * q * (Z.flashK ? Z.flashK("licht") : 1))); g.addColorStop(1, "rgba(255,246,224,0)"); c.fillStyle = g; c.fillRect(k.x - k.h - 6, k.top - k.h * 0.4 - 6, 2 * k.h + 12, 1.8 * k.h + 12); c.restore(); }
-    return r;
-  }
-
   /* ---------- Einhängen ---------- */
-  /* Boss-Zeichnung umhüllen (nach allen anderen Hüllen, darum beim Laden) */
-  function w30WrapEnemy() {
-    const de0 = Z.drawEnemy; if (!de0 || de0.w30) return;
-    const de = function (c, e) {
-      const s = sc;
-      if (s && (e === s.e || e === s.partner) && !e.dead) {
-        const o = w30Off(s, e === s.partner ? s.e : e);
-        if (o.a <= 0.01) return;
-        const x = s.e.x + s.e.w / 2, fy = s.e.y + s.e.h;
-        /* Lichtwechsel: der Boss steht während seines Auftritts im eigenen Licht (wirkt im Lichtdurchgang dieses Bildes) */
-        if (Z.addLight && e === s.e && !s.cheap) Z.addLight(x + o.dx, s.e.y + s.e.h * 0.45 + o.dy, 110 + s.e.w, s.d.col, (s.imp ? 0.75 : 0.45) * o.a);
-        c.save();
-        if (o.clipY != null) { c.beginPath(); c.rect(e.x - 300, o.clipY - 900, e.w + 600, 900 + 3); c.clip(); }
-        c.translate(o.dx, o.dy);
-        if (o.sx !== 1 || o.sy !== 1) { c.translate(x, fy); c.scale(o.sx, o.sy); c.translate(-x, -fy); }
-        if (o.a < 1) c.globalAlpha *= o.a;
-        try { return de0.apply(this, arguments); } finally { c.restore(); }
-      }
-      const k = win;
-      if (k && e.dead && (e === k.e || e === k.p2) && !baOff()) { const self = this, args = arguments; return w30DrawDead(c, e, () => de0.apply(self, args)); }
-      return de0.apply(this, arguments);
-    };
-    de.w30 = true; Z.drawEnemy = de;
-  }
-  if (document.readyState === "complete") setTimeout(w30WrapEnemy, 0); else addEventListener("load", () => setTimeout(w30WrapEnemy, 0));
   /* Bossauftritt: nach dem Namensband dieses Moduls (plate) starten und das Band auf den Aufprall legen */
   const biW30 = ui.bossIntro;
   ui.bossIntro = function (e) {
     const r = biW30.apply(this, arguments);
     try {
-      w30WrapEnemy(); w30Start(e);
+      w30Start(e);
       if (sc && plate && plate.e === e) plate.t = -(sc.Ti - 0.12);
     } catch (err) { console.error("W30 Auftritt", err); sc = null; }
     return r;
@@ -1508,33 +1392,17 @@
     try { sc = null; phx = null; fireW = null; w30WinStart(b); } catch (err) { console.error("W30 Sieg", err); win = null; }
     return r;
   };
-  const alW30 = Z.drawAfterLight;
-  Z.drawAfterLight = function (c, camR) {
-    if (alW30) alW30.apply(this, arguments);
+  Z.dazu("drawAfterLight", function (c, camR) {
     if (baOff() || !Z.level) return;
     try { w30PhaseWorld(c, camR); w30DrawWorld(c, camR); w30WinWorld(c, camR); } catch (err) { console.error("W30 Welt", err); }
-  };
+  });
   function w30Tick(raw) { if (baOff()) { sc = null; phx = null; return; } w30Step(raw); w30PhaseStep(raw); w30WinStep(raw); }
-  /* Einstellung „Boss-Auftritte: voll/kurz/aus“ als Zeile im Komfort-Fenster (Abschnitt „Ablauf“) – eigene Knöpfe, kein Eingriff in ui.js */
-  const komfortW30 = ui.komfort;
-  if (komfortW30) ui.komfort = function () {
-    const r = komfortW30.apply(this, arguments);
-    try {
-      const box = document.querySelector(".komfort"); if (!box || box.querySelector('[data-k="bossAuftritt"]')) return r;
-      const cur = baMode(), opts = [["voll", ["voll", "full"]], ["kurz", ["kurz", "short"]], ["aus", ["aus", "off"]]];
-      const row = document.createElement("div"); row.className = "k-zeile"; row.dataset.k = "bossAuftritt";
-      row.innerHTML = '<div class="k-text"><b>' + L(["Boss-Auftritte", "Boss entrances"]) + "</b><small>" + L(["Kamerafahrt, Geste und Namensband beim Erscheinen eines Bosses. Im Bossrausch immer kurz; die Spielzeit steht währenddessen.", "Camera move, gesture and name banner when a boss appears. Always short in the Boss Rush; game time is paused meanwhile."]) + '</small></div><div class="k-wahl" role="radiogroup">' +
-        opts.map(([v, n]) => '<button class="k-seg' + (v === cur ? " an" : "") + '" role="radio" aria-checked="' + (v === cur) + '" data-w30ba="' + v + '">' + L(n) + "</button>").join("") + "</div>";
-      const after = box.querySelector('[data-k="schnellstart"]');
-      if (after && after.parentNode) after.parentNode.insertBefore(row, after.nextSibling); else box.appendChild(row);
-      row.querySelectorAll("[data-w30ba]").forEach(btn => btn.addEventListener("click", ev => {
-        ev.stopPropagation(); Z.settings.bossAuftritt = btn.dataset.w30ba; Z.saveSettings && Z.saveSettings();
-        row.querySelectorAll(".k-seg").forEach(x => { const on = x === btn; x.classList.toggle("an", on); x.setAttribute("aria-checked", on); });
-      }));
-    } catch (err) { console.error("W30 Einstellung", err); }
-    return r;
-  };
-  Z.w30boss = {
+  /* Einstellung „Boss-Auftritte: voll/kurz/aus“ als Zeile im Komfort-Fenster (Abschnitt „Ablauf“) */
+  Z.menue.wahl({ k: "bossAuftritt", act: "w30ba", unter: ['[data-k="schnellstart"]'], werte: [["voll", ["voll", "full"]], ["kurz", ["kurz", "short"]], ["aus", ["aus", "off"]]], lies: baMode, setze: v => { Z.settings.bossAuftritt = v; },
+    text: ["Boss-Auftritte", "Boss entrances"],
+    info: ["Kamerafahrt, Geste und Namensband beim Erscheinen eines Bosses. Im Bossrausch immer kurz; die Spielzeit steht währenddessen.", "Camera move, gesture and name banner when a boss appears. Always short in the Boss Rush; game time is paused meanwhile."] });
+  Z.w30boss = { szene: w30Szene,
+    titelAus: () => { if (plate && plate.t > 0) plate.t = Math.max(plate.t, plate.dur - 0.7); }, /* Gespräch beginnt: Titel macht Platz */
     state: () => ({ scene: sc ? { id: sc.e.id, t: +sc.t.toFixed(2), D: sc.D, Ti: sc.Ti, imp: sc.imp, short: sc.short, block: w30Block() } : null, phase: phx ? { t: +phx.t.toFixed(2), fired: phx.fired } : null, scars: scars ? scars.list.length : 0, fire: !!fireW, win: win ? { t: +win.t.toFixed(2), v: win.d.v } : null }),
     start: e => w30Start(e || Z.boss), skip: w30Skip, BA,
     /* Prüfhilfe für Bildfolgen: Szene auf Zeitpunkt t setzen */

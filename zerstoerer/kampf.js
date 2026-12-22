@@ -2,15 +2,20 @@
    Physik (Kachelkollision), Ezekiels Steuerung, Waffen, Fähigkeiten, Geschosse, Statuseffekte und Schaden. */
 (function () {
   "use strict";
-  /* Verzögerungen in Spielzeit (Pause/Zeitlupe/Gebietswechsel-sicher), sonst Rückfall auf setTimeout */
-  const later = (fn, ms) => (Z.bossLater ? Z.bossLater(fn, ms) : window.setTimeout(fn, ms));
   const Z = window.Z, U = Z.U, T = Z.TILE, FX = Z.fx, A = Z.audio, L = v => Z.L(v);
+  const later = Z.U.spaeter; /* Verzögerung in Spielzeit */
 
   /* ======================= WELT-ABFRAGEN ======================= */
   const W = (Z.world = { lv: null });
   W.tile = (tx, ty) => (W.lv ? W.lv.get(tx, ty) : 1);
   W.solidT = v => v === 1 || v === 7 || v === 12;
   W.solidAt = (px, py) => W.solidT(W.tile(Math.floor(px / T), Math.floor(py / T)));
+  /* Liegt ein Kasten im festen Fels? „luft“ = so weit darf er rundum hineinragen (die Kachelkollision selbst lässt 0,5 px zu) */
+  W.imFels = (x, y, w, h, luft) => {
+    const x1 = Math.floor((x + w - luft) / T), y1 = Math.floor((y + h - luft) / T);
+    for (let ty = Math.floor((y + luft) / T); ty <= y1; ty++) for (let tx = Math.floor((x + luft) / T); tx <= x1; tx++) if (W.solidT(W.tile(tx, ty))) return true;
+    return false;
+  };
   W.isLadder = (tx, ty) => W.tile(tx, ty) === 4;
   /* Plattform: Steg, Treppe, oberste Leiterkachel */
   W.isPlat = (tx, ty) => { const v = W.tile(tx, ty); return v === 2 || v === 8 || v === 10 || (v === 4 && W.tile(tx, ty - 1) !== 4 && !W.solidT(W.tile(tx, ty - 1))); };
@@ -128,13 +133,15 @@
           if (W.solidT(W.tile(tx, ty))) { b.onGround = true; break; }
           if (!b.noPlat && !b.dropT && W.isPlat(tx, ty) && Math.abs(b.y + b.h - ty * T) < 1) { b.onGround = true; b.onPlat = true; }
         }
+        /* auf der Planke: Füße genau auf die Oberkante – bis 1 px zu tief gilt als stehend, landen lässt sie aber nur bis 0,5 px; ein kleiner Schub, und er fiele hindurch */
+        const tief = b.y + b.h - ty * T; if (b.onPlat && tief > 0.001 && tief < 1 && !W.imFels(b.x, b.y - tief, b.w, b.h, 0.01)) b.y -= tief;
       }
     }
     b.justLanded = b.onGround && !wasGround;
   };
   /* steckt ein Körper in festem Fels? (nach Teleports) – dann herausschieben */
   Z.unstick = b => {
-    const inside = () => { for (let ty = Math.floor(b.y / T); ty <= Math.floor((b.y + b.h - 0.1) / T); ty++) for (let tx = Math.floor(b.x / T); tx <= Math.floor((b.x + b.w - 0.1) / T); tx++) if (W.solidT(W.tile(tx, ty))) return true; return false; };
+    const inside = () => W.imFels(b.x, b.y, b.w, b.h, 0.1);
     if (!inside()) return;
     const ox = b.x, oy = b.y;
     for (let r = 2; r < 120; r += 2) for (const [dx, dy] of [[0, -r], [r, 0], [-r, 0], [0, r], [r, -r], [-r, -r]]) { b.x = ox + dx; b.y = oy + dy; if (!inside()) return; }
@@ -154,7 +161,6 @@
     return { uid: UID++, id, type: isSkill ? "skill" : "weapon", tier: tier | 0, rar, aff };
   };
   Z.itemDef = it => (it ? Z.WEAPONS[it.id] || Z.SKILLS[it.id] : null);
-  Z.itemName = it => { const d = Z.itemDef(it); if (!d) return ""; const a = it.aff.length ? L(Z.AFFIX[it.aff[0]].n) + "e" : ""; return L(d.n); };
   Z.itemStat = it => { const d = Z.itemDef(it); return d ? d.stat : "brut"; };
   Z.metaLvl = id => (Z.meta && Z.meta.wlvl && Z.meta.wlvl[id]) || 0;
   /* Schadensfaktor eines Gegenstands (Gebietsstufe, Wert, Schmiede-Stufe, Eigenschaften) */
@@ -201,7 +207,6 @@
   };
 
   const inp = Z.input;
-  const box = (P) => ({ x: P.x, y: P.y, w: P.w, h: P.h });
   /* Aktionen puffern, damit Eingaben während einer Animation nicht verloren gehen */
   function buffer(P, dt) {
     for (const a of ["a1", "a2", "s1", "s2", "roll", "potion"]) {
@@ -216,11 +221,9 @@
   }
   const take = (P, a) => { if (P.buf[a] > 0) { P.buf[a] = 0; return true; } return false; };
 
-  Z.updatePlayer = function (P, dt) {
-    P.time += dt;
-    const h = (inp.held.right ? 1 : 0) - (inp.held.left ? 1 : 0);
-    buffer(P, dt);
-    /* Zeitgeber */
+  /* ---------- Ein Schritt des Spielers (Z.updatePlayer), in seine Teile zerlegt ---------- */
+  /* Abklingzeiten, Zustände, Blick nach oben/unten */
+  function zeitgeber(P, dt) {
     P.iframe = Math.max(0, P.iframe - dt); P.rollCd = Math.max(0, P.rollCd - dt); P.dropT = Math.max(0, P.dropT - dt);
     P.afterRoll = Math.max(0, P.afterRoll - dt); P.dodgeT = Math.max(0, (P.dodgeT || 0) - dt); P.counterT = Math.max(0, (P.counterT || 0) - dt); P.invis = Math.max(0, P.invis - dt); P.wrath = Math.max(0, P.wrath - dt);
     P.bountyT = Math.max(0, P.bountyT - dt); if (P.bountyT <= 0) P.bounty = 0;
@@ -231,11 +234,9 @@
     P.lookDown = inp.held.down && P.onGround && Math.abs(P.vx) < 5 && !P.act && (P.crouchHold = (P.crouchHold || 0) + dt) > 0.6;
     if (!inp.held.down) P.crouchHold = 0;
     P.lookUp = inp.held.up && P.onGround && Math.abs(P.vx) < 5 && !P.act;
-
-    if (P.dead) { P.vx *= 0.9; P.vy += C.GRAV * dt; Z.moveBody(P, dt); return; }
-    if (P.grabbed) { if (P.grabbed.dead || !P.grabbed.act) P.grabbed = null; else { P.anim.t += dt; return; } }
-
-    /* ---------- Kante hochziehen ---------- */
+  }
+  /* an einer Kante hochziehen; true = der Rest des Schritts entfällt */
+  function kanteHochziehen(P, dt, h) {
     if (P.ledge) {
       const l = P.ledge; l.t += dt; const k = U.ease(Math.min(1, l.t / l.dur));
       P.x = U.lerp(l.x0, l.x1, k > 0.5 ? (k - 0.5) * 2 : 0); P.y = U.lerp(l.y0, l.y1, Math.min(1, k * 1.6));
@@ -244,23 +245,25 @@
       if (P.jumpBuf > 0 && l.t >= 0.05 && !(P.diveRec > 0)) {
         P.ledge = null; P.airJumps = 1; P.coyote = 0;
         P.vx = (h || l.face || P.face) * C.RUN * (h ? 1 : 0.6);
-        doJump(P, C.JUMP); return;
+        doJump(P, C.JUMP); return true;
       }
       if (l.t >= l.dur) { P.ledge = null; P.onGround = true; P.airJumps = 1; P.coyote = C.COYOTE; }
-      return;
+      return true;
     }
-    /* ---------- Trank trinken ---------- */
-    if (P.drinkT > 0) {
-      P.drinkT -= dt;
-      if (P.drinkT <= 0) { const heal = Math.round(P.hpMax * 0.55); healP(P, heal); P.rally = 0; FX.burst(P.x + P.w / 2, P.y + 8, 16, { col: ["#ff6a6a", "#ffb0a0"], sp: 50, up: 40, life: 0.8, size: 2, kind: "glow", add: true }); A.play("heal"); }
-    }
-    /* ---------- Leiter ---------- */
-    const cx = P.x + P.w / 2;
+    return false;
+  }
+  function leiterGreifen(P, cx) {
     /* Leitern großzügig greifen: auch die Nachbarspalte, wenn ihre Mitte höchstens LADDERX px entfernt ist */
     const ladCol = (test) => { const t0 = Math.floor(cx / T); if (test(t0)) return t0; const t1 = cx - t0 * T < T / 2 ? t0 - 1 : t0 + 1; return Math.abs(cx - (t1 * T + T / 2)) <= C.LADDERX && test(t1) ? t1 : null; };
     const hereCol = ladCol(tx => W.isLadder(tx, Math.floor((P.y + P.h - 2) / T)) || W.isLadder(tx, Math.floor((P.y + 4) / T)));
     const belowCol = ladCol(tx => W.isLadder(tx, Math.floor((P.y + P.h + 2) / T)));
     const ladderHere = hereCol != null, ladderBelow = belowCol != null;
+    return { hereCol, belowCol, ladderHere, ladderBelow };
+  }
+  /* Leiter greifen, klettern, abspringen, von ihr aus angreifen; true = hängt noch daran */
+  function leiter(P, dt, h) {
+    const cx = P.x + P.w / 2;
+    const { hereCol, belowCol, ladderHere, ladderBelow } = leiterGreifen(P, cx);
     /* W16 Leiter: Greifsperre nach dem Loslassen (Absprung/Rolle/Fallenlassen), damit ein gehaltenes Hoch die Figur nicht
        im selben Augenblick wieder an dieselbe Leiter klebt. ladNoTx = gesperrte Spalte, ladNo = Restzeit. */
     if (P.ladNo > 0) P.ladNo -= dt; else P.ladNoTx = null;
@@ -290,7 +293,7 @@
       if (!stillLadder && v < 0) { /* oben angekommen: auf die Leiterkante stellen */
         const top = Math.floor((P.y + P.h - 2) / T); P.y = top * T - P.h; P.climbing = false; P.onGround = true; P.vy = 0;
       } else if (!stillLadder) { P.climbing = false; }
-      else { const w117y = P.y; P.y = nextY; if (v < 0 && Z.bewegung117) Z.bewegung117.leiterKopf(P, w117y, dt); /* W117: Kopf stößt beim Klettern an die Decke (Leiter unter Fels) */ if (v > 0) { const fb = Math.floor((P.y + P.h) / T); if (W.solidT(W.tile(tcx, fb))) { P.y = fb * T - P.h; P.climbing = false; P.onGround = true; } } }
+      else { const y0 = P.y; P.y = nextY; if (v < 0) Z.bewegungsnetz.leiterKopf(P, y0, dt); /* Leiter unter Fels: Kopf stößt an */ if (v > 0) { const fb = Math.floor((P.y + P.h) / T); if (W.solidT(W.tile(tcx, fb))) { P.y = fb * T - P.h; P.climbing = false; P.onGround = true; } } }
       const letGo = (t) => { P.climbing = false; P.ladNoTx = tcx; P.ladNo = t; }; /* W16 Leiter */
       /* Leiter → Sprung: über doJump, damit variable Sprunghöhe/Schwebe wie beim Bodensprung greifen (vorher blieb ein alter „losgelassen“-Zustand hängen).
          W16 Leiter: mit Richtung seitlich weg (voller Laufschwung, Spalte kurz gesperrt), ohne Richtung kurzer Hüpfer nach oben
@@ -329,10 +332,12 @@
           else { const tg = nearestEnemy(P, 110, true); if (tg) P.face = tg.x + tg.w / 2 > P.x + P.w / 2 ? 1 : -1; }
         }
       }
-      if (P.climbing) { if (P.anim.climb > 1) { P.anim.climb = 0; } return; }
+      if (P.climbing) { if (P.anim.climb > 1) { P.anim.climb = 0; } return true; }
     }
-
-    /* ---------- Ducken: Runter am Boden halten – kleinere Trefferfläche, langsames Kriechen ---------- */
+    return false;
+  }
+  /* Runter am Boden halten: kleinere Trefferfläche, langsames Kriechen */
+  function ducken(P) {
     const wantCrouch = inp.held.down && P.onGround && !P.climbing && !P.ledge && !P.dead && !P.grapple && !P.shadowForm && !(P.act && P.act.type === "shield");
     if (wantCrouch && P.h !== C.HC) { P.y += C.H - C.HC; P.h = C.HC; P.crouch = true; if (!P.crouchSnd) { P.crouchSnd = true; A.play("step", { vol: 0.25, rate: 0.7 }); } }
     else if (!wantCrouch && P.h !== C.H && !P.shadowForm) { /* shadowForm: flache Schattengestalt (runen.js) regelt ihre Höhe selbst */
@@ -341,8 +346,9 @@
       for (let tx = Math.floor((P.x + 0.5) / T); tx <= Math.floor((P.x + P.w - 0.5) / T); tx++) if (W.solidT(W.tile(tx, Math.floor(ny / T)))) free = false;
       if (free) { P.y = ny; P.h = C.H; P.crouch = false; P.crouchSnd = false; } else P.crouch = true;
     }
-    /* ---------- Rolle ---------- */
-    const canAct = P.hurtT <= 0 && !P.climbing;
+  }
+  /* Ausweichrolle und Rollsprung */
+  function rolle(P, dt, h, canAct) {
     if (canAct && P.buf.roll > 0 && P.rollT <= 0 && (P.rollCd <= 0 || (Z.has("schattenroll") && P.rolls === 1))) {
       if (!P.act || P.act.phase !== "act" || P.act.cancelAct || (P.act.t > 0.035 && !P.act.dash)) { P.buf.roll = 0; if (P.act) endAct(P); startRoll(P, h || P.face); }
     }
@@ -360,7 +366,9 @@
       if (Z.has("glutspur") && Math.random() < dt * 40) Z.spawnHazard({ kind: "fire", x: P.x + P.w / 2, y: P.y + P.h - 2, w: 14, life: 2.2, dmg: 4, owner: "p" });
       if (P.rollT <= 0) { P.rollCd = C.ROLLCD; P.afterRoll = 2; if (Z.has("klingentanz")) P.st.dance = 2; P.rolls = P.rollCd > 0 && P.rolls === 1 ? 0 : P.rolls; }
     }
-    /* ---------- Angriffe & Fähigkeiten ---------- */
+  }
+  /* Waffen, Schild, Fähigkeiten, Trank – und der laufende Angriff */
+  function angreifen(P, dt, canAct) {
     if (canAct && P.rollT <= 0 && P.drinkT <= 0) {
       const diving = !P.onGround && inp.held.down && !P.plunge && P.vy > -260 && !P.climbing;
       for (const s of ["a1", "a2"]) {
@@ -407,9 +415,9 @@
     }
     if (P.ladAtkNow) { P.ladAtkNow = false; if (P.act && P.act.type === "melee") { P.act.fromLadder = true; const tg = nearestEnemy(P, 110, true); if (tg) P.act.ladDy = U.clamp(tg.y + tg.h / 2 - (P.y + P.h - 15), -26, 26); } } /* W16 Leiter: Zielhilfe im Schacht (meleeHits) */
     if (P.act) updateAct(P, dt);
-
-    /* ---------- Laufen ---------- */
-    const locked = P.hurtT > 0 || P.rollT > 0;
+  }
+  /* Laufen: Beschleunigen, Wenden, Bremsen, Blickrichtung */
+  function laufen(P, dt, h, locked) {
     if (P.hurtT > 0) P.hurtT -= dt;
     if (!locked) {
       let target = h * C.RUN;
@@ -436,8 +444,8 @@
       if (h && (!P.act || P.act.type === "shield" && false || P.act.phase === "post" && P.act.type !== "shield")) { if (!P.act || P.act.phase === "post") P.face = h; }
       if (h && !P.act) P.face = h;
     }
-    /* ---------- Springen ---------- */
-    if (P.onGround) { P.coyote = C.COYOTE; P.airJumps = 1; P.plungeOK = true; P.upAirUsed = 0; } else P.coyote -= dt;
+  }
+  function sprungNachSturz(P, dt, h, locked) {
     /* Nach einem Sturzangriff kurz durchatmen: erst wieder springen, dann erneut stürzen */
     if (P.diveRec > 0) P.diveRec -= dt;
     if (P.onGround && P.diveRecPend) { P.diveRecPend = false; P.diveRec = Math.max(P.diveRec || 0, 0.24); }
@@ -450,6 +458,8 @@
       else if (P.airJumps > 0) { P.airJumps--; doJump(P, C.DJUMP, true); }
       else if (Z.extraJump && Z.extraJump(P, h)) { /* dritter Sprung / Enterhaken an Ösen (runen.js) */ }
     }
+  }
+  function sprungHoehe(P, dt) {
     /* variable Sprunghöhe: Loslassen kappt den Aufstieg, frühestens nach MINJ (kurzes Antippen = kleiner Hüpfer).
        Der Schnitt wird zeitgenau ausgeglichen, damit die Hüpferhöhe nicht von der Bildrate abhängt. */
     if (!inp.held.jump && P.jumpHeld) P.jumpRel = true;
@@ -460,12 +470,24 @@
       P.y += P.vy * (1 - C.CUT) * early; P.vy *= C.CUT; P.cut = true;
     }
     if (!inp.held.jump && P.jumpT >= C.MINJ) P.jumpHeld = false;
+  }
+  function sturzangriff(P, locked) {
     /* Sturzangriff: in der Luft unten + Angriff */
     if (!P.onGround && !locked && inp.held.down && (P.buf.a1 > 0 || P.buf.a2 > 0) && (!P.act || P.act.phase === "post") && !P.plunge && !P.diveLock && P.vy > -260) {
       const s = P.buf.a1 > 0 ? "a1" : "a2"; if (P.act) endAct(P); const it = P.slots[s], d = it ? Z.WEAPONS[it.id] : Z.WEAPONS.faeuste;
       if (d && Z.diveStart && Z.diveStart(P, s, it, d)) { P.buf[s] = 0; if (P.plunge && !(Z.pogoOn && Z.pogoOn(P))) P.diveLock = true; }
       else if (d && d.kind === "melee") { P.buf[s] = 0; P.plunge = true; P.plungeItem = it; P.vy = 640; P.vx = 0; if (!(Z.pogoOn && Z.pogoOn(P))) P.diveLock = true; A.play("swingHeavy", { vol: 0.7 }); }
     }
+  }
+  /* Springen, Doppelsprung, Durchfallen, variable Höhe, Sturzangriff */
+  function springen(P, dt, h, locked) {
+    if (P.onGround) { P.coyote = C.COYOTE; P.airJumps = 1; P.plungeOK = true; P.upAirUsed = 0; } else P.coyote -= dt;
+    sprungNachSturz(P, dt, h, locked);
+    sprungHoehe(P, dt);
+    sturzangriff(P, locked);
+  }
+  /* Schwerkraft; liefert die Geschwindigkeit am Ende des Schritts (P.vy trägt bis dahin die mittlere) */
+  function schwerkraft(P, dt) {
     /* Schwerkraft: stetige Faktoren (Scheitel-Schwebe bei gehaltenem Sprung, kräftigeres Fallen, Schnellfall mit Unten)
        und Mittelpunktverfahren → Sprungkurve praktisch unabhängig von der Schrittweite */
     let vyEnd = null;
@@ -488,6 +510,10 @@
       vyEnd = Math.min(v0 + gOf(vm) * dt, cap);
       P.vy = vm;
     }
+    return vyEnd;
+  }
+  /* Bewegen mit Kollision, Stufen, Landung, Kante greifen */
+  function bewegen(P, dt, h, locked, vyEnd) {
     const preVy = P.vy;
     if (P.vy < 0) cornerNudge(P, dt);
     if (!P.onGround && h && !locked) stepPop(P, h, dt);
@@ -507,6 +533,9 @@
     }
     /* Kante greifen: in der Luft, gegen eine Wand drückend, Kante in Handhöhe */
     if (!P.onGround && !P.act && P.rollT <= 0 && h && P.vy > -60 && !P.plunge) tryLedge(P, h);
+  }
+  /* Gefahren am Boden, letzter sicherer Platz, Schritte */
+  function umgebung(P, dt) {
     /* Gefahren */
     hazards(P, dt);
     /* letzter sicherer Platz */
@@ -525,6 +554,29 @@
     } else P.anim.run = 0;
     P.anim.t += dt; P.anim.land = Math.max(0, P.anim.land - dt * 5);
     P.anim.blink -= dt;
+  }
+  Z.updatePlayer = function (P, dt) {
+    P.time += dt;
+    const h = (inp.held.right ? 1 : 0) - (inp.held.left ? 1 : 0);
+    buffer(P, dt);
+    zeitgeber(P, dt);
+    if (P.dead) { P.vx *= 0.9; P.vy += C.GRAV * dt; Z.moveBody(P, dt); return; }
+    if (P.grabbed) { if (P.grabbed.dead || !P.grabbed.act) P.grabbed = null; else { P.anim.t += dt; return; } }
+    if (kanteHochziehen(P, dt, h)) return;
+    if (P.drinkT > 0) {
+      P.drinkT -= dt;
+      if (P.drinkT <= 0) { const heal = Math.round(P.hpMax * 0.55); healP(P, heal); P.rally = 0; FX.burst(P.x + P.w / 2, P.y + 8, 16, { col: ["#ff6a6a", "#ffb0a0"], sp: 50, up: 40, life: 0.8, size: 2, kind: "glow", add: true }); A.play("heal"); }
+    }
+    if (leiter(P, dt, h)) return;
+    ducken(P);
+    const canAct = P.hurtT <= 0 && !P.climbing;
+    rolle(P, dt, h, canAct);
+    angreifen(P, dt, canAct);
+    const locked = P.hurtT > 0 || P.rollT > 0;
+    laufen(P, dt, h, locked);
+    springen(P, dt, h, locked);
+    bewegen(P, dt, h, locked, schwerkraft(P, dt));
+    umgebung(P, dt);
   };
 
   /* für runen.js: dieselben Sprung-/Rollen-Bausteine wie hier */
@@ -550,11 +602,7 @@
     FX.burst(P.x + P.w / 2, P.y + P.h - 2, 6, { col: Z.dustCol || "#8a7a70", sp: 50, ang: Math.PI + (dir > 0 ? 0 : Math.PI), spread: 0.8, life: 0.35, size: 2.5, kind: "smoke" });
   }
   /* ist der Körper an (x, y) frei von festem Fels? */
-  const bodyFree = (x, y, w, h) => {
-    for (let ty = Math.floor(y / T); ty <= Math.floor((y + h - 0.01) / T); ty++)
-      for (let tx = Math.floor((x + 0.01) / T); tx <= Math.floor((x + w - 0.01) / T); tx++) if (W.solidT(W.tile(tx, ty))) return false;
-    return true;
-  };
+  const bodyFree = (x, y, w, h) => !W.imFels(x, y, w, h, 0.01);
   /* Eckenkorrektur: stößt nur eine Kopfkante an eine Deckenecke (bis CORNER px), rutscht man daran vorbei statt abzuprallen.
      Bevorzugt die Seite, in die gesteuert wird; prüft den ganzen Körper (auch seitlich), damit nichts in Wände geschoben wird. */
   function cornerNudge(P, dt) {
@@ -703,7 +751,9 @@
     const d = P.hp - before; if (d > 0.5) FX.text(P.x + P.w / 2, P.y - 4, "+" + Math.round(d), "#7fd36a");
     return d;
   }
-  Z.healPlayer = n => healP(Z.player, n);
+  /* Heilung: h = { n } – Menge; Ergebnis = was wirklich ankam */
+  Z.heilung = Z.vorgang("Heilung", h => healP(Z.player, h.n), () => true);
+  Z.healPlayer = n => Z.heilung.los({ n }) || 0;
 
   /* ---------- Nahkampf ---------- */
   function startMelee(P, slot, it, d) {
@@ -821,7 +871,6 @@
     }
     return best;
   }
-  Z.nearestEnemy = nearestEnemy;
   /* Schattenschritt: nächster Gegner (auch hinter einem, auf Plattformen darüber/darunter), für den es neben ihm einen
      freien Landeplatz mit Sichtlinie gibt – bevorzugt in seinem Rücken, sonst vor ihm. */
   function shadowStepTarget(P) {
@@ -851,7 +900,6 @@
     }
     return null;
   }
-  Z.shadowStepTarget = shadowStepTarget;
   Z.dmgOf = dmgOf;
   function dmgOf(P, it, base) {
     let m = it ? Z.itemMul(it) : 1 + 0.12 * P.stats.brut;
@@ -889,13 +937,7 @@
     if (P.counterT > 0) { crit = true; P.counterT = 0; }
     return crit;
   }
-  function meleeHits(P, a) {
-    const c = a.def;
-    const [bx, by, bw, bh] = c.box;
-    const cx = P.x + P.w / 2, fy = P.y + P.h;
-    const r = P.face > 0 ? { x: cx + bx, y: fy + by, w: bw, h: bh } : { x: cx - bx - bw, y: fy + by, w: bw, h: bh };
-    if (c.spin) { r.x = cx - bw / 2 - 4; r.w = bw + 8; }
-    if (a.fromLadder) { r.y += (a.ladDy || 0) - 8; r.h += 16; } /* W16 Leiter: Schlag von der Leiter reicht höher/tiefer (Gegner im Schacht neben/unter der Leiter) */
+  function trefferSammeln(P, a, c, cx, r) {
     /* W8: Wände blockieren – Rechteck an der ersten Wand abschneiden (Klinge prallt ab), Ziele nur mit Sichtlinie */
     const oy = P.y + P.h / 2;
     let wh = null;
@@ -904,7 +946,7 @@
     else wh = Z.clipHitBox(r, cx, oy, P.face) || wh;
     if (wh && !a.wallFx && wh.v !== 7) { a.wallFx = true; Z.wallSpark(wh.x, wh.y, wh.x === cx ? 0 : wh.x > cx ? 1 : -1); }
     const targets = [];
-    for (const e of Z.enemies) if (!e.dead && !a.hit.has(e) && !(e.intro > 0) && U.overlap(r, e) && Z.meleeLos(P, e, r)) targets.push(e);
+    for (const e of Z.enemies) if (!e.dead && !a.hit.has(e) && !(e.intro > 0) && (U.overlap(r, e) || Z.trifft(r, e)) && Z.meleeLos(P, e, r)) targets.push(e);
     a.hitCountNow = a.hit.size + targets.length;
     for (const e of targets) {
       a.hit.add(e);
@@ -920,7 +962,7 @@
       let bashRep = false;
       if (a.bash) { const now = kClock(); if (e._bashStunAt != null && now - e._bashStunAt < 1.6 && now >= e._bashStunAt) { eff.stun = 0; bashRep = true; } else e._bashStunAt = now; }
       if (c.pull && Z.metaLvl("kettenpeitsche") >= 3) eff.stun = Math.max(eff.stun || 0, 0.6);
-      Z.hitEnemy(e, dmg, { crit, kb, kbUp: c.kbUp || (crit ? 60 : 30), eff, src: "melee", it: a.it, heavy: c.heavy && !bashRep, wallSlam: c.wallSlam, dir: P.face, sfx: c.hitSnd, wallOk: true });
+      Z.hitEnemy(e, dmg, { crit, kb, kbUp: c.kbUp || (crit ? 60 : 30), eff, src: "melee", it: a.it, heavy: c.heavy && !bashRep, wallSlam: c.wallSlam, dir: P.face, sfx: c.hitSnd, wallOk: true, kopf: Z.kopftreffer(r, e) });
       if (a.d.leech) Z.healPlayer(dmg * a.d.leech);
       /* W9: Meisterschaft Schattendolch (stand nur im Text): Krit → 0,6 s unsichtbar, höchstens alle 4 s (sonst Endlos-Schleife:
          unsichtbar → Gegner ahnungslos → Meuchel-Krit → wieder unsichtbar) */
@@ -928,6 +970,15 @@
       if (c.onHit) c.onHit(P, e, dmg, a);
       if (a.bash && Z.shieldHook) Z.shieldHook("bashHit", P, { a, e, dmg });
     }
+  }
+  function meleeHits(P, a) {
+    const c = a.def;
+    const [bx, by, bw, bh] = c.box;
+    const cx = P.x + P.w / 2, fy = P.y + P.h;
+    const r = P.face > 0 ? { x: cx + bx, y: fy + by, w: bw, h: bh } : { x: cx - bx - bw, y: fy + by, w: bw, h: bh };
+    if (c.spin) { r.x = cx - bw / 2 - 4; r.w = bw + 8; }
+    if (a.fromLadder) { r.y += (a.ladDy || 0) - 8; r.h += 16; } /* W16 Leiter: Schlag von der Leiter reicht höher/tiefer (Gegner im Schacht neben/unter der Leiter) */
+    trefferSammeln(P, a, c, cx, r);
     /* Kisten, Fässer, rissige Wände */
     Z.hitProps && Z.hitProps(r, dmgOf(P, a.it, c.dmg), a);
   }
@@ -1015,6 +1066,55 @@
     A.play("bow", { vol: 0.6 }); if (full) FX.addShake(2);
   }
 
+  const FAEHIGKEIT = {
+    rex(cx, P, m) { Z.spawnAlly("rex", cx, P.y + P.h - 14, { dmg: 9 * m, life: 12 }); A.play("bark"); },
+    spottlied(cx, P, m, f, eff, cy) {
+      A.play("laugh", { vol: 0.5 }); FX.ring(cx, cy, 110, "#ffc24a", 0.6, 3);
+      for (const e of Z.enemies) if (!e.dead && U.dist(cx, cy, e.x + e.w / 2, e.y + e.h / 2) < 120 && Z.meleeLos(P, e)) { addStatus(e, "weak", 6); addStatus(e, "fear", 1.2); FX.text(e.x + e.w / 2, e.y - 6, R2(["„Schwachkopf!“", "„Mistvieh!“", "„Ich hab Lieder über dich!“", "„Deine Mutter …“"], ['"Nitwit!"', '"Vermin!"', '"I wrote songs about you!"', '"Your mother…"']), "#ffc24a"); }
+      FX.burst(cx, P.y, 10, { col: "#ffc24a", sp: 70, up: 50, life: 0.9, size: 3, kind: "glow", add: true });
+    },
+    pfeilhagel(cx, P, m, f, eff) {
+      A.play("bow", { vol: 0.6 });
+      const tx = cx + f * 70;
+      for (let i = 0; i < 14; i++) later(() => Z.spawnProj("regenpfeil", tx + (Math.random() - 0.5) * 90, Z.cam.y - 10, 0, { dmg: 7 * m, eff }), i * 55);
+    },
+    echoblitz(cx, P, m, f, eff, cy, it) { Z.chainLightning(P, cx, P.y + 6, 24 * m, 3, Object.assign({ stun: 0.5 }, eff), it, true); },
+    giftwolke(cx, P, m, f) { Z.spawnHazard({ kind: "poisoncloud", x: cx + f * 40, y: P.y + P.h, w: 80, life: 5, dmg: 3 * m, owner: "p", eff: { poison: 1 } }); A.play("poison"); },
+    rauchbombe(cx, P, m, f, eff, cy) {
+      P.invis = 3; P.st.smoke = 3.2; FX.burst(cx, cy, 30, { col: ["#6a6070", "#8a8090", "#4a4050"], sp: 80, life: 1.2, size: 6, kind: "smoke", drag: 0.92 }); A.play("shadow"); for (const e of Z.enemies) if (e.aware && U.dist(cx, cy, e.x, e.y) < 300) e.lostT = 3;
+    },
+    baerenfalle(cx, P, m, f, eff) { Z.spawnProj("falle", cx, P.y + 6, f, { dmg: 18 * m, eff }); A.play("chain"); },
+    floete(cx, P, m, f) { Z.spawnAlly("illusion", cx + f * 30, P.y + P.h - 20, { life: 7 }); A.play("magic"); },
+    kristall(cx, P, m, f, eff) {
+      A.play("rock");
+      for (let i = 0; i < 5; i++) later(() => Z.spawnHazard({ kind: "rockspike", x: cx + f * (26 + i * 20), y: P.y + P.h, w: 16, life: 0.5, dmg: 16 * m, owner: "p", kbUp: 340, once: true, eff }), i * 75);
+    },
+    schattenschritt(cx, P, m, f, eff, cy, it, slot) {
+      /* W7: Ziel und Landeplatz zusammen suchen – vorher nur Gegner bis 200 px und 70 px Höhenunterschied, Landeplatz
+         ungeprüft (Z.unstick schob einen dann u. U. hinter die Wand), und ohne Ziel geschah gar nichts (kein Hinweis). */
+      const st = shadowStepTarget(P);
+      if (st) { const e = st.e; FX.burst(cx, cy, 16, { col: ["#a060ff", "#2a1a3a"], sp: 90, life: 0.4, size: 3, kind: "smoke" }); P.x = st.x; P.y = st.y; P.vx = 0; P.vy = Math.min(P.vy, 0); P.face = st.face; P.rollT = 0; P.iframe = Math.max(P.iframe, 0.15); A.play("shadow");
+        FX.burst(P.x + P.w / 2, P.y + P.h / 2, 12, { col: ["#a060ff", "#2a1a3a"], sp: 60, life: 0.35, size: 3, kind: "smoke" });
+        later(() => { if (!e.dead) { Z.hitEnemy(e, 30 * m * 2, { crit: true, kb: 60, src: "skill", it, eff }); FX.smear({ x: P.x + P.w / 2, y: P.y + 12, dir: P.face, r: 22, a0: -0.4, a1: 0.3, th: 4, life: 0.14, col: "#a060ff", core: "#fff", stab: true }); } }, 60); }
+      else { P.cd[slot] = 0.4; FX.text(cx, P.y - 8, L(["Kein Ziel in Reichweite", "No target in range"]), "#c8a8ff"); FX.burst(cx, cy, 6, { col: ["#a060ff", "#2a1a3a"], sp: 30, life: 0.3, size: 2, kind: "smoke" }); A.play("ui", { vol: 0.35 }); }
+    },
+    kraeuter(cx, P, m, f, eff, cy) { P.st.regen = 5; P.st.regenAmt = P.hpMax * 0.3 / 5; A.play("heal"); FX.burst(cx, cy, 14, { col: "#7fd36a", sp: 40, up: 30, life: 1, size: 2, kind: "leaf" }); },
+    kriegshorn(cx, P, m, f, eff, cy) {
+      A.play("horn"); FX.ring(cx, cy, 90, "#c8a060", 0.5, 4); FX.addShake(4);
+      for (const e of Z.enemies) if (!e.dead && U.dist(cx, cy, e.x + e.w / 2, e.y + e.h / 2) < 95 && Z.meleeLos(P, e)) addStatus(e, "stun", 2);
+      Z.noise && Z.noise(cx, cy, 340, { alarm: true });
+    },
+    sprengphiole(cx, P, m, f, eff) { Z.spawnProj("bombe", cx, P.y + 6, f, { dmg: 34 * m, eff, vx: f * 200, vy: -200 }); A.play("glass", { vol: 0.4 }); },
+    darkinzorn(cx, P, m, f, eff, cy) { P.wrath = 8; A.play("roar", { vol: 0.6 }); FX.flashScreen("#ff2a1a", 0.25); FX.ring(cx, cy, 60, "#ff2a3a", 0.5, 4); },
+    ranken(cx, P, m, f, eff) {
+      A.play("roots");
+      for (let i = 0; i < 6; i++) later(() => Z.spawnHazard({ kind: "roots", x: cx + f * (20 + i * 22), y: P.y + P.h, w: 20, life: 0.7, dmg: 6 * m, owner: "p", eff: Object.assign({ root: 2.5 }, eff), once: true }), i * 60);
+    },
+    _sonst(cx, P, m, f, eff, cy, it, slot, id) { if (Z.SKILL_FX && Z.SKILL_FX[id] && Z.SKILL_FX[id](P, it, { m, eff, slot, cx, cy, f }) === false) P.cd[slot] = 0.4; },
+    drachenatem(cx, P, m, f) {
+      Z.spawnHazard({ kind: "breath", x: cx + f * 8, y: P.y + 10, w: 90, dir: f, life: 0.9, dmg: 5 * m, owner: "p", eff: { poison: 2 } }); A.play("fireBig", { vol: 0.5, rate: 1.3 });
+    }
+  };
   /* ---------- Fähigkeiten ---------- */
   function useSkill(P, slot, it) {
     const id = it.id, d = Z.SKILLS[id];
@@ -1023,59 +1123,21 @@
     P.act = { slot, it, d, def: { pre: 0.06, act: 0.02, post: 0.14 }, type: "skill", phase: "post", t: 0 };
     const cx = P.x + P.w / 2, cy = P.y + P.h / 2, f = P.face;
     const eff = {}; it.aff.forEach(af => { const ad = Z.AFFIX[af]; if (ad.eff) Object.assign(eff, ad.eff); });
-    switch (id) {
-      case "rex": Z.spawnAlly("rex", cx, P.y + P.h - 14, { dmg: 9 * m, life: 12 }); A.play("bark"); break;
-      case "spottlied":
-        A.play("laugh", { vol: 0.5 }); FX.ring(cx, cy, 110, "#ffc24a", 0.6, 3);
-        for (const e of Z.enemies) if (!e.dead && U.dist(cx, cy, e.x + e.w / 2, e.y + e.h / 2) < 120 && Z.meleeLos(P, e)) { addStatus(e, "weak", 6); addStatus(e, "fear", 1.2); FX.text(e.x + e.w / 2, e.y - 6, R2(["„Schwachkopf!“", "„Mistvieh!“", "„Ich hab Lieder über dich!“", "„Deine Mutter …“"], ['"Nitwit!"', '"Vermin!"', '"I wrote songs about you!"', '"Your mother…"']), "#ffc24a"); }
-        FX.burst(cx, P.y, 10, { col: "#ffc24a", sp: 70, up: 50, life: 0.9, size: 3, kind: "glow", add: true });
-        break;
-      case "pfeilhagel": {
-        A.play("bow", { vol: 0.6 });
-        const tx = cx + f * 70;
-        for (let i = 0; i < 14; i++) later(() => Z.spawnProj("regenpfeil", tx + (Math.random() - 0.5) * 90, Z.cam.y - 10, 0, { dmg: 7 * m, eff }), i * 55);
-        break;
-      }
-      case "echoblitz": Z.chainLightning(P, cx, P.y + 6, 24 * m, 3, Object.assign({ stun: 0.5 }, eff), it, true); break;
-      case "giftwolke": Z.spawnHazard({ kind: "poisoncloud", x: cx + f * 40, y: P.y + P.h, w: 80, life: 5, dmg: 3 * m, owner: "p", eff: { poison: 1 } }); A.play("poison"); break;
-      case "rauchbombe": P.invis = 3; P.st.smoke = 3.2; FX.burst(cx, cy, 30, { col: ["#6a6070", "#8a8090", "#4a4050"], sp: 80, life: 1.2, size: 6, kind: "smoke", drag: 0.92 }); A.play("shadow"); for (const e of Z.enemies) if (e.aware && U.dist(cx, cy, e.x, e.y) < 300) e.lostT = 3; break;
-      case "baerenfalle": Z.spawnProj("falle", cx, P.y + 6, f, { dmg: 18 * m, eff }); A.play("chain"); break;
-      case "floete": Z.spawnAlly("illusion", cx + f * 30, P.y + P.h - 20, { life: 7 }); A.play("magic"); break;
-      case "kristall":
-        A.play("rock");
-        for (let i = 0; i < 5; i++) later(() => Z.spawnHazard({ kind: "rockspike", x: cx + f * (26 + i * 20), y: P.y + P.h, w: 16, life: 0.5, dmg: 16 * m, owner: "p", kbUp: 340, once: true, eff }), i * 75);
-        break;
-      case "schattenschritt": {
-        /* W7: Ziel und Landeplatz zusammen suchen – vorher nur Gegner bis 200 px und 70 px Höhenunterschied, Landeplatz
-           ungeprüft (Z.unstick schob einen dann u. U. hinter die Wand), und ohne Ziel geschah gar nichts (kein Hinweis). */
-        const st = shadowStepTarget(P);
-        if (st) { const e = st.e; FX.burst(cx, cy, 16, { col: ["#a060ff", "#2a1a3a"], sp: 90, life: 0.4, size: 3, kind: "smoke" }); P.x = st.x; P.y = st.y; P.vx = 0; P.vy = Math.min(P.vy, 0); P.face = st.face; P.rollT = 0; P.iframe = Math.max(P.iframe, 0.15); A.play("shadow");
-          FX.burst(P.x + P.w / 2, P.y + P.h / 2, 12, { col: ["#a060ff", "#2a1a3a"], sp: 60, life: 0.35, size: 3, kind: "smoke" });
-          later(() => { if (!e.dead) { Z.hitEnemy(e, 30 * m * 2, { crit: true, kb: 60, src: "skill", it, eff }); FX.smear({ x: P.x + P.w / 2, y: P.y + 12, dir: P.face, r: 22, a0: -0.4, a1: 0.3, th: 4, life: 0.14, col: "#a060ff", core: "#fff", stab: true }); } }, 60); }
-        else { P.cd[slot] = 0.4; FX.text(cx, P.y - 8, L(["Kein Ziel in Reichweite", "No target in range"]), "#c8a8ff"); FX.burst(cx, cy, 6, { col: ["#a060ff", "#2a1a3a"], sp: 30, life: 0.3, size: 2, kind: "smoke" }); A.play("ui", { vol: 0.35 }); }
-        break;
-      }
-      case "kraeuter": P.st.regen = 5; P.st.regenAmt = P.hpMax * 0.3 / 5; A.play("heal"); FX.burst(cx, cy, 14, { col: "#7fd36a", sp: 40, up: 30, life: 1, size: 2, kind: "leaf" }); break;
-      case "kriegshorn": A.play("horn"); FX.ring(cx, cy, 90, "#c8a060", 0.5, 4); FX.addShake(4);
-        for (const e of Z.enemies) if (!e.dead && U.dist(cx, cy, e.x + e.w / 2, e.y + e.h / 2) < 95 && Z.meleeLos(P, e)) addStatus(e, "stun", 2);
-        Z.noise && Z.noise(cx, cy, 340, { alarm: true });
-        break;
-      case "sprengphiole": Z.spawnProj("bombe", cx, P.y + 6, f, { dmg: 34 * m, eff, vx: f * 200, vy: -200 }); A.play("glass", { vol: 0.4 }); break;
-      case "darkinzorn": P.wrath = 8; A.play("roar", { vol: 0.6 }); FX.flashScreen("#ff2a1a", 0.25); FX.ring(cx, cy, 60, "#ff2a3a", 0.5, 4); break;
-      case "ranken": A.play("roots");
-        for (let i = 0; i < 6; i++) later(() => Z.spawnHazard({ kind: "roots", x: cx + f * (20 + i * 22), y: P.y + P.h, w: 20, life: 0.7, dmg: 6 * m, owner: "p", eff: Object.assign({ root: 2.5 }, eff), once: true }), i * 60);
-        break;
-      default: if (Z.SKILL_FX && Z.SKILL_FX[id] && Z.SKILL_FX[id](P, it, { m, eff, slot, cx, cy, f }) === false) P.cd[slot] = 0.4; break;
-      case "drachenatem": Z.spawnHazard({ kind: "breath", x: cx + f * 8, y: P.y + 10, w: 90, dir: f, life: 0.9, dmg: 5 * m, owner: "p", eff: { poison: 2 } }); A.play("fireBig", { vol: 0.5, rate: 1.3 }); break;
-    }
+    (FAEHIGKEIT[id] || FAEHIGKEIT._sonst)(cx, P, m, f, eff, cy, it, slot, id);
     FX.p({ x: cx, y: P.y - 4, vx: 0, vy: -20, life: 0.6, size: 10, col: d.col, kind: "glow", add: true });
   }
   const R2 = (de, en) => { const l = Z.settings.lang === "en" ? en : de; return l[(Math.random() * l.length) | 0]; };
 
   /* ======================= SCHADEN AM SPIELER ======================= */
+  /* Schaden an Ezekiel: h = { dmg, o, verlust } – verlust = verlorenes Leben; Ergebnis wahr = getroffen */
+  Z.wunde = Z.vorgang("Wunde", h => verletzen(h.dmg, h.o), (r, h) => h.verlust > 0);
   Z.hurtPlayer = function (dmg, o) {
     const P = Z.player; if (!P || P.dead) return false;
-    o = o || {};
+    const hp0 = P.hp, r = Z.wunde.los({ dmg, o: o || {}, get verlust() { return hp0 - Math.max(0, P.hp); } });
+    return r === undefined ? false : r;
+  };
+  function verletzen(dmg, o) {
+    const P = Z.player;
     if (Z.godMode) return false;
     if (typeof dmg !== "number" || isNaN(dmg)) dmg = 1; else if (dmg === Infinity) dmg = P.hpMax * 10;
     if (!isFinite(P.hp)) P.hp = P.hpMax;
@@ -1143,7 +1205,7 @@
       } else { P.hp = 0; Z.onPlayerDeath && Z.onPlayerDeath(o); }
     }
     return true;
-  };
+  }
 
   /* ======================= STATUSEFFEKTE ======================= */
   /* burn, poison (Stapel), bleed (Stapel), stun, root, slow, mark, weak, fear, web, regen, smoke, dance */
@@ -1182,34 +1244,31 @@
   }
 
   /* ======================= SCHADEN AN GEGNERN ======================= */
-  Z.hitEnemy = function (e, dmg, o) {
-    if (!e || e.dead) return 0;
-    o = o || {};
-    /* Schutz gegen kaputte Werte: NaN/undefined würde Leben dauerhaft auf NaN setzen (unsterblicher Gegner) */
-    if (typeof dmg !== "number" || isNaN(dmg)) dmg = 0; else if (dmg === Infinity) dmg = Math.max(1, e.hp || 1) * 10;
-    if (!isFinite(e.hp)) e.hp = e.hpMax > 0 ? e.hpMax : 1;
-    const P = Z.player;
-    if (e.invuln > 0 && !o.dot) { FX.text(e.x + e.w / 2, e.y - 4, "—", "#a99a8b"); return 0; }
-    /* W8: Nahkampf nie durch Wände (Sturzangriff-Wellen, Schildstoß, Ringe anderer Module ohne eigene Prüfung) */
-    if (o.src === "melee" && !o.wallOk && !o.dot && P && !Z.meleeLos(P, e)) return 0;
-    /* W8: Überraschungsangriff – der erste Treffer auf einen ahnungslosen (nicht alarmierten) Gegner trifft kritisch, +50 %.
-       Gleiche Bedingung wie die Herausforderung „Meuchler“ (bilanz.js: Nah-/Fernkampftreffer gegen !e.aware). */
+  /* W8: Überraschungsangriff – der erste Treffer auf einen ahnungslosen (nicht alarmierten) Gegner trifft kritisch, +50 %.
+     Gleiche Bedingung wie die Herausforderung „Meuchler“ (bilanz.js: Nah-/Fernkampftreffer gegen !e.aware). */
+  function ueberrumpelt(e, o, P) {
     let surprise = false;
     if (P && !o.dot && !o.crit && !e.aware && !e.def.boss && !e.nmMini /* W9: Mini-Bosse wie Bosse nie überrumpelt (Dolch-Krit ×3 × 1,5 als Eröffnung) */ && !e.dummy && !e.surprised && (o.src === "melee" || o.src === "ranged")) {
       /* W9 4. Runde (Rundwege): wer im Kreis läuft, bis Gegner die Spur verlieren, und dann erneut überrumpelt, bekam jedes Mal Krit ×1,5 –
          ab dem zweiten Überrumpeln desselben Gegners nur noch +25 %, ohne Krit */
-      e.surpN = (e.surpN || 0) + 1; surprise = e.surpN === 1 ? true : "halb"; e.surprised = true; if (surprise === true) o = Object.assign({}, o, { crit: true });
+      e.surpN = (e.surpN || 0) + 1; surprise = e.surpN === 1 ? true : "halb"; e.surprised = true;
       FX.text(e.x + e.w / 2, e.y - 14, L(["Überrumpelt!", "Caught off guard!"]), "#ffd27a");
     }
-    /* Schild von vorn */
-    if (e.def.front && !o.dot && o.src !== "parry" && e.st.stun <= 0 && !e.broken && P) {
-      const fromFront = (P.x + P.w / 2 > e.x + e.w / 2) === (e.face > 0);
-      if (fromFront && (!e.act || e.act.phase === "pre") && !o.crit) {
-        A.play("block", { vol: 0.6, x: e.x }); FX.burst(e.x + e.w / 2 + e.face * 8, e.y + e.h * 0.4, 6, { col: "#ffe0a0", sp: 100, life: 0.2, size: 1.5, kind: "spark", add: true });
-        e.guard = (e.guard || 0) + dmg; if (e.guard > e.hpMax * 0.45) { e.broken = 2.5; addStatus(e, "stun", 1); FX.text(e.x + e.w / 2, e.y - 8, L(["Gebrochen!", "Broken!"]), "#ffd27a"); }
-        e.vx = -e.face * 60; return 0;
-      }
+    return surprise;
+  }
+  /* Schildträger: Treffer von vorn prallen ab, bis der Schild bricht */
+  function blocktVorn(e, dmg, o, P) {
+    if (!e.def.front || o.dot || o.src === "parry" || !(e.st.stun <= 0) || e.broken || !P) return false;
+    const fromFront = (P.x + P.w / 2 > e.x + e.w / 2) === (e.face > 0);
+    if (fromFront && (!e.act || e.act.phase === "pre") && !o.crit) {
+      A.play("block", { vol: 0.6, x: e.x }); FX.burst(e.x + e.w / 2 + e.face * 8, e.y + e.h * 0.4, 6, { col: "#ffe0a0", sp: 100, life: 0.2, size: 1.5, kind: "spark", add: true });
+      e.guard = (e.guard || 0) + dmg; if (e.guard > e.hpMax * 0.45) { e.broken = 2.5; addStatus(e, "stun", 1); FX.text(e.x + e.w / 2, e.y - 8, L(["Gebrochen!", "Broken!"]), "#ffd27a"); }
+      e.vx = -e.face * 60; return true;
     }
+    return false;
+  }
+  /* Schadensfaktor aus Zuständen, Segen, Gravuren und Rüstung */
+  function trefferFaktor(e, o, P, surprise) {
     let m = surprise === true ? 1.5 : surprise ? 1.25 : 1;
     if (e.st.mark > 0) m *= 1.25;
     if (e.st.weak > 0) m *= 1.3;
@@ -1219,44 +1278,78 @@
     if (P && Z.has("ersterSchlag") && !o.dot && !P.firstHit.has(e)) { P.firstHit.add(e); m *= 2; }
     if (e.def.armor && !o.dot) m *= 1 - e.def.armor;
     if (e.armorUp > 0 && !o.dot) m *= 0.3;
-    dmg = Math.max(1, Math.round(dmg * m));
-    e.hp -= dmg; e.flash = 0.09; if (P) P.dmgDone += dmg;
-    /* Gegenwehr: Leben zurückholen */
-    if (P && P.rally > 0 && !o.dot) { const back = Math.min(P.rally, dmg * 0.45); P.rally -= back; P.hp = Math.min(P.hpMax, P.hp + back); }
-    if (P && Z.has("vampir") && !o.dot) Z.healPlayer(dmg * 0.02);
-    if (P && Z.hasAff(o.it, "vampirisch") && !o.dot) Z.healPlayer(dmg * 0.03);
-    if (P && P.wrath > 0 && !o.dot) Z.healPlayer(dmg * 0.04);
-    if (P && o.src === "skill" && ["a1", "a2"].some(s => P.slots[s] && P.slots[s].id === "demonenklaue") && Z.metaLvl("demonenklaue") >= 3) Z.healPlayer(dmg * 0.03);
+    return m;
+  }
+  /* Leben zurück durch eigene Treffer: Gegenwehr und Lebensraub */
+  function trefferHeilung(dmg, o, P) {
+    if (!P || o.dot) return;
+    if (P.rally > 0) { const back = Math.min(P.rally, dmg * 0.45); P.rally -= back; P.hp = Math.min(P.hpMax, P.hp + back); }
+    if (Z.has("vampir")) Z.healPlayer(dmg * 0.02);
+    if (Z.hasAff(o.it, "vampirisch")) Z.healPlayer(dmg * 0.03);
+    if (P.wrath > 0) Z.healPlayer(dmg * 0.04);
+    if (o.src === "skill" && ["a1", "a2"].some(s => P.slots[s] && P.slots[s].id === "demonenklaue") && Z.metaLvl("demonenklaue") >= 3) Z.healPlayer(dmg * 0.03);
+  }
+  /* direkter Treffer: Zeitstopp, Funken, Klang, Rückstoß, Taumeln */
+  /* Treffpunkt in Weltmaßen: bei großen Gegnern dort, wo Klinge oder Geschoss wirklich auftrifft, sonst die Körpermitte.
+     Funken, Ringe, Aufprallbild und das Aufleuchten der Bosse entstehen alle an derselben Stelle (e.tref). */
+  Z.treffpunkt = function (e, o, P, hoch) {
+    const gross = e.w > 46 || e.h > 74, q = gross && (o.ort || (o.src === "melee" && P ? [P.x + P.w / 2 + P.face * 20, P.y + P.h * 0.36] : null));
+    return q ? [U.clamp(q[0], e.x + 5, e.x + e.w - 5), U.clamp(q[1], e.y + 6, e.y + e.h - 6)] : [e.x + e.w / 2, e.y + e.h * (hoch || 0.45)];
+  };
+  /* Wo Funken, Schnitte und Licht eines Treffers sitzen, dazu die Richtung des Schlags: [x, y, dir].
+     seite = Anteil der Breite, um den der Punkt bei Kleinen zur getroffenen Seite rückt */
+  Z.trefferort = function (e, o, P, seite) {
+    const mx = e.x + e.w / 2, dir = (o && o.dir) || (P ? (mx > P.x + P.w / 2 ? 1 : -1) : 1), t = e.tref || [mx, e.y + e.h * 0.45];
+    return [t[0] === mx ? mx - dir * e.w * (seite || 0) : t[0], t[1], dir];
+  };
+  function trefferWirkung(e, dmg, o, P) {
+    const heavy = o.heavy || o.crit, [tx, ty] = (e.tref = Z.treffpunkt(e, o, P));
+    FX.stop(heavy ? 0.085 : 0.05); FX.addShake(heavy ? 4 : 1.6);
+    const col = e.def.blood || "#ffcf9a";
+    const ang = (o.dir || (P && e.x > P.x ? 1 : -1)) > 0 ? 0 : Math.PI;
+    FX.burst(tx, ty, heavy ? 14 : 8, { col: [col, "#fff0d0"], sp: heavy ? 190 : 130, ang, spread: 1.6, life: 0.3, size: 1.8, kind: "spark", add: true });
+    if (o.crit) { FX.ring(tx, ty, 22, "#ffb040", 0.25, 2); A.play("crit", { vol: 0.6, x: e.x }); }
+    A.play(o.sfx || (e.def.undead ? "hitBone" : e.def.metal ? "hitMetal" : "hitFlesh"), { vol: 0.6, x: e.x, y: e.y });
+    Z.klang && Z.klang.treffer && Z.klang.treffer(e, o); /* Klang: Waffenart, Element, Krit (klang.js) */
+    Z.vib(heavy || o.crit ? "hitHeavy" : "hit"); /* W20 Steuerung: nur eigene direkte Treffer, kein Brummen bei Gift/Brand */
+    /* Rückstoß und Taumeln */
+    const kbRes = e.def.boss ? 0.1 : e.def.heavy ? 0.35 : 1;
+    const dir = o.dir || (P ? (e.x + e.w / 2 > P.x + P.w / 2 ? 1 : -1) : 1);
+    if (o.kb) { e.vx = dir * o.kb * kbRes; if (!e.def.fly) e.vy = Math.min(e.vy, -(o.kbUp || 30) * kbRes); else e.vy -= (o.kbUp || 20) * kbRes; e.kbT = 0.18; }
+    if (o.wallSlam) e.wallSlam = 0.35;
+    e.poise = (e.poise || 0) + dmg;
+    /* W9: Elites sind standfester – schwere Treffer werfen sie erst ab halber Taumel-Schwelle aus dem Angriff, sonst 1,6-fache Schwelle,
+       und sie fangen sich schneller (vorher ließ sich ein Elite mit Hammer/Krallen dauerhaft im Taumeln halten) */
+    const pz = e.hpMax * (e.def.poise || 0.12) * (e.elite ? 1.6 : 1);
+    if (!e.def.boss && ((o.heavy && (!e.elite || e.poise > pz * 0.5)) || e.poise > pz) && !(e.act && e.act.armor)) { e.poise = 0; Z.staggerEnemy && Z.staggerEnemy(e, (o.heavy ? 0.35 : 0.22) * (e.elite ? 0.7 : 1)); }
+    e.aware = true; e.lostT = 0;
+  }
+  /* Treffer auf einen Gegner: h = { e, dmg, o } – Ziel (lebt), Schaden, Angaben zum Treffer (nie leer); Ergebnis = angerichteter Schaden */
+  Z.treffer = Z.vorgang("Treffer", h => schlag(h.e, h.dmg, h.o), n => n > 0);
+  Z.hitEnemy = (e, dmg, o) => (!e || e.dead ? 0 : Z.treffer.los({ e, dmg, o: o || {} }) || 0);
+  function schlag(e, dmg, o) {
+    if (e.dead) return 0;
+    /* Schutz gegen kaputte Werte: NaN/undefined würde Leben dauerhaft auf NaN setzen (unsterblicher Gegner) */
+    if (typeof dmg !== "number" || isNaN(dmg)) dmg = 0; else if (dmg === Infinity) dmg = Math.max(1, e.hp || 1) * 10;
+    if (!isFinite(e.hp)) e.hp = e.hpMax > 0 ? e.hpMax : 1;
+    const P = Z.player;
+    if (e.invuln > 0 && !o.dot) { FX.text(e.x + e.w / 2, e.y - 4, "—", "#a99a8b"); return 0; }
+    /* W8: Nahkampf nie durch Wände (Sturzangriff-Wellen, Schildstoß, Ringe anderer Module ohne eigene Prüfung) */
+    if (o.src === "melee" && !o.wallOk && !o.dot && P && !Z.meleeLos(P, e)) return 0;
+    const surprise = ueberrumpelt(e, o, P); if (surprise === true) o = Object.assign({}, o, { crit: true });
+    if (blocktVorn(e, dmg, o, P)) return 0;
+    dmg = Math.max(1, Math.round(dmg * trefferFaktor(e, o, P, surprise)));
+    e.hp -= dmg; e.flash = 0.09; e.tref = null; if (P) P.dmgDone += dmg;
+    trefferHeilung(dmg, o, P);
     if (Z.has("netzweber") && !o.dot && P) { P.hitCount++; if (P.hitCount % 5 === 0) addStatus(e, "root", 1.5); }
     if (o.eff) for (const k in o.eff) if (o.eff[k]) addStatus(e, k, o.eff[k]);
     /* Anzeige */
     if (Z.settings.showDmg) FX.text(e.x + e.w / 2, e.y - 2, dmg, o.dot ? o.col : o.crit ? "#ffb040" : "#fff4e0", o.crit);
-    if (!o.dot) {
-      const heavy = o.heavy || o.crit;
-      FX.stop(heavy ? 0.085 : 0.05); FX.addShake(heavy ? 4 : 1.6);
-      const col = e.def.blood || "#ffcf9a";
-      const ang = (o.dir || (P && e.x > P.x ? 1 : -1)) > 0 ? 0 : Math.PI;
-      FX.burst(e.x + e.w / 2, e.y + e.h * 0.45, heavy ? 14 : 8, { col: [col, "#fff0d0"], sp: heavy ? 190 : 130, ang, spread: 1.6, life: 0.3, size: 1.8, kind: "spark", add: true });
-      if (o.crit) { FX.ring(e.x + e.w / 2, e.y + e.h * 0.45, 22, "#ffb040", 0.25, 2); A.play("crit", { vol: 0.6, x: e.x }); }
-      A.play(o.sfx || (e.def.undead ? "hitBone" : e.def.metal ? "hitMetal" : "hitFlesh"), { vol: 0.6, x: e.x, y: e.y });
-      Z.klang && Z.klang.treffer && Z.klang.treffer(e, o); /* Klang: Waffenart, Element, Krit (klang.js) */
-      if (!o.dot) Z.vib(heavy || o.crit ? "hitHeavy" : "hit"); /* W20 Steuerung: nur eigene direkte Treffer, kein Brummen bei Gift/Brand */
-      /* Rückstoß und Taumeln */
-      const kbRes = e.def.boss ? 0.1 : e.def.heavy ? 0.35 : 1;
-      const dir = o.dir || (P ? (e.x + e.w / 2 > P.x + P.w / 2 ? 1 : -1) : 1);
-      if (o.kb) { e.vx = dir * o.kb * kbRes; if (!e.def.fly) e.vy = Math.min(e.vy, -(o.kbUp || 30) * kbRes); else e.vy -= (o.kbUp || 20) * kbRes; e.kbT = 0.18; }
-      if (o.wallSlam) e.wallSlam = 0.35;
-      e.poise = (e.poise || 0) + dmg;
-      /* W9: Elites sind standfester – schwere Treffer werfen sie erst ab halber Taumel-Schwelle aus dem Angriff, sonst 1,6-fache Schwelle,
-         und sie fangen sich schneller (vorher ließ sich ein Elite mit Hammer/Krallen dauerhaft im Taumeln halten) */
-      const pz = e.hpMax * (e.def.poise || 0.12) * (e.elite ? 1.6 : 1);
-      if (!e.def.boss && ((o.heavy && (!e.elite || e.poise > pz * 0.5)) || e.poise > pz) && !(e.act && e.act.armor)) { e.poise = 0; Z.staggerEnemy && Z.staggerEnemy(e, (o.heavy ? 0.35 : 0.22) * (e.elite ? 0.7 : 1)); }
-      e.aware = true; e.lostT = 0;
-    }
+    if (!o.dot) trefferWirkung(e, dmg, o, P);
     if (e.hp <= 0) Z.killEnemy && Z.killEnemy(e, o);
     else if (e.onHurt) e.onHurt(dmg, o);
     return dmg;
-  };
+  }
 
   /* Kettenblitz: springt von Ziel zu Ziel */
   Z.chainLightning = function (P, x, y, dmg, jumps, eff, it, fromSky) {
@@ -1288,11 +1381,6 @@
     scythe: "sense", kampfstab: "sense",
     spear: "stoss", hellebarde: "stoss",
     whip: "peitsche"
-  };
-  Z.UP_NAMES = {
-    klinge: ["Aufwärtsschnitt", "Rising Slash"], stich: ["Himmelsstich", "Sky Thrust"], faust: ["Aufwärtshaken", "Uppercut"], wucht: ["Himmelsschlag", "Sky Smash"],
-    sense: ["Mondsichel", "Crescent Sweep"], stoss: ["Pfeiler", "Pillar Thrust"], peitsche: ["Peitschenknall nach oben", "Rising Lash"], schild: ["Schildheber", "Shield Lift"],
-    schuss: ["Steilschuss", "Sky Shot"]
   };
   const upClass = d => {
     if (d.kind === "shield") return "schild";

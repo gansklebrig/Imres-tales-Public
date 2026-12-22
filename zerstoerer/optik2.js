@@ -305,15 +305,13 @@
      damit Vorwarnungen, Geschosse und Ezekiel nicht mit Schildtext konkurrieren. Wirkt über Z.w35SchildK in schilder.js. Schalter off.schildboss. */
   function schildBoss() { const an = document.body.classList.contains("bosskampf") && !(Z.gfx && Z.gfx.off && Z.gfx.off.schildboss); const k = Z.w35SchildK || 1, z = an ? 0.45 : 1; Z.w35SchildK = Math.abs(z - k) < 0.03 ? z : k + (z - k) * 0.35; }
   setInterval(() => { try { if (!document.hidden) { meldTick(); koopMeld(); schildBoss(); } } catch (e) { console.error(e); } }, 150);
-  Z.meldWeich = { tick: meldTick, n: () => weich.size };
 
   /* W35 Optik: Ezekiel im Getümmel lesbar halten. Rote Roben, Feuer und Funken verschwimmen sonst mit seinem roten Umhang.
      Steht ein Gegner direkt an/in ihm, blendet weich eine warme Standmarke unter den Füßen und ein schwacher Rückenschein ein
      (2 gecachte Sprites, nur Stufe ≥ 1, aus nach ~0,3 s ohne Gedränge). Schalter off.getuemmel. */
   const sprG = {}; const spriteG = (k, rgb) => { if (sprG[k]) return sprG[k]; const S = 64, cv2 = mk(S, S), g = cv2.getContext("2d"), q = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); q.addColorStop(0, "rgba(" + rgb + ",1)"); q.addColorStop(0.45, "rgba(" + rgb + ",.45)"); q.addColorStop(1, "rgba(" + rgb + ",0)"); g.fillStyle = q; g.fillRect(0, 0, S, S); return (sprG[k] = cv2); };
   let gK = 0, gT = 0;
-  const dp0 = Z.drawPlayer;
-  if (dp0) Z.drawPlayer = function (c, P, t) {
+  Z.zuvor("drawPlayer", function (c, P, t) {
     try {
       if (P && P === Z.player && c && c.canvas && c.canvas.id === "cv" && Z.level && !(Z.gfx && Z.gfx.off && Z.gfx.off.getuemmel) && Z.gq && !Z.gq.lean && !Z.gq.mini && Z.gq.level !== 0 && !P.dead) {
         const now = performance.now() / 1000, dt = Math.min(0.1, gT ? now - gT : 0.016); gT = now;
@@ -328,9 +326,7 @@
         }
       }
     } catch (e) { }
-    return dp0.apply(this, arguments);
-  };
-  Z.getuemmelK = () => gK;
+  });
 
   /* 3) W35 Optik: Ferne hinter Fensterbögen auf Stufe 0. Dort wird der Gebietshintergrund einmal je Gebiet in
      Weltgröße (≤ Viertelauflösung) gebacken und in die leeren Flächen der Kachel-Chunks gemalt (bild.js lvBackFor/skyBack)
@@ -458,7 +454,6 @@
     });
   }
   { const md = document.getElementById("modal"); if (md) new MutationObserver(() => { try { raster(); } catch (e) { console.error(e); } }).observe(md, { childList: true, subtree: true }); window.addEventListener("resize", () => { try { raster(); } catch (e) { } }); }
-  Z.w35Raster = raster;
 
   /* W35 Optik: Ausrüstungskarten (Pause → Ausrüstung) zeigen das Symbol der Waffe/Fähigkeit im Kopf – vorher nur Text.
      Gemalt mit Z.drawIcon (wie Fundbuch/HUD), Rahmen in Seltenheitsfarbe (--rar). Schalter off.agicon. */
@@ -513,7 +508,7 @@
         /* zweiter, fernerer Kamm mit kleinen Dächern (Stadt am Fuß) */
         g.fillStyle = mixC(sky[2], "#000000", 0.45, 0.8); g.beginPath(); g.moveTo(0, hz + 4 * k); for (let x = 0; x <= w + 4; x += 4) g.lineTo(x, hz - 14 * k - Math.sin(x / (60 * k) + bi * 3) * 6 * k); g.lineTo(w, hz + 4 * k); g.closePath(); g.fill();
         g.fillStyle = fade; g.beginPath(); g.moveTo(0, by + bh); for (let x = 0; x <= w + 4; x += 4) g.lineTo(x, ridgeY(x)); g.lineTo(w, by + bh); g.closePath(); g.fill();
-        const tw = kind === "spires" ? 15 : 12, step = (kind === "ramparts" ? 110 : 130) * k;
+        const tw = kind === "spires" ? 15 : 12;
         for (let cx0 = (70 + sh * 260) * k; cx0 < w + 120 * k; cx0 += (kind === "ramparts" ? 280 : 380) * k * (0.85 + R() * 0.5)) {
           /* Burggruppe: Mauer mit Zinnen auf dem Kamm, darauf 3–5 Türme, der mittlere am höchsten */
           const nT = 3 + ((R() * 3) | 0), cw = (70 + R() * 90) * k, wb = ridgeY(cx0) + 4 * k, colT = mixC(sky[0], "#000000", 0.4);

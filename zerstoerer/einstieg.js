@@ -57,28 +57,17 @@
   }
 
   /* ---------- 3) Todesfenster schlanker, wenn der Rückblick folgt ---------- */
-  function wrapDeath() {
-    const ui = Z.ui; if (!ui || !ui.deathScreen || !ui.actions) return setTimeout(wrapDeath, 60);
-    if (ui.deathScreen._w38) return;
-    const d0 = ui.deathScreen;
-    ui.deathScreen = function (o) {
-      const r = d0.apply(this, arguments);
-      try {
-        const rb = !(Z.settings && Z.settings.rueckblick === false) && !(Z.bossrausch && Z.bossrausch.aktiv && Z.bossrausch.aktiv());
-        const m = document.getElementById("modal"), grid = m && m.querySelector(".bilanz");
-        if (rb && grid && !(Z.settings && Z.settings.w38werte) && !m.querySelector(".w38-werte")) {
-          grid.classList.add("w38-zu");
-          const b = document.createElement("button"); b.className = "w38-werte"; b.type = "button";
-          b.textContent = L(["Alle Werte ▸", "All stats ▸"]);
-          b.addEventListener("click", () => { grid.classList.remove("w38-zu"); b.remove(); try { Z.settings.w38werte = true; Z.saveSettings && Z.saveSettings(); } catch (_) {} });
-          grid.parentNode.insertBefore(b, grid);
-        }
-      } catch (e) { console.error("W38 Einstieg", e); }
-      return r;
-    };
-    ui.deathScreen._w38 = true;
-  }
-  wrapDeath();
+  Z.fenster("deathScreen", "einstieg", { nach(r, { m }) {
+    const rb = !(Z.settings && Z.settings.rueckblick === false) && !(Z.bossrausch && Z.bossrausch.aktiv && Z.bossrausch.aktiv());
+    const grid = m.querySelector(".bilanz");
+    if (rb && grid && !(Z.settings && Z.settings.w38werte) && !m.querySelector(".w38-werte")) {
+      grid.classList.add("w38-zu");
+      const b = document.createElement("button"); b.className = "w38-werte"; b.type = "button";
+      b.textContent = L(["Alle Werte ▸", "All stats ▸"]);
+      b.addEventListener("click", () => { grid.classList.remove("w38-zu"); b.remove(); try { Z.settings.w38werte = true; Z.saveSettings && Z.saveSettings(); } catch (_) {} });
+      grid.parentNode.insertBefore(b, grid);
+    }
+  } });
 
   /* ---------- 4b) Startfenster „Die Feste betreten“ für Neulinge schlanker ----------
      In den ersten beiden Läufen (Z.meta.runs < 2) und solange kein Pakt gewählt ist: die acht Pakte (Erschwernisse für Erfahrene)

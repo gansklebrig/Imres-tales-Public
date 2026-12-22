@@ -9,13 +9,10 @@
   const Z = window.Z, U = Z.U, T = Z.TILE, FX = Z.fx, A = Z.audio, W = Z.world, L = v => Z.L(v);
   const { glow, poly, limb, circ } = Z.draw;
   const CW = Z.CW, CH = Z.CH;
-  const alive = e => e && !e.dead && !(e.intro > 0);
+  const alive = Z.U.lebt;
   let doors = [], seen = new Set(), lvRef = null, fogT = 0;
 
-  /* ======================= Aufbau je Gebiet ======================= */
-  function setup(lv) {
-    doors = []; seen = new Set(); lvRef = lv; Z.lvDoors = doors; lastRoom = null;
-    if (!lv || lv.hub || lv.arena || lv.passage || !lv.cells) return;
+  function ebenenAussen(lv) {
     /* Außengebiete: keine unsichtbare Decke – über der Karte ist offener Himmel */
     if (lv.out && !lv._skyOpen) {
       lv._skyOpen = true;
@@ -25,6 +22,8 @@
       const g0 = lv.get; lv.get = (x, y) => (y < 0 && x >= 0 && x < lv.W ? 0 : g0(x, y));
       if (Z.cam.bounds) { Z.cam.bounds.y = -6 * T; Z.cam.bounds.h = lv.H * T + 6 * T; }
     }
+  }
+  function ebenenTueren(lv) {
     /* Türen auf Pfad- und Seitenverbindungen nach rechts */
     for (const k in lv.cells) {
       const c = lv.cells[k], r = lv.cells[(c.x + 1) + "," + c.y];
@@ -39,6 +38,8 @@
       for (let y = y0; y <= y0 + 2; y++) lv.set(x, y, 12);
       doors.push({ x, y0, open: 0, opening: false, cells: [c.x + "," + c.y, r.x + "," + r.y] });
     }
+  }
+  function ebenenSackgassen(lv) {
     /* Sackgassen belohnen */
     /* (die großen Karten planen ihre Nebenzweige selbst – lv.rewards/lv.feats, siehe erkundung.js; hier nur noch
        Sackgassen, für die dort nichts vorgesehen ist) */
@@ -64,9 +65,16 @@
     }
     const P = Z.player; if (P) reveal(P);
   }
-  const load0 = Z.loadArea;
-  Z.loadArea = function () { const r = load0.apply(this, arguments); try { setup(Z.level); } catch (e) { console.error(e); } return r; };
-  (Z.rueckHooks = Z.rueckHooks || []).push({ id: "ebenen", save: () => ({ doors, seen, lvRef, lastRoom, entered, enterLv, vis, mem, tvis, visLv }), load: s => { ({ doors, seen, lvRef, lastRoom, entered, enterLv, vis, mem, tvis, visLv } = s); Z.lvDoors = doors; fogT = 0; } }); /* W14 Rückweg-Gnade (rueckweg.js): Gebietszustand merken/einsetzen */
+  /* ======================= Aufbau je Gebiet ======================= */
+  function setup(lv) {
+    doors = []; seen = new Set(); lvRef = lv; lastRoom = null;
+    if (!lv || lv.hub || lv.arena || lv.passage || !lv.cells) return;
+    ebenenAussen(lv);
+    ebenenTueren(lv);
+    ebenenSackgassen(lv);
+  }
+  Z.dazu("loadArea", function () { try { setup(Z.level); } catch (e) { console.error(e); } });
+  (Z.rueckHooks = Z.rueckHooks || []).push({ id: "ebenen", save: () => ({ doors, seen, lvRef, lastRoom, entered, enterLv, vis, mem, tvis, visLv }), load: s => { ({ doors, seen, lvRef, lastRoom, entered, enterLv, vis, mem, tvis, visLv } = s); fogT = 0; } }); /* W14 Rückweg-Gnade (rueckweg.js): Gebietszustand merken/einsetzen */
   const cellOf = (x, y) => Math.floor(x / T / CW) + "," + Math.floor(y / T / CH);
   function reveal(P) { const k = cellOf(P.x + P.w / 2, P.y + P.h / 2); if (!seen.has(k)) { seen.add(k); fogT = 0; } if (k !== lastRoom) { lastRoom = k; enterRoom(k, P); } }
   /* ======================= Räume mit Funktion (welt.js assignRooms) =======================
@@ -78,7 +86,7 @@
     if (enterLv !== lv) { enterLv = lv; entered = new Set(); entered.add(lv.startCell ? lv.startCell.x + "," + lv.startCell.y : ""); }
     if (entered.has(k)) return; entered.add(k);
     const c = lv.cells[k]; if (!c || !c.fn || !Z.roomFnDef) return;
-    const d = Z.roomFnDef(lv.biome, c.fn); if (!d || !Z.ui || !Z.ui.notify) return;
+    const d = Z.roomFnDef(lv.biome, c.fn); if (!d || !Z.ui || !Z.ui.notify || Z.bossruhe()) return;
     /* W47 Hinweis: steht eine wartende Begegnung (Gnom, Pilzkreis, Spiegel) gleich daneben, bleibt der Raumname still – er verdeckte sonst ihren Bedienhinweis */
     { const bg = Z.begegnung && Z.begegnung.ev ? Z.begegnung.ev() : null; if (bg && bg.st === "warte" && Math.abs(bg.x - (P.x + P.w / 2)) < 160 && Math.abs(bg.y - P.y) < 120) return; }
     Z.ui.notify(U.esc ? U.esc(L(d.n)) : L(d.n), { prio: 0, ort: "welt", x: P.x + P.w / 2, y: P.y - 4, art: "pergament", dauer: 2200, key: "raum" + k });
@@ -86,12 +94,7 @@
   /* Kartenzeichen werden gesammelt, wenn sich Gesehenes ändert (spätestens alle 0,3 s für Kartennebel und Tore),
      und nur noch gezeichnet (W13 R3: vorher je Kartenbild über alle Zellen) */
   let mmC = null;
-  function mmCollect(lv) {
-    const now = performance.now();
-    const E0 = Z.erkundung && Z.erkundung(), nf = E0 && E0.found ? E0.found.size : 0;
-    const nq = (Z.abEvents || []).filter(e => e.k === "quelle" && e.done).length;
-    if (mmC && mmC.lv === lv && mmC.n === seen.size + entered.size * 1000 + nf * 1e6 + nq * 1e9 && now - mmC.t < 300) return mmC;
-    const icons = [], marks = [];
+  function karteQuellen(icons) {
     /* W13 R11: Heilquelle (abenteuer.js) auf der Karte, sobald ihr Raum gesehen wurde und solange sie nicht versiegt ist */
     const quellenkunde = !!(Z.lager && Z.lager.level && Z.lager.level("edda", "quellen") >= 1); /* W13 R18: Edda zeigt Quellen & Funde von Anfang an */
     for (const ev of Z.abEvents || []) {
@@ -101,6 +104,8 @@
       else if (quellenkunde && ev.k === "fund") icons.push({ tx: ev.x / T, ty: ev.y / T - 1.5, ico: "✧", col: "#ffd27a", z: "fund" });
       else if (quellenkunde && ev.k === "raetsel") icons.push({ tx: ev.x / T, ty: ev.y / T - 1.5, ico: "◈", col: "#e8d8a8", z: "raetsel" });
     }
+  }
+  function karteSpuersinn(lv, E0, icons) {
     /* W13 R11: Eddas „Spürsinn“ (Lager-Zusatzstufe vor „Geheimniszeichen“): betretener Raum mit noch unentdeckter Geheimkammer → „?“ */
     if (spuersinn()) for (const k in lv.cells) {
       const c = lv.cells[k]; if (c.kind !== "secret" || !c.parent) continue;
@@ -112,6 +117,15 @@
       const d = Z.roomFnDef(lv.biome, c.fn); if (!d || !d.ico) continue;
       icons.push({ tx: c.x * CW + CW / 2, ty: c.y * CH + 3, ico: d.ico, col: d.col || "#d8c8a0" });
     }
+  }
+  function mmCollect(lv) {
+    const now = performance.now();
+    const E0 = Z.erkundung && Z.erkundung(), nf = E0 && E0.found ? E0.found.size : 0;
+    const nq = (Z.abEvents || []).filter(e => e.k === "quelle" && e.done).length;
+    if (mmC && mmC.lv === lv && mmC.n === seen.size + entered.size * 1000 + nf * 1e6 + nq * 1e9 && now - mmC.t < 300) return mmC;
+    const icons = [], marks = [];
+    karteQuellen(icons);
+    karteSpuersinn(lv, E0, icons);
     /* W13: offene, noch nicht betretene Durchgänge – kleines goldenes Dreieck am Rand eines gesehenen Raums, das in den
        unbekannten Nachbarraum zeigt. So sieht man auf der Karte, wo es noch weitergeht (und wo sich Rundwege schließen). */
     const D4 = { L: [-1, 0], R: [1, 0], U: [0, -1], D: [0, 1] };
@@ -167,12 +181,6 @@
     }
     g.restore();
   };
-  Z.offeneDurchgaenge = function () { /* für Tests/andere Module: [{cell, side, to}] offen, Nachbar noch nicht betreten */
-    const lv = Z.level, out = []; if (!lv || !lv.cells) return out;
-    const D4 = { L: [-1, 0], R: [1, 0], U: [0, -1], D: [0, 1] };
-    for (const k in lv.cells) { if (!seen.has(k)) continue; const c = lv.cells[k]; for (const s2 in D4) { const v = c.need[s2]; if (!v || v === "X" || v === "G") continue; const nk = (c.x + D4[s2][0]) + "," + (c.y + D4[s2][1]); const n = lv.cells[nk]; if (n && n.kind !== "secret" && !seen.has(nk)) out.push({ cell: k, side: s2, to: nk }); } }
-    return out;
-  };
 
   /* ======================= Türen ======================= */
   function doorTick(dt, anim) { /* Aufstoßen je Teilschritt (Kollision), Aufschwingen (anim) einmal pro Bild */
@@ -214,15 +222,25 @@
      hinter Wänden und geschlossenen Türen liegt Schatten. Schon Gesehenes bleibt gedämpft erkennbar,
      Unbekanntes liegt im Dunkel. Die Sichtweite hängt vom Gebiet ab. */
   let vis = null, mem = null, tvis = null, visLv = null, visT = 0, ofs = null, ofc = null, ofImg = null, seenRef = null, seenN = null;
-  const blocks = v => v === 1 || v === 7 || v === 12;
-  Z._fogDbg = () => ({ vis, mem, tvis, ofs }); /* Tests: Sichtnebel ansehen */
-  Z._computeVis = (lv, cam) => computeVis(lv, cam); /* Tests (W13 R6) */
+  const blocks = Z.U.festT;
   function sightRange(lv) {
     const B = Z.biome || {};
     let r = lv.out ? 30 : B.open === "cave" ? 15 : 21;
     if (B.dark > 0.6) r -= 3;
     if (Z.darkness > 0) r = Math.min(r, 10);
     return r;
+  }
+  /* Im Bosskampf in einer Kammer der Karte ist der Boss samt Umgebung immer zu sehen: Ein Hüne ragt über Simse und Leitern
+     hinaus, die Sichtlinie zu seinen Füßen reicht nicht – der halbe Boss stand sonst schwarz im Sichtnebel. Nur Sicht, kein
+     Gedächtnis: die Erkundung (Minikarte, Geheimkammern) ändert sich dadurch nicht. */
+  function bossSicht(W, x0, x1, y0, y1) {
+    const e = Z.boss; if (!e || e.x == null) return;
+    const cx = (e.x + e.w / 2) / T, cy = (e.y + e.h) / T - 4.5, RX = 14, RY = 10;
+    for (let ty = Math.max(y0, Math.floor(cy - RY)); ty <= Math.min(y1, Math.ceil(cy + RY)); ty++) for (let tx = Math.max(x0, Math.floor(cx - RX)); tx <= Math.min(x1, Math.ceil(cx + RX)); tx++) {
+      const d = Math.hypot((tx + 0.5 - cx) / RX, (ty + 0.5 - cy) / RY); if (d >= 1) continue;
+      const u = d < 0.6 ? 0 : (d - 0.6) / 0.4, i = ty * W + tx, f = 1 - u * u * (3 - 2 * u);
+      if (f > tvis[i]) tvis[i] = f;
+    }
   }
   /* W13 R6 Handheld: Sichtstrahlen statt Prüfung jeder Kachel. Vorher lief für jede Kachel im Sichtkreis eine eigene
      Linie bis zum Auge (≈ πR² Kacheln × R Schritte); jetzt ≈ 2πR·1,6 Strahlen vom Auge nach außen, die an der ersten
@@ -262,6 +280,7 @@
         if (blocks(lv.get(tx, ty))) break;
       }
     }
+    bossSicht(W, x0, x1, y0, y1);
   }
   function computeVisTiles(lv, cam) {
     const P = Z.player; if (!P) return;
@@ -290,6 +309,7 @@
       const i = ty * lv.W + tx; tvis[i] = f;
       if (fm > 0.25) { mem[i] = 1; const kn = Math.floor(tx / CW) * 4096 + Math.floor(ty / CH); if (!seenN.has(kn)) { seenN.add(kn); seen.add(Math.floor(tx / CW) + "," + Math.floor(ty / CH)); } }
     }
+    bossSicht(lv.W, x0, x1, y0, y1);
   }
   /* Sichtnebel als kleines Bild (eine Kachel = ein Pixel) aktualisieren; liefert die Lage in Kacheln */
   let fA = null, fB = null;
@@ -423,43 +443,34 @@
   /* Gruben-Schutz: wer kurz nach einem Treffer aus einer Grube (Stacheln, Lava, Wasser) an derselben Stelle erneut
      hineingerät, nimmt nur halben Schaden – kein Mehrfach-Schaden beim Wiederherausklettern. Abgründe regeln das in
      kampf.js selbst, Boss-Flächen (ohne Grubenkachel) bleiben unberührt. */
-  const hurt0 = Z.hurtPlayer;
-  if (hurt0) Z.hurtPlayer = function (n, o) {
-    const P = Z.player;
-    if (P && o && (o.hazard || o.spike) && !o.fall && !o.trap && !o.attacker && !o.proj) {
-      const cx = Math.floor((P.x + P.w / 2) / T), fy = Math.floor((P.y + P.h - 2) / T), my = Math.floor((P.y + P.h * 0.5) / T);
-      const v = W.tile(cx, fy), v2 = W.tile(cx, my);
-      if (v === 3 || v === 5 || v === 6 || v2 === 5 || v2 === 6) {
-        /* Lavarinnen aus aufgelösten Löchern (welt.js resolvePits) brennen ohnehin nach – der Eintritt selbst etwas milder */
-        const lv = Z.level;
-        if (lv && lv.pitLog && (v === 5 || v2 === 5)) {
-          if (lv._pitSet == null) { lv._pitSet = new Set(); for (const r of lv.pitLog) for (const i of r.trapTiles || []) lv._pitSet.add(i); }
-          if (lv._pitSet.has(fy * lv.W + cx) || lv._pitSet.has(my * lv.W + cx)) n = Math.max(1, Math.round(n * 0.6));
-        }
-        const now = P.time || 0;
-        if (P._pitT != null && now - P._pitT < 8 && Math.abs((P._pitX || 0) - P.x) < 96) n = Math.max(1, Math.round(n * 0.5));
-        P._pitT = now; P._pitX = P.x;
-      }
+  Z.wunde("gruben", { vor(h, P) {
+    const o = h.o; if (!(o.hazard || o.spike) || o.fall || o.trap || o.attacker || o.proj) return;
+    const cx = Math.floor((P.x + P.w / 2) / T), fy = Math.floor((P.y + P.h - 2) / T), my = Math.floor((P.y + P.h * 0.5) / T);
+    const v = W.tile(cx, fy), v2 = W.tile(cx, my);
+    if (!(v === 3 || v === 5 || v === 6 || v2 === 5 || v2 === 6)) return;
+    /* Lavarinnen aus aufgelösten Löchern (welt.js resolvePits) brennen ohnehin nach – der Eintritt selbst etwas milder */
+    const lv = Z.level;
+    if (lv && lv.pitLog && (v === 5 || v2 === 5)) {
+      if (lv._pitSet == null) { lv._pitSet = new Set(); for (const r of lv.pitLog) for (const i of r.trapTiles || []) lv._pitSet.add(i); }
+      if (lv._pitSet.has(fy * lv.W + cx) || lv._pitSet.has(my * lv.W + cx)) h.dmg = Math.max(1, Math.round(h.dmg * 0.6));
     }
-    return hurt0.apply(this, [n].concat(Array.prototype.slice.call(arguments, 1)));
-  };
+    const now = P.time || 0;
+    if (P._pitT != null && now - P._pitT < 8 && Math.abs((P._pitX || 0) - P.x) < 96) h.dmg = Math.max(1, Math.round(h.dmg * 0.5));
+    P._pitT = now; P._pitX = P.x;
+  } });
   /* verkettet: Module, die sich vor ebenen.js einhängen, laufen weiter (zuerst) */
-  const ebTick0 = Z.ebenenTick;
   /* W13 R3 Handheld: Tür-Animation und Raum-Erkennung (Nebel, Raumname) einmal pro Bild mit gesammelter Zeit (Z.bildTakt aus fallen.js;
      auf lean bis zu 6 Teilschritte je Bild); die Sturzhöhe (fallTick) bleibt je Teilschritt, sonst stimmten Fallschaden und
      Abfangen nicht. Ohne lean feuert der Takt jeden Teilschritt – Verhalten wie vorher. */
   const ebTakt0 = Z.bildTakt ? Z.bildTakt() : null, ebTakt = dt => (!ebTakt0 || Z.ebenenCull === false ? dt : ebTakt0(dt)); /* Prüfschalter Z.ebenenCull=false: wie vorher */
-  Z.ebenenTick = function (dt) {
-    if (ebTick0) ebTick0(dt);
+  Z.dazu("ebenenTick", function (dt) {
     const bt = ebTakt(dt);
     doorTick(dt, bt);
     if (bt > 0) { const P = Z.player; if (P && !P.dead) reveal(P); }
     fallTick(dt);
-  };
-  const dp0 = Z.drawParcours;
-  Z.drawParcours = function (c, t) { if (dp0) dp0(c, t); drawDoors(c, t); };
-  const al0 = Z.drawAfterLight;
-  Z.drawAfterLight = function (c, cam, W2, H2, t) { if (al0) al0(c, cam, W2, H2, t); c.save(); drawFog(c, cam, t); c.restore(); };
+  });
+  Z.dazu("drawParcours", function (c, t) { drawDoors(c, t); });
+  Z.dazu("drawAfterLight", function (c, cam, W2, H2, t) { c.save(); drawFog(c, cam, t); c.restore(); });
   Z.fogSeen = () => seen;
 
   /* ======================= W13 R12: Laufdramaturgie =======================
@@ -473,7 +484,6 @@
      3) Ausblick: beim ersten Betreten des Vorraums ein tiefes Grollen, der Wächterraum erscheint auf der Karte, die Kamera blickt
         kurz hinüber. */
   const DR = { an: true, ramp: [0.6, 0.8] };
-  Z.dramaturgie = DR;
   function drama(lv) {
     if (!DR.an || !lv || lv.hub || lv.arena || lv.passage || !lv.cells || !lv.spawns) return;
     const key = (x, y) => x + "," + y, cellK = (px, py) => key(Math.floor(px / T / CW), Math.floor(py / T / CH));
@@ -546,7 +556,6 @@
        · in Räumen mit Bodenfalle: eine Nahkampfgruppe 2–5 Kacheln HINTER die Falle (vom Eingang aus gesehen) – die Falle wird Teil des Kampfs
      Fair: nur erreichbare Plätze, Abstand zum Eingang, höchstens 2 Umstellungen je Raum. */
   const AU = { an: true, fernAnteil: 0.6, fernAnteilFrueh: 0.35 /* W9 R19 */ };
-  Z.aufstellung = AU;
   function aufstellung(lv) {
     if (!AU.an || !lv || lv.hub || lv.arena || lv.passage || !lv.cells) return;
     const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], W = lv.W, key = (x, y) => x + "," + y;
@@ -605,9 +614,8 @@
     }
     lv._aufstellung = { fern, falle, stufe };
   }
-  const dl0 = Z.loadArea;
   /* erst im ersten Schritt nach dem Laden: andere Module (Trupps, Hinterhalte, Nemesis …) setzen ihre Gegner in späteren loadArea-Hüllen */
-  Z.loadArea = function () { const r = dl0.apply(this, arguments); if (Z.level) Z.level._dramaPend = true; return r; };
+  Z.dazu("loadArea", function () { if (Z.level) Z.level._dramaPend = true; });
   function dramaJetzt() {
     if (!(Z.level && Z.level._dramaPend)) return;
     Z.level._dramaPend = false; const PF = Z.ladeProfil = Z.ladeProfil || {}; let t0 = performance.now(); drama(Z.level); PF.drama = (PF.drama || 0) + performance.now() - t0;
@@ -617,12 +625,10 @@
      ein Bild nach dem Laden noch um (Rückweg-Test t_rw.py legte die Gegner am Eingang schlafen, danach rückten neue heran). Das Bild bleibt Rückfall. */
   (function spaet() {
     if (!Z.ui || !Z.ui.actions) return setTimeout(spaet, 50);
-    const l0 = Z.loadArea;
-    Z.loadArea = function () { const r = l0.apply(this, arguments); try { dramaJetzt(); } catch (e) { console.error(e); } return r; };
+    Z.dazu("loadArea", function () { try { dramaJetzt(); } catch (e) { console.error(e); } });
   })();
   /* Ausblick beim ersten Betreten des Vorraums */
   let peekT = 0, peekLock = null;
-  const et0 = Z.ebenenTick;
   function dramaTick(dt) {
     dramaJetzt();
     const lv = Z.level, P = Z.player, D = lv && lv._drama; if (!D || !P) return;
@@ -640,11 +646,9 @@
     const startK = lv.startCell ? lv.startCell.x + "," + lv.startCell.y : null;
     if (!Z.cam.lock && !rwOffen && D.V0 !== startK) { const tx = wc.x * CW * T + CW * T / 2, ty = wc.y * CH * T + CH * T / 2; peekLock = { x: (P.x + tx * 2) / 3, y: (P.y + ty * 2) / 3, k: 0.12 }; Z.cam.lock = peekLock; peekT = 1.6; }
   }
-  Z.ebenenTick = function (dt) { const r = et0 ? et0.apply(this, arguments) : undefined; try { dramaTick(dt); } catch (e) { console.error(e); } return r; };
+  Z.dazu("ebenenTick", function (dt) { try { dramaTick(dt); } catch (e) { console.error(e); } });
   /* Rastfeuer zeichnen (Grafik kann übermalen: Z.rastGemalt(c, r, t)) */
-  const dp1 = Z.drawParcours;
-  Z.drawParcours = function (c, t) {
-    if (dp1) dp1(c, t);
+  Z.dazu("drawParcours", function (c, t) {
     const D = Z.level && Z.level._drama, r = D && D.rast; if (!r) return;
     const cam = Z.cam; if (r.x < cam.x - 60 || r.x > cam.x + cam.w + 60 || r.y < cam.y - 40 || r.y > cam.y + cam.h + 60) return;
     if (Z.rastGemalt && Z.rastGemalt(c, r, t)) return;
@@ -654,5 +658,5 @@
     c.fillStyle = "#ffd27a"; c.beginPath(); c.moveTo(r.x - 2.5, r.y - 3); c.quadraticCurveTo(r.x, r.y - 9 * f, r.x + 2.5, r.y - 3); c.fill();
     c.save(); c.globalCompositeOperation = "lighter"; const gr = c.createRadialGradient(r.x, r.y - 8, 1, r.x, r.y - 8, 40); gr.addColorStop(0, "rgba(255,170,90,.35)"); gr.addColorStop(1, "rgba(255,170,90,0)"); c.fillStyle = gr; c.fillRect(r.x - 40, r.y - 48, 80, 80); c.restore();
     if (Math.random() < 0.15) FX.p && FX.p({ x: r.x + (Math.random() - 0.5) * 6, y: r.y - 12, vx: (Math.random() - 0.5) * 10, vy: -30, life: 0.8, size: 1.2, col: "#ffb060", kind: "spark", add: true });
-  };
+  });
 })();

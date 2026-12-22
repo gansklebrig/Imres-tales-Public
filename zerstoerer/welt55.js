@@ -316,20 +316,15 @@
 
   /* ======================= Lage je Ebene ======================= */
   let lvRef = null, items = [], lights = [], ausN = -1;
-  function bauen(lv) {
-    lvRef = lv; items = []; lights = []; ausN = Z.ausstattung ? Z.ausstattung().length : -1;
-    const kit = KIT[lv.biome]; if (!kit || lv.hub || lv.arena || lv.passage) return;
-    const W = lv.W, H = lv.H, get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 1 : lv.get(x, y));
-    const offen = (x, y) => !!(G.isOpen && G.isOpen(x, y));
-    const belegt = new Set(), belegtW = new Set(); /* belegtW: engere Sperre für Wandteile (sie hängen höher als die meiste Deko) */
-    for (const d of lv.decor || []) { for (let dy = -2; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) belegt.add((d.x + dx) + "," + (d.y + dy)); for (let dy = -1; dy <= 0; dy++) belegtW.add(d.x + "," + (d.y + dy)); }
-    for (const d of lv.doors || []) for (let dy = -3; dy <= 1; dy++) for (let dx = -2; dx <= 2; dx++) { belegt.add((d.x + dx) + "," + (d.y + dy)); belegtW.add((d.x + dx) + "," + (d.y + dy)); }
+  function belegtSammeln(lv, W, H, belegt, belegtW) {
     /* auch Requisiten, Beute, Schilder, Lichter, Fallen und Belohnungen anderer Module freihalten (Kachel- oder Pixellage) */
     for (const k of ["props", "loot", "lights", "rewards", "feats", "traps"]) {
       const arr = lv[k]; if (!Array.isArray(arr)) continue;
       for (const d of arr) { if (!d || typeof d.x !== "number" || typeof d.y !== "number" || d.kind === "window") continue; const px0 = d.x > W + 2 || d.y > H + 2, tx = px0 ? Math.floor(d.x / T) : Math.round(d.x), ty = px0 ? Math.floor(d.y / T) : Math.round(d.y);
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { belegt.add((tx + dx) + "," + (ty + dy)); if (!dx) belegtW.add(tx + "," + (ty + dy)); } }
     }
+  }
+  function stueckeSetzen(lv, kit, W, H, get, offen, belegt, belegtW) {
     /* Stücke der Ausstattung (Gestelle, Tafeln, Wandschmuck), Opfernischen und Kampfspuren großzügig freihalten */
     try {
       const aus = Z.ausstattung ? Z.ausstattung() : []; ausN = aus.length;
@@ -371,6 +366,17 @@
       const L = LICHT[it.k]; if (L) lights.push([it, L]);
     }
   }
+  function bauen(lv) {
+    lvRef = lv; items = []; lights = []; ausN = Z.ausstattung ? Z.ausstattung().length : -1;
+    const kit = KIT[lv.biome]; if (!kit || lv.hub || lv.arena || lv.passage) return;
+    const W = lv.W, H = lv.H, get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 1 : lv.get(x, y));
+    const offen = (x, y) => !!(G.isOpen && G.isOpen(x, y));
+    const belegt = new Set(), belegtW = new Set(); /* belegtW: engere Sperre für Wandteile (sie hängen höher als die meiste Deko) */
+    for (const d of lv.decor || []) { for (let dy = -2; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) belegt.add((d.x + dx) + "," + (d.y + dy)); for (let dy = -1; dy <= 0; dy++) belegtW.add(d.x + "," + (d.y + dy)); }
+    for (const d of lv.doors || []) for (let dy = -3; dy <= 1; dy++) for (let dx = -2; dx <= 2; dx++) { belegt.add((d.x + dx) + "," + (d.y + dy)); belegtW.add((d.x + dx) + "," + (d.y + dy)); }
+    belegtSammeln(lv, W, H, belegt, belegtW);
+    stueckeSetzen(lv, kit, W, H, get, offen, belegt, belegtW);
+  }
   /* Licht der leuchtenden Teile: [dx, dy, Radius, Farbe, Stärke] */
   const LICHT = { schlacke: [0, -4, 46, "#ff7a2a", 0.32], clanrune: [0, -20, 40, "#ff8a3a", 0.26], giftlache: [0, -2, 40, "#9ad040", 0.22], muscheln: [0, -2, 34, "#8ae0b0", 0.2], demogorgon: [0, -18, 44, "#c0303a", 0.16], kettenzug: [0, 46, 56, "#ff8a3a", 0.3], wachs: [0, -10, 46, "#ffc070", 0.3], eiersack: [0, -6, 30, "#b07ad0", 0.12] };
 
@@ -401,72 +407,73 @@
     }
     c.restore();
   }
+  const STUECK_BILD = {
+    wachs(c, t, x, s, y, it) {
+      for (const [dx, h] of [[-5, 6 + it.v], [1, 9 - it.v], [6, 4]]) { if (dx === 6 && it.v === 2) continue; const f = 1 + 0.25 * Math.sin(t * 14 + dx + s * 9) + 0.12 * Math.sin(t * 31 + dx); const fx = x + dx + Math.sin(t * 3 + dx) * 0.3, fy = y - h - 1.2;
+        c.fillStyle = "rgba(255,150,60,.9)"; c.beginPath(); c.moveTo(fx - 1, fy); c.quadraticCurveTo(fx - 0.9, fy - 2 * f, fx, fy - 3.4 * f); c.quadraticCurveTo(fx + 0.9, fy - 2 * f, fx + 1, fy); c.fill(); ci(c, fx, fy - 0.8, 0.5, "#fff0c8"); }
+      /* eine Motte umkreist das Licht */
+      if (s > 0.4) { const a = t * (2.2 + s) + s * 20, mx = x + Math.cos(a) * (7 + Math.sin(t * 1.3) * 2), my = y - 16 + Math.sin(a * 1.3) * 4, fl = Math.abs(Math.sin(t * 34)); el(c, mx - 1, my, 1.3, 0.5 + fl * 0.5, "rgba(232,220,192,.8)", -0.4); el(c, mx + 1, my, 1.3, 0.5 + fl * 0.5, "rgba(232,220,192,.8)", 0.4); }
+    },
+    loch(c, t, x, s, y) {
+      /* zwei Augenpaare, die blinzeln, verschwinden und wiederkommen */
+      const per = 7 + s * 6, p = (t + s * 40) % per; if (p > per * 0.55) return;
+      const zu = Math.sin(t * 1.7 + s * 9) > 0.93, dx = Math.sin(t * 0.4 + s * 5) * 1.6;
+      if (!zu) { c.fillStyle = "rgba(255,90,60,.95)"; c.fillRect(x - 2.2 + dx, y - 4.6, 1.1, 1.1); c.fillRect(x + 0.9 + dx, y - 4.6, 1.1, 1.1); }
+    },
+    schlacke(c, t, x, s, y) {
+      /* ab und zu ein Funke aus der Restglut */
+      const p = (t * 0.6 + s * 7) % 3; if (p < 1) { const k = p; c.fillStyle = "rgba(255,180,80," + (1 - k).toFixed(2) + ")"; c.fillRect(x - 4 + s * 8 + Math.sin(k * 6) * 2, y - 5 - k * 16, 1, 1); }
+    },
+    giftlache(c, t, x, s, y) {
+      for (let k = 0; k < 2; k++) { const p = (t * 0.7 + k * 0.5 + s * 3) % 1.6; if (p < 1) { const bx = x - 6 + k * 9 + s * 3, r = 0.6 + p * 1.4; c.strokeStyle = "rgba(200,255,120," + (0.7 * (1 - p)).toFixed(2) + ")"; c.lineWidth = 0.5; c.beginPath(); c.arc(bx, y - 1 - r * 0.4, r, Math.PI, TAU); c.stroke(); } }
+    },
+    zapfen(c, t, x, s, y, it) {
+      /* Tropfen: bildet sich, fällt, zerspritzt am Boden */
+      const per = 2.4 + s * 2.2, p = (t + s * 11) % per, ty = y + 8 + it.v * 2;
+      const wasser = it.lang; const col = Z.biome && Z.biome.bg === "lake" ? "rgba(150,230,200," : "rgba(210,220,200,";
+      if (p < 1.2) ci(c, x + 0.1, ty + p * 1.2, 0.5 + p * 0.5, col + ".7)");
+      else { const f = p - 1.2, dy = 0.5 * 600 * f * f; const fallH = wasser ? 70 : 40; if (dy < fallH) { c.fillStyle = col + ".75)"; c.fillRect(x - 0.4, ty + 1.4 + dy, 0.9, 2.2); } else if (f < 0.6) { const k = (dy - fallH) / 40; c.fillStyle = col + (0.6 * Math.max(0, 1 - k)).toFixed(2) + ")"; c.fillRect(x - 2 - k * 3, ty + fallH - k * 3, 0.8, 0.8); c.fillRect(x + 1.2 + k * 3, ty + fallH - k * 2.4, 0.8, 0.8); } }
+    },
+    faden(c, t, x, s, y, it) {
+      /* Tautropfen glitzern auf den Fäden */
+      for (let k = 0; k < 4; k++) { const a = 0.5 + 0.5 * Math.sin(t * 1.7 + k * 2.1 + s * 9); if (a < 0.55) continue; const fx = x - 12 + k * 7 + (k % 2 ? 2 : -1) + it.v * 0.4, fy = y + 14 + k * 2.4 + it.v; ci(c, fx, fy, 0.7, "rgba(240,236,250,.75)"); c.globalAlpha = (a - 0.55) * 2; ci(c, fx + 0.2, fy - 0.2, 0.35, "#ffffff"); c.fillStyle = "rgba(255,255,255,.6)"; c.fillRect(fx - 1.8, fy - 0.15, 3.6, 0.3); c.fillRect(fx - 0.15, fy - 1.8, 0.3, 3.6); c.globalAlpha = 1; }
+    },
+    clanrune(c, t, x, s, y, it) {
+      const a = 0.3 + 0.2 * Math.sin(t * 1.3 + s * 6), lg = lage(it), wy = lg[0], gr = lg[1], sp = spr("clanrune", it.v);
+      c.globalCompositeOperation = "lighter"; c.globalAlpha = a; c.drawImage(sp, x - sp._ox * gr, wy - sp._oy * gr, sp._w * gr, sp._h * gr); c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+    },
+    kettenzug(c, t, x, s, y, it) {
+      /* Kettenzug mit Haken; jeder zweite trägt einen Gießtiegel, der Funken streut */
+      const len = it.lang ? 40 + s * 18 : 18 + s * 8, sw = Math.sin(t * 0.9 + s * 6) * 0.06 * (t ? 1 : 0);
+      c.save(); c.translate(x, y); c.rotate(sw);
+      c.fillStyle = "#2a2424"; c.fillRect(-4, 0, 8, 3); ci(c, 0, 5, 3.4, "#3a3232"); ci(c, 0, 5, 1.2, "#5a5050");
+      c.strokeStyle = "#4a4440"; c.lineWidth = 0.9; for (let k = 0, yy = 8; yy < len; yy += 3, k++) { c.beginPath(); c.ellipse(0, yy, k % 2 ? 0.5 : 1.2, 1.6, 0, 0, TAU); c.stroke(); }
+      if (it.v === 0) { c.strokeStyle = "#4a4440"; c.lineWidth = 1.4; c.beginPath(); c.arc(1.6, len + 3, 3, Math.PI * 0.9, Math.PI * 2.4); c.stroke(); }
+      else { li(c, -5, len + 4, 0, len, 0.6, "#4a4440"); li(c, 5, len + 4, 0, len, 0.6, "#4a4440"); po(c, [-6, len + 4, 6, len + 4, 4.6, len + 12, -4.6, len + 12], "#3a3030"); el(c, 0, len + 4.4, 5.4, 1.2, it.v === 1 ? "#ffb04a" : "#c8501a"); }
+      c.restore();
+      if (it.v !== 0 && t) { for (let k = 0; k < 3; k++) { const p = (t * 0.9 + k * 0.37 + s * 5) % 2.2; if (p > 1) continue; const sx = x + Math.sin(sw) * -len + (hash(k, (t * 0.9 + s * 5) / 2.2 | 0) - 0.5) * 8 + p * (k - 1) * 6, sy = y + len + 10 + p * p * 60; c.fillStyle = "rgba(255," + (160 + k * 30) + ",70," + (1 - p).toFixed(2) + ")"; c.fillRect(sx, sy, 1, 1.4); } }
+    },
+    gloeckchen(c, t, x, s, y, it) {
+      const len = it.lang ? 26 + s * 10 : 12 + s * 4, sw = Math.sin(t * 1.4 + s * 6) * 0.12 * (t ? 1 : 0);
+      c.save(); c.translate(x, y); c.rotate(sw); li(c, 0, 0, 0, len, 0.7, "#6a5640");
+      po(c, [-3, len + 6, 3, len + 6, 2, len + 1, -2, len + 1], "#a07a3a"); el(c, 0, len + 1, 2, 1.2, "#b88a44"); el(c, 0, len + 6, 3.2, 0.8, "#8a5a2a"); ci(c, Math.sin(t * 2.8) * 1.2, len + 6.4, 0.7, "#5a4020"); c.restore();
+    },
+    muscheln(c, t, x, s, y, it) {
+      const a = 0.4 + 0.3 * Math.sin(t * 0.9 + s * 7); c.globalCompositeOperation = "lighter"; for (let k = 0; k < 4; k++) { const gx = x - 8 + hash(k + 4, it.v) * 16, gy = y - 0.8 - hash(it.v, k + 4) * 1.4; c.globalAlpha = a; ci(c, gx, gy, 0.7, "rgb(110,200,160)"); } c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+    },
+    demogorgon(c, t, x, s, y, it) {
+      /* ein frischer Tropfen läuft langsam am Zeichen herab */
+      const p = (t * 0.12 + s) % 1, wy = lage(it)[0]; c.fillStyle = "rgba(96,20,24,.4)"; c.fillRect(x - 0.4 + it.v, wy - 6 + p * 6, 0.8, 1.4);
+    },
+    eiersack(c, t, x, s, y) {
+      /* etwas bewegt sich in einem Ei */
+      const p = Math.sin(t * 2.2 + s * 9); if (p > 0.6) { c.globalAlpha = (p - 0.6) * 1.6; el(c, x + 2 + Math.sin(t * 7) * 0.8, y - 6, 1.6, 1.2, "rgba(90,50,110,.6)"); c.globalAlpha = 1; }
+    }
+  };
   /* Je-Bild-Anteile: Flammen, Tropfen, Glitzern, Schwingen, Blasen */
   function lebe(c, it, t) {
     const x = it.x, y = it.y, s = it.s;
-    switch (it.k) {
-      case "wachs": {
-        for (const [dx, h] of [[-5, 6 + it.v], [1, 9 - it.v], [6, 4]]) { if (dx === 6 && it.v === 2) continue; const f = 1 + 0.25 * Math.sin(t * 14 + dx + s * 9) + 0.12 * Math.sin(t * 31 + dx); const fx = x + dx + Math.sin(t * 3 + dx) * 0.3, fy = y - h - 1.2;
-          c.fillStyle = "rgba(255,150,60,.9)"; c.beginPath(); c.moveTo(fx - 1, fy); c.quadraticCurveTo(fx - 0.9, fy - 2 * f, fx, fy - 3.4 * f); c.quadraticCurveTo(fx + 0.9, fy - 2 * f, fx + 1, fy); c.fill(); ci(c, fx, fy - 0.8, 0.5, "#fff0c8"); }
-        /* eine Motte umkreist das Licht */
-        if (s > 0.4) { const a = t * (2.2 + s) + s * 20, mx = x + Math.cos(a) * (7 + Math.sin(t * 1.3) * 2), my = y - 16 + Math.sin(a * 1.3) * 4, fl = Math.abs(Math.sin(t * 34)); el(c, mx - 1, my, 1.3, 0.5 + fl * 0.5, "rgba(232,220,192,.8)", -0.4); el(c, mx + 1, my, 1.3, 0.5 + fl * 0.5, "rgba(232,220,192,.8)", 0.4); }
-        break; }
-      case "loch": {
-        /* zwei Augenpaare, die blinzeln, verschwinden und wiederkommen */
-        const per = 7 + s * 6, p = (t + s * 40) % per; if (p > per * 0.55) break;
-        const zu = Math.sin(t * 1.7 + s * 9) > 0.93, dx = Math.sin(t * 0.4 + s * 5) * 1.6;
-        if (!zu) { c.fillStyle = "rgba(255,90,60,.95)"; c.fillRect(x - 2.2 + dx, y - 4.6, 1.1, 1.1); c.fillRect(x + 0.9 + dx, y - 4.6, 1.1, 1.1); }
-        break; }
-      case "schlacke": {
-        /* ab und zu ein Funke aus der Restglut */
-        const p = (t * 0.6 + s * 7) % 3; if (p < 1) { const k = p; c.fillStyle = "rgba(255,180,80," + (1 - k).toFixed(2) + ")"; c.fillRect(x - 4 + s * 8 + Math.sin(k * 6) * 2, y - 5 - k * 16, 1, 1); }
-        break; }
-      case "giftlache": {
-        for (let k = 0; k < 2; k++) { const p = (t * 0.7 + k * 0.5 + s * 3) % 1.6; if (p < 1) { const bx = x - 6 + k * 9 + s * 3, r = 0.6 + p * 1.4; c.strokeStyle = "rgba(200,255,120," + (0.7 * (1 - p)).toFixed(2) + ")"; c.lineWidth = 0.5; c.beginPath(); c.arc(bx, y - 1 - r * 0.4, r, Math.PI, TAU); c.stroke(); } }
-        break; }
-      case "zapfen": {
-        /* Tropfen: bildet sich, fällt, zerspritzt am Boden */
-        const per = 2.4 + s * 2.2, p = (t + s * 11) % per, ty = y + 8 + it.v * 2;
-        const wasser = it.lang; const col = Z.biome && Z.biome.bg === "lake" ? "rgba(150,230,200," : "rgba(210,220,200,";
-        if (p < 1.2) ci(c, x + 0.1, ty + p * 1.2, 0.5 + p * 0.5, col + ".7)");
-        else { const f = p - 1.2, dy = 0.5 * 600 * f * f; const fallH = wasser ? 70 : 40; if (dy < fallH) { c.fillStyle = col + ".75)"; c.fillRect(x - 0.4, ty + 1.4 + dy, 0.9, 2.2); } else if (f < 0.6) { const k = (dy - fallH) / 40; c.fillStyle = col + (0.6 * Math.max(0, 1 - k)).toFixed(2) + ")"; c.fillRect(x - 2 - k * 3, ty + fallH - k * 3, 0.8, 0.8); c.fillRect(x + 1.2 + k * 3, ty + fallH - k * 2.4, 0.8, 0.8); } }
-        break; }
-      case "faden": {
-        /* Tautropfen glitzern auf den Fäden */
-        for (let k = 0; k < 4; k++) { const a = 0.5 + 0.5 * Math.sin(t * 1.7 + k * 2.1 + s * 9); if (a < 0.55) continue; const fx = x - 12 + k * 7 + (k % 2 ? 2 : -1) + it.v * 0.4, fy = y + 14 + k * 2.4 + it.v; ci(c, fx, fy, 0.7, "rgba(240,236,250,.75)"); c.globalAlpha = (a - 0.55) * 2; ci(c, fx + 0.2, fy - 0.2, 0.35, "#ffffff"); c.fillStyle = "rgba(255,255,255,.6)"; c.fillRect(fx - 1.8, fy - 0.15, 3.6, 0.3); c.fillRect(fx - 0.15, fy - 1.8, 0.3, 3.6); c.globalAlpha = 1; }
-        break; }
-      case "clanrune": {
-        const a = 0.3 + 0.2 * Math.sin(t * 1.3 + s * 6), lg = lage(it), wy = lg[0], gr = lg[1], sp = spr("clanrune", it.v);
-        c.globalCompositeOperation = "lighter"; c.globalAlpha = a; c.drawImage(sp, x - sp._ox * gr, wy - sp._oy * gr, sp._w * gr, sp._h * gr); c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
-        break; }
-      case "kettenzug": {
-        /* Kettenzug mit Haken; jeder zweite trägt einen Gießtiegel, der Funken streut */
-        const len = it.lang ? 40 + s * 18 : 18 + s * 8, sw = Math.sin(t * 0.9 + s * 6) * 0.06 * (t ? 1 : 0);
-        c.save(); c.translate(x, y); c.rotate(sw);
-        c.fillStyle = "#2a2424"; c.fillRect(-4, 0, 8, 3); ci(c, 0, 5, 3.4, "#3a3232"); ci(c, 0, 5, 1.2, "#5a5050");
-        c.strokeStyle = "#4a4440"; c.lineWidth = 0.9; for (let k = 0, yy = 8; yy < len; yy += 3, k++) { c.beginPath(); c.ellipse(0, yy, k % 2 ? 0.5 : 1.2, 1.6, 0, 0, TAU); c.stroke(); }
-        if (it.v === 0) { c.strokeStyle = "#4a4440"; c.lineWidth = 1.4; c.beginPath(); c.arc(1.6, len + 3, 3, Math.PI * 0.9, Math.PI * 2.4); c.stroke(); }
-        else { li(c, -5, len + 4, 0, len, 0.6, "#4a4440"); li(c, 5, len + 4, 0, len, 0.6, "#4a4440"); po(c, [-6, len + 4, 6, len + 4, 4.6, len + 12, -4.6, len + 12], "#3a3030"); el(c, 0, len + 4.4, 5.4, 1.2, it.v === 1 ? "#ffb04a" : "#c8501a"); }
-        c.restore();
-        if (it.v !== 0 && t) { for (let k = 0; k < 3; k++) { const p = (t * 0.9 + k * 0.37 + s * 5) % 2.2; if (p > 1) continue; const sx = x + Math.sin(sw) * -len + (hash(k, (t * 0.9 + s * 5) / 2.2 | 0) - 0.5) * 8 + p * (k - 1) * 6, sy = y + len + 10 + p * p * 60; c.fillStyle = "rgba(255," + (160 + k * 30) + ",70," + (1 - p).toFixed(2) + ")"; c.fillRect(sx, sy, 1, 1.4); } }
-        break; }
-      case "gloeckchen": {
-        const len = it.lang ? 26 + s * 10 : 12 + s * 4, sw = Math.sin(t * 1.4 + s * 6) * 0.12 * (t ? 1 : 0);
-        c.save(); c.translate(x, y); c.rotate(sw); li(c, 0, 0, 0, len, 0.7, "#6a5640");
-        po(c, [-3, len + 6, 3, len + 6, 2, len + 1, -2, len + 1], "#a07a3a"); el(c, 0, len + 1, 2, 1.2, "#b88a44"); el(c, 0, len + 6, 3.2, 0.8, "#8a5a2a"); ci(c, Math.sin(t * 2.8) * 1.2, len + 6.4, 0.7, "#5a4020"); c.restore();
-        break; }
-      case "muscheln": {
-        const a = 0.4 + 0.3 * Math.sin(t * 0.9 + s * 7); c.globalCompositeOperation = "lighter"; for (let k = 0; k < 4; k++) { const gx = x - 8 + hash(k + 4, it.v) * 16, gy = y - 0.8 - hash(it.v, k + 4) * 1.4; c.globalAlpha = a; ci(c, gx, gy, 0.7, "rgb(110,200,160)"); } c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
-        break; }
-      case "demogorgon": {
-        /* ein frischer Tropfen läuft langsam am Zeichen herab */
-        const p = (t * 0.12 + s) % 1, wy = lage(it)[0]; c.fillStyle = "rgba(96,20,24,.4)"; c.fillRect(x - 0.4 + it.v, wy - 6 + p * 6, 0.8, 1.4);
-        break; }
-      case "eiersack": {
-        /* etwas bewegt sich in einem Ei */
-        const p = Math.sin(t * 2.2 + s * 9); if (p > 0.6) { c.globalAlpha = (p - 0.6) * 1.6; el(c, x + 2 + Math.sin(t * 7) * 0.8, y - 6, 1.6, 1.2, "rgba(90,50,110,.6)"); c.globalAlpha = 1; }
-        break; }
-    }
+    if (STUECK_BILD[it.k]) STUECK_BILD[it.k](c, t, x, s, y, it);
   }
 
   /* Licht: leuchtende Teile tönen die Lichtkarte (ab Stufe 1, gedimmt) */

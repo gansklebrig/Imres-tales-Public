@@ -134,8 +134,8 @@ with sync_playwright() as pw:
         lu = pg3.evaluate("Z.klar89.lupe()")
         if lu: break
         pg3.wait_for_timeout(250)
-    T.check("Handy: Schild-Lupe am Waffenständer (nicht hinter Fundkarte/Meldungen)", lu and pg3.evaluate("""() => { const l = Z.klar89.lupe(); if (!l) return true; const c = document.getElementById('card');
-      if (c.hidden) return true; const r = c.getBoundingClientRect(); return !(l.left < r.right && l.right > r.left && l.top < r.bottom && l.bottom > r.top); }"""), lu)
+    T.check("Handy: Schild-Lupe am Waffenständer (nicht hinter Fundkarte/Meldungen)", lu and warte(pg3, """(() => { const l = Z.klar89.lupe(); if (!l) return true; const c = document.getElementById('card');
+      if (c.hidden) return true; const r = c.getBoundingClientRect(); return !(l.left < r.right && l.right > r.left && l.top < r.bottom && l.bottom > r.top); })()""", 1500), lu)  # geht die Karte gerade erst auf, weicht die Lupe im nächsten Bild aus
     T.check("Lupe im Bild und groß genug", lu and lu["top"] >= 0 and lu["left"] >= 0 and lu["right"] <= 412 and lu["width"] >= 120, lu)
     pg3.evaluate(ERLEDIGT); pg3.evaluate("() => { Z.settings.einstieg64 = false; }")
     lauf_starten(pg3)

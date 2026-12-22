@@ -12,7 +12,7 @@
   "use strict";
   const Z = window.Z; if (!Z || Z.spielstand107 || !Z.ui) return;
   const L = v => (Z.L ? Z.L(v) : v[0]);
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const esc = Z.U.esc;
   const ls = {
     get: k => { try { return localStorage.getItem(k); } catch (_) { return null; } },
     set: (k, v) => { try { localStorage.setItem(k, v); return localStorage.getItem(k) === v; } catch (_) { return false; } }
@@ -96,31 +96,9 @@
   if (Z.slots && Z.slots.onSwap) Z.slots.onSwap(() => setTimeout(() => { try { if (!Z.ui.modalOpen) melden(); } catch (_) {} }, 400));
 
   /* ---------- Einstellungen: Komfort → „Hinweis bei neuer Fassung“ ---------- */
-  function menue() {
-    const u = Z.ui; if (!u || !u.komfort || !u.actions) return setTimeout(menue, 60);
-    if (u.komfort._w107) return;
-    const k0 = u.komfort;
-    const w = function () {
-      const r = k0.apply(this, arguments);
-      try {
-        const box = document.querySelector("#modal .komfort"); if (!box || box.querySelector('[data-k="fassung107"]')) return r;
-        const on = Z.settings.fassung107 !== false, seg = (v, n) => '<button class="k-seg' + (String(on) === v ? " an" : "") + '" role="radio" aria-checked="' + (String(on) === v) + '" data-act="w107set" data-arg="' + v + '">' + esc(L(n)) + "</button>";
-        const zeile = '<div class="k-zeile" data-k="fassung107"><div class="k-text"><b>' + esc(L(["Hinweis bei neuer Fassung", "Notice on new version"])) + "</b><small>" +
-          esc(L(["Nach einem Update einmal kurz melden, dass die neue Fassung läuft und der Fortschritt übernommen ist.", "After an update, briefly confirm that the new version is running and your progress carried over."])) +
-          '</small></div><div class="k-wahl" role="radiogroup">' + seg("true", ["an", "on"]) + seg("false", ["aus", "off"]) + "</div></div>";
-        const vor = box.querySelector('[data-k="takt104"]') || box.querySelector('[data-k="klar89"]');
-        if (vor) vor.insertAdjacentHTML("afterend", zeile); else { const a = box.querySelector(".k-schnell"); if (a) a.insertAdjacentHTML("beforebegin", zeile); else box.insertAdjacentHTML("beforeend", zeile); }
-      } catch (e) { console.error("spielstand107", e); }
-      return r;
-    };
-    Object.keys(k0).forEach(k => { w[k] = k0[k]; }); w._w107 = true; u.komfort = w;
-    u.actions.w107set = (arg, btn) => {
-      Z.settings.fassung107 = String(arg) === "true"; if (Z.saveSettings) Z.saveSettings();
-      const g = btn && btn.closest(".k-wahl");
-      if (g) g.querySelectorAll(".k-seg").forEach(x => { const a = x === btn; x.classList.toggle("an", a); x.setAttribute("aria-checked", a); });
-    };
-  }
-  menue();
+  Z.menue.wahl({ k: "fassung107", act: "w107set", s: "fassung107", unter: ['[data-k="takt104"]', '[data-k="klar89"]'],
+    text: ["Hinweis bei neuer Fassung", "Notice on new version"],
+    info: ["Nach einem Update einmal kurz melden, dass die neue Fassung läuft und der Fortschritt übernommen ist.", "After an update, briefly confirm that the new version is running and your progress carried over."] });
 
   /* Stil: Glut/Gold */
   const st = document.createElement("style");

@@ -19,10 +19,10 @@
   "use strict";
   const Z = window.Z; if (!Z || Z.ziele) return;
   const T = Z.TILE, A = Z.audio, L = v => Z.L(v);
-  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
   const M = () => Z.meta || {};
   const n0 = o => (o && typeof o === "object" ? Object.keys(o).length : 0);
-  const gast = () => { const s = Z.online && Z.online.S; return !!(s && s.role === "guest" && s.playing); };
+  const gast = Z.U.gast;
   const rausch = () => !!(Z.bossrausch && Z.bossrausch.aktiv && Z.bossrausch.aktiv());
   const act = () => (Z.ui && Z.ui.actions) || {};
 
@@ -166,29 +166,12 @@
     ui.actions.zlAbholen = safe(() => { abholen(); ui.close(); setTimeout(safe(open), 30); });
     ui.actions.zlGeh = safe(i => hingehen(i));
     ui.actions.zlOpen = i => { const x = stand()[+i]; if (!x || !x.s.open) return; ui.close(); setTimeout(() => { try { x.s.open(); } catch (e) { console.error("W38 Meta", e); } }, 30); };
-    if (!ui.pause._w38z) {
-      const p0 = ui.pause;
-      ui.pause = function () {
-        const r = p0.apply(this, arguments);
-        try {
-          const k = document.querySelector("#modal .pausenmenue .knoepfe") || document.querySelector("#modal .knoepfe.senk");
-          if (k && !k.querySelector('[data-act="zlOpenBuch"]')) {
-            const b = document.createElement("button"); b.dataset.act = "zlOpenBuch";
-            const n = offen().length;
-            b.textContent = "🎯 " + L(["Ziele", "Goals"]) + (n ? " ◆" : "");
-            k.insertBefore(b, k.children[1] || null);
-          }
-        } catch (e) { console.error("W38 Meta", e); }
-        return r;
-      };
-      ui.pause._w38z = true;
-    }
   }
   wire();
+  Z.fenster("pause", "ziele", { nach(r, h) { Z.fenster.knopf(h.m, "zlOpenBuch", "🎯 " + L(["Ziele", "Goals"]) + (offen().length ? " ◆" : ""), 1); } });
   /* Lauf-Rückblick: was dieser Lauf zur Sammlung beigetragen hat + nächster Meilenstein (rueckblick.js, Fenster .rb21box) */
   let snap0 = null;
-  const nr0 = Z.newRun;
-  Z.newRun = function () { const r = nr0.apply(this, arguments); try { snap0 = rausch() ? null : { seed: Z.run && Z.run.seed, st: stand().map(x => [x.s.id, x.a]) }; } catch (e) { snap0 = null; } return r; };
+  Z.dazu("newRun", function () { try { snap0 = rausch() ? null : { seed: Z.run && Z.run.seed, st: stand().map(x => [x.s.id, x.a]) }; } catch (e) { snap0 = null; } });
   function laufZeile() {
     if (!snap0 || rausch() || gast()) return "";
     const before = {}; for (const [id, a] of snap0.st) before[id] = a;
@@ -224,9 +207,7 @@
   wireOpen();
 
   /* leiser Hinweis beim Betreten des Lagers, wenn Meilensteine bereitliegen (je Lagerbesuch einmal) */
-  const la0 = Z.loadArea;
-  Z.loadArea = function () {
-    const r = la0.apply(this, arguments);
+  Z.dazu("loadArea", function () {
     try {
       const lv = Z.level;
       if (lv && lv.hub) try { stimmen(); } catch (e) { }
@@ -235,8 +216,7 @@
         if (l.length) setTimeout(() => { if (Z.level !== lv || !Z.ui || !Z.ui.notify) return; Z.ui.notify("<b>🎯 " + L(["Meilensteine bereit: +", "Milestones ready: +"]) + l.reduce((s, o) => s + o.r, 0) + " ◆</b><br><small>" + L(["Pause → Ziele → Abholen", "Pause → Goals → Collect"]) + "</small>", { prio: 1, art: "gold", key: "w38zielhinweis", dauer: 6000 }); }, 4200);
       }
     } catch (e) { console.error("W38 Meta", e); }
-    return r;
-  };
+  });
 
   /* ======================= W38 Lager-Stimmen: mehr Sätze der Bewohner =======================
      Befund: je Bewohner nur 3–4 Lagersätze (Z.R.pick) – nach 10+ Läufen hört man denselben Satz ständig. Je Bewohner kommen drei
@@ -287,6 +267,7 @@
     "button.zl-s{cursor:pointer}button.zl-s:hover,button.zl-s:focus{border-color:var(--gold,#e5b454);background:linear-gradient(#4a3428,#2a1c16)}",
     ".zl-s .zl-ico{font-style:normal;color:#e5b454;font-size:18px;grid-row:span 3}.zl-s b{color:#f0dcb0;font-size:var(--fs-s,13px)}.zl-s .zl-bar{grid-column:2/span 2}.zl-s small{grid-column:2/span 2;color:#a89878;font-size:11px}",
     ".zl-s.bereit{border-color:#e5b454;box-shadow:0 0 0 1px rgba(229,180,84,.35),0 0 12px rgba(229,180,84,.25)}.zl-s.voll .zl-bar>i{background:linear-gradient(90deg,#c8902a,#ffe9a8)}",
+    "[data-act=zlAbholen]{background:linear-gradient(#5a3a1e,#3a2412);border:1px solid #e5b454;border-radius:4px;color:#ffe2a8;padding:5px 14px;font:inherit;font-weight:700;cursor:pointer}[data-act=zlAbholen]:hover,[data-act=zlAbholen]:focus{background:linear-gradient(#74502a,#4a3018)}",
     ".zl-weg{display:flex;flex-wrap:wrap;gap:5px}.zl-weg button{background:linear-gradient(#3a2a24,#241915);border:1px solid #5e4a3c;border-radius:14px;color:#f0e0c0;padding:4px 12px;font:inherit;font-size:var(--fs-s,13px);cursor:pointer}",
     ".zl-weg button.neu{border-color:#e5b454;color:#ffd27a}.zl-weg button:hover,.zl-weg button:focus{border-color:var(--gold,#e5b454);background:linear-gradient(#4a3428,#2a1c16)}.zl-neu{font-style:normal;color:#1a0a06;background:#e5b454;border-radius:8px;padding:0 5px;margin-right:6px;font-weight:800}",
     ".rb21-ziel{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:6px 0;font-size:var(--fs-s,13px)}.rb21-ziel>span{color:#c8b090;margin-right:4px}",
@@ -329,19 +310,12 @@
   function addErf() { if (!Z.ACH) return; for (const a of ERF) if (!Z.ACH.some(x => x.id === a.id)) Z.ACH.push(a); }
   addErf();
   /* Zählung: Lage-Lohn (einmal je Level-Objekt), Gezeichnete, saubere Soldkasse */
-  const hu0 = Z.hurtPlayer;
   let bossF = null;
-  Z.hurtPlayer = function (d, o) {
-    const P = Z.player, hp0 = P ? P.hp : 0;
-    const r = hu0.apply(this, arguments);
-    try {
-      if (P && P.hp < hp0 - 0.01 && !gast() && !rausch()) {
-        const lv = Z.level, lg = lv && lv.w38; if (lg && lg.k === "zahlmeister" && !lg.paid) lg.w38hurt = true;
-        const b = Z.boss; if (b && !b.dead && bossF && bossF.b === b) { if (b.id === "schmiedewaechter" && b.mv && b.mv.id === "strahl") bossF.strahl = true; if (b.id === "themberchaud" && (b.phase | 0) >= 3) bossF.hort = true; }
-      }
-    } catch (e) { console.error("W38 Erfolge", e); }
-    return r;
-  };
+  Z.wunde("erfolge", { nach(r, { verlust }) {
+    if (!(verlust > 0.01) || gast() || rausch()) return;
+    const lv = Z.level, lg = lv && lv.w38; if (lg && lg.k === "zahlmeister" && !lg.paid) lg.w38hurt = true;
+    const b = Z.boss; if (b && !b.dead && bossF && bossF.b === b) { if (b.id === "schmiedewaechter" && b.mv && b.mv.id === "strahl") bossF.strahl = true; if (b.id === "themberchaud" && (b.phase | 0) >= 3) bossF.hort = true; }
+  } });
   function erfTick() {
     if (gast() || rausch() || !Z.run) return;
     const lv = Z.level, lg = lv && lv.w38, E = EM();
@@ -371,8 +345,7 @@
     try { if (tg && tg.fertig && !tg.w38ges && !gast()) { tg.w38ges = true; const E = EM(); for (const g of tg.rules || []) if (GES.includes(g)) E.ges[g] = 1; Z.saveMeta(); } } catch (e) { console.error("W38 Erfolge", e); }
     return r;
   };
-  const etk0 = Z.ebenenTick;
-  Z.ebenenTick = function (dt) { if (etk0) etk0.apply(this, arguments); try { erfTick(); } catch (e) { console.error("W38 Erfolge", e); } };
+  Z.dazu("ebenenTick", function (dt) { try { erfTick(); } catch (e) { console.error("W38 Erfolge", e); } });
 
   Z.ziele = { erfolge: () => ERF.map(a => [a.id, !!(M().ach || {})[a.id]]), erfStand: () => JSON.parse(JSON.stringify(EM())), stand: () => stand().map(x => [x.s.id, x.a, x.b]), offen: () => offen().map(o => [o.key, o.r]), naechste: () => naechste().map(x => [x.a.id, x.cur, x.max]), open, abholen, stationen: () => stationen().map(s => [Math.round(s.o.x / T), s.lab, s.neu]), hingehen };
 })();

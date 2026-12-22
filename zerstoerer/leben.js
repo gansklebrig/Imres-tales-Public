@@ -5,7 +5,7 @@
    – Wer Ezekiel entdeckt, ruft: Kameraden in der Nähe kommen dazu. */
 (function () {
   "use strict";
-  const Z = window.Z, L = v => Z.L(v), A = Z.audio, FX = Z.fx, U = Z.U;
+  const Z = window.Z, L = v => Z.L(v), A = Z.audio, FX = Z.fx;
   let lvRef = null;
   function setup(lv) {
     lvRef = lv;
@@ -20,8 +20,7 @@
       else if (r < 0.34) { e.watch = true; e.face = R() < 0.5 ? -1 : 1; }
     }
   }
-  const load0 = Z.loadArea;
-  Z.loadArea = function () { const r = load0.apply(this, arguments); try { setup(Z.level); } catch (e) { console.error(e); } return r; };
+  Z.dazu("loadArea", function () { try { setup(Z.level); } catch (e) { console.error(e); } });
   (Z.rueckHooks = Z.rueckHooks || []).push({ id: "leben", save: () => lvRef, load: s => { lvRef = s; } }); /* W14 Rückweg-Gnade (rueckweg.js): Gebietszustand merken/einsetzen */
 
   function wake(e, loud) {
@@ -29,21 +28,17 @@
     e.sleep = false; e.aware = true; e.alertT = loud ? 0 : 0.35; e.cd = Math.max(e.cd || 0, 0.6);
     FX.text(e.x + e.w / 2, e.y - 12, "!", "#ffd27a", true); A.play("monster", { vol: 0.35, x: e.x, rate: 1.2 });
   }
-  const hit0 = Z.hitEnemy;
-  Z.hitEnemy = function (e, dmg, o) {
-    if (e && e.sleep && !(o && o.dot)) {
-      o = Object.assign({}, o || {}, { crit: true });
-      dmg *= 2; e.sleep = false;
+  Z.treffer("schlaefer", {
+    vor(h) {
+      const e = h.e; if (!e.sleep || h.o.dot) return;
+      h.o = Object.assign({}, h.o, { crit: true }); h.dmg *= 2; e.sleep = false; h.geweckt = true;
       FX.text(e.x + e.w / 2, e.y - 16, L(["Überrascht!", "Ambushed!"]), "#ffd27a", true); Z.meta.ueberrascht = (Z.meta.ueberrascht || 0) + 1;
-      const r = hit0.call(this, e, dmg, o); if (!e.dead) wake(e, true); return r;
-    }
-    return hit0.apply(this, arguments);
-  };
+    },
+    immer(n, h) { if (h.geweckt && !h.e.dead) wake(h.e, true); }
+  });
 
-  const tick0 = Z.ebenenTick;
   const zzTakt = Z.bildTakt ? Z.bildTakt() : (dt => dt);
-  Z.ebenenTick = function (dt) {
-    if (tick0) tick0(dt);
+  Z.dazu("ebenenTick", function (dt) {
     const P = Z.player; if (!P || P.dead || Z.level !== lvRef) return;
     const zdt = zzTakt(dt); /* Zzz (reine Anzeige): auf Handheld einmal pro Bild mit aufgesparter Zeit */
     const px = P.x + P.w / 2, py = P.y + P.h / 2;
@@ -78,12 +73,10 @@
         if (any) { if (Z.enemyAlarmText) Z.enemyAlarmText(e, L(["Alarm!", "Alarm!"]), "#ff8a6a", 14); else FX.text(e.x + e.w / 2, e.y - 14, L(["Alarm!", "Alarm!"]), "#ff8a6a"); A.play(e.def.undead ? "undead" : "monster", { vol: 0.3, x: e.x, rate: 0.85 }); }
       }
     }
-  };
+  });
 
   /* Zzz und Laternen zeichnen */
-  const dp0 = Z.drawProjs;
-  Z.drawProjs = function (c) {
-    if (dp0) dp0.apply(this, arguments);
+  Z.dazu("drawProjs", function (c) {
     if (Z.level !== lvRef) return;
     const t = Z.gfx.time || 0, cam = Z.cam, lean = !!(Z.gq && Z.gq.lean);
     c.save();
@@ -111,7 +104,7 @@
       }
     }
     c.restore();
-  };
+  });
   let zCv = null;
   function zSpr() {
     if (zCv) return zCv;

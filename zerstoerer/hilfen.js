@@ -78,23 +78,12 @@
   /* ---------- Einhängen ---------- */
   function wire() {
     if (typeof Z.updatePlayer !== "function" || typeof Z.spawnProj !== "function" || !Z.ui || !Z.ui.komfort || !Z.ui.actions) return setTimeout(wire, 60);
-    const up0 = Z.updatePlayer;
-    Z.updatePlayer = function (P, dt) { try { vorSpieler(P, dt); } catch (e) { console.error("hilfen", e); } return up0.apply(this, arguments); };
+    Z.zuvor("updatePlayer", function (P, dt) { try { vorSpieler(P, dt); } catch (e) { console.error("hilfen", e); } });
     const sp0 = Z.spawnProj;
     Z.spawnProj = function () { const p = sp0.apply(this, arguments); try { zielen(p); } catch (e) { console.error("hilfen", e); } return p; };
     const ui = Z.ui;
     /* Komfort-Seite: Zeilen unter „Hilfsmodus“ */
-    const k0 = ui.komfort;
-    ui.komfort = function () {
-      const r = k0.apply(this, arguments);
-      try {
-        const box = document.querySelector("#modal .komfort"); if (box && !box.querySelector('[data-k="tempo"]')) {
-          const g = box.querySelector('[data-k="gnade"]'), h = zeilen();
-          if (g) g.insertAdjacentHTML("afterend", h); else { const a = box.querySelector(".k-schnell"); if (a) a.insertAdjacentHTML("beforebegin", h); else box.insertAdjacentHTML("beforeend", h); }
-        }
-      } catch (e) { console.error("hilfen", e); }
-      return r;
-    };
+    Z.menue.einbau("komfort", m => m.querySelector('[data-k="gnade"]').insertAdjacentHTML("afterend", zeilen()));
     ui.actions.w39hset = (arg, btn) => {
       const [key, v] = String(arg).split("|"), s = S();
       if (key === "tempo") s.tempo = [100, 90, 80].includes(+v) ? +v : 100;

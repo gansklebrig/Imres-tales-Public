@@ -17,7 +17,7 @@
 (function () {
   "use strict";
   const Z = window.Z, T = Z.TILE, U = Z.U;
-  const SOLID = v => v === 1 || v === 7 || v === 12;
+  const SOLID = Z.U.festT;
   /* Boden für Ezekiel (Leiter, bröckelnde Stege und Fährstrecken zählen) und Boden, auf dem Beute liegen bleibt */
   const GROUND = v => v === 1 || v === 2 || v === 7 || v === 8 || v === 4 || v === 10 || v === 11;
   const restGround = (tx, ty) => { const v = tile(tx, ty); return v === 1 || v === 7 || v === 12 || v === 2 || v === 8 || (Z.world && Z.world.isPlat ? Z.world.isPlat(tx, ty) && v !== 10 : false); };

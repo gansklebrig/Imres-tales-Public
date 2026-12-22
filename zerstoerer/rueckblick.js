@@ -10,7 +10,7 @@
 (function () {
   "use strict";
   const Z = window.Z, L = v => Z.L(v), A = Z.audio;
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
   const WK = () => Z.weltkarte || null;
   const fmt = s => (WK() ? WK().fmt(s) : Math.round(s || 0) + " s");
   const num = n => (Z.U && Z.U.fmt ? Z.U.fmt(Math.round(n || 0)) : String(Math.round(n || 0)));
@@ -33,21 +33,12 @@
   }
   const RB = () => { const run = Z.run; if (!run) return null; return run._rb || (run._rb = fresh()); };
 
-  const nr0 = Z.newRun;
-  Z.newRun = function () { const r = nr0.apply(this, arguments); try { if (Z.run) Z.run._rb = fresh(); } catch (e) { console.error("rueckblick", e); } return r; };
+  Z.dazu("newRun", function () { try { if (Z.run) Z.run._rb = fresh(); } catch (e) { console.error("rueckblick", e); } });
 
-  const hit0 = Z.hitEnemy;
-  Z.hitEnemy = function (e, dmg, o) {
-    const n = hit0.apply(this, arguments);
-    try {
-      if (n > 0 && e && !e.dummy && Z.run && !rausch()) {
-        const r = RB(); r.out += n;
-        const k = o && o.it ? o.it.id : o && o.src === "melee" ? "faeuste" : null;
-        if (k) r.outBy[k] = (r.outBy[k] || 0) + n;
-      }
-    } catch (_) {}
-    return n;
-  };
+  Z.treffer("rueckblick", { nach(n, { e, o }) {
+    if (e.dummy || !Z.run || rausch()) return;
+    const r = RB(), k = o.it ? o.it.id : o.src === "melee" ? "faeuste" : null; r.out += n; if (k) r.outBy[k] = (r.outBy[k] || 0) + n;
+  } });
 
   function nearest(P, max) {
     let best = null, bd = max; const cx = P.x + P.w / 2, cy = P.y + P.h / 2;
@@ -66,30 +57,19 @@
     if (e.master && e.master.def && Z.BOSSDEF && Z.BOSSDEF[e.master.id] && !Z.ENEMIES[e.id]) e = e.master;
     return (Z.BOSSDEF && Z.BOSSDEF[e.id]) || (e.def && e.def.boss) ? "b:" + e.id : "e:" + e.id;
   }
-  const hurt0 = Z.hurtPlayer;
-  Z.hurtPlayer = function (dmg, o) {
-    const P = Z.player, before = P ? P.hp : 0;
-    let key = null; try { if (Z.run && P && !P.dead && !rausch()) key = srcKey(o); } catch (_) {}
-    const r = hurt0.apply(this, arguments);
-    try {
-      if (key && P && P.hp < before) {
-        const loss = before - Math.max(0, P.hp), b = RB();
-        b.inn += loss; b.src[key] = (b.src[key] || 0) + loss; b.last = { key, t: Z.run.time || 0 };
-      }
-    } catch (_) {}
-    return r;
-  };
+  Z.wunde("rueckblick", {
+    vor(h) { if (Z.run && !rausch()) h.woher = srcKey(h.o); },
+    nach(r, { woher: key, verlust }) { if (!key) return; const b = RB(); b.inn += verlust; b.src[key] = (b.src[key] || 0) + verlust; b.last = { key, t: Z.run.time || 0 }; }
+  });
   /* Glut, Gold und Splitter: jeder Zuwachs zählt (Ausgeben/Abliefern nicht) */
-  const bt0 = Z.bilanzTick;
-  Z.bilanzTick = function () {
-    if (bt0) bt0.apply(this, arguments);
+  Z.dazu("bilanzTick", function () {
     try {
       const P = Z.player, r = Z.run && !rausch() ? RB() : null; if (!r || !P) return;
       const g = P.glut | 0; if (g > r.glutL) r.glut += g - r.glutL; r.glutL = g;
       const o = P.gold | 0; if (o > r.goldL) r.gold += o - r.goldL; r.goldL = o;
       const s = P.shards | 0; if (s > r.splL) r.spl += s - r.splL; r.splL = s;
     } catch (_) {}
-  };
+  });
 
   /* ---------- Laufende: Bestleistungen sofort sichern (auch wenn das Fenster nie aufgeht) ---------- */
   function tierOf(id) { const d = Z.BIOMES[id] || Z.ARENAS[id]; return d ? d.tier || 0 : 0; }
@@ -115,12 +95,10 @@
     try { if (!was && Z.player && Z.player.dead) end("tod"); } catch (e) { console.error("rueckblick", e); }
     return r;
   };
+  Z.fenster("ending", "rueckblick", { nach(r, h) { end("sieg", h.a); } });
+  Z.fenster("deathScreen", "rueckblick", { vor(h) { if (h.a && h.a.abort) end("abbruch"); } });
   function wireUI() {
     if (!Z.ui || !Z.ui.ending || !Z.ui.deathScreen || !Z.ui.actions) return setTimeout(wireUI, 50);
-    const end0 = Z.ui.ending;
-    Z.ui.ending = function (key) { const res = end0.apply(this, arguments); try { end("sieg", key); } catch (e) { console.error(e); } return res; };
-    const ds0 = Z.ui.deathScreen;
-    Z.ui.deathScreen = function (o) { try { if (o && o.abort) end("abbruch"); } catch (e) { console.error(e); } return ds0.apply(this, arguments); };
     Z.ui.actions.rb21Aus = () => { Z.settings.rueckblick = false; try { Z.saveSettings && Z.saveSettings(); } catch (_) {} Z.ui.close(); };
   }
   wireUI();

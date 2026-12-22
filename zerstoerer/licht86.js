@@ -16,7 +16,6 @@
 (function () {
   "use strict";
   const Z = window.Z; if (!Z || Z.licht86 || !Z.gfx) return;
-  const G = Z.gfx;
   if (Z.settings && typeof Z.settings.licht86 !== "boolean") Z.settings.licht86 = true;
   const an = () => !Z.settings || (Z.settings.licht86 !== false && Z.settings.schnell78 !== false);
   const st = { hoch: 0, voll: 0, strahlen: 0, strahlNeu: 0, fehler: 0 };

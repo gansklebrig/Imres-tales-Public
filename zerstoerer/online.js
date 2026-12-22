@@ -380,8 +380,7 @@
     const wrap = (obj, name, k) => { const f = obj[name]; if (typeof f !== "function") return; obj[name] = function () { rec(k, arguments); return f.apply(this, arguments); }; obj[name]._zs = f; };
     wrap(A, "play", "a"); wrap(FX, "burst", "b"); wrap(FX, "text", "t"); wrap(FX, "ring", "r"); wrap(FX, "flashScreen", "f"); wrap(FX, "addShake", "k");
     /* Gebietswechsel melden */
-    const la = Z.loadArea;
-    Z.loadArea = function (id, opts) { const r = la.apply(this, arguments); try { if (S.role === "host" && S.playing) sendArea(); } catch (e) { console.warn("W32 area", e); } return r; };
+    Z.dazu("loadArea", function (id, opts) { try { if (S.role === "host" && S.playing) sendArea(); } catch (e) { console.warn("W32 area", e); } });
     /* eigener Pausenzustand: ein offenes Fenster beim Gastgeber hält das Spiel nur an, wenn auch der Gast pausiert */
     let real = !!Z.paused;
     Object.defineProperty(Z, "paused", {
@@ -523,6 +522,32 @@
     S.tap = 0; S.held = h;
   }
   function lobbyCast() { if (S.link) S.link.sendR({ t: "lobby", gh: S.gHero, hr: S.hReady ? 1 : 0, gr: S.gReady ? 1 : 0 }); }
+  function bildVersenden(t, cur, str) {
+    /* Delta gegen den zuletzt bestätigten Stand */
+    const seq = ++S.seq, base = S.ack >= 0 && S.hist.has(S.ack) && seq - S.ack < HIST ? S.ack : -1, bs = base >= 0 ? S.hist.get(base) : null;
+    const e = {};
+    for (const [key, f] of cur) {
+      const s = str.get(key), b = bs && bs.get(key);
+      if (!b) { e[key] = f; continue; }
+      let d = null;
+      for (const x in s) if (b[x] !== s[x]) (d || (d = {}))[x] = f[x];
+      for (const x in b) if (!(x in s)) (d || (d = {}))[x] = "$u";
+      if (d) e[key] = d;
+    }
+    if (bs) for (const key of bs.keys()) if (!cur.has(key)) e[key] = 0;
+    S.hist.set(seq, str); for (const q of S.hist.keys()) if (q < seq - HIST) S.hist.delete(q);
+    const ev = S.ev.splice(0, S.ev.length); S.evLast = (S.evLast || []).concat(ev).slice(-40);
+    const msg = { t: "s", q: seq, b: base, n: S.area, tm: Math.round(t), e, ev: S.evLast.slice(-Math.min(40, ev.length + 12)), ia: S.lastIn, hp: S.gPaused ? 1 : 0, hm: Z.ui && Z.ui.modalOpen ? 1 : 0, hv: document.hidden ? 1 : 0 /* W33 Online: Gastgeber-Tab im Hintergrund → Welt steht, Gast bekommt Hinweis */ };
+    S.link.sendU(msg);
+  }
+  function kachelnMelden(t, lv) {
+    /* Kachel-Änderungen (Tore, zerstörbare Wände …) */
+    if (lv.tiles && S.tShadow && S.tShadow.length === lv.tiles.length && t - S.tT > 250) {
+      S.tT = t; const d = []; const a = lv.tiles, sh = S.tShadow;
+      for (let i = 0; i < a.length; i++) if (a[i] !== sh[i]) { d.push(i, a[i]); sh[i] = a[i]; if (d.length > 4000) break; }
+      if (d.length > 4000) S.link.sendR({ t: "tiles", n: S.area, d: b64u(lv.tiles) }); else if (d.length) S.link.sendR({ t: "td", n: S.area, d });
+    }
+  }
   /* --- Schnappschuss --- */
   function hostFrame() {
     if (S.role !== "host" || !S.playing || !S.link || S.st !== "play" || !Z.level) return;
@@ -545,28 +570,8 @@
       const run = Z.run;
       add("g", { boss: Z.boss ? (refs.get(Z.boss) || null) : null, bd: !!Z.bossDefeated, dk: num(Z.darkness, -9, 99, 0), dO: run ? !!run.doorsOpen : true, rt: run ? Math.round(run.time * 10) / 10 : 0, lk: (lv.doors || []).map(d => (d.locked ? 1 : 0)).join(""), lvp: lvPrims(lv), gold: P ? P.gold | 0 : 0, shards: P ? P.shards | 0 : 0, hpz: P ? [Math.round(P.hp), Math.round(P.hpMax)] : null, wd: !!lv.wardenSpawned });
     } finally { refOf = null; }
-    /* Delta gegen den zuletzt bestätigten Stand */
-    const seq = ++S.seq, base = S.ack >= 0 && S.hist.has(S.ack) && seq - S.ack < HIST ? S.ack : -1, bs = base >= 0 ? S.hist.get(base) : null;
-    const e = {};
-    for (const [key, f] of cur) {
-      const s = str.get(key), b = bs && bs.get(key);
-      if (!b) { e[key] = f; continue; }
-      let d = null;
-      for (const x in s) if (b[x] !== s[x]) (d || (d = {}))[x] = f[x];
-      for (const x in b) if (!(x in s)) (d || (d = {}))[x] = "$u";
-      if (d) e[key] = d;
-    }
-    if (bs) for (const key of bs.keys()) if (!cur.has(key)) e[key] = 0;
-    S.hist.set(seq, str); for (const q of S.hist.keys()) if (q < seq - HIST) S.hist.delete(q);
-    const ev = S.ev.splice(0, S.ev.length); S.evLast = (S.evLast || []).concat(ev).slice(-40);
-    const msg = { t: "s", q: seq, b: base, n: S.area, tm: Math.round(t), e, ev: S.evLast.slice(-Math.min(40, ev.length + 12)), ia: S.lastIn, hp: S.gPaused ? 1 : 0, hm: Z.ui && Z.ui.modalOpen ? 1 : 0, hv: document.hidden ? 1 : 0 /* W33 Online: Gastgeber-Tab im Hintergrund → Welt steht, Gast bekommt Hinweis */ };
-    S.link.sendU(msg);
-    /* Kachel-Änderungen (Tore, zerstörbare Wände …) */
-    if (lv.tiles && S.tShadow && S.tShadow.length === lv.tiles.length && t - S.tT > 250) {
-      S.tT = t; const d = []; const a = lv.tiles, sh = S.tShadow;
-      for (let i = 0; i < a.length; i++) if (a[i] !== sh[i]) { d.push(i, a[i]); sh[i] = a[i]; if (d.length > 4000) break; }
-      if (d.length > 4000) S.link.sendR({ t: "tiles", n: S.area, d: b64u(lv.tiles) }); else if (d.length) S.link.sendR({ t: "td", n: S.area, d });
-    }
+    bildVersenden(t, cur, str);
+    kachelnMelden(t, lv);
   }
   function sendCredit() {
     const c = S.credit; if (!c || !S.link) return;
@@ -825,6 +830,39 @@
     if (!a) return { a: b, b, k: 0 }; if (!b) return { a, b: a, k: 0 };
     return { a, b, k: Math.max(0, Math.min(1, (tm - a.tm) / Math.max(1, b.tm - a.tm))) };
   }
+  function demogorgonArme(want) {
+    /* W34 Online: Demogorgon-Arme rechnen mit Float32Array-Ketten (p/v/o), die nicht übertragen werden (enc lässt Typed Arrays aus) →
+       beim Gast „Demogorgon-Bild“-Fehler, Arme fehlten. Je Boss und Arm eine eigene Kette anlegen und über die Schnappschüsse behalten. */
+    if (!S.armC || S.armC.size > 40) S.armC = new Map();
+    for (const [key, o] of want) {
+      const arms = key[0] === "E" && o.dg && typeof o.dg === "object" && Array.isArray(o.dg.arms) ? o.dg.arms : null; if (!arms) continue;
+      let ca = S.armC.get(key); if (!ca) S.armC.set(key, (ca = []));
+      arms.forEach((a, i) => {
+        if (!a || typeof a !== "object" || a.p instanceof Float32Array) return; const n = int(a.n, 2, 64, 0); if (!n) return;
+        let c = ca[i]; if (!c || c.p.length !== n * 2) c = ca[i] = { p: new Float32Array(n * 2), v: new Float32Array(n * 2), o: new Float32Array(n * 2), seen: false };
+        a.p = c.p; a.v = c.v; a.o = c.o; a.init = c.seen; c.seen = true;
+      });
+    }
+  }
+  function laufUhr(P, kk) {
+    /* Lauf vorbei (beide gefallen): der Gastgeber entscheidet im Todesfenster, der Gast bekommt einen Hinweis */
+    const bothDown = !!(P && P.dead && kk && kk.p2 && kk.p2.down);
+    if (bothDown && !S.endNote) { S.endNote = true; Z.toast && Z.toast(L(["Beide gefallen – der Gastgeber führt euch zurück ins Lager.", "Both fallen – the host leads you back to camp."])); } else if (!bothDown) S.endNote = false;
+  }
+  function bossEreignisse(live) {
+    /* Boss-Auftritt/-Fall: sobald der Boss beim Gast existiert, dieselbe Szene zeigen (höchstens 4 s warten) */
+    if (S.szene) { const sz = S.szene, o = live.get(sz.k); if (o && o.def) { S.szene = null; try { (sz.t === "bi" ? Z.ui.bossIntro : Z.ui.bossDown).call(Z.ui, o); } catch (e) { console.warn("W32 szene", e); } } else if (now() - sz.at > 4000) S.szene = null; }
+  }
+  function weltAnwenden(B, lv, res) {
+    /* 4) Weltzustand */
+    const g = B.get("g");
+    if (g) {
+      const bd = dec(g.boss, 0, res); Z.boss = bd && typeof bd === "object" ? bd : null; Z.bossDefeated = !!g.bd; Z.darkness = num(g.dk, -9, 99, 0);
+      if (Z.run) { Z.run.doorsOpen = !!g.dO; if (typeof g.rt === "number") Z.run.time = g.rt; }
+      if (typeof g.lk === "string" && lv.doors && g.lk.length === lv.doors.length) for (let i = 0; i < lv.doors.length; i++) lv.doors[i].locked = g.lk[i] === "1";
+      if (isObj(g.lvp)) for (const x in g.lvp) { if (!KEYRX.test(x) || BADKEY.has(x) || x === "id" || x === "W" || x === "H" || x === "seed" || x === "warden" || x === "bossPending") continue; const v = g.lvp[x]; if (typeof v !== "object" && typeof lv[x] !== "function" && typeof lv[x] !== "object") lv[x] = v; }
+    }
+  }
   function applyInterp(t) {
     const hostNow = t - S.off, fr = frameAt(hostNow - INTERP), newest = S.buf[S.buf.length - 1];
     if (!fr.b) return;
@@ -846,18 +884,7 @@
     for (const c in LISTS) { const arr = Z[LISTS[c]]; if (!Array.isArray(arr)) continue; arr.length = 0; }
     for (const [key, o] of want) { const arr = Z[LISTS[key[0]]]; if (Array.isArray(arr)) arr.push(o); }
     for (const o of Z.enemies) { if (!o.st || typeof o.st !== "object") o.st = {}; if (!o.def || typeof o.def !== "object") o.def = (own(Z.ENEMIES, o.id) && Z.ENEMIES[o.id]) || (own(Z.BOSSDEF, o.id) && Z.BOSSDEF[o.id]) || {}; }
-    /* W34 Online: Demogorgon-Arme rechnen mit Float32Array-Ketten (p/v/o), die nicht übertragen werden (enc lässt Typed Arrays aus) →
-       beim Gast „Demogorgon-Bild“-Fehler, Arme fehlten. Je Boss und Arm eine eigene Kette anlegen und über die Schnappschüsse behalten. */
-    if (!S.armC || S.armC.size > 40) S.armC = new Map();
-    for (const [key, o] of want) {
-      const arms = key[0] === "E" && o.dg && typeof o.dg === "object" && Array.isArray(o.dg.arms) ? o.dg.arms : null; if (!arms) continue;
-      let ca = S.armC.get(key); if (!ca) S.armC.set(key, (ca = []));
-      arms.forEach((a, i) => {
-        if (!a || typeof a !== "object" || a.p instanceof Float32Array) return; const n = int(a.n, 2, 64, 0); if (!n) return;
-        let c = ca[i]; if (!c || c.p.length !== n * 2) c = ca[i] = { p: new Float32Array(n * 2), v: new Float32Array(n * 2), o: new Float32Array(n * 2), seen: false };
-        a.p = c.p; a.v = c.v; a.o = c.o; a.init = c.seen; c.seen = true;
-      });
-    }
+    demogorgonArme(want);
     /* 2) Spieler 1 (Ezekiel des Gastgebers) */
     const P = Z.player, fP = B.get("P1");
     if (P && fP) setF(P, fP, A.get("P1"), "P1");
@@ -878,19 +905,9 @@
         }
       }
     } else if (kk && kk.p2 && !fN) { kk.p2 = null; kk.rex = null; }
-    /* Lauf vorbei (beide gefallen): der Gastgeber entscheidet im Todesfenster, der Gast bekommt einen Hinweis */
-    const bothDown = !!(P && P.dead && kk && kk.p2 && kk.p2.down);
-    if (bothDown && !S.endNote) { S.endNote = true; Z.toast && Z.toast(L(["Beide gefallen – der Gastgeber führt euch zurück ins Lager.", "Both fallen – the host leads you back to camp."])); } else if (!bothDown) S.endNote = false;
-    /* Boss-Auftritt/-Fall: sobald der Boss beim Gast existiert, dieselbe Szene zeigen (höchstens 4 s warten) */
-    if (S.szene) { const sz = S.szene, o = live.get(sz.k); if (o && o.def) { S.szene = null; try { (sz.t === "bi" ? Z.ui.bossIntro : Z.ui.bossDown).call(Z.ui, o); } catch (e) { console.warn("W32 szene", e); } } else if (now() - sz.at > 4000) S.szene = null; }
-    /* 4) Weltzustand */
-    const g = B.get("g");
-    if (g) {
-      const bd = dec(g.boss, 0, res); Z.boss = bd && typeof bd === "object" ? bd : null; Z.bossDefeated = !!g.bd; Z.darkness = num(g.dk, -9, 99, 0);
-      if (Z.run) { Z.run.doorsOpen = !!g.dO; if (typeof g.rt === "number") Z.run.time = g.rt; }
-      if (typeof g.lk === "string" && lv.doors && g.lk.length === lv.doors.length) for (let i = 0; i < lv.doors.length; i++) lv.doors[i].locked = g.lk[i] === "1";
-      if (isObj(g.lvp)) for (const x in g.lvp) { if (!KEYRX.test(x) || BADKEY.has(x) || x === "id" || x === "W" || x === "H" || x === "seed" || x === "warden" || x === "bossPending") continue; const v = g.lvp[x]; if (typeof v !== "object" && typeof lv[x] !== "function" && typeof lv[x] !== "object") lv[x] = v; }
-    }
+    laufUhr(P, kk);
+    bossEreignisse(live);
+    weltAnwenden(B, lv, res);
   }
 
   /* ======================= OBERFLÄCHE ======================= */

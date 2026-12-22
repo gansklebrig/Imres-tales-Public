@@ -1,6 +1,7 @@
 /* W103 Farbe: Gefahren erkennbar auch bei Farbsehschwäche und schwierigem Licht – NUR Darstellung (Schaden, Trefferzonen,
    Zeiten und KI bleiben unverändert). Baut auf der Gefahrensprache aus gefahr88.js auf (dort nur kleine „// W103:“-Stellen).
-   1) Formen-Kanal (Standard an, Schalter „Gefahren-Formen“ in Komfort): Gefahr ist nie nur Farbe.
+   1) Formen-Kanal (Schalter „Gefahren-Formen“ in Komfort; geht mit jeder Farbsehhilfe von selbst an): Gefahr ist nie nur Farbe.
+      Ohne ihn sprechen die gemalten Geschosse für sich (gefahrenbild.js: Kometen mit Schweif, Brocken, Klingen).
       – Feindliche runde Geschosse: gezackter Kranz (10 kleine Zacken) statt glattem Ring – eigene Geschosse bleiben rund und weich.
       – Feindliche längliche Geschosse (Pfeil, Bolzen, Nadel, Feder, Dolch): breite Pfeilspitze mit dunkler Kontur statt nur
         eines roten Punkts (der in Rot-Grün-Sicht fast schwarz wird; eigene Pfeile sahen dann gleich aus).
@@ -18,9 +19,10 @@
   "use strict";
   const Z = window.Z; if (!Z || Z.farbe103) return;
   const L = a => (Z.settings && Z.settings.lang === "en" ? a[1] : a[0]);
-  const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+  const esc = Z.U.esc;
   if (Z.settings && typeof Z.settings.farbe103 !== "number") Z.settings.farbe103 = 0;
-  if (Z.settings && typeof Z.settings.formen103 !== "boolean") Z.settings.formen103 = true;
+  /* bis Dezember 2026 stand der Schalter von selbst auf „an“: einmal auf den neuen Grundwert stellen */
+  if (Z.settings && Z.settings.formen103v !== 2) { Z.settings.formen103v = 2; Z.settings.formen103 = Z.settings.farbe103 > 0; }
   const TAU = Math.PI * 2;
   /* Paletten: dunkel = Kontur, rot = frühe Vorwarnung/Rand, orange = mittlere, weiss = gleich, gift = Giftkante,
      freund = harmlose eigene Flächen, dk = Zusatz zur Konturstärke, hof = Zusatz zum dunklen Hof,
@@ -33,7 +35,7 @@
   ];
   const NAMEN = [["aus", "off"], ["Rot-Grün", "Red-green"], ["Blau-Gelb", "Blue-yellow"], ["Hoher Kontrast", "High contrast"]];
   const wahl = () => { const v = Z.settings ? Z.settings.farbe103 : 0; return v === 1 || v === 2 || v === 3 ? v : 0; };
-  const formen = () => !(Z.settings && Z.settings.formen103 === false);
+  const formen = () => !!(Z.settings && Z.settings.formen103);
   const farben = () => PAL[wahl()];
   const st = { zacken: 0, spitzen: 0, kanten: 0, punkte: 0, bilder: 0 };
 
@@ -114,38 +116,19 @@
       "body.f103f #pots i.voll{background:linear-gradient(#ffb4a4,#b82232);border-color:#000;box-shadow:inset 0 2px 0 rgba(255,255,255,.85),0 0 6px rgba(255,80,80,.45)}";
     document.head.appendChild(css);
   } catch (_) {}
-  const klasse = () => { try { document.body && document.body.classList.toggle("f103f", formen()); } catch (_) {} };
-  klasse(); addEventListener("load", klasse); setInterval(klasse, 1500);
+  const klasse = () => { try { document.body && document.body.classList.add("f103f"); } catch (_) {} };
+  klasse(); addEventListener("load", klasse);
 
   /* ---------- Einstellungen: Komfort → „Farbsehschwäche“ und „Gefahren-Formen“ ---------- */
-  function setzen(n) { Z.settings.farbe103 = n === 1 || n === 2 || n === 3 ? n : 0; Z.saveSettings && Z.saveSettings(); }
-  function menue() {
-    const ui = Z.ui; if (!ui || !ui.komfort || !ui.actions) return setTimeout(menue, 60);
-    const k0 = ui.komfort;
-    ui.komfort = function () {
-      const r = k0.apply(this, arguments);
-      try {
-        const box = document.querySelector("#modal .komfort"); if (!box || box.querySelector('[data-k="farbe103"]')) return r;
-        const v = wahl(), fo = formen();
-        const seg = (act, val, an, n) => '<button class="k-seg' + (an ? " an" : "") + '" role="radio" aria-checked="' + an + '" data-act="' + act + '" data-arg="' + val + '">' + esc(L(n)) + "</button>";
-        const zeile1 = '<div class="k-zeile" data-k="farbe103"><div class="k-text"><b>' + esc(L(["Farbsehschwäche", "Colour vision"])) + "</b><small>" +
-          esc(L(["Farben der Gefahrenzeichen (Geschosse, Bodenmarken, Ausholen, Fallen) gut unterscheidbar: Rot-Grün (Protanopie/Deuteranopie), Blau-Gelb (Tritanopie) oder Hoher Kontrast bei schwierigem Licht.",
-            "Hazard colours (projectiles, ground markers, wind-ups, traps) easy to tell apart: red-green (protanopia/deuteranopia), blue-yellow (tritanopia) or high contrast for difficult light."])) +
-          '</small></div><div class="k-wahl" role="radiogroup">' + NAMEN.map((n, i) => seg("f103set", i, v === i, n)).join("") + "</div></div>";
-        const zeile2 = '<div class="k-zeile" data-k="formen103"><div class="k-text"><b>' + esc(L(["Gefahren-Formen", "Hazard shapes"])) + "</b><small>" +
-          esc(L(["Gefahr nie nur über Farbe: feindliche Geschosse gezackt bzw. mit breiter Spitze, schädliche Flächen mit Zackenkante, eigene harmlose Flächen mit Punkten.",
-            "Danger never by colour alone: enemy projectiles spiked or with a broad tip, harmful areas with a jagged edge, your own harmless areas dotted."])) +
-          '</small></div><div class="k-wahl" role="radiogroup">' + seg("f103form", "true", fo, ["an", "on"]) + seg("f103form", "false", !fo, ["aus", "off"]) + "</div></div>";
-        const vor = box.querySelector('[data-k="kontrast"]') || box.querySelector('[data-k="blitze"]'); /* unter „Lesbarkeit“ neben Gefahren-Kontrast */
-        if (vor) vor.insertAdjacentHTML("afterend", zeile1 + zeile2); else { const a = box.querySelector(".k-schnell"); if (a) a.insertAdjacentHTML("beforebegin", zeile1 + zeile2); else box.insertAdjacentHTML("beforeend", zeile1 + zeile2); }
-      } catch (e) { console.error("farbe103", e); }
-      return r;
-    };
-    const markieren = btn => { const w = btn && btn.closest(".k-wahl"); if (w) w.querySelectorAll(".k-seg").forEach(x => { const a = x === btn; x.classList.toggle("an", a); x.setAttribute("aria-checked", a); }); };
-    ui.actions.f103set = (arg, btn) => { setzen(+arg); markieren(btn); };
-    ui.actions.f103form = (arg, btn) => { Z.settings.formen103 = String(arg) === "true"; Z.saveSettings && Z.saveSettings(); markieren(btn); klasse(); };
-  }
-  setTimeout(menue, 0);
+  function setzen(n) { const vor = wahl(); Z.settings.farbe103 = n === 1 || n === 2 || n === 3 ? n : 0; if (!vor !== !wahl()) Z.settings.formen103 = wahl() > 0; Z.saveSettings && Z.saveSettings(); }
+  Z.menue.wahl({ k: "farbe103", act: "f103set", unter: ['[data-k="kontrast"]', '[data-k="blitze"]'], /* unter „Lesbarkeit“ neben Gefahren-Kontrast */
+    text: ["Farbsehschwäche", "Colour vision"],
+    info: ["Farben der Gefahrenzeichen (Geschosse, Bodenmarken, Ausholen, Fallen) gut unterscheidbar: Rot-Grün (Protanopie/Deuteranopie), Blau-Gelb (Tritanopie) oder Hoher Kontrast bei schwierigem Licht.", "Hazard colours (projectiles, ground markers, wind-ups, traps) easy to tell apart: red-green (protanopia/deuteranopia), blue-yellow (tritanopia) or high contrast for difficult light."],
+    werte: NAMEN.map((n, i) => [i, n]), lies: wahl, setze: setzen,
+    danach: () => Z.menue.markiere(document.querySelector('#modal [data-k="formen103"] .k-seg[data-arg="' + formen() + '"]')) });
+  Z.menue.wahl({ k: "formen103", act: "f103form", unter: ['[data-k="farbe103"]'], lies: formen, setze: v => { Z.settings.formen103 = v; },
+    text: ["Gefahren-Formen", "Hazard shapes"],
+    info: ["Gefahr nie nur über Farbe: feindliche Geschosse gezackt bzw. mit breiter Spitze, schädliche Flächen mit Zackenkante, eigene harmlose Flächen mit Punkten.", "Danger never by colour alone: enemy projectiles spiked or with a broad tip, harmful areas with a jagged edge, your own harmless areas dotted."] });
 
   Z.farbe103 = {
     farben, formen, wahl, setzen, zacken, spitze, zickzack,

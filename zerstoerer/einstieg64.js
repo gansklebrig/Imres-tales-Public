@@ -23,8 +23,8 @@
   "use strict";
   const Z = window.Z; if (!Z || Z.einstieg64) return;
   const L = v => Z.L(v), inp = Z.input, T = Z.TILE || 16;
-  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const ruhig = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const esc = Z.U.esc;
+  const ruhig = Z.U.wenigBewegung;
 
   /* ---------- Zustand je Spielstand ---------- */
   function ST() {
@@ -45,7 +45,7 @@
   /* abgeschlossene Läufe: Z.meta.runs zählt beim Aufbruch hoch */
   const fertigeLaeufe = () => { const r = (Z.meta && +Z.meta.runs) || 0; return imLauf() ? Math.max(0, r - 1) : r; };
   /* Online-Koop (Gastgeber wie Gast): ganz aus – keine Zeitlupe, keine Hinweise, kein Neuwurf, keine Arbeit je Bild */
-  const online = () => { const S = Z.online && Z.online.S; return !!(S && (S.playing || S.role)); };
+  const online = Z.U.online;
   const aktiv = () => eingeschaltet() && fertigeLaeufe() <= 2 && !online();
 
   /* ---------- Taste fürs aktuelle Gerät ---------- */
@@ -98,13 +98,43 @@
   const nahe = (P, x, y, rx, ry) => Math.abs(P.x + P.w / 2 - x) < rx && Math.abs(P.y + P.h / 2 - y) < ry;
   const istVor = e => (e.act && e.act.phase === "pre") || e.tele > 0 || (e.mv && e.mv.stage === "pre");
   const lebendigeGegner = () => (Z.enemies || []).filter(e => !e.dead && !e.hidden && !e.dummy && !(e.def && e.def.boss));
-  function bossKampf() { return !!(Z.boss && !Z.bossDefeated) || document.body.classList.contains("bosskampf"); }
+  function bossKampf() { return !!(Z.boss && !Z.bossDefeated) || Z.bossruhe() || document.body.classList.contains("bosskampf"); }
   function gesperrt() {
     const ui = Z.ui, P = Z.player;
-    return !P || P.dead || !Z.level || Z.paused || !!(ui && (ui.modalOpen || ui.choiceActive)) || bossKampf();
+    return !P || P.dead || !Z.level || Z.paused || !!(ui && (ui.modalOpen || ui.choiceActive || ui.verdeckt)) || bossKampf() || !!(Z.nmBanner && Z.nmBanner());
   }
   const waffeSlot = P => (P.slots.a1 ? "a1" : P.slots.a2 ? "a2" : null);
 
+  function tippStaender(P, hub, c) {
+    /* Aufheben am Ständer (Lager, leere Hände) */
+    if (hub && !erledigt("staender") && !P.slots.a1 && !P.slots.a2) {
+      const ps = (Z.pickups || []).filter(p => p.kind === "item" && p.rack && nahe(P, p.x, p.y, 150, 80));
+      if (ps.length) { ps.sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x)); c.push({ id: "staender", a: "use", ziel: ps[0], zielP: true }); }
+    }
+  }
+  function tippBoden(P, hub, c) {
+    /* Aufheben am Boden (im Lauf) */
+    if (!hub && !erledigt("aufheben")) {
+      const ps = (Z.pickups || []).filter(p => p.kind === "item" && !p.rack && !p.held && !(p.it && p.it.cursed) && nahe(P, p.x, p.y, 220, 110)); /* nie zu einem verfluchten Fund lotsen */
+      if (ps.length) { ps.sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y)); c.push({ id: "aufheben", a: "use", ziel: ps[0], zielP: true }); }
+    }
+  }
+  function tippInteraktion(P, hub, c, it) {
+    /* Interaktionen */
+    if (it && hub && it.type === "door" && it.d.kind === "gate" && !erledigt("tuer") && (P.slots.a1 || P.slots.a2)) c.push({ id: "tuer", a: "use", tuer: it });
+    if (it && !hub) {
+      if (it.type === "pickup" && it.p.kind === "scroll" && !erledigt("schrift")) c.push({ id: "schrift", a: "use", ziel: it.p, zielP: true });
+      else if (it.type === "pickup" && (it.p.kind === "chest" || it.p.kind === "cursed") && !it.p.open && !erledigt("truhe")) c.push({ id: "truhe", a: "use", ziel: it.p, zielP: true });
+      else if ((it.type === "door" || it.type === "obj") && !erledigt("tuer")) c.push({ id: "tuer", a: "use", tuer: it });
+    }
+  }
+  function tippSprung(P, hub, c) {
+    /* Sprung / Doppelsprung */
+    if (!hub && B.richt) {
+      if (!erledigt("sprung") && P.onGround && B.drueck > 0.35 && (stufe(P, B.richt) || luecke(P, B.richt))) c.push({ id: "sprung", a: "jump" });
+      else if (erledigt("sprung") && !erledigt("doppel") && !P.onGround && !P.climbing && B.drueck > 0.25 && P.vy > -60 && hoheKante(P, B.richt)) c.push({ id: "doppel", a: "jump" });
+    }
+  }
   /* Kandidaten in fester Reihenfolge (wichtigstes zuerst) */
   function waehlen(P) {
     const lv = Z.level, hub = !!lv.hub, c = [];
@@ -123,35 +153,17 @@
       if (e) c.push({ id: "angriff", a: ws, gegner: e });
       else if (B.nachAufheben > 0) c.push({ id: "angriff", a: ws, ohne: true });
     }
-    /* Aufheben am Ständer (Lager, leere Hände) */
-    if (hub && !erledigt("staender") && !P.slots.a1 && !P.slots.a2) {
-      const ps = (Z.pickups || []).filter(p => p.kind === "item" && p.rack && nahe(P, p.x, p.y, 150, 80));
-      if (ps.length) { ps.sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x)); c.push({ id: "staender", a: "use", ziel: ps[0], zielP: true }); }
-    }
-    /* Aufheben am Boden (im Lauf) */
-    if (!hub && !erledigt("aufheben")) {
-      const ps = (Z.pickups || []).filter(p => p.kind === "item" && !p.rack && !p.held && !(p.it && p.it.cursed) && nahe(P, p.x, p.y, 220, 110)); /* nie zu einem verfluchten Fund lotsen */
-      if (ps.length) { ps.sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y)); c.push({ id: "aufheben", a: "use", ziel: ps[0], zielP: true }); }
-    }
+    tippStaender(P, hub, c);
+    tippBoden(P, hub, c);
     /* Fähigkeit */
     if (!erledigt("faeh") && !hub) { const s = P.slots.s1 ? "s1" : P.slots.s2 ? "s2" : null; if (s) c.push({ id: "faeh", a: s }); }
-    /* Interaktionen */
-    if (it && hub && it.type === "door" && it.d.kind === "gate" && !erledigt("tuer") && (P.slots.a1 || P.slots.a2)) c.push({ id: "tuer", a: "use", tuer: it });
-    if (it && !hub) {
-      if (it.type === "pickup" && it.p.kind === "scroll" && !erledigt("schrift")) c.push({ id: "schrift", a: "use", ziel: it.p, zielP: true });
-      else if (it.type === "pickup" && (it.p.kind === "chest" || it.p.kind === "cursed") && !it.p.open && !erledigt("truhe")) c.push({ id: "truhe", a: "use", ziel: it.p, zielP: true });
-      else if ((it.type === "door" || it.type === "obj") && !erledigt("tuer")) c.push({ id: "tuer", a: "use", tuer: it });
-    }
+    tippInteraktion(P, hub, c, it);
     /* Schriftrolle schon von Weitem */
     if (!hub && !erledigt("schrift")) {
       const s = (Z.pickups || []).find(p => p.kind === "scroll" && nahe(P, p.x, p.y, 200, 100));
       if (s) c.push({ id: "schrift", a: "use", ziel: s, zielP: true });
     }
-    /* Sprung / Doppelsprung */
-    if (!hub && B.richt) {
-      if (!erledigt("sprung") && P.onGround && B.drueck > 0.35 && (stufe(P, B.richt) || luecke(P, B.richt))) c.push({ id: "sprung", a: "jump" });
-      else if (erledigt("sprung") && !erledigt("doppel") && !P.onGround && !P.climbing && B.drueck > 0.25 && P.vy > -60 && hoheKante(P, B.richt)) c.push({ id: "doppel", a: "jump" });
-    }
+    tippSprung(P, hub, c);
     /* reine Erklärungen */
     if (!hub && !erledigt("splitter") && P.shards > 0) c.push({ id: "splitter", info: true });
     if (!hub && !erledigt("gold") && P.gold > 0 && !lebendigeGegner().some(e => e.aware && nahe(P, e.x, e.y, 220, 120))) c.push({ id: "gold", info: true });
@@ -406,53 +418,21 @@
   }
 
   /* ---------- erster Tod: was bleibt? ---------- */
-  function todWrap() {
-    const ui = Z.ui; if (!ui || !ui.deathScreen) return setTimeout(todWrap, 80);
-    const ds0 = ui.deathScreen;
-    ui.deathScreen = function (o) {
-      const r = ds0.apply(this, arguments);
-      try {
-        if (!(o && o.abort) && aktiv() && !erledigt("tod") && !(Z.run && (Z.run.w21rausch || Z.run.w38tag))) {
-          const m = document.querySelector("#modal"), kopf = m && (m.querySelector(".unter") || m.querySelector("h2"));
-          if (kopf && !m.querySelector(".e64-tod")) {
-            const d = document.createElement("p"); d.className = "e64-tod";
-            d.innerHTML = L(["<b>Der Tod gehört dazu.</b> Verloren sind Gold, Glut, Schriftrollen und alles, was du in diesem Lauf gefunden hast – auch Seelensplitter, die noch nicht abgeliefert waren. <b>Es bleibt:</b> jeder Seelensplitter ◆, den Nundros Rabe an einem Durchgang schon ins Lager getragen hat, und dein Fundbuch. Im Lager schärft Nundro damit deine Waffen – so wird jeder Lauf ein Stück leichter.",
-              "<b>Death is part of it.</b> You lose gold, embers, scrolls and everything you found this run – including soul shards not yet delivered. <b>You keep:</b> every soul shard ◆ Nundro's raven already carried to camp at a passage, and your ledger. At camp Nundro sharpens your weapons with them – every run gets a little easier."]);
-            kopf.insertAdjacentElement("afterend", d);
-            abhaken("tod");
-          }
-        }
-      } catch (e) { console.error("einstieg64", e); }
-      return r;
-    };
-  }
-  setTimeout(todWrap, 0);
+  Z.fenster("deathScreen", "erster-tod", { nach(r, { a: o, m }) {
+    if ((o && o.abort) || !aktiv() || erledigt("tod") || (Z.run && (Z.run.w21rausch || Z.run.w38tag))) return;
+    const kopf = m.querySelector(".unter") || m.querySelector("h2"); if (!kopf || m.querySelector(".e64-tod")) return;
+    const d = document.createElement("p"); d.className = "e64-tod";
+    d.innerHTML = L(["<b>Der Tod gehört dazu.</b> Verloren sind Gold, Glut, Schriftrollen und alles, was du in diesem Lauf gefunden hast – auch Seelensplitter, die noch nicht abgeliefert waren. <b>Es bleibt:</b> jeder Seelensplitter ◆, den Nundros Rabe an einem Durchgang schon ins Lager getragen hat, und dein Fundbuch. Im Lager schärft Nundro damit deine Waffen – so wird jeder Lauf ein Stück leichter.",
+      "<b>Death is part of it.</b> You lose gold, embers, scrolls and everything you found this run – including soul shards not yet delivered. <b>You keep:</b> every soul shard ◆ Nundro's raven already carried to camp at a passage, and your ledger. At camp Nundro sharpens your weapons with them – every run gets a little easier."]);
+    kopf.insertAdjacentElement("afterend", d);
+    abhaken("tod");
+  } });
 
   /* ---------- Einstellung „Einstiegshilfen“ (Komfort & Barrierefreiheit → Lernen) ---------- */
-  function menue() {
-    const ui = Z.ui; if (!ui || !ui.komfort || !ui.actions) return setTimeout(menue, 60);
-    const k0 = ui.komfort;
-    ui.komfort = function () {
-      const r = k0.apply(this, arguments);
-      try {
-        const box = document.querySelector("#modal .komfort"); if (!box || box.querySelector('[data-k="einstieg64"]')) return r;
-        const on = eingeschaltet(), seg = (v, n) => '<button class="k-seg' + (String(on) === v ? " an" : "") + '" role="radio" aria-checked="' + (String(on) === v) + '" data-act="e64set" data-arg="' + v + '">' + esc(L(n)) + "</button>";
-        const zeile = '<div class="k-zeile" data-k="einstieg64"><div class="k-text"><b>' + esc(L(["Einstiegshilfen im Lauf", "Beginner hints in runs"])) + "</b><small>" +
-          esc(L(["Zeigt in den ersten Läufen im richtigen Moment die passende Taste: aufheben, angreifen, ausweichen, springen, Trank … Jeder Hinweis verschwindet, sobald du es einmal gemacht hast.", "In your first runs, shows the right button at the right moment: pick up, attack, dodge, jump, potion … Each hint disappears once you've done it."])) +
-          '</small></div><div class="k-wahl" role="radiogroup">' + seg("true", ["an", "on"]) + seg("false", ["aus", "off"]) + "</div></div>";
-        const lt = box.querySelector('[data-k="lerntipps"]');
-        if (lt) lt.insertAdjacentHTML("afterend", zeile); else { const a = box.querySelector(".k-schnell"); if (a) a.insertAdjacentHTML("beforebegin", zeile); else box.insertAdjacentHTML("beforeend", zeile); }
-      } catch (e) { console.error("einstieg64", e); }
-      return r;
-    };
-    ui.actions.e64set = (arg, btn) => {
-      Z.settings.einstieg64 = String(arg) === "true"; Z.saveSettings && Z.saveSettings();
-      const w = btn && btn.closest(".k-wahl");
-      if (w) w.querySelectorAll(".k-seg").forEach(x => { const an = x === btn; x.classList.toggle("an", an); x.setAttribute("aria-checked", an); });
-      if (!Z.settings.einstieg64) { B.cur = null; verstecken(); }
-    };
-  }
-  menue();
+  Z.menue.wahl({ k: "einstieg64", act: "e64set", s: "einstieg64", unter: ['[data-k="lerntipps"]'],
+    text: ["Einstiegshilfen im Lauf", "Beginner hints in runs"],
+    info: ["Zeigt in den ersten Läufen im richtigen Moment die passende Taste: aufheben, angreifen, ausweichen, springen, Trank … Jeder Hinweis verschwindet, sobald du es einmal gemacht hast.", "In your first runs, shows the right button at the right moment: pick up, attack, dodge, jump, potion … Each hint disappears once you've done it."],
+    danach: v => { if (!v) { B.cur = null; verstecken(); } } });
 
   Z.einstieg64 = {
     aktiv, erledigt, abhaken,

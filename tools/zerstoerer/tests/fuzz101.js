@@ -72,7 +72,7 @@
       if (cfg.area === "passage") Z.loadArea("passage", { from: "torhof", to: "keller" }); else Z.loadArea(cfg.area);
       Z.ui && Z.ui.modalOpen && Z.ui.close();
       Z.godMode = false; inp.device = "keys";
-      if (Z.settings) { Z.settings.einstieg64 = false; Z.settings.fair101 = cfg.w101off ? false : true; }
+      if (Z.settings) { Z.settings.einstieg64 = false; Z.blende.an.schutz = cfg.w101off ? false : true; }
       let lv = Z.level; const P = Z.player;
       clearIn();
       const WK = Object.keys(Z.WEAPONS).filter(k => k !== "faeuste" && !Z.WEAPONS[k].legendaryOnly);

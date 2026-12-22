@@ -103,10 +103,11 @@ with sync_playwright() as pw:
     pg.evaluate("() => { Z.setGfx('preset', '2'); }"); warte(pg, "Z.gq && Z.gq.level === 2", 3000)
 
     # ---------- 5) Leerlauf ----------
-    ge = pg.evaluate("""() => { __d100.reset(); Z.detail100.reset(); const e = __d100.gegner('goblin', 90); for (let i = 0; i < 20; i++) { __d100.still(e); __d100.tick(1); } __d100.still(e); for (let i = 0; i < 540; i++) __d100.bild(1); return Z.detail100.stand().gesten; }""")
+    pg.evaluate("Z.setGfx('preset', 2)")  # feste Stufe: unter Last schaltet „automatisch“ auf 0 – dort gibt es keine Gesten
+    ge = pg.evaluate("""() => { __d100.reset(); Z.detail100.reset(); const e = __d100.gegner('goblin', 90); for (let i = 0; i < 20; i++) { __d100.still(e); __d100.tick(1); } __d100.still(e); for (let i = 0; i < 1800 && !Z.detail100.stand().gesten; i++) __d100.bild(1); return Z.detail100.stand().gesten; }""")
     T.check("Leerlauf: Gesten (umsehen, Waffe zurechtrücken)", ge >= 1, ge)
     pg.evaluate("() => { Z.settings.shake = 0; }")
-    gr = pg.evaluate("""() => { __d100.reset(); Z.detail100.reset(); const e = __d100.gegner('goblin', 90); for (let i = 0; i < 20; i++) { __d100.still(e); __d100.tick(1); } __d100.still(e); for (let i = 0; i < 540; i++) __d100.bild(1); return Z.detail100.stand().gesten; }""")
+    gr = pg.evaluate("""() => { __d100.reset(); Z.detail100.reset(); const e = __d100.gegner('goblin', 90); for (let i = 0; i < 20; i++) { __d100.still(e); __d100.tick(1); } __d100.still(e); for (let i = 0; i < 1800 && !Z.detail100.stand().gesten; i++) __d100.bild(1); return Z.detail100.stand().gesten; }""")
     T.check("Wackeln aus (Bewegung reduzieren): keine Gesten", gr == 0, gr)
     pg.evaluate("() => { Z.settings.shake = 1; }")
 

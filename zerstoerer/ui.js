@@ -108,15 +108,15 @@
   function sty(el, k, v) { if (el && el["_st" + k] !== v) { el["_st" + k] = v; el.style[k] = v; } }
   function setHTML(id, v) { const c = hudCache[id] || (hudCache[id] = { el: document.getElementById(id) }); if (c.el && c.v !== v) { c.el.innerHTML = v; c.v = v; } }
   const areaTitle = () => (Z.level.hub ? L(Z.biome.name) : Z.level.passage ? L(["Durchgang", "Passage"]) : Z.areaName(Z.level.id));
-  function updateHud(dt) {
-    const P = Z.player; if (!P || !Z.level) return;
-    const hp = Math.max(0, P.hp), mx = P.hpMax;
+  function hudWerte(P, hp, mx) {
     /* Leistung (Handheld): DOM nur bei Änderung anfassen – jede Schreibung erzwingt sonst Stil/Layout je Bild */
     sty($("#hpfill"), "width", (hp / mx * 100) + "%");
     sty($("#hprally"), "width", (Math.min(mx, hp + P.rally) / mx * 100) + "%");
     setTxt("hptxt", Math.ceil(hp) + " / " + mx);
     $("#hpbar").classList.toggle("fluch", P.curse > 0);
     setHTML("pots", Array.from({ length: P.potMax }, (_, i) => '<i class="' + (i < P.potions ? "voll" : "") + '"></i>').join(""));
+  }
+  function hudKompakt(dt, P) {
     /* kompakt: Gold immer, getragene Splitter nur wenn vorhanden, Lager-Bank nur im Lager, Fluch nur wenn aktiv */
     const hub = !!Z.level.hub;
     setTxt("gold", U.fmt(P.gold));
@@ -154,11 +154,15 @@
       $("#fps").textContent = Z.settings.fps ? (Z.fps || 0) + " fps" : "";
     }
     if (areaShow > 0) areaShow -= dt;
+  }
+  function hudBoss() {
     /* Boss */
     const b = Z.boss;
     { const on = !!(b && !Z.bossDefeated && !b.def.noBar); if (ui._bkOn !== on) { ui._bkOn = on; document.body.classList.toggle("bosskampf", on); } }
     if (b && !Z.bossDefeated && !b.def.noBar) { if (bossbar.hidden) bossbar.hidden = false; sty($("#bossfill"), "width", Math.max(0, b.hp / b.hpMax * 100) + "%"); }
-    else if (!bossbar.hidden) bossbar.hidden = true; // W106: nur bei Änderung (sonst DOM-Änderung + Stil-Neuberechnung je Bild)
+    else if (!bossbar.hidden) bossbar.hidden = true;
+  }
+  function hudHinweis(P) {
     /* Interaktions-Hinweis */
     const o = proxyOf(Z.interactTarget);
     if (o && !ui.modalOpen && !ui.choiceActive && !P.dead) {
@@ -174,6 +178,14 @@
       sty(prompt, "transform", "translate(" + Math.round(px) + "px," + Math.round(sy / hz) + "px) translate(-50%,-100%)");
       showCard(o);
     } else { if (!prompt.hidden) prompt.hidden = true; if (!card.hidden) card.hidden = true; }
+  }
+  function updateHud(dt) {
+    const P = Z.player; if (!P || !Z.level) return;
+    const hp = Math.max(0, P.hp), mx = P.hpMax;
+    hudWerte(P, hp, mx);
+    hudKompakt(dt, P);
+    hudBoss(); // W106: nur bei Änderung (sonst DOM-Änderung + Stil-Neuberechnung je Bild)
+    hudHinweis(P);
     /* Karte */
     mapT -= dt; if (mapT <= 0) { mapT = 0.2; drawMinimap(); }
   }
@@ -287,9 +299,7 @@
     }
   }
   /* Zeichnen: Waren schweben über dem Tisch, Kugeln über dem Altar */
-  const dwp0 = Z.drawWorldProps;
-  Z.drawWorldProps = function (c, tt) {
-    if (dwp0) dwp0.apply(this, arguments);
+  Z.dazu("drawWorldProps", function (c, tt) {
     const it0 = Z.interactTarget, tgt = it0 && (it0.type === "obj" ? it0.o : proxyOf(it0) && proxyOf(it0).o);
     for (const g of auslagen) {
       if (g.lv !== Z.level) continue;
@@ -314,7 +324,7 @@
         }
       }
     }
-  };
+  });
   function rgbaHex(h, a) { const n = parseInt(String(h).replace("#", "").padEnd(6, "0").slice(0, 6), 16); return "rgba(" + (n >> 16 & 255) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + a + ")"; }
   const cvEl = document.getElementById("cv");
   /* CSS-Breite aus dem Stil (von resize gesetzt) statt clientWidth – liest kein Layout und erzwingt so keinen Reflow je Bild */
@@ -329,6 +339,13 @@
   let bigMap = false;
   /* Karte auf/zu – zeigt dabei für einige Sekunden den Wegweiser-Pfeil (erkundung.js liest ui.mapPing) */
   function toggleMap() { bigMap = !bigMap; drawMinimap(); ui.mapPing = performance.now(); areaShow = Math.max(areaShow, bigMap ? 0 : 3); hudT = 0; }
+  function karteHaendlerin(lv, big, P, scale, vw, vh, ox, oy) {
+    /* Händlerin, Schrein, Glutamboss: kleine Symbole, sobald man die Stelle gesehen hat (Händlerin immer – man hört sie) */
+    for (const ev of Z.abEvents || []) if (!ev.done && (ev.k === "haendler" || (ev.k === "schrein" && Z.explored[Math.floor(ev.y / T - 1) * lv.W + Math.floor(ev.x / T)]))) { const x = (ev.x / T - ox) * scale, y = (ev.y / T - 1 - oy) * scale; mmc.fillStyle = ev.k === "haendler" ? "#ffb060" : "#c890ff"; mmc.beginPath(); mmc.moveTo(x, y - 3); mmc.lineTo(x + 3, y); mmc.lineTo(x, y + 3); mmc.lineTo(x - 3, y); mmc.closePath(); mmc.fill(); }
+    for (const a of Z.anvils || []) if (a.used < a.charges) { mmc.fillStyle = "#ff8a2a"; mmc.fillRect((a.x / T - ox) * scale - 2, (a.y / T - 1 - oy) * scale - 1, 4, 2); }
+    if (Z.minimapExtra) try { Z.minimapExtra(mmc, ox, oy, scale, big, vw, vh); } catch (e) { console.error(e); } /* Raumzeichen (ebenen.js) */
+    mmc.fillStyle = "#ff5a3a"; mmc.fillRect(((P.x + P.w / 2) / T - ox) * scale - 2, ((P.y + P.h / 2) / T - oy) * scale - 2, 4, 4);
+  }
   function drawMinimap() {
     const lv = Z.level; if (!lv || !Z.explored) return;
     const big = bigMap;
@@ -347,11 +364,7 @@
     }
     for (const d of lv.doors) if (d.kind === "exit" && (Z.explored[d.y * lv.W + d.x] || big)) { mmc.fillStyle = "#ffd27a"; mmc.fillRect((d.x - ox) * scale - 1, (d.y - oy) * scale - 2, scale + 2, scale + 3); }
     for (const p of Z.pickups) if ((p.kind === "item" || p.kind === "chest" || p.kind === "scroll") && Z.explored[Math.floor(p.y / T - 1) * lv.W + Math.floor(p.x / T)]) { mmc.fillStyle = p.kind === "scroll" ? "#ffd27a" : "#7fd36a"; mmc.fillRect((p.x / T - ox) * scale - 1, (p.y / T - 1 - oy) * scale - 1, 3, 3); }
-    /* Händlerin, Schrein, Glutamboss: kleine Symbole, sobald man die Stelle gesehen hat (Händlerin immer – man hört sie) */
-    for (const ev of Z.abEvents || []) if (!ev.done && (ev.k === "haendler" || (ev.k === "schrein" && Z.explored[Math.floor(ev.y / T - 1) * lv.W + Math.floor(ev.x / T)]))) { const x = (ev.x / T - ox) * scale, y = (ev.y / T - 1 - oy) * scale; mmc.fillStyle = ev.k === "haendler" ? "#ffb060" : "#c890ff"; mmc.beginPath(); mmc.moveTo(x, y - 3); mmc.lineTo(x + 3, y); mmc.lineTo(x, y + 3); mmc.lineTo(x - 3, y); mmc.closePath(); mmc.fill(); }
-    for (const a of Z.anvils || []) if (a.used < a.charges) { mmc.fillStyle = "#ff8a2a"; mmc.fillRect((a.x / T - ox) * scale - 2, (a.y / T - 1 - oy) * scale - 1, 4, 2); }
-    if (Z.minimapExtra) try { Z.minimapExtra(mmc, ox, oy, scale, big, vw, vh); } catch (e) { console.error(e); } /* Raumzeichen (ebenen.js) */
-    mmc.fillStyle = "#ff5a3a"; mmc.fillRect(((P.x + P.w / 2) / T - ox) * scale - 2, ((P.y + P.h / 2) / T - oy) * scale - 2, 4, 4);
+    karteHaendlerin(lv, big, P, scale, vw, vh, ox, oy);
   }
 
   /* ======================= UI-BAUKASTEN ======================= */
@@ -768,7 +781,7 @@
     if (!Z.meta.intro) { Z.meta.intro = true; Z.saveMeta(); ui.story(); }
   }
   ui.startGame = startGame;
-  Z.FASSUNG = "1.1"; // W95: Versionsanzeige (Titelbild-Fuß, Abspann) · W109: Fassung 1.1 (Hinweis-Ebenen, Gegner-Details, Lexikon, Farbsehschwäche, Gebiets-Stimmung, Spielstand-Rettung)
+  Z.FASSUNG = "1.2"; // Versionsanzeige (Titelbild-Fuß, Ecke im Querformat, Abspann). 1.2: neue Bosse, Schauplätze und Herzklopfen
   function showTitle() {
     title.hidden = false; hud.hidden = true;
     const S = SL();
@@ -1244,26 +1257,34 @@
   ui.settings = () => {
     const s = Z.settings, v = A.vol;
     const sl = (id, lab, val) => '<label class="regler">' + esc(lab) + '<input type="range" min="0" max="100" value="' + Math.round(val * 100) + '" data-vol="' + id + '"></label>';
+    const kopf = n => "<h3>" + esc(L(n)) + "</h3>";
     const ck = (id, lab, val) => '<label class="schalter"><input type="checkbox" data-set="' + id + '"' + (val ? " checked" : "") + "> " + esc(lab) + "</label>";
     openModal("<h2>" + esc(t("settings")) + '</h2><div class="einst">' +
+      kopf(["Ton", "Sound"]) +
       sl("master", L(["Gesamtlautstärke", "Master volume"]), v.master) + sl("music", L(["Musik", "Music"]), v.music) + sl("sfx", L(["Effekte", "Effects"]), v.sfx) + sl("amb", L(["Geräuschkulisse", "Ambience"]), v.amb) +
+      kopf(["Spiel", "Game"]) +
+      '<label class="schalter">' + L(["Sprache", "Language"]) + ' <select data-lang="1"><option value="de"' + (s.lang === "de" ? " selected" : "") + '>Deutsch</option><option value="en"' + (s.lang === "en" ? " selected" : "") + ">English</option></select></label>" +
+      '<label class="schalter">' + L(["Textgröße", "Text size"]) + ' <select data-textsize="1">' + [["klein", L(["klein", "small"])], ["normal", L(["normal", "normal"])], ["gross", L(["groß", "large"])], ["riesig", L(["sehr groß", "very large"])]].map(([v, n]) => '<option value="' + v + '"' + ((s.textSize || "normal") === v ? " selected" : "") + ">" + esc(n) + "</option>").join("") + "</select></label>" +
       '<button class="steuerknopf komfortknopf" data-act="komfort">' + L(["Komfort & Barrierefreiheit", "Comfort & accessibility"]) + " <small>· " + esc(komfortSumme()) + "</small></button>" +
+      '<label class="schalter">' + L(["Hinweise im Spiel", "In-game hints"]) + ' <select data-hint="1">' + [["alle", L(["alle", "all"])], ["wenige", L(["wenige (nur Wichtiges)", "few (important only)"])], ["keine", L(["keine", "none"])]].map(([v, n]) => '<option value="' + v + '"' + ((s.hinweise || "alle") === v ? " selected" : "") + ">" + esc(n) + "</option>").join("") + "</select></label>" +
+      ck("cinePan", L(["Kamerafahrt zum Ausgang beim Betreten", "Camera pan to the exit on arrival"]), !!s.cinePan) + ck("presentOff", L(["Fundvorführung aus", "Turn off item showcase"]), !!s.presentOff) +
+      ck("showDmg", L(["Schadenszahlen", "Damage numbers"]), s.showDmg) +
+      kopf(["Steuerung", "Controls"]) +
+      '<button class="steuerknopf" data-act="controls">' + L(["Steuerung: Tastatur & Controller belegen", "Controls: remap keyboard & controller"]) + "</button>" +
+      ck("autoAim", L(["Zielhilfe für Fernkampf", "Ranged aim assist"]), s.autoAim) +
+      vibBlock("set") +
+      '<label class="regler">' + L(["Stick-Totzone (Controller)", "Stick dead zone (controller)"]) + '<input type="range" min="15" max="60" value="' + Math.round((s.dead || 0.35) * 100) + '" data-dead="1"></label>' +
+      kopf(["Touch-Bedienung", "Touch controls"]) +
       '<label class="regler">' + L(["Größe der Touch-Knöpfe", "Touch button size"]) + '<input type="range" min="70" max="140" value="' + Math.round(s.touchSize * 100) + '" data-touch="1"></label>' +
       /* W39 Touch: Deckkraft, Linkshänder, Tipp-Vibration */
       '<label class="regler">' + L(["Deckkraft der Touch-Knöpfe", "Touch button opacity"]) + '<input type="range" min="30" max="100" value="' + Math.round((isFinite(+s.touchAlpha) && +s.touchAlpha > 0 ? +s.touchAlpha : 1) * 100) + '" data-touchalpha="1"></label>' +
       '<label class="regler">' + L(["Stick-Totzone (Touch)", "Stick dead zone (touch)"]) + '<input type="range" min="6" max="30" value="' + Math.round(+s.touchDead || 14) + '" data-touchdead="1"></label>' +
       ck("touchMirror", L(["Touch für Linkshänder (Stick rechts, Knöpfe links)", "Left-handed touch (stick right, buttons left)"]), !!s.touchMirror) +
       ck("touchTick", L(["Kurze Vibration beim Tippen (Touch)", "Short vibration on tap (touch)"]), !!s.touchTick) +
-      '<label class="schalter">' + L(["Textgröße", "Text size"]) + ' <select data-textsize="1">' + [["klein", L(["klein", "small"])], ["normal", L(["normal", "normal"])], ["gross", L(["groß", "large"])], ["riesig", L(["sehr groß", "very large"])]].map(([v, n]) => '<option value="' + v + '"' + ((s.textSize || "normal") === v ? " selected" : "") + ">" + esc(n) + "</option>").join("") + "</select></label>" +
-      '<label class="schalter">' + L(["Hinweise im Spiel", "In-game hints"]) + ' <select data-hint="1">' + [["alle", L(["alle", "all"])], ["wenige", L(["wenige (nur Wichtiges)", "few (important only)"])], ["keine", L(["keine", "none"])]].map(([v, n]) => '<option value="' + v + '"' + ((s.hinweise || "alle") === v ? " selected" : "") + ">" + esc(n) + "</option>").join("") + "</select></label>" +
-      ck("cinePan", L(["Kamerafahrt zum Ausgang beim Betreten", "Camera pan to the exit on arrival"]), !!s.cinePan) + ck("presentOff", L(["Fundvorführung aus", "Turn off item showcase"]), !!s.presentOff) +
-      ck("showDmg", L(["Schadenszahlen", "Damage numbers"]), s.showDmg) + /* W20 Steuerung */ vibBlock("set") +
-      '<label class="regler">' + L(["Stick-Totzone (Controller)", "Stick dead zone (controller)"]) + '<input type="range" min="15" max="60" value="' + Math.round((s.dead || 0.35) * 100) + '" data-dead="1"></label>' +
-      '<button class="steuerknopf" data-act="controls">' + L(["Steuerung: Tastatur & Controller belegen", "Controls: remap keyboard & controller"]) + "</button>" +
+      kopf(["Bild & Leistung", "Picture & performance"]) +
       (fs.ok ? '<button class="steuerknopf" data-act="fullscreen">' + esc(fs.label()) + " <small>· F · Alt+Enter</small></button>" + ck("autoFs", L(["Am Handy beim Spielstart automatisch Vollbild", "Automatic fullscreen on phones when starting"]), Z.settings.autoFs !== false) : "") +
+      ck("fps", L(["Bilder pro Sekunde anzeigen", "Show FPS"]), s.fps) +
       '<button class="steuerknopf" data-act="graphics">' + L(["Grafik, Leistung & Fehlerbericht", "Graphics, performance & error report"]) + " <small>· " + esc(Z.gfxName()) + "</small></button>" +
-      ck("autoAim", L(["Zielhilfe für Fernkampf", "Ranged aim assist"]), s.autoAim) + ck("fps", L(["Bilder pro Sekunde anzeigen", "Show FPS"]), s.fps) +
-      '<label class="schalter">' + L(["Sprache", "Language"]) + ' <select data-lang="1"><option value="de"' + (s.lang === "de" ? " selected" : "") + '>Deutsch</option><option value="en"' + (s.lang === "en" ? " selected" : "") + ">English</option></select></label>" +
       '</div><div class="knoepfe"><button data-act="close">' + esc(t("close")) + "</button></div>", { cls: "schmal", onClose: () => { Z.saveSettings(); A.saveVol(); if (!Z.level) ui.showTitle(); } });
     modal.querySelectorAll("[data-vol]").forEach(r => r.oninput = () => { A.vol[r.dataset.vol] = r.value / 100; A.applyVol(); if (r.dataset.vol === "sfx") A.play("hitFlesh", { vol: 0.6, gap: 0.15 }); });
     modal.querySelector("[data-dead]").oninput = e => { Z.settings.dead = e.target.value / 100; };
@@ -1347,18 +1368,10 @@
     ui.toast(arg === "ruhig" ? L(["Schonende Einstellungen übernommen.", "Gentle settings applied."]) : L(["Standard wiederhergestellt.", "Defaults restored."]), 2000);
   };
   /* Barmherzigkeit: −25 % erlittener Schaden, 40 % längere Unverwundbarkeit; der Lauf wird gekennzeichnet */
-  {
-    const hurt0 = Z.hurtPlayer;
-    Z.hurtPlayer = function (dmg, o, ...rest) {
-      if (!Z.mercy()) return hurt0.call(this, dmg, o, ...rest);
-      const P = Z.player, hp0 = P ? P.hp : 0;
-      if (Z.run) Z.run.gnade = true;
-      if (typeof dmg === "number" && isFinite(dmg)) dmg *= 0.75;
-      const r = hurt0.call(this, dmg, o, ...rest);
-      if (P && P.hp < hp0 && P.iframe > 0) P.iframe *= 1.4;
-      return r;
-    };
-  }
+  Z.wunde("barmherzigkeit", {
+    vor(h) { if (!Z.mercy()) return; h.milde = true; if (Z.run) Z.run.gnade = true; h.dmg *= 0.75; },
+    nach(r, h, P) { if (h.milde && P.iframe > 0) P.iframe *= 1.4; }
+  });
   const gnadeNote = () => (Z.run && Z.run.gnade ? '<p class="gnade-note">✚ ' + L(["Barmherzigkeit war in diesem Lauf aktiv – Bestzeit und neuer Schädel-Grad werden nicht gewertet.", "Mercy was active in this run – best time and new skull tiers are not counted."]) + "</p>" : "");
 
   /* Gefahren-Kontrast: kräftige Umrisse (schwarz + hell) und Warnschraffur über allem, was gleich wehtut.
@@ -1440,8 +1453,7 @@
     return n;
   };
   {
-    const al0 = Z.drawAfterLight;
-    Z.drawAfterLight = function (c, cam, W, H, t) { if (al0) al0.apply(this, arguments); try { ui.dangerOverlay(c, cam, t || 0); } catch (e) { console.error(e); } };
+    Z.dazu("drawAfterLight", function (c, cam, W, H, t) { try { ui.dangerOverlay(c, cam, t || 0); } catch (e) { console.error(e); } });
   }
   /* Aussehen der Unterseite (Pergament & Schmiedeeisen, kein Blau) */
   {
@@ -2058,7 +2070,6 @@
   actions.toCamp = () => { modalQueue.length = 0; closeModal(); Z.backToCamp(); }; /* nach Tod/Ende nichts Altes nachholen */
   ui.ending = key => {
     const M = Z.meta, run = Z.run;
-    const first = !M.endings[key];
     M.endings[key] = (M.endings[key] || 0) + 1; M.wins++;
     /* Barmherzigkeit: Sieg zählt, aber keine Bestzeit und kein neuer Schädel-Grad (fair gegenüber Läufen ohne Hilfe) */
     const mercy = !!run.gnade;

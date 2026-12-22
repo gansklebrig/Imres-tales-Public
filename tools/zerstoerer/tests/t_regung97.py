@@ -1,10 +1,10 @@
-"""W97 Regung (regung97.js): ausdrucksstärkere Gegner und Bosse – nur Darstellung.
+"""W97 Regung (regung97.js): ausdrucksstärkere Gegner – nur Darstellung.
 1) Nahkampfhieb (Goblin „hit“): Wischspur erst ab dem Schlag (nie im Ausholen), die alte Ring-Hiebspur aus effekte.js entfällt
    dann; Ausholen lehnt nach hinten, Schlag schnellt vor. Phasen-Zeiten (Ausholen/Schlag/Nachlauf) mit/ohne W97 gleich.
 2) Schütze (Goblin-Bogenschütze) zieht beim Spannen zurück, Rückstoß beim Schuss.
 3) Treffer: Zurückzucken je Gewicht (Goblin deutlich stärker als Goblin-Schläger), danach wieder Ruhe.
 4) Bewegung reduzieren (Wackeln aus): keine Körper-Federn; Spur bleibt.
-5) Boss Themberchaud: Auftritt (ducken/aufrichten/brüllen) und Phasenwechsel (aufbäumen) werden gezeigt.
+5) (Bosse haben eigene Skelette: t_bosse.py)
 6) Sprite-Zwischenspeicher (sprite85) bleibt im Einsatz (ruhender Goblin aus dem Speicher), Stufe 0 ohne Fehler.
 7) Schalter in Grafik & Leistung; aus (oder „Lebendige Figuren-Animation“ aus) → keine Spur, keine Transformation.
 Keine Seitenfehler."""
@@ -84,17 +84,6 @@ with sync_playwright() as pw:
     lo = pg.evaluate(ANGRIFF, ["goblin", 1, 22])
     T.check("Stufe 0: Spur läuft (billig), keine Fehler", lo[-1][5] > 0 and pg.evaluate("Z.regung97.stand().low && Z.regung97.stand().f === 0"), lo[-1])
     pg.evaluate("() => { Z.setGfx('preset', '2'); }")
-
-    # ---------- 5) Boss ----------
-    pg.evaluate("() => { Z.regung97.reset(); Z.loadArea('themberchaud'); }"); pg.wait_for_timeout(900)
-    pg.evaluate("() => { Z.ui.modalOpen && Z.ui.close(); }")
-    pg.evaluate("() => { const P = Z.player; P.hp = P.hpMax = 9999; P.x = 160; for (let i = 0; i < 240 && !Z.boss; i++) { __z.step(1); Z.input.endFrame(); } }")
-    T.check("Boss erscheint", pg.evaluate("!!Z.boss"))
-    au = pg.evaluate("""() => { const out = []; for (let i = 0; i < 160; i++) { Z.ui.modalOpen && Z.ui.close(); Z.player.iframe = 99; __r97.tick(1); out.push(+Z.regung97.letztBoss().sy.toFixed(3)); } return { st: Z.regung97.stand(), min: Math.min(...out), max: Math.max(...out) }; }""")
-    T.check("Boss-Auftritt: ducken und aufrichten", au["st"]["auftritt"] >= 1 and au["min"] < 0.95 and au["max"] > 1.04, au)
-    ph = pg.evaluate("""() => { const b = Z.boss; b.intro = 0; b.mv = null; b.idle = 0; b.hp = b.hpMax * (b.def.phases[1].at - 0.03); let r = 0;
-      for (let i = 0; i < 240; i++) { Z.ui.modalOpen && Z.ui.close(); Z.player.iframe = 99; Z.player.hp = 9999; __r97.tick(1); r = Math.max(r, Math.abs(Z.regung97.letztBoss().rot)); } return { st: Z.regung97.stand(), rot: r, phase: b.phase }; }""")
-    T.check("Phasenwechsel: Boss bäumt sich auf", ph["phase"] >= 1 and ph["st"]["aufbaeumen"] >= 1 and ph["rot"] > 0.08, ph)
 
     # ---------- 7) Schalter ----------
     pg.evaluate("() => { Z.ui.modalOpen && Z.ui.close(); Z.ui.graphics(); }"); pg.wait_for_timeout(200)

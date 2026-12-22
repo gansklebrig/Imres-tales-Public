@@ -52,7 +52,7 @@ MISS = """async ([fps, holdMs, lean, pauseAt, gapMs]) => {
   Z.gq.lean = lean; Z.paused = false; Z.ui.modalOpen && Z.ui.close();
   window.__manual = true; await new Promise(r => setTimeout(r, 80)); let now = Math.max(performance.now(), window.__vnow || 0) + 50;
   const M = window.__m90 = { on: false, minY: 1e9, land: null, air: 0, inS: 0 };
-  Z.haken.nach('updatePlayer', 'w90-messung', function (_, a) { const Q = a[0]; if (!M.on || Q !== Z.player) return; M.minY = Math.min(M.minY, Q.y); if (!Q.onGround) M.air += a[1]; if (Z.bewegung90.steckt(Q)) M.inS++; if (M.air > 0 && Q.onGround && !M.land) M.land = { x: Q.x, air: M.air }; });
+  Z.haken.nach('updatePlayer', 'w90-messung', function (_, a) { const Q = a[0]; if (!M.on || Q !== Z.player) return; M.minY = Math.min(M.minY, Q.y); if (!Q.onGround) M.air += a[1]; if (Z.bewegungsnetz.steckt(Q)) M.inS++; if (M.air > 0 && Q.onGround && !M.land) M.land = { x: Q.x, air: M.air }; });
   const dtF = 1000 / fps;
   for (let i = 0; i < 20; i++) { now += dtF; __pump(now); }
   const x0 = P.x, y0 = P.y; M.on = true; const gt0 = Z.run.time; let t = 0, paused = false, nan = false;
@@ -112,59 +112,59 @@ with sync_playwright() as pw:
     zum_lager(pg); lauf_starten(pg)
     pg.evaluate("() => { Z.ui.modalOpen && Z.ui.close(); __z.god(true); __z.area('torhof'); }"); pg.wait_for_timeout(600)
     pg.evaluate("Z.ui.modalOpen && Z.ui.close()")
-    T.check("Modul geladen, Haken außen", pg.evaluate("!!Z.bewegung90 && Z.haken.liste().some(h => h.name === 'updatePlayer' && h.schichten.indexOf('w90-bewegung') >= 0 && h.aussen)"))
+    T.check("Modul geladen, Haken außen", pg.evaluate("!!Z.bewegungsnetz && Z.haken.liste().some(h => h.name === 'updatePlayer' && h.schichten.indexOf('bewegungsnetz') >= 0 && h.aussen)"))
 
     # ---------- 1) Kante hochziehen ----------
     gegriffen = 0
     for hk, plan in ((3, [[0, "right", True], [0, "jump", True], [0.08, "jump", False]]), (3, [[0, "right", True], [0.3, "jump", True], [0.38, "jump", False]]),
                      (4, [[0, "right", True], [0, "jump", True], [0.2, "jump", False]]), (4, [[0, "right", True], [0.2, "jump", True], [0.28, "jump", False]])):
-        pg.evaluate("Z.settings.bewegung90 = true")
+        pg.evaluate("Z.bewegungsnetz.an.netz = true")
         s0 = pg.evaluate(STRECKE, [hk])
         r = pg.evaluate(KANTE, [plan, 150])
         if r["ledge"]:
             gegriffen += 1
             T.check("Kante %d Kacheln (%s): nie im Fels, gleiche Dauer, steht oben" % (hk, plan[2][0]), r["inLedge"] <= 0.5 and r["maxIn"] <= 0.5 and 17 <= r["ticks"] <= 20 and r["g"] and abs(r["feet"] - r["top"]) < 0.5, r)
-            pg.evaluate("Z.settings.bewegung90 = false")
+            pg.evaluate("Z.bewegungsnetz.an.netz = false")
             pg.evaluate(STRECKE, [hk])
             r0 = pg.evaluate(KANTE, [plan, 150])
-            pg.evaluate("Z.settings.bewegung90 = true")
+            pg.evaluate("Z.bewegungsnetz.an.netz = true")
             print("  vorher (Schalter aus):", r0)
     T.check("Kantengriff ausgelöst (alle vier Fälle)", gegriffen == 4, gegriffen)
-    pg.evaluate("Z.settings.bewegung90 = false"); pg.evaluate(STRECKE, [4])
+    pg.evaluate("Z.bewegungsnetz.an.netz = false"); pg.evaluate(STRECKE, [4])
     r0 = pg.evaluate(KANTE, [[[0, "right", True], [0.2, "jump", True], [0.28, "jump", False]], 150])
-    pg.evaluate("Z.settings.bewegung90 = true")
+    pg.evaluate("Z.bewegungsnetz.an.netz = true")
     T.check("Gegenprobe Schalter aus: Körper greift durch die Felsecke (alter Fehler)", r0["ledge"] and r0["inLedge"] > 0.5, r0)
 
     # ---------- 1b) Kante im Augenblick, in dem die Schattengestalt endet (Fuzzer-Fund Keller, Saat 5071) ----------
     SCHATTEN = """() => { const P = Z.player, inp = Z.input, T = Z.TILE, cx = __eb.cx, ty = __eb.ty, top = (ty - 4) * T, W = Z.world;
       Z.runeAll = true; for (const a in inp.held) { inp.held[a] = false; inp.pressed[a] = false; }
       Object.assign(P, { h: 12, shadowForm: true, rollT: 0, x: (cx + 2) * T - P.w - 0.5, y: top + 3, vx: 0, vy: 10, onGround: false, act: null, ledge: null, face: 1 });
-      let le = false, maxIn = 0; const tief = () => Z.bewegung90.steckt(P, 0.5) ? 1 : 0;
+      let le = false, maxIn = 0; const tief = () => Z.bewegungsnetz.steckt(P, 0.5) ? 1 : 0;
       for (let k = 0; k < 60; k++) { inp.held.right = true; __z.step(1); inp.endFrame(); if (P.ledge) le = true; maxIn = Math.max(maxIn, tief()); if (le && !P.ledge) break; }
       inp.held.right = false; Z.runeAll = false;
       return { kante: le, h: P.h, imFels: maxIn, fuesse: P.y + P.h, oben: top, g: P.onGround }; }"""
     pg.evaluate(STRECKE, [4]); r = pg.evaluate(SCHATTEN)
     T.check("Kante beim Ende der Schattengestalt: richtet sich auf, steht auf dem Absatz, nie im Fels", r["kante"] and r["h"] == 28 and r["imFels"] == 0 and abs(r["fuesse"] - r["oben"]) < 0.5, r)
-    pg.evaluate("Z.settings.bewegung90 = false"); pg.evaluate(STRECKE, [4]); r0 = pg.evaluate(SCHATTEN); pg.evaluate("Z.settings.bewegung90 = true")
+    pg.evaluate("Z.bewegungsnetz.an.netz = false"); pg.evaluate(STRECKE, [4]); r0 = pg.evaluate(SCHATTEN); pg.evaluate("Z.bewegungsnetz.an.netz = true")
     T.check("Gegenprobe Schalter aus: landet 16 px tief im Absatz (alter Fehler)", r0["kante"] and r0["imFels"] == 1 and r0["fuesse"] - r0["oben"] > 10, r0)
 
     # ---------- 2) Sicherheitsnetz ----------
     pg.evaluate(STRECKE, [3])
-    n0 = pg.evaluate("Z.bewegung90.stand().netz")
+    n0 = pg.evaluate("Z.bewegungsnetz.stand().netz")
     r = pg.evaluate("""() => { const P = Z.player, T = Z.TILE, cx = __eb.cx, ty = __eb.ty; const wx = (cx + 2) * T;
       Object.assign(P, { x: wx - P.w + 3, y: ty * T - P.h, vx: 0, vy: 0 }); const x0 = P.x; __z.step(1); Z.input.endFrame();
-      return { steckt: Z.bewegung90.steckt(P), dx: +(P.x - x0).toFixed(2), dy: +(P.y - (ty * T - P.h)).toFixed(2) }; }""")
+      return { steckt: Z.bewegungsnetz.steckt(P), dx: +(P.x - x0).toFixed(2), dy: +(P.y - (ty * T - P.h)).toFixed(2) }; }""")
     T.check("3 px in der Wand (wie nach dem Demogorgon-Griff): nach einem Schritt frei, kürzester Weg", not r["steckt"] and -4 <= r["dx"] < 0 and abs(r["dy"]) < 0.01, r)
-    T.check("Netz zählt den Eingriff", pg.evaluate("Z.bewegung90.stand().netz") == n0 + 1)
-    pg.evaluate("Z.settings.bewegung90 = false")
+    T.check("Netz zählt den Eingriff", pg.evaluate("Z.bewegungsnetz.stand().netz") == n0 + 1)
+    pg.evaluate("Z.bewegungsnetz.an.netz = false")
     r = pg.evaluate("""() => { const P = Z.player, T = Z.TILE, cx = __eb.cx, ty = __eb.ty; const wx = (cx + 2) * T;
-      Object.assign(P, { x: wx - P.w + 3, y: ty * T - P.h, vx: 0, vy: 0 }); __z.step(1); Z.input.endFrame(); return Z.bewegung90.steckt(P); }""")
-    pg.evaluate("Z.settings.bewegung90 = true")
+      Object.assign(P, { x: wx - P.w + 3, y: ty * T - P.h, vx: 0, vy: 0 }); __z.step(1); Z.input.endFrame(); return Z.bewegungsnetz.steckt(P); }""")
+    pg.evaluate("Z.bewegungsnetz.an.netz = true")
     T.check("Gegenprobe Schalter aus: bleibt im Fels stecken", r)
 
     GRIFF = """() => { const P = Z.player, T = Z.TILE, cx = __eb.cx, ty = __eb.ty, wx = (cx + 2) * T; Z.enemies.length = 0;
       Object.assign(P, { x: wx - P.w + 6, y: ty * T - P.h, vx: 0, vy: 0, grabbed: { dead: false, act: {} } });
-      Z.updateEnemies(1 / 120); const r = { steckt: Z.bewegung90.steckt(P), dx: +(P.x - (wx - P.w + 6)).toFixed(2) }; P.grabbed = null; return r; }"""
+      Z.updateEnemies(1 / 120); const r = { steckt: Z.bewegungsnetz.steckt(P), dx: +(P.x - (wx - P.w + 6)).toFixed(2) }; P.grabbed = null; return r; }"""
     pg.evaluate(STRECKE, [3]); r = pg.evaluate(GRIFF)
     T.check("Gegnergriff vor der Wand (Fuzzer-Fund See): nach dem Gegner-Update frei", not r["steckt"] and -7 <= r["dx"] < 0, r)
 
@@ -176,10 +176,10 @@ with sync_playwright() as pw:
       for (let k = 0; k < 20; k++) { inp.held.down = true; __z.step(1); inp.endFrame(); }
       const h0 = P.h; inp.held.down = false; inp.held.up = true; inp.pressed.up = true;
       const hs = []; for (let k = 0; k < 40; k++) { __z.step(1); inp.endFrame(); if (P.climbing) hs.push(P.h); }
-      inp.held.up = false; return { h0, kletterte: hs.length, hoeheBeimKlettern: hs.slice(-1)[0], steckt: Z.bewegung90.steckt(P) }; }"""
+      inp.held.up = false; return { h0, kletterte: hs.length, hoeheBeimKlettern: hs.slice(-1)[0], steckt: Z.bewegungsnetz.steckt(P) }; }"""
     pg.evaluate(STRECKE, [0]); r = pg.evaluate(LEITER)
     T.check("geduckt an die Leiter, dann hoch: klettert aufgerichtet (28 px), nicht im Fels", r["h0"] == 17 and r["kletterte"] > 20 and r["hoeheBeimKlettern"] == 28 and not r["steckt"], r)
-    pg.evaluate("Z.settings.bewegung90 = false"); pg.evaluate(STRECKE, [0]); r0 = pg.evaluate(LEITER); pg.evaluate("Z.settings.bewegung90 = true")
+    pg.evaluate("Z.bewegungsnetz.an.netz = false"); pg.evaluate(STRECKE, [0]); r0 = pg.evaluate(LEITER); pg.evaluate("Z.bewegungsnetz.an.netz = true")
     T.check("Gegenprobe Schalter aus: kletterte in Hockgestalt (alter Fehler)", r0["kletterte"] > 20 and r0["hoeheBeimKlettern"] == 17, r0)
 
     # ---------- 2c) Spieler 2: sicherer Platz aus dem alten Gebiet (Fuzzer-Fund Hafen/Sturm/See) ----------
@@ -190,11 +190,11 @@ with sync_playwright() as pw:
       const tiles = []; for (let x = tx - 1; x <= tx + 1; x++) { tiles.push([x, ty - 1, lv.get(x, ty - 1)]); lv.set(x, ty - 1, 6); }
       Q.y = ty * T - Q.h; Q.vy = 0; Q.iframe = 0; for (let k = 0; k < 2; k++) { __z.step(1); Z.input.endFrame(); }
       for (const [x, y, v] of tiles) lv.set(x, y, v);
-      const fels = Z.bewegung90.steckt(Q, 0.5), d = Math.hypot(Q.x - P.x, Q.y - P.y);
+      const fels = Z.bewegungsnetz.steckt(Q, 0.5), d = Math.hypot(Q.x - P.x, Q.y - P.y);
       K.leave(); return { fels, abstand: Math.round(d), q: [Math.round(Q.x), Math.round(Q.y)] }; }"""
     r = pg.evaluate(P2ALT)
     T.check("Spieler 2 fällt kurz nach dem Gebietswechsel ins Wasser: zurück neben Ezekiel, nicht in den Fels", not r["fels"] and r["abstand"] < 60, r)
-    pg.evaluate("Z.settings.bewegung90 = false"); r0 = pg.evaluate(P2ALT); pg.evaluate("Z.settings.bewegung90 = true")
+    pg.evaluate("Z.bewegungsnetz.an.netz = false"); r0 = pg.evaluate(P2ALT); pg.evaluate("Z.bewegungsnetz.an.netz = true")
     T.check("Gegenprobe Schalter aus: an den alten Platz versetzt (im Fels)", r0["fels"] or r0["abstand"] > 200, r0)
     pg.evaluate("() => { __z.area('torhof'); Z.ui.modalOpen && Z.ui.close(); }"); pg.wait_for_timeout(300); pg.evaluate("Z.ui.modalOpen && Z.ui.close()")
 

@@ -16,7 +16,7 @@
   "use strict";
   const Z = window.Z; if (!Z || Z.syn69 || !Z.haken) return;
   const U = Z.U, FX = Z.fx, A = Z.audio, L = v => Z.L(v);
-  const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+  const esc = Z.U.esc;
   const S69 = (Z.syn69 = { an: true, stat: { splitter: 0, giftbrand: 0, aderlass: 0, zunder: 0, hinweis: 0, karte: 0 } });
   const GOLD = "#ffd27a";
   const SLOTS = ["a1", "a2", "s1", "s2"];
@@ -39,7 +39,7 @@
   const alive = e => e && !e.dead && !e.dummy && !(e.intro > 0);
   const mutHat = (P, id) => !!(Z.mut && Z.mut.hat && P && Z.mut.hat(P, id));
   const spielerVon = o => (o && o.src === "koop" && Z.koop && Z.koop.p2) || Z.player;
-  const cx = e => e.x + e.w / 2, cy = e => e.y + e.h / 2;
+  const cx = Z.U.mx, cy = Z.U.my;
   function nachbarn(e, r, n) {
     const out = [];
     for (const q of Z.enemies) if (q !== e && alive(q) && Math.hypot(cx(q) - cx(e), cy(q) - cy(e)) < r + q.w / 2) out.push(q);

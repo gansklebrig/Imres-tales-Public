@@ -17,7 +17,7 @@
   const TAU = Math.PI * 2;
   const esc = U.esc, clamp = U.clamp;
   const alive = e => e && !e.dead && !e.dummy;
-  const ecx = e => e.x + e.w / 2, ecy = e => e.y + e.h / 2;
+  const ecx = Z.U.mx, ecy = Z.U.my;
   const notify = (html, o) => { if (Z.ui && Z.ui.notify) { try { return Z.ui.notify(html, o || {}); } catch (_) {} } if (Z.toast) Z.toast(html, (o && o.dauer) || 2600); return null; };
   const keyHint = a => (Z.ui && Z.ui.key ? Z.ui.key(a) : "");
 
@@ -96,12 +96,9 @@
       gt.hy = gt.side === "D" ? ((gt.lb || oy + CH) + 1) * T : gt.side === "U" ? (oy - 1) * T : (oy + 11) * T;
     }
   }
-  const la0 = Z.loadArea;
-  Z.loadArea = function () {
-    const r = la0.apply(this, arguments);
+  Z.dazu("loadArea", function () {
     try { setupLevel(Z.level); resetLevelFx(); const P = Z.player; if (P) { P.ringHang = null; P.ringPull = null; P.capV = null; P.gMul = null; P.shadowForm = false; P._mist = false; if (P.h !== C.H && !P.crouch) { P.y -= C.H - P.h; P.h = C.H; } } } catch (e) { console.error(e); }
-    return r;
-  };
+  });
   const mb0 = Z.moveBody;
   Z.moveBody = function (b, dt) {
     if (b && b._mist && b === Z.player) { mistPass = true; try { return mb0.call(this, b, dt); } finally { mistPass = false; } }
@@ -190,6 +187,63 @@
 
   /* --- vor dem eigentlichen Spieler-Update --- */
   const upd0 = Z.updatePlayer;
+  function erdrune(P) {
+    /* Erdrune: Runter + Angriff in der Luft stampft immer – auch mit Fernkampfwaffe in der Hand (sonst nur Sturzschüsse) */
+    if (has("erde") && !P.onGround && !P.plunge && !P.climbing && inp.held.down && P.vy > -260 && !P.diveLock && !(P.act && P.act.phase !== "post") && P.rollT <= 0) {
+      for (const s of ["a1", "a2"]) { if (!(P.buf[s] > 0)) continue; const d = Z.itemDef(P.slots[s]); if (d && d.kind === "ranged") { P.buf[s] = 0; P.plunge = true; P.plungeItem = null; P.vy = 640; P.vx = 0; P.diveLock = true; A.play("swingHeavy", { vol: 0.6, rate: 0.8 }); } break; }
+    }
+  }
+  function oeseHaengen(P, dt, h) {
+    /* Hängen an der Öse: Sprung zählt wie vom Boden (Coyote), Runter lässt los */
+    const hang = P.ringHang;
+    if (hang) {
+      hang.t += dt;
+      P.coyote = C.COYOTE; P.airJumps = 1; P.vx = 0; P.vy = 0; P.gMul = 0; P.capV = 0;
+      if (h) P.face = h;
+      if (inp.pressed.down || inp.held.down && hang.t > 0.15 || P.buf.roll > 0 || P.hurtT > 0) { P.ringHang = null; P.coyote = 0; P.gMul = null; P.capV = null; if (inp.held.down) P.vy = 60; }
+    }
+    return hang;
+  }
+  function wandRutschen(P, dt, h, hang) {
+    /* Wand */
+    const kralle = has("kralle");
+    P.wallKick = Math.max(0, (P.wallKick || 0) - dt); P.wallCoy = Math.max(0, (P.wallCoy || 0) - dt);
+    if (P.wallKick > 0 && P.kickVx && !P.onGround) { if (!h || U.sign(h) === U.sign(P.kickVx) || P.wallKick > 0.06) P.vx = P.kickVx; }
+    let sliding = false;
+    if (kralle && !P.onGround && !P.climbing && !P.ledge && !hang && !P.plunge && P.rollT <= 0 && P.vy > -40 && !(P.act && P.act.type === "melee" && P.act.phase !== "post")) {
+      const s = wallSide(P);
+      if (s && s !== 2 && h === s) { sliding = true; P.wallDir = s; P.wallCoy = WALL.COYOTE; P.face = s; }
+    }
+    P.wallT = sliding ? (P.wallT || 0) + dt : 0;
+    if (!hang) P.capV = sliding ? WALL.SLIDE : null;
+    if (sliding) {
+      if (P.vy > WALL.SLIDE) P.vy = U.approach(P.vy, WALL.SLIDE, 2400 * dt);
+      P.airJumps = Math.max(P.airJumps, 0); P.j3 = false;
+      if (Math.random() < dt * 22) FX.p({ x: P.wallDir > 0 ? P.x + P.w : P.x, y: P.y + 4 + Math.random() * 4, vx: -P.wallDir * 14, vy: -18, life: 0.35, size: 1.4, col: Math.random() < 0.5 ? "#ffb347" : Z.dustCol || "#8a7a70", kind: "spark", add: true });
+      P._slideSnd = (P._slideSnd || 0) - dt; if (P._slideSnd <= 0) { P._slideSnd = 0.22; A.play("step", { vol: 0.12, rate: 1.6 }); }
+    }
+    return sliding;
+  }
+  function schwingenGleiten(P, dt, h, hang, sliding) {
+    /* Schwingen: Gleiten (Sprung gehalten beim Fallen) und Aufwind */
+    let gk = null;
+    P.gliding = false;
+    if (has("schwingen") && !P.onGround && !P.climbing && !hang && !P.plunge && !sliding && P.rollT <= 0 && inp.held.jump && (P.jumpT || 0) > 0.12) {
+      const up = inUpdraft(P);
+      if (up) { P.vy = U.approach(P.vy, P.y + P.h < (up.y0 + 2) * T ? 0 : GLIDE.UPV, 1500 * dt); P.airJumps = 1; P.j3 = false; P.gliding = true; gk = 0.0001; P.capV = 200; if (Math.random() < dt * 30) FX.p({ x: P.x + Math.random() * P.w, y: P.y + P.h, vx: 0, vy: 80, life: 0.4, size: 1.6, col: "#ffb040", kind: "glow", add: true }); }
+      else if (P.vy > 10) { P.gliding = true; P.capV = GLIDE.CAP; if (h) P.vx = U.approach(P.vx, h * C.RUN * GLIDE.SPD, 900 * dt); }
+      if (P.gliding) { P._glideSnd = (P._glideSnd || 0) - dt; if (P._glideSnd <= 0) { P._glideSnd = 0.55; A.play("whip", { vol: 0.08, rate: 0.35 }); } }
+    }
+    return gk;
+  }
+  function schattenSprint(P, hang, gk, shadow) {
+    /* W7: auch ein am Boden begonnener Sprint fällt nicht mehr, wenn er über eine Kante hinausträgt (vorher: aus dem
+       Schattenspalt heraus direkt in einen Abgrund dahinter → zurückgesetzt vor den Spalt) */
+    if (shadow && P.rollT > 0 && !P.onGround && (P.sprintAirNow || P.sprintGround)) { gk = 0; P.vy = Math.min(P.vy, 0); if (P.sprintGround) P.vy = 0; }
+    if (!hang) P.gMul = gk;
+    erdrune(P);
+    return gk;
+  }
   Z.updatePlayer = function (P, dt) {
     if (!P || P.dead || P !== Z.player) { if (P) { P.capV = null; P.gMul = null; } return upd0.call(this, P, dt); }
     recalcActive();
@@ -215,53 +269,15 @@
     const h = (inp.held.right ? 1 : 0) - (inp.held.left ? 1 : 0);
     /* Kettenrune: „Benutzen“ in der Luft zieht ebenfalls zur nächsten Öse (so steht es in der Beschreibung – fehlte bisher) */
     if (inp.pressed.use && has("kette") && !P.onGround && !P.climbing && !P.ringHang && !P.ledge) { const r = nearestRing(P); if (r) { startPull(P, r); P.time += dt; return; } }
-    /* Hängen an der Öse: Sprung zählt wie vom Boden (Coyote), Runter lässt los */
-    const hang = P.ringHang;
-    if (hang) {
-      hang.t += dt;
-      P.coyote = C.COYOTE; P.airJumps = 1; P.vx = 0; P.vy = 0; P.gMul = 0; P.capV = 0;
-      if (h) P.face = h;
-      if (inp.pressed.down || inp.held.down && hang.t > 0.15 || P.buf.roll > 0 || P.hurtT > 0) { P.ringHang = null; P.coyote = 0; P.gMul = null; P.capV = null; if (inp.held.down) P.vy = 60; }
-    }
-    /* Wand */
-    const kralle = has("kralle");
-    P.wallKick = Math.max(0, (P.wallKick || 0) - dt); P.wallCoy = Math.max(0, (P.wallCoy || 0) - dt);
-    if (P.wallKick > 0 && P.kickVx && !P.onGround) { if (!h || U.sign(h) === U.sign(P.kickVx) || P.wallKick > 0.06) P.vx = P.kickVx; }
-    let sliding = false;
-    if (kralle && !P.onGround && !P.climbing && !P.ledge && !hang && !P.plunge && P.rollT <= 0 && P.vy > -40 && !(P.act && P.act.type === "melee" && P.act.phase !== "post")) {
-      const s = wallSide(P);
-      if (s && s !== 2 && h === s) { sliding = true; P.wallDir = s; P.wallCoy = WALL.COYOTE; P.face = s; }
-    }
-    P.wallT = sliding ? (P.wallT || 0) + dt : 0;
-    if (!hang) P.capV = sliding ? WALL.SLIDE : null;
-    if (sliding) {
-      if (P.vy > WALL.SLIDE) P.vy = U.approach(P.vy, WALL.SLIDE, 2400 * dt);
-      P.airJumps = Math.max(P.airJumps, 0); P.j3 = false;
-      if (Math.random() < dt * 22) FX.p({ x: P.wallDir > 0 ? P.x + P.w : P.x, y: P.y + 4 + Math.random() * 4, vx: -P.wallDir * 14, vy: -18, life: 0.35, size: 1.4, col: Math.random() < 0.5 ? "#ffb347" : Z.dustCol || "#8a7a70", kind: "spark", add: true });
-      P._slideSnd = (P._slideSnd || 0) - dt; if (P._slideSnd <= 0) { P._slideSnd = 0.22; A.play("step", { vol: 0.12, rate: 1.6 }); }
-    }
-    /* Schwingen: Gleiten (Sprung gehalten beim Fallen) und Aufwind */
-    let gk = null;
-    P.gliding = false;
-    if (has("schwingen") && !P.onGround && !P.climbing && !hang && !P.plunge && !sliding && P.rollT <= 0 && inp.held.jump && (P.jumpT || 0) > 0.12) {
-      const up = inUpdraft(P);
-      if (up) { P.vy = U.approach(P.vy, P.y + P.h < (up.y0 + 2) * T ? 0 : GLIDE.UPV, 1500 * dt); P.airJumps = 1; P.j3 = false; P.gliding = true; gk = 0.0001; P.capV = 200; if (Math.random() < dt * 30) FX.p({ x: P.x + Math.random() * P.w, y: P.y + P.h, vx: 0, vy: 80, life: 0.4, size: 1.6, col: "#ffb040", kind: "glow", add: true }); }
-      else if (P.vy > 10) { P.gliding = true; P.capV = GLIDE.CAP; if (h) P.vx = U.approach(P.vx, h * C.RUN * GLIDE.SPD, 900 * dt); }
-      if (P.gliding) { P._glideSnd = (P._glideSnd || 0) - dt; if (P._glideSnd <= 0) { P._glideSnd = 0.55; A.play("whip", { vol: 0.08, rate: 0.35 }); } }
-    }
+    const hang = oeseHaengen(P, dt, h);
+    let sliding = wandRutschen(P, dt, h, hang);
+    let gk = schwingenGleiten(P, dt, h, hang, sliding);
     /* Schwebeklinge: Lufttreffer halten in der Schwebe */
     if (P.rnHover > 0) { P.rnHover -= dt; if (!P.onGround && !P.plunge && !sliding) { gk = Math.min(gk == null ? 1 : gk, 0.1); if (P.vy > 20) P.vy = 20; } }
     /* Schattenrune: Schattensprint */
     const shadow = has("schatten");
     P.rollMul = shadow ? SH.MUL : null;
-    /* W7: auch ein am Boden begonnener Sprint fällt nicht mehr, wenn er über eine Kante hinausträgt (vorher: aus dem
-       Schattenspalt heraus direkt in einen Abgrund dahinter → zurückgesetzt vor den Spalt) */
-    if (shadow && P.rollT > 0 && !P.onGround && (P.sprintAirNow || P.sprintGround)) { gk = 0; P.vy = Math.min(P.vy, 0); if (P.sprintGround) P.vy = 0; }
-    if (!hang) P.gMul = gk;
-    /* Erdrune: Runter + Angriff in der Luft stampft immer – auch mit Fernkampfwaffe in der Hand (sonst nur Sturzschüsse) */
-    if (has("erde") && !P.onGround && !P.plunge && !P.climbing && inp.held.down && P.vy > -260 && !P.diveLock && !(P.act && P.act.phase !== "post") && P.rollT <= 0) {
-      for (const s of ["a1", "a2"]) { if (!(P.buf[s] > 0)) continue; const d = Z.itemDef(P.slots[s]); if (d && d.kind === "ranged") { P.buf[s] = 0; P.plunge = true; P.plungeItem = null; P.vy = 640; P.vx = 0; P.diveLock = true; A.play("swingHeavy", { vol: 0.6, rate: 0.8 }); } break; }
-    }
+    gk = schattenSprint(P, hang, gk, shadow);
     /* Nebel: in der Rolle (und solange man noch im Gitter steckt) */
     P._mist = has("nebel") && (P.rollT > 0 || overGrate(P));
     if (P._mist && P.rollT <= 0 && overGrate(P)) { P.vx = (P.rollDir || P.face) * 150; }
@@ -341,8 +357,7 @@
     for (const e of Z.enemies) if (alive(e) && U.dist(x, y, ecx(e), ecy(e)) < RN.donnerR + e.w / 2) Z.hitEnemy(e, wdmg(9), { src: "skill", eff: { stun: RN.donnerStun }, kb: 80, kbUp: 120, dir: U.sign(ecx(e) - x) || 1, col: "#f0e060" });
   }
   /* jede Sturz-Landung läuft über Z.diveLand (kampf.js plungeLand) – dort zuerst der Bodenstampfer */
-  const dl0 = Z.diveLand;
-  Z.diveLand = function (P) { try { if (P === Z.player) onPound(P); } catch (e) { console.error(e); } return dl0 ? dl0.apply(this, arguments) : false; };
+  Z.zuvor("diveLand", function (P) { try { if (P === Z.player) onPound(P); } catch (e) { console.error(e); } });
   function crackUnder(P, d) {
     const lv = W.lv, fy = Math.floor((P.y + P.h + d) / T);
     for (let tx = Math.floor((P.x + 0.5) / T); tx <= Math.floor((P.x + P.w - 0.5) / T); tx++) { const c = G.crack.get(fy * lv.W + tx); if (c) return c; }
@@ -391,10 +406,7 @@
     booms.push({ x: P.x + P.w / 2, y: P.y + 12, dir: P.face, t: 0, out: true, dist: 0, hits: new Set(), dmg: wdmg(12, it) * RN.bumerangDmg, rot: 0 });
     A.play("throwK", { vol: 0.5 });
   }
-  function tickWorld(P, dt) {
-    /* Abklingzeiten */
-    for (const k of ["rnVeilCd", "rnCritCd", "rnCritReady", "rnEmberT"]) if (P[k] > 0) P[k] -= dt;
-    if (P.rnEmberT > 0 && Math.random() < dt * 40) Z.spawnHazard({ kind: "fire", x: P.x + P.w / 2, y: P.y + P.h - 2, w: 14, life: 2, dmg: wdmg(3), owner: "p" });
+  function runenKlingen(dt) {
     /* Schattenklingen */
     for (let i = blades.length - 1; i >= 0; i--) {
       const b = blades[i]; b.t += dt; b.rot += dt * 18;
@@ -411,6 +423,8 @@
         Z.hitEnemy(e, wdmg(10) * RN.klingeDmg * (b.home ? 1.3 : 1), { src: "skill", kb: 30, dir: U.sign(ecx(e) - b.x) || 1, col: "#b77cff" });
       }
     }
+  }
+  function runenBumerang(P, dt) {
     /* Schildbumerang */
     for (let i = booms.length - 1; i >= 0; i--) {
       const o = booms[i]; o.t += dt; o.rot += dt * 20;
@@ -418,6 +432,24 @@
       else { const tx = P.x + P.w / 2, ty = P.y + 12, d = U.dist(o.x, o.y, tx, ty) || 1; o.x += (tx - o.x) / d * 480 * dt; o.y += (ty - o.y) / d * 480 * dt; if (d < 12 || o.t > 3) { booms.splice(i, 1); A.play("block", { vol: 0.3, rate: 1.4 }); continue; } }
       for (const e of Z.enemies) if (alive(e) && !o.hits.has(e) && U.overlap({ x: o.x - 8, y: o.y - 8, w: 16, h: 16 }, e)) { o.hits.add(e); Z.hitEnemy(e, o.dmg, { src: "skill", eff: { stun: 0.8 }, kb: 120, dir: o.out ? o.dir : -o.dir, col: "#d8a060" }); A.play("hitMetal", { vol: 0.4, x: o.x }); }
     }
+  }
+  function runenGewitter(P, dt) {
+    /* Gewitterherz */
+    if (fam("sturm", 3)) {
+      stormT -= dt;
+      if (stormT <= 0) {
+        stormT = 4;
+        let tg = null, bd = 210; for (const e of Z.enemies) if (alive(e)) { const d = U.dist(P.x, P.y, ecx(e), ecy(e)); if (d < bd) { bd = d; tg = e; } }
+        if (tg) Z.chainLightning(P, ecx(tg), ecy(tg) - 40, wdmg(14), 1, { stun: 0.3 }, null, true);
+      }
+    }
+  }
+  function tickWorld(P, dt) {
+    /* Abklingzeiten */
+    for (const k of ["rnVeilCd", "rnCritCd", "rnCritReady", "rnEmberT"]) if (P[k] > 0) P[k] -= dt;
+    if (P.rnEmberT > 0 && Math.random() < dt * 40) Z.spawnHazard({ kind: "fire", x: P.x + P.w / 2, y: P.y + P.h - 2, w: 14, life: 2, dmg: wdmg(3), owner: "p" });
+    runenKlingen(dt);
+    runenBumerang(P, dt);
     /* Pfützen */
     for (let i = puddles.length - 1; i >= 0; i--) { const p = puddles[i]; p.t += dt; if (p.t > RN.pfuetzeT) puddles.splice(i, 1); }
     if (!ACT.any) return;
@@ -439,15 +471,7 @@
         }
       }
     }
-    /* Gewitterherz */
-    if (fam("sturm", 3)) {
-      stormT -= dt;
-      if (stormT <= 0) {
-        stormT = 4;
-        let tg = null, bd = 210; for (const e of Z.enemies) if (alive(e)) { const d = U.dist(P.x, P.y, ecx(e), ecy(e)); if (d < bd) { bd = d; tg = e; } }
-        if (tg) Z.chainLightning(P, ecx(tg), ecy(tg) - 40, wdmg(14), 1, { stun: 0.3 }, null, true);
-      }
-    }
+    runenGewitter(P, dt);
   }
   function bloom(e) {
     const x = ecx(e), y = ecy(e); e.st.poisonN = 0;
@@ -461,13 +485,10 @@
 
   /* ======================= TREFFER, KILLS, PARADEN ======================= */
   let busy = 0;
-  const hitR = Z.hitEnemy;
-  Z.hitEnemy = function (e, dmg, o) {
-    o = o || {};
-    const P = Z.player;
-    if (!e || e.dead || !P || busy) return hitR.call(this, e, dmg, o);
-    recalcActive();
-    if (!ACT.any) { if (chainDepth && on("gewitter")) {} return hitR.call(this, e, dmg, o); }
+  Z.treffer("runen", { vor(h, P) {
+    const e = h.e; let o = h.o, dmg = h.dmg;
+    if (!P || busy) return;
+    recalcActive(); if (!ACT.any) return;
     const it = o.it, fromHand = !!(it && (P.slots.a1 === it || P.slots.a2 === it));
     const air = !P.onGround && !P.climbing;
     /* vorher */
@@ -481,8 +502,10 @@
     if (fromHand && o.src === "melee" && air && on("schwebeklinge")) { P.rnAirHits = (P.rnAirHits || 0) + 1; if (P.rnAirHits % 3 === 0 && !o.crit) { dmg *= 1.6; o = Object.assign({}, o, { crit: true }); } }
     if (chainDepth && chainHit) chainHit.add(e);
     if (chainDepth && on("gewitter")) { const fx = ecx(e), fy = e.y + e.h; if (puddles.length < 8 && !puddles.some(p => Math.abs(p.x - fx) < 24 && Math.abs(p.y - fy) < 12)) { const gy = W.groundBelow(fx, e.y + e.h - 4, 60); if (gy != null) puddles.push({ x: fx, y: gy, t: 0 }); } }
-    const r = hitR.call(this, e, dmg, o);
-    if (!(r > 0)) return r;
+    h.o = o; h.dmg = dmg; h.runen = [fromHand, air];
+  }, nach(r, { e, o, runen }, P) {
+    if (!runen) return;
+    const it = o.it, [fromHand, air] = runen;
     e._rnIt = it || e._rnIt;
     busy++;
     try {
@@ -495,8 +518,7 @@
       if (fromHand && air && on("schwebeklinge") && o.src === "melee") { P.rnHover = RN.schwebeT; if (P.vy > 0) P.vy = 0; }
       if (fromHand && o.src === "melee" && on("darkinladung") && (P.rnCharge || 0) >= RN.ladungN) nova(P, e, it);
     } finally { busy--; }
-    return r;
-  };
+  } });
   function splinter(e, r, it) {
     const x = ecx(e), y = ecy(e);
     const list = Z.enemies.filter(o => o !== e && alive(o) && U.dist(x, y, ecx(o), ecy(o)) < 140).sort((a, b) => U.dist(x, y, ecx(a), ecy(a)) - U.dist(x, y, ecx(b), ecy(b))).slice(0, RN.rissN);
@@ -516,26 +538,20 @@
     for (const o of Z.enemies) if (alive(o) && U.dist(x, y, ecx(o), ecy(o)) < RN.ladungR + o.w / 2) Z.hitEnemy(o, wdmg(20, it) * RN.ladungDmg, { src: "skill", kb: 180, kbUp: 160, dir: U.sign(ecx(o) - x) || 1, col: "#ff3a3a" });
     Z.healPlayer(P.hpMax * RN.ladungHeil);
   }
-  const killR = Z.killEnemy;
-  Z.killEnemy = function (e, o) {
-    const was = e && !e.dead, burning = e && e.st && e.st.burn > 0, marked = e && e.st && e.st.hmark > 0;
-    const r = killR.apply(this, arguments);
-    if (!was || !e.dead || e.dummy) return r;
-    const P = Z.player; if (!P) return r;
-    recalcActive(); if (!ACT.any) return r;
+  Z.tod("runen", { nach(r, { e, brannte, markiert }, P) {
+    if (e.dummy || !P) return; recalcActive(); if (!ACT.any) return;
     const x = ecx(e), y = ecy(e);
     busy++;
     try {
-      if (burning && on("glutherz")) {
+      if (brannte && on("glutherz")) {
         FX.ring(x, y, RN.glutR, "#ff6a2a", 0.35, 3); FX.burst(x, y, 20, { col: ["#ff6a2a", "#ffd27a", "#8a2a0a"], sp: 160, life: 0.6, size: 3, kind: "spark", add: true }); A.play("explode", { vol: 0.45, x });
         for (const o2 of Z.enemies) if (o2 !== e && alive(o2) && U.dist(x, y, ecx(o2), ecy(o2)) < RN.glutR + o2.w / 2) { busy--; try { Z.hitEnemy(o2, wdmg(16, e._rnIt) * RN.glutDmg, { src: "skill", kb: 90, kbUp: 120, dir: U.sign(ecx(o2) - x) || 1, col: "#ff6a2a" }); } finally { busy++; } if (!o2.dead) Z.addStatus(o2, "burn", 1); }
       }
       if (on("darkinladung")) { const was2 = P.rnCharge || 0; P.rnCharge = Math.min(RN.ladungN, was2 + 1); if (P.rnCharge >= RN.ladungN && was2 < RN.ladungN) { FX.text(P.x + P.w / 2, P.y - 22, L(["Darkin-Glut bereit!", "Darkin embers ready!"]), "#ff3a3a", true); A.play("magic", { vol: 0.4, rate: 0.7 }); } }
       if (fam("blut", 2)) Z.healPlayer(P.hpMax * 0.02);
-      if (marked && fam("faden", 3)) { const list = Z.enemies.filter(o2 => o2 !== e && alive(o2)).sort((a, b) => U.dist(x, y, ecx(a), ecy(a)) - U.dist(x, y, ecx(b), ecy(b))).slice(0, 2); for (const o2 of list) if (U.dist(x, y, ecx(o2), ecy(o2)) < 260) { o2.st.hmark = fam("faden", 2) ? 8 : 4; Z.bolts && Z.bolts.push({ x0: x, y0: y, x1: ecx(o2), y1: ecy(o2), t: 0, life: 0.25, col: "#ffd27a" }); } }
+      if (markiert && fam("faden", 3)) { const list = Z.enemies.filter(o2 => o2 !== e && alive(o2)).sort((a, b) => U.dist(x, y, ecx(a), ecy(a)) - U.dist(x, y, ecx(b), ecy(b))).slice(0, 2); for (const o2 of list) if (U.dist(x, y, ecx(o2), ecy(o2)) < 260) { o2.st.hmark = fam("faden", 2) ? 8 : 4; Z.bolts && Z.bolts.push({ x0: x, y0: y, x1: ecx(o2), y1: ecy(o2), t: 0, life: 0.25, col: "#ffd27a" }); } }
     } finally { busy--; }
-    return r;
-  };
+  } });
   /* Kettenblitz: Sturm-Familie (+1 Sprung, kurze Betäubung) und Gewitterpfützen */
   const chainR = Z.chainLightning;
   Z.chainLightning = function (P, x, y, dmg, jumps, eff, it, sky) {
@@ -565,11 +581,9 @@
     return r;
   };
   /* Paraden: Spiegelparade, Schildbumerang, Bollwerk 3 */
-  const shR = Z.shieldHook;
-  Z.shieldHook = function (ev, P, o, dmg) {
-    const res = shR ? shR.apply(this, arguments) : undefined;
-    if (ev !== "parry" || !P) return res;
-    recalcActive(); if (!ACT.any) return res;
+  Z.dazu("shieldHook", function (ev, P, o, dmg) {
+    if (ev !== "parry" || !P) return;
+    recalcActive(); if (!ACT.any) return;
     const x = P.x + P.w / 2, y = P.y + 12;
     if (on("spiegelparade")) {
       let n = 0;
@@ -586,15 +600,13 @@
     }
     if (on("schildbumerang")) spawnBoom(P);
     if (fam("bollwerk", 3)) { P.iframe = Math.max(P.iframe, 1); for (const k of ["s1", "s2"]) P.cd[k] = Math.max(0, P.cd[k] - 2); }
-    return res;
-  };
+  });
   const blR = Z.blockLeak;
   Z.blockLeak = function () { const b = blR ? blR() : 0; recalcActive(); return b - (fam("bollwerk", 2) ? 0.1 : 0); };
 
   /* ======================= FUNDE: Runensteine, Runensockel ======================= */
   let finds = [];
-  const la1 = Z.loadArea;
-  Z.loadArea = function () { finds = []; return la1.apply(this, arguments); };
+  Z.zuvor("loadArea", function () { finds = []; });
   (Z.rueckHooks = Z.rueckHooks || []).push({ id: "runen", save: () => ({ G, finds }), load: s => { G = s.G; finds = s.finds; resetLevelFx(); const P = Z.player; if (P) { P.ringHang = null; P.ringPull = null; P.capV = null; P.gMul = null; P.shadowForm = false; P._mist = false; if (P.h !== C.H && !P.crouch) { P.y -= C.H - P.h; P.h = C.H; } } } }); /* W14 Rückweg-Gnade (rueckweg.js): Gebietszustand merken/einsetzen */
   function mechPool() {
     const P = Z.player, shield = P && ["a1", "a2"].some(s => { const d = Z.itemDef(P.slots[s]); return d && d.kind === "shield"; });
@@ -607,7 +619,6 @@
     const w = {}; for (const k of pool) w[k] = (ACT.fam[Z.RUNES[k].fam] ? 3 : 1);
     return R.weighted(w);
   }
-  Z.pickMechRune = pickMech;
   function pickMove(lv) {
     const lack = Object.keys(MR).filter(k => !has(k));
     if (!lack.length) return null;
@@ -695,12 +706,9 @@
     }
   }
   /* Bosse lassen einen Runenstein fallen */
-  const boss0 = Z.onBossDown;
-  Z.onBossDown = function (b) {
-    const r = boss0 ? boss0.apply(this, arguments) : undefined;
+  Z.dazu("onBossDown", function (b) {
     try { if (b && !b.warden || (b && b.warden && Z.R() < 0.4)) { const x = b.x + b.w / 2, gy = W.groundBelow(x, b.y + b.h - 8, 200); setTimeout(() => { if (Z.level && Z.player) spawnFind("stein", x, gy != null ? gy : b.y + b.h); }, 900); } } catch (e) { console.error(e); }
-    return r;
-  };
+  });
 
   /* ======================= HINWEISE AN DEN SPERREN ======================= */
   const GATE_TXT = {
@@ -726,11 +734,9 @@
     }
   }
   /* Hinweise und Funde laufen im Spieler-Update mit */
-  const upd1 = Z.updatePlayer;
-  Z.updatePlayer = function (P, dt) {
-    upd1.call(this, P, dt);
+  Z.dazu("updatePlayer", function (P, dt) {
     if (P && P === Z.player && !P.dead && Z.level) { tickFinds(P, dt); if (!Z.level.hub) tickHints(P); }
-  };
+  });
 
   /* ======================= ZEICHNEN ======================= */
   const vis = (x, y, m) => { const cam = Z.cam; m = m || 40; return x > cam.x - m && x < cam.x + cam.w + m && y > cam.y - m && y < cam.y + cam.h + m; };
@@ -824,11 +830,9 @@
       if (Math.random() < 0.08) FX.p({ x: x + (Math.random() - 0.5) * 10, y: y - 8 - Math.random() * 10, vx: 0, vy: -12, life: 0.7, size: 1.2, col, kind: "glow", add: true });
     }
   }
-  const dwp0 = Z.drawWorldProps;
-  Z.drawWorldProps = function (c, t) {
-    if (dwp0) dwp0.apply(this, arguments);
+  Z.dazu("drawWorldProps", function (c, t) {
     try { drawGates(c, t); for (const f of finds) if (vis(f.x, f.y)) drawFind(c, f, t); for (const p of puddles) if (vis(p.x, p.y)) { const a = Math.min(1, (RN.pfuetzeT - p.t) * 2); c.save(); c.globalAlpha = 0.5 * a; c.fillStyle = "#4a3a20"; c.beginPath(); c.ellipse(p.x, p.y - 1, 14, 2.5, 0, 0, TAU); c.fill(); c.globalCompositeOperation = "lighter"; c.globalAlpha = (0.35 + 0.25 * Math.sin(t * 20 + p.x)) * a; c.fillStyle = "#f0e060"; c.beginPath(); c.ellipse(p.x, p.y - 1, 10, 1.5, 0, 0, TAU); c.fill(); c.restore(); } } catch (e) { console.error(e); }
-  };
+  });
   /* Spieler: Schwingen beim Gleiten, Schattengestalt, Nebel, Kette zur Öse */
   const dpl0 = Z.drawPlayer;
   /* W11 R45: Spielerbild auf eine Zwischenleinwand (gleiche Auflösung wie das Bild), für echte Durchsichtigkeit */
@@ -889,9 +893,7 @@
     if (P.wallT > 0.05) { c.save(); c.globalCompositeOperation = "lighter"; const wx = P.wallDir > 0 ? P.x + P.w : P.x; c.strokeStyle = "rgba(255,179,71,.6)"; c.lineWidth = 1; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(wx, P.y + 6 + i * 2); c.lineTo(wx - P.wallDir * 2, P.y + 2 + i * 2 - 4); c.stroke(); } c.restore(); }
     return r;
   };
-  const dpr0 = Z.drawProjs;
-  Z.drawProjs = function (c) {
-    if (dpr0) dpr0.apply(this, arguments);
+  Z.dazu("drawProjs", function (c) {
     if (!blades.length && !booms.length) return;
     c.save();
     for (const b of blades) {
@@ -903,7 +905,7 @@
     }
     for (const o of booms) { c.save(); c.translate(o.x, o.y); c.rotate(o.rot); c.fillStyle = "#8a6a40"; c.beginPath(); c.ellipse(0, 0, 7, 5, 0, 0, TAU); c.fill(); c.strokeStyle = "#e8c890"; c.lineWidth = 1.2; c.stroke(); c.restore(); }
     c.restore();
-  };
+  });
 
   /* ======================= LAGER: RUNENSTELE ======================= */
   function steleHTML() {
@@ -927,13 +929,6 @@
       const P = Z.player; if (P) FX.ring(P.x + P.w / 2, P.y + 14, 36, d.col, 0.5, 3);
       openStele();
     };
-    /* Pausenmenü: Runengürtel und Familien – steht jetzt vollständig im Reiter „Ausrüstung“ (ui.js, Z.ui.gear);
-       nur ohne ihn (ältere Oberfläche) hier anhängen */
-    const p0 = Z.ui.pause;
-    if (p0 && !p0._rn && !Z.ui.gear) {
-      Z.ui.pause = function () { const r = p0.apply(this, arguments); try { const h = pauseHTML(), box = document.querySelector("#modal .pausenmenue .p-info"); if (h && box) box.insertAdjacentHTML("beforeend", h); } catch (e) { console.error(e); } return r; };
-      Z.ui.pause._rn = true;
-    }
     if (Z.lager && Z.lager.station) {
       Z.lager.station("runenstele", {
         n: ["Runenstele", "Rune Stele"], near: "sigrun", dx: 2.8, ok: () => Object.keys(MM().gesehen).length > 0 || Object.keys(MM().frei).length > 0,
@@ -947,27 +942,6 @@
         }
       });
     }
-  }
-  function pauseHTML() {
-    const P = Z.player; if (!P) return "";
-    recalcActive();
-    const mv = Object.keys(MR).filter(k => has(k));
-    let h = "";
-    /* W7: mit Bedienzeile (Taste), damit man im Pausenmenü nachlesen kann, wie die Rune ausgelöst wird */
-    if (mv.length) h += "<h3>" + L(["Bewegungs-Runen", "Movement runes"]) + "</h3>" + mv.map(k => '<p class="hinweis rn-how"><b style="color:' + MR[k].col + '" title="' + esc(L(MR[k].d)) + '">ᛟ ' + esc(L(MR[k].n)) + (MM().frei[k] ? "" : " · " + L(["Lauf", "run"])) + "</b> " + HOW[k]()[0] + "</p>").join("");
-    if (!ACT.any) return h;
-    h += "<h3>" + L(["Runen & Familien", "Runes & families"]) + "</h3>";
-    const belt = P.runeBelt || [];
-    if (belt.length) h += '<p class="hinweis">' + L(["Runengürtel ", "Rune belt "]) + belt.length + "/" + RN.guertel + ": " + belt.map(k => '<span style="color:' + Z.RUNES[k].col + '">' + (Z.RUNES[k].ico || "") + " " + esc(L(Z.RUNES[k].n)) + "</span>").join(" · ") + "</p>";
-    h += '<div class="p-chips">';
-    for (const f in ACT.fam) {
-      const n = ACT.fam[f], F = FAM[f]; if (!F) continue;
-      const tip = L(["2: ", "2: "]) + L(F.b2) + " · 3: " + L(F.b3);
-      h += '<span style="color:' + F.col + (n >= 2 ? ";font-weight:800" : ";opacity:.75") + '" title="' + esc(tip) + '">' + F.ico + " " + esc(L(F.n)) + " " + "◆".repeat(Math.min(3, n)) + "◇".repeat(Math.max(0, 3 - n)) + "</span>";
-    }
-    h += "</div>";
-    for (const f in ACT.fam) { const n = ACT.fam[f], F = FAM[f]; if (F && n >= 2) h += '<p class="hinweis" style="color:' + F.col + '">' + F.ico + " " + esc(L(n >= 3 ? F.b3 : F.b2)) + (n >= 3 ? " + " + esc(L(F.b2)) : "") + "</p>"; }
-    return h;
   }
   const css = document.createElement("style");
   css.textContent = [
@@ -1029,9 +1003,7 @@
       default: c.moveTo(0, -8); c.lineTo(6, 0); c.lineTo(0, 8); c.lineTo(-6, 0); c.closePath(); c.moveTo(-2, -2); c.lineTo(2, 2); c.moveTo(0, -4); c.lineTo(0, 4);
     }
   }
-  const bp0 = Z.drawBeforePlayer;
-  Z.drawBeforePlayer = function (c) {
-    if (bp0) bp0.apply(this, arguments);
+  Z.dazu("drawBeforePlayer", function (c) {
     if (!W.length) return;
     const now = performance.now(), L = lo();
     for (let i = W.length - 1; i >= 0; i--) {
@@ -1055,5 +1027,5 @@
       if (!L && Math.random() < 0.5 * env && Z.fx) Z.fx.p({ x: x + (Math.random() - 0.5) * bw * 1.6, y: fy - Math.random() * 20, vx: 0, vy: -50 - Math.random() * 40, life: 0.7, size: 1.4, col: Math.random() < 0.5 ? w.col : "#fff0c0", kind: "glow", add: true });
       if (Z.addLight) Z.addLight(x, fy - 30, w.big ? 90 : 60, w.col, 0.55 * env);
     }
-  };
+  });
 })();

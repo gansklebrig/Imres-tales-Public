@@ -8,7 +8,7 @@
 (function () {
   "use strict";
   const Z = window.Z, A = Z.audio, M = Z.music;
-  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const clamp = Z.U.clamp;
 
   /* Raumtypen: verb = allgemeiner Hall von Z.audio, hall = großer Hall, echo = Tropfhall, drip = Tropfen je Sekunde */
   const RAUM = {
@@ -789,7 +789,7 @@
   function shaftDepth() {
     const P = Z.player, lv = Z.level, T = Z.TILE || 16; if (!P || !lv || !lv.get) return 0;
     const tx = Math.floor((P.x + P.w / 2) / T), ty0 = Math.floor((P.y + P.h + 1) / T);
-    const free = v => v === 0 || v === 4 || v === 10 || v === 12, solid = v => v === 1 || v === 7;
+    const free = v => v === 0 || v === 4 || v === 10 || v === 12, solid = Z.U.fest;
     let d = 0, narrow = 0;
     for (let k = 0; k < 22; k++) {
       const v = lv.get(tx, ty0 + k); if (!free(v)) break; d++;
@@ -935,7 +935,7 @@
     const [v, pan] = posMix(x, y, o && o.far); if (v < 0.03) return null;
     return shot(path, Object.assign({}, o, { vol: (o && o.vol != null ? o.vol : 0.3) * v, pan }));
   }
-  const pk = l => l[(Math.random() * l.length) | 0];
+  const pk = Z.U.wahl;
   const SRS = {
     kette: RA("n_kette_", 4).concat(RA("g_kette_", 3)), knarz: RA("n_knarren_", 22), ruck: [KS("fx_ka_creak2")].concat(RA("e_riemen_", 2)),
     obenH: [KS("fx_im_impactplank_medium_002"), KS("fx_fo_wooden_02")], untenH: [KS("fx_im_impactplate_heavy_001"), KS("fx_im_impactmetal_heavy_000")],
@@ -1025,12 +1025,7 @@
     for (let i = 0; i < 3; i++) wshot(pk(SRS.kies), x, y, { vol: 0.14, rate: 1 + Math.random() * 0.3, delay: 0.7 + i * 0.35, gap: 0, tag: "esk" + i });
     dustNoise(x, y, 0.14 * k, 1.8);
   }
-  function sonderTick(dt) {
-    const lv = Z.level; if (!lv) return;
-    if (lv !== SR.lv) sonderLevel(lv);
-    hookOnce();
-    const cam = Z.cam; if (!cam) return;
-    const cx = cam.x + cam.w / 2, cy = cam.y + cam.h / 2;
+  function kranKlang(dt, cam, cx, cy) {
     /* --- Kräne --- */
     for (const m of (Z._kraene ? Z._kraene() : [])) {
       const st = m._kl || (m._kl = { mv: !(m.pause > 0), t: 0 }), mv = !(m.pause > 0), x = m.x + m.w / 2, y = m.y;
@@ -1043,6 +1038,8 @@
         if (Math.random() < 0.22) wshot(pk(SRS.knarz), x, y - 20, { vol: 0.11, rate: 0.8 + Math.random() * 0.3, gap: 0, tag: "kz" }); } }
       st.mv = mv;
     }
+  }
+  function flutKlang(dt) {
     /* --- Flutkammern --- */
     let fV = 0, fX = 0, fY = 0;
     for (const f of SR.flut) {
@@ -1061,6 +1058,8 @@
       if (fV > 0.01 && SR.flutCur !== SR.flutPath) { SR.flutCur = SR.flutPath; A.loop("sr_flut", SR.flutPath, 0); }
       SR.flutV = fV; A.loopVol("sr_flut", fV * (normOf(SR.flutPath, -32) || 0.5), 0.4);
     }
+  }
+  function brueckenKlang(dt) {
     /* --- Brücken: Wind im Spalt (nächste Brücke), gelegentliches Bröckeln --- */
     let wV = 0;
     for (const b of SR.br) {
@@ -1071,6 +1070,8 @@
       const path = AM("a_ruinenwind"); if (wV > 0.01 && !SR.windOn) { SR.windOn = true; A.loop("sr_wind", path, 0); }
       SR.windV = wV; A.loopVol("sr_wind", wV * 0.6 * (normOf(path, -32) || 0.5), 0.6);
     }
+  }
+  function bodenKlang(lv) {
     /* --- morsche Böden: Bersten --- */
     const ms = lv.morsch || [];
     if (SR.morsch) for (let i = 0; i < ms.length; i++) if (ms[i].broken && !SR.morsch[i]) {
@@ -1080,6 +1081,17 @@
       for (let k = 0; k < 4; k++) wshot(pk(SRS.poltern), x + (Math.random() - 0.5) * 40, y + 30, { vol: 0.25 - k * 0.04, rate: 0.85 + Math.random() * 0.3, delay: 0.3 + k * 0.18 + Math.random() * 0.1, gap: 0, tag: "mpo" + k });
       dustNoise(x, y, 0.07, 1.2);
     }
+  }
+  function sonderTick(dt) {
+    const lv = Z.level; if (!lv) return;
+    if (lv !== SR.lv) sonderLevel(lv);
+    hookOnce();
+    const cam = Z.cam; if (!cam) return;
+    const cx = cam.x + cam.w / 2, cy = cam.y + cam.h / 2;
+    kranKlang(dt, cam, cx, cy);
+    flutKlang(dt);
+    brueckenKlang(dt);
+    bodenKlang(lv);
   }
   /* ======================= GEBIETSVORLAGEN (W13 R6, welt.js: lv.cells[k].tpl) =======================
      Raumklang je Vorlage, solange Ezekiel in der Zelle steht (Schleife, weich überblendet) plus seltene Einzelgeräusche;
@@ -1153,9 +1165,7 @@
   const BW = { stats: { warn: 0, fass: 0, roll: 0, prall: 0, kette: 0, whoosh: 0, kerze: 0, gezeit: 0 }, tideV: 0, tideOn: false };
   KL.beweglich = BW;
   const BWS = { swing: [KS("fx_rp_swing"), KS("fx_rp_swing2")], kerze: RA("n_feuerknistern_", 18) };
-  function bewegTick(dt) {
-    const S = Z.erkundung && Z.erkundung(); if (!S || S.lv !== Z.level) return;
-    const cam = Z.cam, cx = cam ? cam.x + cam.w / 2 : 0;
+  function fassKlang(dt, S, cx) {
     /* --- Fässer --- */
     for (const ro of S.rollers || []) {
       const k = ro._kl || (ro._kl = { warn: false, seen: new Map(), t: 0 });
@@ -1174,6 +1184,8 @@
         }
       }
     }
+  }
+  function leuchterKlang(dt, S) {
     /* --- Kronleuchter --- */
     for (const s2 of S.swings || []) {
       const hx = s2.ax + Math.sin(s2.th) * s2.L, hy = s2.ay + Math.cos(s2.th) * s2.L; if (!onCam(hx, hy, 60)) { s2._kl = null; continue; }
@@ -1184,6 +1196,8 @@
       if (k.kt <= 0) { k.kt = 1.2 + Math.random() * 1.6; BW.stats.kerze++; wshot(pk(BWS.kerze), hx, hy, { vol: 0.05 + Math.min(0.08, sp * 0.03), rate: 1.2 + sp * 0.1, gap: 0, tag: "kz2", verb: 0.3 }); }
       k.om = s2.om; k.th = s2.th;
     }
+  }
+  function gezeitenKlang(S) {
     /* --- Gezeiten (nächste Kammer im Bild) --- */
     let tv = 0, tx = 0, ty = 0;
     const T = Z.TILE, CW = Z.CW || 24, CH = Z.CH || 14;
@@ -1201,6 +1215,13 @@
       const path = AM("a_wellen2"); if (!BW.tideOn) { BW.tideOn = true; A.loop("bw_tide", path, 0); }
       BW.tideV = tv; A.loopVol("bw_tide", tv * 0.55 * (normOf(path, -32) || 0.5), 0.5);
     }
+  }
+  function bewegTick(dt) {
+    const S = Z.erkundung && Z.erkundung(); if (!S || S.lv !== Z.level) return;
+    const cam = Z.cam, cx = cam ? cam.x + cam.w / 2 : 0;
+    fassKlang(dt, S, cx);
+    leuchterKlang(dt, S);
+    gezeitenKlang(S);
   }
 
   /* ======================= RÜCKWEG-TOR (W14, rueckweg.js) =======================
@@ -1728,11 +1749,7 @@
       if (wait > 0) { ER.stats.nachSieg = (ER.stats.nachSieg || 0) + 1; later(wait, () => M.stinger("erfolg", eo)); } else M.stinger("erfolg", eo); ER.last.stufe = a.siegel && a.siegel.stufe; ER.last.titel = !!(a.r && a.r.titel); ER.last.kurz = kurz; return true;
     }
   });
-  function hookEnde() {
-    if (ER.endHooked || !Z.ui || !Z.ui.ending) return; ER.endHooked = true;
-    const e0 = Z.ui.ending;
-    Z.ui.ending = function () { const r = e0.apply(this, arguments); try { if (M.set) { M.set("abspann"); ER.abspann = (ER.abspann || 0) + 1; } } catch (_) {} return r; };
-  }
+  Z.fenster("ending", "klang", { nach() { if (M.set) { M.set("abspann"); ER.abspann = (ER.abspann || 0) + 1; } } });
   const W = { lv: null, pages: 0, kills: 0, chain: 0, chainT: 0, boss: null, phase: 0, won: false, dead: false, seenChest: new WeakSet(), seenElite: new WeakSet(), seenLoot: new WeakSet(), chall: 0, trials: 0, dripT: 2 };
   /* liegt ein Punkt im Bild (mit etwas Rand)? */
   const onCam = (x, y, m) => { const c = Z.cam; if (!c) return true; m = m || 0; return x > c.x - m && x < c.x + c.w + m && y > c.y - m && y < c.y + c.h + m; };
@@ -1754,6 +1771,61 @@
      gleicher Abstand zum Stinger auch bei ruckelndem Bild, im Prüfstand und während Fenstern (läuft vor der Pausenprüfung) */
   const LATER = [];
   function later(s, fn) { LATER.push([A.ctx.currentTime + s, fn]); }
+  function bossKlang(lv) {
+    /* Boss: Auftritt, Phasen, Sieg */
+    const b = Z.boss && !Z.boss.dead && !Z.bossDefeated ? Z.boss : null;
+    if (b && b !== W.boss) { W.phase = b.phase || 0; if (!(M.lastSting && M.lastSting.boss && A.ctx.currentTime - M.lastSting.boss < 4)) M.stinger("boss"); }
+    if (b && (b.phase || 0) > W.phase) { W.phase = b.phase; M.stinger("phase"); }
+    W.boss = b || (Z.bossDefeated ? W.boss : null);
+    if (Z.bossDefeated && !W.won && Z.boss) {
+      M.stinger("sieg");
+      /* Wächter mitten im Gebiet besiegt: nach dem Schlussakkord zurück zur Musik des Gebiets */
+      const l0 = lv;
+      if (!lv.arena && !lv.hub && !lv.passage) later(4.5, () => { if (Z.level === l0 && M.prof && M.prof.boss) M.set(l0.biome); });
+    }
+    W.won = !!Z.bossDefeated;
+  }
+  function kettenKlang(dt, dead) {
+    /* Killketten: Gegner, die kurz nacheinander fallen – Intensität steigt, Stinger nur auf den Stufen */
+    const k = (Z.stats && Z.stats.kills) || 0;
+    if (k < W.kills) W.kills = k; /* neuer Lauf */
+    if (k > W.kills) {
+      const n = k - W.kills, prev = W.chain; W.kills = k;
+      W.chain = W.chainT > 0 ? W.chain + n : n; W.chainT = 2.6;
+      if (!dead && M.chainHit && W.chain >= 3) M.chainHit(W.chain, prev); /* Mehrfach-Kill: nur die höchste erreichte Stufe erklingt */
+    }
+    if (W.chainT > 0) { W.chainT -= dt; if (W.chainT <= 0) { W.chain = 0; M.chainEnd && M.chainEnd(); } }
+  }
+  function eliteKlang(P, dead) {
+    /* Elite gesichtet: das erste Mal im Bild und wach (oder schon recht nah) */
+    if (P && !dead) for (const e of Z.enemies || []) {
+      if (!e.elite || e.dead || e.ally || e.dummy || W.seenElite.has(e)) continue;
+      const ex = e.x + (e.w || 0) / 2, ey = e.y + (e.h || 0) / 2;
+      if (!onCam(ex, ey, -8)) continue;
+      if (e.aware || Math.hypot(ex - P.x, ey - P.y) < 220) { W.seenElite.add(e); M.stinger("elite"); M.push && M.push(0.5, 5); }
+    }
+  }
+  function tropfenKlang(dt) {
+    /* Tropfen im Keller und in Grüften */
+    if (KL.R && KL.R.drip > 0 && net && KL.drips < 6) {
+      if (A.buf[ECHT.tropfen[0]] === undefined) preload(ECHT.tropfen); /* W57 Echtton */
+      W.dripT -= dt;
+      if (W.dripT <= 0) { W.dripT = (0.6 + Math.random() * 1.8) / KL.R.drip; drip(); }
+    }
+    if (!KL.wPre) { KL.wPre = 1; preload([1, 2, 3, 4].map(i => AM("n_fuchs_" + i)).concat([KS("fx_ka_creak2")])); }
+  }
+  function raumStimmen(dt, P) {
+    /* Raumkulisse und Gegnerstimmen */
+    try { roomTick(dt); observe(dt); climbTick(dt); transitTick(dt); } catch (e) { if (!KL.err3) { KL.err3 = 1; console.error(e); } }
+    try { sonderTick(dt); } catch (e) { if (!KL.err7) { KL.err7 = 1; console.error(e); } }
+    try { raeTick(); quStateTick(P); fuTick(); hlTick(); bkTick(); fgTick(); gtTick(); fsTick(); ruTick(); } catch (e) { if (!KL.err9) { KL.err9 = 1; console.error(e); } } /* R15: Rätsel/Quelle nach Zustand */
+    try { rueckTick(dt); } catch (e) { if (!KL.err8) { KL.err8 = 1; console.error(e); } }
+    try { tplTick(dt); } catch (e) { if (!KL.err9) { KL.err9 = 1; console.error(e); } }
+    try { bewegTick(dt); } catch (e) { if (!KL.err10) { KL.err10 = 1; console.error(e); } }
+    try { lwTick(); } catch (e) { if (!KL.err39) { KL.err39 = 1; console.error(e); } } /* W39 Klang: Lager-Wetter */
+    try { if (ER.n < 0 && Z.meta && Z.meta.ach) ER.n = Object.keys(Z.meta.ach).length; } catch (e) { if (!KL.err12) { KL.err12 = 1; console.error(e); } }
+    try { hookStimmen(); if (!VS.pre && M.prof) { VS.pre = M.prof.root; for (const [i, o] of [["kal", 2], ["glock", 3]]) for (let d = 0; d < 7; d++) { const pr = M.probe(i, M.ton(d, M.prof.root + 12 * o)); if (pr) A.load(pr.path); } } else if (M.prof && VS.pre !== M.prof.root) VS.pre = null; } catch (e) { if (!KL.err11) { KL.err11 = 1; console.error(e); } }
+  }
   KL.tick = (dt) => {
     if (!A.ok || !M.out) return;
     if (LATER.length) { const now = A.ctx.currentTime; for (let i = LATER.length - 1; i >= 0; i--) if (now >= LATER[i][0]) { const f = LATER.splice(i, 1)[0][1]; try { f(); } catch (_) {} } }
@@ -1767,38 +1839,13 @@
     W.pages = pc;
     /* Truhen (auch verfluchte) */
     for (const p of Z.pickups || []) if ((p.kind === "chest" || p.kind === "cursed") && p.open && !W.seenChest.has(p)) { W.seenChest.add(p); M.stinger("truhe"); }
-    /* Boss: Auftritt, Phasen, Sieg */
-    const b = Z.boss && !Z.boss.dead && !Z.bossDefeated ? Z.boss : null;
-    if (b && b !== W.boss) { W.phase = b.phase || 0; if (!(M.lastSting && M.lastSting.boss && A.ctx.currentTime - M.lastSting.boss < 4)) M.stinger("boss"); }
-    if (b && (b.phase || 0) > W.phase) { W.phase = b.phase; M.stinger("phase"); }
-    W.boss = b || (Z.bossDefeated ? W.boss : null);
-    if (Z.bossDefeated && !W.won && Z.boss) {
-      M.stinger("sieg");
-      /* Wächter mitten im Gebiet besiegt: nach dem Schlussakkord zurück zur Musik des Gebiets */
-      const l0 = lv;
-      if (!lv.arena && !lv.hub && !lv.passage) later(4.5, () => { if (Z.level === l0 && M.prof && M.prof.boss) M.set(l0.biome); });
-    }
-    W.won = !!Z.bossDefeated;
+    bossKlang(lv);
     /* Tod */
     const dead = !!(P && P.dead);
     if (dead && !W.dead) { M.stinger("tod"); const lv0 = lv; later(3.2, () => { if (Z.player && Z.player.dead && Z.level === lv0 && M.set) { M.set("trauer"); ER.trauer = (ER.trauer || 0) + 1; } }); }
     W.dead = dead;
-    /* Killketten: Gegner, die kurz nacheinander fallen – Intensität steigt, Stinger nur auf den Stufen */
-    const k = (Z.stats && Z.stats.kills) || 0;
-    if (k < W.kills) W.kills = k; /* neuer Lauf */
-    if (k > W.kills) {
-      const n = k - W.kills, prev = W.chain; W.kills = k;
-      W.chain = W.chainT > 0 ? W.chain + n : n; W.chainT = 2.6;
-      if (!dead && M.chainHit && W.chain >= 3) M.chainHit(W.chain, prev); /* Mehrfach-Kill: nur die höchste erreichte Stufe erklingt */
-    }
-    if (W.chainT > 0) { W.chainT -= dt; if (W.chainT <= 0) { W.chain = 0; M.chainEnd && M.chainEnd(); } }
-    /* Elite gesichtet: das erste Mal im Bild und wach (oder schon recht nah) */
-    if (P && !dead) for (const e of Z.enemies || []) {
-      if (!e.elite || e.dead || e.ally || e.dummy || W.seenElite.has(e)) continue;
-      const ex = e.x + (e.w || 0) / 2, ey = e.y + (e.h || 0) / 2;
-      if (!onCam(ex, ey, -8)) continue;
-      if (e.aware || Math.hypot(ex - P.x, ey - P.y) < 220) { W.seenElite.add(e); M.stinger("elite"); M.push && M.push(0.5, 5); }
-    }
+    kettenKlang(dt, dead);
+    eliteKlang(P, dead);
     /* seltene Beute: ein sehr seltener oder legendärer Gegenstand liegt neu im Bild */
     for (const p of Z.pickups || []) {
       if (p.kind !== "item" || !p.it || W.seenLoot.has(p) || !onCam(p.x, p.y, 8)) continue;
@@ -1809,23 +1856,8 @@
     const ch = (Z.stats && Z.stats.challenges) || 0, tr = (Z.stats && Z.stats.pruefungen) || 0;
     if ((ch > W.chall || tr > W.trials) && !dead) M.stinger("geschafft");
     W.chall = ch; W.trials = tr;
-    /* Tropfen im Keller und in Grüften */
-    if (KL.R && KL.R.drip > 0 && net && KL.drips < 6) {
-      if (A.buf[ECHT.tropfen[0]] === undefined) preload(ECHT.tropfen); /* W57 Echtton */
-      W.dripT -= dt;
-      if (W.dripT <= 0) { W.dripT = (0.6 + Math.random() * 1.8) / KL.R.drip; drip(); }
-    }
-    if (!KL.wPre) { KL.wPre = 1; preload([1, 2, 3, 4].map(i => AM("n_fuchs_" + i)).concat([KS("fx_ka_creak2")])); }
-    /* Raumkulisse und Gegnerstimmen */
-    try { roomTick(dt); observe(dt); climbTick(dt); transitTick(dt); } catch (e) { if (!KL.err3) { KL.err3 = 1; console.error(e); } }
-    try { sonderTick(dt); } catch (e) { if (!KL.err7) { KL.err7 = 1; console.error(e); } }
-    try { raeTick(); quStateTick(P); fuTick(); hlTick(); bkTick(); fgTick(); gtTick(); fsTick(); ruTick(); } catch (e) { if (!KL.err9) { KL.err9 = 1; console.error(e); } } /* R15: Rätsel/Quelle nach Zustand */
-    try { rueckTick(dt); } catch (e) { if (!KL.err8) { KL.err8 = 1; console.error(e); } }
-    try { tplTick(dt); } catch (e) { if (!KL.err9) { KL.err9 = 1; console.error(e); } }
-    try { bewegTick(dt); } catch (e) { if (!KL.err10) { KL.err10 = 1; console.error(e); } }
-    try { lwTick(); } catch (e) { if (!KL.err39) { KL.err39 = 1; console.error(e); } } /* W39 Klang: Lager-Wetter */
-    try { hookEnde(); if (ER.n < 0 && Z.meta && Z.meta.ach) ER.n = Object.keys(Z.meta.ach).length; } catch (e) { if (!KL.err12) { KL.err12 = 1; console.error(e); } }
-    try { hookStimmen(); if (!VS.pre && M.prof) { VS.pre = M.prof.root; for (const [i, o] of [["kal", 2], ["glock", 3]]) for (let d = 0; d < 7; d++) { const pr = M.probe(i, M.ton(d, M.prof.root + 12 * o)); if (pr) A.load(pr.path); } } else if (M.prof && VS.pre !== M.prof.root) VS.pre = null; } catch (e) { if (!KL.err11) { KL.err11 = 1; console.error(e); } }
+    tropfenKlang(dt);
+    raumStimmen(dt, P);
     /* Effekte-Dichte reiten (kern.js A.ride): ab 4 gleichzeitigen Effekten sachte zurück, bei 10+ etwa −4 dB; schnell runter, langsam wieder hoch */
     if (A.ride) { const n = A.live || 0, tgt = clamp(1 - 0.065 * (n - 3), 0.62, 1); KL.ride = tgt; A.ride.gain.setTargetAtTime(tgt, A.ctx.currentTime, tgt < A.ride.gain.value ? 0.12 : 1.1); }
   };

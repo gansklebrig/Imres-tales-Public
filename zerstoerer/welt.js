@@ -183,12 +183,14 @@
     labor: { tier: 3, boss: "glasstab", name: ["Glasstabs Labor", "Glasstaff's Laboratory"], base: "verlies", exits: ["schlund", "schmiede"], music: "boss1", w: 46, h: 18, kind: "lab" },
     erzpriesterin: { tier: 3, boss: "erzpriesterin", name: ["Der Tempelsteg", "The Temple Pier"], base: "hafen", exits: ["schlund", "schmiede", "zinnen"], music: "boss1", w: 48, h: 18, kind: "pier" },
     wachturm: { tier: 3, boss: "bugbear", name: ["Der Wachturm", "The Watchtower"], base: "glocken", exits: ["schmiede", "zinnen"], music: "boss1", w: 46, h: 18, kind: "tower" },
-    demogorgon: { tier: 6, boss: "demogorgon", final: "tiefe", name: ["Das Herz des Sees", "The Heart of the Lake"], base: "see", exits: [], music: "final", w: 44, h: 20, kind: "lakeboss" },
-    themberchaud: { tier: 6, boss: "themberchaud", final: "glut", name: ["Der Hort im Glutlicht", "The Hoard in Emberlight"], base: "glut", exits: [], music: "final", w: 56, h: 20, kind: "hoard" },
-    venomfang: { tier: 6, boss: "venomfang", final: "himmel", name: ["Die Turmspitze", "The Tower Top"], base: "sturm", exits: [], music: "final", w: 56, h: 20, kind: "towertop" }
+    demogorgon: { tier: 6, boss: "demogorgon", final: "tiefe", name: ["Das Herz des Sees", "The Heart of the Lake"], base: "see", exits: [], music: "final", w: 44, h: 20, kind: "lakeboss", weit: 1.16 },
+    themberchaud: { tier: 6, boss: "themberchaud", final: "glut", name: ["Der Hort im Glutlicht", "The Hoard in Emberlight"], base: "glut", exits: [], music: "final", w: 56, h: 20, kind: "hoard", weit: 1.26 },
+    venomfang: { tier: 6, boss: "venomfang", final: "himmel", name: ["Die Turmspitze", "The Tower Top"], base: "sturm", exits: [], music: "final", w: 56, h: 20, kind: "towertop", weit: 1.26 }
   });
+  /* Welche Kulisse steht hinter einem Gebiet? Arenen haben eine eigene (nach Bauart oder ausdrücklich über bg), sonst gilt die des Gebiets */
+  const KULISSE = { hoard: "hoardbg", lab: "labbg", lakeboss: "lake", towertop: "storm", pier: "harbour", tower: "ramparts" };
+  Z.kulisse = (B, lv) => { const A = lv && lv.arena && ARENAS[lv.arena]; return A ? A.bg || KULISSE[A.kind] || B.bg : B.bg; };
   Z.areaName = id => { const b = BIOMES[id] || ARENAS[id]; return b ? b.name[Z.settings.lang === "en" ? 1 : 0] : id; };
-  Z.areaTier = id => (BIOMES[id] || ARENAS[id] || {}).tier;
   /* Weg-Symbole für die Ausgangstüren */
   Z.exitDir = (from, to) => {
     const b = BIOMES[to], a = ARENAS[to];
@@ -1294,7 +1296,6 @@
     t.U = [10, 11, 12, 13].every(c => open(0, c));
     t.D = [10, 11, 12, 13].every(c => open(CH - 1, c));
   });
-  Z.TPL = TPL;
 
   /* ======================= GENERATOR ======================= */
   function mirrorRows(rows) { return rows.map(r => r.split("").reverse().join("")); }
@@ -1456,17 +1457,7 @@
     return path;
   }
 
-  /* Nebenzweige wachsen lassen: vom Hauptweg (oder einem Zweig) aus Ketten von Räumen in freie Rasterzellen –
-     senkrecht bevorzugt (Türme, Keller), sonst seitlich (Flügel). Am Ende eines Zweigs manchmal eine Schleife
-     zurück: zu einem anderen Zweig offen, zum späteren Hauptweg als Gittertor, das sich nur von der Zweigseite
-     per Hebel öffnen lässt (Abkürzung). Danach ein paar geheime Kammern hinter rissigen Wänden. */
-  function growBranches(R, cells, gw, gh, lay, conn, key, tier) {
-    const inb = (x, y) => x >= 0 && y >= 0 && x < gw && y < gh;
-    const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-    const freeNb = c => N4.map(([dx, dy]) => [c.x + dx, c.y + dy]).filter(([x, y]) => inb(x, y) && !cells[key(x, y)]);
-    let nFree = 0; for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) if (!cells[key(x, y)]) nFree++;
-    const nSecret = Math.min(3, Math.max(1, Math.round(nFree * 0.08)));
-    const target = Math.max(2, Math.round(nFree * (lay.fill != null ? lay.fill : 0.8)) - nSecret);
+  function zweigeWachsen(R, cells, lay, conn, key, inb, N4, freeNb, target) {
     /* W13 R23 (Nutzerwunsch: weniger lange Sackgassen-Wege): Zweige um einen Raum kürzer (mind. 2) – gleiche Füllung, also mehr, aber kürzere Zweige */
     const maxArm = Z.armKuerzer !== true ? (lay.arm || 4) : Math.max(2, (lay.arm || 4) - 1); /* R23: kürzere Zweige vorerst aus (mehr Sackgassen 108→148) – mit Z.armKuerzer = true einschaltbar */
     let added = 0, armId = 0, guard = 0;
@@ -1524,6 +1515,8 @@
       }
       armId++;
     }
+  }
+  function zweigeNachwachsen(cells, conn, key, N4) {
     /* W13 R22: zweiter Durchgang, wenn alle Zweige stehen – jetzt sind die Nachbarn bekannt (beim Wachsen fehlten sie noch in 2 von 3 Fällen).
        Tiefe Zweigenden (≥ 3 Nebenräume) ohne zweiten Ausgang bekommen einen Rückweg nach vorn: Gittertor zum späteren Hauptweg (daneben/darunter
        bzw. Falltür hinauf), sonst eine offene Verbindung zu einem Nachbarzweig, der näher am Hauptweg liegt. */
@@ -1542,8 +1535,8 @@
         else if (nah) conn([end.x, end.y], [nah.x, nah.y]);
       }
     }
-    /* Schleifen und Durchbrüche (siehe addLoops) – vor den Geheimkammern, damit diese hinter rissigen Wänden bleiben */
-    addLoops(R, cells, gw, gh, lay, conn, key);
+  }
+  function geheimkammern(R, cells, gw, gh, conn, key, nSecret) {
     /* geheime Kammern: an Zweigen (oder selten am Hauptweg) hinter rissigen Wänden */
     const spots = [];
     for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
@@ -1560,6 +1553,23 @@
       const c = { x, y, need: {}, kind: "secret", depth: to.depth + 1, arm: to.arm != null ? to.arm : -1, root: to.kind === "path" ? to : to.root, parent: to };
       cells[key(x, y)] = c; conn([x, y], [to.x, to.y], "X"); ns++;
     }
+  }
+  /* Nebenzweige wachsen lassen: vom Hauptweg (oder einem Zweig) aus Ketten von Räumen in freie Rasterzellen –
+     senkrecht bevorzugt (Türme, Keller), sonst seitlich (Flügel). Am Ende eines Zweigs manchmal eine Schleife
+     zurück: zu einem anderen Zweig offen, zum späteren Hauptweg als Gittertor, das sich nur von der Zweigseite
+     per Hebel öffnen lässt (Abkürzung). Danach ein paar geheime Kammern hinter rissigen Wänden. */
+  function growBranches(R, cells, gw, gh, lay, conn, key, tier) {
+    const inb = (x, y) => x >= 0 && y >= 0 && x < gw && y < gh;
+    const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const freeNb = c => N4.map(([dx, dy]) => [c.x + dx, c.y + dy]).filter(([x, y]) => inb(x, y) && !cells[key(x, y)]);
+    let nFree = 0; for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) if (!cells[key(x, y)]) nFree++;
+    const nSecret = Math.min(3, Math.max(1, Math.round(nFree * 0.08)));
+    const target = Math.max(2, Math.round(nFree * (lay.fill != null ? lay.fill : 0.8)) - nSecret);
+    zweigeWachsen(R, cells, lay, conn, key, inb, N4, freeNb, target);
+    zweigeNachwachsen(cells, conn, key, N4);
+    /* Schleifen und Durchbrüche (siehe addLoops) – vor den Geheimkammern, damit diese hinter rissigen Wänden bleiben */
+    addLoops(R, cells, gw, gh, lay, conn, key);
+    geheimkammern(R, cells, gw, gh, conn, key, nSecret);
   }
 
   /* ======================= RÄUME MIT FUNKTION =======================
@@ -1662,7 +1672,6 @@
     }
     for (const k in cells) { const c = cells[k]; delete c._sp; if (c.fn) lv.roomFns[k] = c.fn; }
   }
-  Z.assignRooms = assignRooms;
   Z.roomFnDef = (biome, id) => (ROOMFN[biome] && ROOMFN[biome][id]) || ROOMSPEC[id] || null;
   /* ÖFFENTLICHE ABFRAGE (für Grafik, Wandschmuck, Licht, Klang …):
      Z.raumTyp(cx, cy)        → Raumtyp der Rasterzelle (Zellkoordinaten, je 24×14 Kacheln) oder null
@@ -1693,6 +1702,100 @@
     return tryGen(biomeId, seed, opts);
   };
 
+  function planAbkuerzungen(lv, cells, r0, b0, s0, spotsOf, take, role) {
+    /* --- Abkürzungen: Hebel auf der Zweigseite der Gittertore --- */
+    (lv.gates || []).forEach((g, i) => {
+      if (g.flut) return; /* Flutkammer (specials): Hebel gesetzt */
+      const c = cells[g.branch]; if (!c) return;
+      const gx = g.vert ? g.x + 1.5 : g.side < 0 ? g.x : g.x + 1;
+      const sp = spotsOf(c, 2, false).filter(([x, y]) => g.vert ? Math.abs(x - gx) >= 3 && Math.abs(x - gx) <= 9 && (g.unten ? y > g.y0 + 2 && y <= g.y0 + 10 : y >= g.y0 - 6 && y < g.y0) : Math.abs(x - gx) <= 9 && Math.abs(x - gx) >= 2 && y >= g.y0 - 3 && y <= g.y0 + 4).sort((a, b) => Math.abs(a[0] - gx) - Math.abs(b[0] - gx));
+      if (!sp.length) return;
+      /* offen geprüft: auch mit offenem Tor darf niemand irgendwo feststecken */
+      const old = g.tiles.map(([x, y]) => lv.get(x, y)); g.tiles.forEach(([x, y, v]) => lv.set(x, y, v || 0));
+      const fine = validate(lv);
+      g.tiles.forEach(([x, y], j) => lv.set(x, y, old[j])); lv.reach = r0; lv.back = b0; lv.stuck = s0;
+      if (!fine) return;
+      const p = take(sp[0]); lv.feats.push({ t: "lever", x: p[0], y: p[1], gate: i }); g.lever = true;
+      lv.secretsList.push({ k: "gate", i }); role.set(c, "lever");
+    });
+  }
+  function planPruefung(lv, tier, gentle, R, W, key, take, leaves, role) {
+    /* --- Prüfungskammer --- */
+    if (R() < (gentle ? 0.35 : 0.7)) {
+      for (const c of leaves) {
+        if (role.has(c) || c.kind !== "side" || (c.depth || 0) < 1) continue;
+        const sp = spotsIn(lv, c, 2, false).filter(([x, y]) => lv.reach[y * W + x]);
+        if (sp.length < 16) continue;
+        const ax = c.x * CW + CW / 2, p = take(sp.slice().sort((a, b) => Math.abs(a[0] - ax) - Math.abs(b[0] - ax))[0]);
+        role.set(c, "trial");
+        lv.feats.push({ t: "trial", x: p[0], y: p[1], cell: key(c.x, c.y), waves: gentle ? 1 : 2 + (tier >= 4 ? 1 : 0), reward: tier >= 2 && R() < 0.5 ? ["glut", "rolle"] : ["glut", "waffe"] });
+        lv.secretsList.push({ k: "trial", cell: key(c.x, c.y) });
+        break;
+      }
+    }
+  }
+  function planSchrein(lv, R, spotsOf, deepSpot, take, leaves, role) {
+    /* --- Schrein (Segen) und Heilquelle --- */
+    const mid = leaves.filter(c => !role.has(c));
+    if (mid.length && R() < 0.8) {
+      const c = mid[Math.min(mid.length - 1, Math.floor(mid.length * 0.4 + R() * mid.length * 0.3))];
+      const p = take(deepSpot(c, spotsOf(c, 3, true)) || deepSpot(c, spotsOf(c, 2, false)));
+      if (p) { role.set(c, "shrine"); lv.feats.push({ t: "shrine", x: p[0], y: p[1], kind: R() < 0.6 ? "segen" : "heil" }); }
+    }
+  }
+  function planGeheimes(lv, gentle, R, key, spotsOf, deepSpot, take, leaves, role) {
+    /* --- übrige Sackgassen und Geheimkammern: Belohnung nach Rang --- */
+    const rest = leaves.filter(c => !role.has(c) || role.get(c) === "lever");
+    let nRolle = 0, nWaffe = 0;
+    rest.forEach((c, i) => {
+      const f = rest.length > 1 ? i / (rest.length - 1) : 0, sec = c.kind === "secret";
+      let k;
+      if (role.get(c) === "lever") k = R() < 0.5 ? "gold" : "heil"; /* Abkürzung ist schon Lohn genug */
+      else if (f < 0.28 || sec) { k = R() < 0.5 ? "rolle" : "waffe"; if (k === "rolle" && nRolle >= (gentle ? 0 : 1)) k = "waffe"; if (k === "waffe" && nWaffe >= 2) k = "glut"; }
+      else if (f < 0.62) k = R() < 0.65 ? "glut" : "segen";
+      else k = R() < 0.6 ? "gold" : "heil";
+      if (k === "rolle") nRolle++; if (k === "waffe") nWaffe++;
+      const p = take(deepSpot(c, spotsOf(c, 2, false)));
+      if (!p) return;
+      lv.rewards.push({ kind: k, x: p[0], y: p[1], tier: f < 0.28 || sec ? 2 : f < 0.62 ? 1 : 0, cell: key(c.x, c.y), secret: sec });
+      if (!role.has(c)) role.set(c, "reward");
+      /* tiefe, wertvolle Schätze manchmal mit etwas Gold dazu */
+      if ((c.depth || 0) >= 3 || sec) { const p2 = take(deepSpot(c, spotsOf(c, 2, false))); if (p2) lv.rewards.push({ kind: "gold", x: p2[0], y: p2[1], tier: 1, cell: key(c.x, c.y), secret: sec }); }
+    });
+  }
+  function planElite(lv, tier, gentle, cells, spotsOf) {
+    /* --- Elite-Wächter vor dem besten offenen Schatz (nicht im Torhof) --- */
+    if (!gentle && tier >= 1) {
+      const best = lv.rewards.filter(r => !r.vault && r.tier >= 2 && !r.secret).sort((a, b) => cells[b.cell].val - cells[a.cell].val)[0];
+      if (best) { const c = cells[best.cell], sp = spotsOf(c, 2, false).filter(([x, y]) => Math.abs(x - best.x) >= 3 && Math.abs(x - best.x) <= 8 && Math.abs(y - best.y) <= 3); if (sp.length) lv.feats.push({ t: "guard", x: sp[0][0], y: sp[0][1], cell: best.cell }); }
+    }
+  }
+  function planAmboss(lv, R, cells, key, all, conns, spotsOf, take, role) {
+    /* --- Glutamboss (schmiede.js): an einer Kreuzung der Nebenzweige, sonst kurz vor dem Ausgang --- */
+    if (R() < 0.75) {
+      const wide = c => spotsOf(c, 3, true).filter(([x, y]) => Z.standable(lv, x + 1, y, 3) && Z.standable(lv, x + 2, y, 3));
+      const junc = all.filter(c => c.kind === "side" && !role.has(c) && conns(c).length >= 3 && c.depth <= 2).sort((a, b) => a.depth - b.depth || b.dist - a.dist);
+      let p = null;
+      for (const c of junc) { const sp = wide(c); if (sp.length) { p = sp[Math.floor(R() * sp.length)]; break; } }
+      if (!p) {
+        const d = lv.doors.find(q => q.kind === "exit"), ec = d && cells[key(Math.floor(d.x / CW), Math.floor(d.y / CH))];
+        if (ec) { const sp = wide(ec).filter(([x, y]) => Math.abs(x - d.x) >= 5 && Math.abs(x - d.x) <= 12 && Math.abs(y - d.y) <= 2); if (sp.length) p = sp[0]; }
+      }
+      if (p) { take(p); lv.feats.push({ t: "anvil", x: p[0], y: p[1] }); }
+    }
+  }
+  function planLichter(lv, all, role) {
+    /* --- Lichter an den Zweigmündungen: je wertvoller der Zweig, desto heller --- */
+    const best = new Map();
+    for (const c of all) { if (c.kind === "path" || c.kind === "secret") continue; let a = c; while (a.parent && a.parent.kind !== "path") a = a.parent; const v = c.val + (role.has(c) && role.get(c) !== "reward" ? 1.5 : 0); if (!best.has(a) || best.get(a) < v) best.set(a, v); }
+    for (const [a, v] of best) {
+      const p = a.parent; if (!p) continue;
+      let x, y;
+      if (p.y === a.y) { x = Math.max(p.x, a.x) * CW + (a.x > p.x ? -2 : 1); y = a.y * CH + 7; }
+      else { x = a.x * CW + 11; y = Math.max(p.y, a.y) * CH + (a.y < p.y ? 1 : -3); }
+      lv.feats.push({ t: "mouth", x, y, v: +v.toFixed(2), up: a.y < p.y ? 1 : a.y > p.y ? -1 : 0 });
+    }
+  }
   /* ======================= ERKUNDUNG: Belohnungen in den Nebenzweigen =======================
      Nach der Prüfung (lv.reach steht fest): jeder Sackgasse eine Belohnung – je tiefer bzw. weiter vom Hauptweg,
      desto besser. Dazu eine verschlossene Schatzkammer mit Schlüssel aus einem anderen Zweig, eine Prüfungskammer
@@ -1758,21 +1861,7 @@
     all.forEach(c => (c.val = value(c)));
     const leaves = all.filter(c => c !== lv.startCell && c.kind !== "path" && !exitCells.has(key(c.x, c.y)) && conns(c).length <= 1).sort((a, b) => b.val - a.val);
     const role = new Map();
-    /* --- Abkürzungen: Hebel auf der Zweigseite der Gittertore --- */
-    (lv.gates || []).forEach((g, i) => {
-      if (g.flut) return; /* Flutkammer (specials): Hebel gesetzt */
-      const c = cells[g.branch]; if (!c) return;
-      const gx = g.vert ? g.x + 1.5 : g.side < 0 ? g.x : g.x + 1;
-      const sp = spotsOf(c, 2, false).filter(([x, y]) => g.vert ? Math.abs(x - gx) >= 3 && Math.abs(x - gx) <= 9 && (g.unten ? y > g.y0 + 2 && y <= g.y0 + 10 : y >= g.y0 - 6 && y < g.y0) : Math.abs(x - gx) <= 9 && Math.abs(x - gx) >= 2 && y >= g.y0 - 3 && y <= g.y0 + 4).sort((a, b) => Math.abs(a[0] - gx) - Math.abs(b[0] - gx));
-      if (!sp.length) return;
-      /* offen geprüft: auch mit offenem Tor darf niemand irgendwo feststecken */
-      const old = g.tiles.map(([x, y]) => lv.get(x, y)); g.tiles.forEach(([x, y, v]) => lv.set(x, y, v || 0));
-      const fine = validate(lv);
-      g.tiles.forEach(([x, y], j) => lv.set(x, y, old[j])); lv.reach = r0; lv.back = b0; lv.stuck = s0;
-      if (!fine) return;
-      const p = take(sp[0]); lv.feats.push({ t: "lever", x: p[0], y: p[1], gate: i }); g.lever = true;
-      lv.secretsList.push({ k: "gate", i }); role.set(c, "lever");
-    });
+    planAbkuerzungen(lv, cells, r0, b0, s0, spotsOf, take, role);
     /* --- verschlossene Schatzkammer + Schlüssel --- */
     if (leaves.length >= 3 && R() < (gentle ? 0.45 : 0.85)) {
       const vc = leaves.filter(c => c.kind === "side" && !role.has(c) && (c.depth || 0) >= (gentle ? 1 : 2) && conns(c).length === 1 && "LR".includes(conns(c)[0]) && c.need[conns(c)[0]] === true && !(lv.out && c.y === 0));
@@ -1804,78 +1893,18 @@
         break;
       }
     }
-    /* --- Prüfungskammer --- */
-    if (R() < (gentle ? 0.35 : 0.7)) {
-      for (const c of leaves) {
-        if (role.has(c) || c.kind !== "side" || (c.depth || 0) < 1) continue;
-        const sp = spotsIn(lv, c, 2, false).filter(([x, y]) => lv.reach[y * W + x]);
-        if (sp.length < 16) continue;
-        const ax = c.x * CW + CW / 2, p = take(sp.slice().sort((a, b) => Math.abs(a[0] - ax) - Math.abs(b[0] - ax))[0]);
-        role.set(c, "trial");
-        lv.feats.push({ t: "trial", x: p[0], y: p[1], cell: key(c.x, c.y), waves: gentle ? 1 : 2 + (tier >= 4 ? 1 : 0), reward: tier >= 2 && R() < 0.5 ? ["glut", "rolle"] : ["glut", "waffe"] });
-        lv.secretsList.push({ k: "trial", cell: key(c.x, c.y) });
-        break;
-      }
-    }
-    /* --- Schrein (Segen) und Heilquelle --- */
-    const mid = leaves.filter(c => !role.has(c));
-    if (mid.length && R() < 0.8) {
-      const c = mid[Math.min(mid.length - 1, Math.floor(mid.length * 0.4 + R() * mid.length * 0.3))];
-      const p = take(deepSpot(c, spotsOf(c, 3, true)) || deepSpot(c, spotsOf(c, 2, false)));
-      if (p) { role.set(c, "shrine"); lv.feats.push({ t: "shrine", x: p[0], y: p[1], kind: R() < 0.6 ? "segen" : "heil" }); }
-    }
-    /* --- übrige Sackgassen und Geheimkammern: Belohnung nach Rang --- */
-    const rest = leaves.filter(c => !role.has(c) || role.get(c) === "lever");
-    let nRolle = 0, nWaffe = 0;
-    rest.forEach((c, i) => {
-      const f = rest.length > 1 ? i / (rest.length - 1) : 0, sec = c.kind === "secret";
-      let k;
-      if (role.get(c) === "lever") k = R() < 0.5 ? "gold" : "heil"; /* Abkürzung ist schon Lohn genug */
-      else if (f < 0.28 || sec) { k = R() < 0.5 ? "rolle" : "waffe"; if (k === "rolle" && nRolle >= (gentle ? 0 : 1)) k = "waffe"; if (k === "waffe" && nWaffe >= 2) k = "glut"; }
-      else if (f < 0.62) k = R() < 0.65 ? "glut" : "segen";
-      else k = R() < 0.6 ? "gold" : "heil";
-      if (k === "rolle") nRolle++; if (k === "waffe") nWaffe++;
-      const p = take(deepSpot(c, spotsOf(c, 2, false)));
-      if (!p) return;
-      lv.rewards.push({ kind: k, x: p[0], y: p[1], tier: f < 0.28 || sec ? 2 : f < 0.62 ? 1 : 0, cell: key(c.x, c.y), secret: sec });
-      if (!role.has(c)) role.set(c, "reward");
-      /* tiefe, wertvolle Schätze manchmal mit etwas Gold dazu */
-      if ((c.depth || 0) >= 3 || sec) { const p2 = take(deepSpot(c, spotsOf(c, 2, false))); if (p2) lv.rewards.push({ kind: "gold", x: p2[0], y: p2[1], tier: 1, cell: key(c.x, c.y), secret: sec }); }
-    });
+    planPruefung(lv, tier, gentle, R, W, key, take, leaves, role);
+    planSchrein(lv, R, spotsOf, deepSpot, take, leaves, role);
+    planGeheimes(lv, gentle, R, key, spotsOf, deepSpot, take, leaves, role);
     /* tiefe Zwischenräume (keine Sackgasse) bekommen ab und zu etwas Gold */
     all.forEach(c => { if (c.kind === "side" && !role.has(c) && (c.depth || 0) >= 2 && R() < 0.35) { const p = take(deepSpot(c, spotsOf(c, 2, false))); if (p) lv.rewards.push({ kind: "gold", x: p[0], y: p[1], tier: 0, cell: key(c.x, c.y) }); } });
-    /* --- Elite-Wächter vor dem besten offenen Schatz (nicht im Torhof) --- */
-    if (!gentle && tier >= 1) {
-      const best = lv.rewards.filter(r => !r.vault && r.tier >= 2 && !r.secret).sort((a, b) => cells[b.cell].val - cells[a.cell].val)[0];
-      if (best) { const c = cells[best.cell], sp = spotsOf(c, 2, false).filter(([x, y]) => Math.abs(x - best.x) >= 3 && Math.abs(x - best.x) <= 8 && Math.abs(y - best.y) <= 3); if (sp.length) lv.feats.push({ t: "guard", x: sp[0][0], y: sp[0][1], cell: best.cell }); }
-    }
-    /* --- Glutamboss (schmiede.js): an einer Kreuzung der Nebenzweige, sonst kurz vor dem Ausgang --- */
-    if (R() < 0.75) {
-      const wide = c => spotsOf(c, 3, true).filter(([x, y]) => Z.standable(lv, x + 1, y, 3) && Z.standable(lv, x + 2, y, 3));
-      const junc = all.filter(c => c.kind === "side" && !role.has(c) && conns(c).length >= 3 && c.depth <= 2).sort((a, b) => a.depth - b.depth || b.dist - a.dist);
-      let p = null;
-      for (const c of junc) { const sp = wide(c); if (sp.length) { p = sp[Math.floor(R() * sp.length)]; break; } }
-      if (!p) {
-        const d = lv.doors.find(q => q.kind === "exit"), ec = d && cells[key(Math.floor(d.x / CW), Math.floor(d.y / CH))];
-        if (ec) { const sp = wide(ec).filter(([x, y]) => Math.abs(x - d.x) >= 5 && Math.abs(x - d.x) <= 12 && Math.abs(y - d.y) <= 2); if (sp.length) p = sp[0]; }
-      }
-      if (p) { take(p); lv.feats.push({ t: "anvil", x: p[0], y: p[1] }); }
-    }
+    planElite(lv, tier, gentle, cells, spotsOf);
+    planAmboss(lv, R, cells, key, all, conns, spotsOf, take, role);
     /* --- Geheimkammern zählen --- */
     all.forEach(c => { if (c.kind === "secret") lv.secretsList.push({ k: "secret", cell: key(c.x, c.y) }); });
     lv.secretsTotal = lv.secretsList.length;
-    /* --- Lichter an den Zweigmündungen: je wertvoller der Zweig, desto heller --- */
-    const best = new Map();
-    for (const c of all) { if (c.kind === "path" || c.kind === "secret") continue; let a = c; while (a.parent && a.parent.kind !== "path") a = a.parent; const v = c.val + (role.has(c) && role.get(c) !== "reward" ? 1.5 : 0); if (!best.has(a) || best.get(a) < v) best.set(a, v); }
-    for (const [a, v] of best) {
-      const p = a.parent; if (!p) continue;
-      let x, y;
-      if (p.y === a.y) { x = Math.max(p.x, a.x) * CW + (a.x > p.x ? -2 : 1); y = a.y * CH + 7; }
-      else { x = a.x * CW + 11; y = Math.max(p.y, a.y) * CH + (a.y < p.y ? 1 : -3); }
-      lv.feats.push({ t: "mouth", x, y, v: +v.toFixed(2), up: a.y < p.y ? 1 : a.y > p.y ? -1 : 0 });
-    }
+    planLichter(lv, all, role);
   }
-  Z.planLevel = plan;
 
   /* ======================= RUNENGESPERRTE ZWEIGE (Bewegungs-Runen, runen.js) =======================
      Nach plan(): ein bis drei Sackgassen werden zu Runenkammern, die nur mit einer bestimmten Bewegungs-Rune erreichbar
@@ -1905,6 +1934,42 @@
     "##########....##########"
   ];
   Z.RUNE_ABIL = { kralle: { wall: 1 }, kette: {}, schwingen: { glide: 1, jump3: 1 }, erde: {}, nebel: {}, schatten: { dash: 1 } };
+  function toreOhneRunen(lv, W, restoreV, stale, fresh0) {
+    /* Endstand ohne Runen (lv.reach u. a. für Gegner, Spuren, Fallen): alter Stand minus Runenkammern */
+    if (!lv.runeGates.length) restoreV(stale);
+    else {
+      validate(lv);
+      const fin = lv.reach, out = new Uint8Array(stale.reach);
+      for (let i = 0; i < out.length; i++) if (fresh0[i] && !fin[i]) out[i] = 0;
+      for (const gt of lv.runeGates) { const [gx, gy] = gt.cell.split(",").map(Number); for (let y = gy * CH; y < gy * CH + CH; y++) for (let x = gx * CW; x < gx * CW + CW; x++) out[y * W + x] = 0; }
+      lv.reach = out;
+    }
+  }
+  function toreGegenprobe(lv, W, snapshot, restoreV) {
+    /* Gegenprobe mit allen Runen und offenen Sperren (nur Statistik) */
+    if (lv.runeGates.length) {
+      const open = []; for (const gt of lv.runeGates) for (const [x, y, v] of gt.tiles) { open.push([x, y, lv.get(x, y)]); lv.set(x, y, v); }
+      const sn = snapshot();
+      lv.runeAllOk = validate(lv, { wall: 1, glide: 1, jump3: 1, dash: 1, rings: lv.rings, updrafts: lv.updrafts });
+      lv.runeAllStuck = (lv.stuck || []).length; { const g2 = (x, y) => lv.get(x, y); lv.runeAllStuckStand = (lv.stuck || []).filter(i => { const x = i % W, y = (i / W) | 0, b2 = g2(x, y + 1); return b2 === 1 || b2 === 2 || b2 === 7 || b2 === 8 || b2 === 4 || g2(x, y) === 4; }).length; } if (Z._rgWhy && !lv.runeAllOk) Z._rgAll = (Z._rgAll || []).concat([{ b: lv.biome, seed: lv.seed, stuck: lv.stuck.slice(0, 40), W }]);
+      restoreV(sn); for (const [x, y, v] of open) lv.set(x, y, v);
+    }
+  }
+  function runensockel(lv, gentle, R, W, cells) {
+    /* Runensockel: in einem offenen, wertvollen Zweig wartet manchmal eine Bewegungs-Rune */
+    const pRate = gentle ? 0.35 : 0.28 + (lv.runeGates.length ? 0.12 : 0);
+    if (R() < pRate) {
+      const gated = new Set(lv.runeGates.map(gt => gt.cell));
+      const rw = lv.rewards.filter(r => !r.vault && !gated.has(r.cell) && r.tier >= 1 && lv.reach[r.y * W + r.x]).sort((a, b) => (cells[b.cell] ? cells[b.cell].val : 0) - (cells[a.cell] ? cells[a.cell].val : 0));
+      if (rw.length) { const r = rw[0]; r.kind = "bewegung"; r.tier = 3; lv.runeAltar = { x: r.x, y: r.y, cell: r.cell }; }
+    }
+  }
+  function schatzkammern(lv, R) {
+    /* Schatzkammern (vault): manchmal liegt ein Runenstein (Spielweise-Rune für den Runengürtel) zwischen den Schätzen */
+    const vaults = lv.rewards.filter(r => r.vault && r.kind !== "schluessel");
+    if (vaults.length >= 2 && R() < 0.45) vaults[Math.floor(R() * vaults.length)].kind = "runenstein";
+    lv.secretsTotal = (lv.secretsList || []).length;
+  }
   function runeGates(lv) {
     if (!lv.reach || !lv.cells || !lv.rewards) return;
     const B = BIOMES[lv.biome] || {}, lay = LAYOUT[lv.biome] || {}, gentle = !!lay.gentle;
@@ -1943,72 +2008,44 @@
         if (g) { lv.runeGates.push(g); used.add(kind); break; }
       }
     }
-    /* Endstand ohne Runen (lv.reach u. a. für Gegner, Spuren, Fallen): alter Stand minus Runenkammern */
-    if (!lv.runeGates.length) restoreV(stale);
-    else {
-      validate(lv);
-      const fin = lv.reach, out = new Uint8Array(stale.reach);
-      for (let i = 0; i < out.length; i++) if (fresh0[i] && !fin[i]) out[i] = 0;
-      for (const gt of lv.runeGates) { const [gx, gy] = gt.cell.split(",").map(Number); for (let y = gy * CH; y < gy * CH + CH; y++) for (let x = gx * CW; x < gx * CW + CW; x++) out[y * W + x] = 0; }
-      lv.reach = out;
-    }
-    /* Gegenprobe mit allen Runen und offenen Sperren (nur Statistik) */
-    if (lv.runeGates.length) {
-      const open = []; for (const gt of lv.runeGates) for (const [x, y, v] of gt.tiles) { open.push([x, y, lv.get(x, y)]); lv.set(x, y, v); }
-      const sn = snapshot();
-      lv.runeAllOk = validate(lv, { wall: 1, glide: 1, jump3: 1, dash: 1, rings: lv.rings, updrafts: lv.updrafts });
-      lv.runeAllStuck = (lv.stuck || []).length; { const g2 = (x, y) => lv.get(x, y); lv.runeAllStuckStand = (lv.stuck || []).filter(i => { const x = i % W, y = (i / W) | 0, b2 = g2(x, y + 1); return b2 === 1 || b2 === 2 || b2 === 7 || b2 === 8 || b2 === 4 || g2(x, y) === 4; }).length; } if (Z._rgWhy && !lv.runeAllOk) Z._rgAll = (Z._rgAll || []).concat([{ b: lv.biome, seed: lv.seed, stuck: lv.stuck.slice(0, 40), W }]);
-      restoreV(sn); for (const [x, y, v] of open) lv.set(x, y, v);
-    }
-    /* Runensockel: in einem offenen, wertvollen Zweig wartet manchmal eine Bewegungs-Rune */
-    const pRate = gentle ? 0.35 : 0.28 + (lv.runeGates.length ? 0.12 : 0);
-    if (R() < pRate) {
-      const gated = new Set(lv.runeGates.map(gt => gt.cell));
-      const rw = lv.rewards.filter(r => !r.vault && !gated.has(r.cell) && r.tier >= 1 && lv.reach[r.y * W + r.x]).sort((a, b) => (cells[b.cell] ? cells[b.cell].val : 0) - (cells[a.cell] ? cells[a.cell].val : 0));
-      if (rw.length) { const r = rw[0]; r.kind = "bewegung"; r.tier = 3; lv.runeAltar = { x: r.x, y: r.y, cell: r.cell }; }
-    }
-    /* Schatzkammern (vault): manchmal liegt ein Runenstein (Spielweise-Rune für den Runengürtel) zwischen den Schätzen */
-    const vaults = lv.rewards.filter(r => r.vault && r.kind !== "schluessel");
-    if (vaults.length >= 2 && R() < 0.45) vaults[Math.floor(R() * vaults.length)].kind = "runenstein";
-    lv.secretsTotal = (lv.secretsList || []).length;
+    toreOhneRunen(lv, W, restoreV, stale, fresh0);
+    toreGegenprobe(lv, W, snapshot, restoreV);
+    runensockel(lv, gentle, R, W, cells);
+    schatzkammern(lv, R);
   }
-  function tryRuneGate(lv, c, side, kind, R, r0) {
-    const W = lv.W, H = lv.H, ck = c.x + "," + c.y, ox = c.x * CW, oy = c.y * CH;
-    const inCell = (x, y) => x >= ox && x < ox + CW && y >= oy && y < oy + CH;
-    const changed = []; /* [x, y, alt] zum Zurücksetzen */
-    const setT = (x, y, v) => { changed.push([x, y, lv.get(x, y)]); lv.set(x, y, v); };
-    const undo = () => { for (let i = changed.length - 1; i >= 0; i--) lv.set(changed[i][0], changed[i][1], changed[i][2]); };
-    const g0 = { reach: lv.reach, back: lv.back, stuck: lv.stuck };
-    const back = why => { if (Z._rgWhy) Z._rgWhy.push(kind + ":" + side + ":" + why); undo(); lv.reach = g0.reach; lv.back = g0.back; lv.stuck = g0.stuck; return null; };
-    const gate = { kind, cell: ck, side, tiles: [], rings: [], updraft: null, loot: [] };
-    const free = new Set(); /* Plätze, die ohne Rune nicht mehr erreichbar sein dürfen (Kammer, entfernte Leiter) */
-    let spots = null;
-    if (side === "D") {
-      /* Schacht: Kammer neu bauen, Leiter darunter entfernen */
+  /* Bauweisen der Sperre je Seite, an der die Kammer hängt. B: { lv, c, side, kind, R, ck, ox, oy, gate, free, setT, undo, spots }.
+     Rückgabe: "" = steht, sonst der Grund, warum es hier nicht geht (tryRuneGate nimmt dann alles zurück). */
+  const TORBAU = {
+    /* Schacht: Kammer neu bauen, Leiter darunter entfernen */
+    D(B) {
+      const { lv, gate, free, setT, ox, oy, kind, R } = B, W = lv.W, H = lv.H;
       const rows = R() < 0.5 ? RUNE_SHAFT : mirrorRows(RUNE_SHAFT);
-      spots = [];
+      const spots = (B.spots = []);
       for (let r = 0; r < CH; r++) for (let q = 0; q < CW; q++) { const ch = rows[r][q]; setT(ox + q, oy + r, ch === "#" ? 1 : 0); if (ch === "$") spots.push([ox + q, oy + r]); }
       const col = ox + 11; let lb = oy + CH - 1;
       /* W13: nur bis zum Boden des Elternraums – dessen Leiter nach unten (in den Raum darunter) bleibt, sonst wäre
          der Elternraum selbst nur noch mit der Rune erreichbar */
       for (let y = oy + CH; y < H - 1 && y < oy + 2 * CH - 2 && lv.get(col, y) === 4; y++) { setT(col, y, 0); free.add(y * W + col); lb = y; }
-      if (lb - oy - CH > (kind === "kralle" ? 15 : 30)) return back("lang"); /* Schacht höchstens einen Raum tief hinab – sonst wird das Klettern zäh */
+      if (lb - oy - CH > (kind === "kralle" ? 15 : 30)) return "lang"; /* Schacht höchstens einen Raum tief hinab – sonst wird das Klettern zäh */
       if (kind === "kette") {
         for (let ry = oy + 2, i = 0; ry <= lb - 3; ry += 4, i++) {
           const cols = i % 2 ? [ox + 12, ox + 11, ox + 13, ox + 10] : [ox + 11, ox + 12, ox + 10, ox + 13];
           const rx = cols.find(x => lv.get(x, ry) === 0 && lv.get(x, ry + 1) === 0 && lv.get(x, ry - 1) !== 4);
           if (rx != null) gate.rings.push({ x: rx, y: ry });
         }
-        if (gate.rings.length < 2) return back("oesen");
+        if (gate.rings.length < 2) return "oesen";
       }
       if (kind === "schwingen") gate.updraft = { x0: ox + 10, x1: ox + 13, y0: oy + 1, y1: lb };
       if (kind === "kralle") {
         /* die Schachtwände ragen als Kamin in den Elternraum, bis drei Kacheln über dessen Boden (darunter frei zum Durchgehen) */
-        for (const wx of [ox + 9, ox + 14]) for (let y = oy + CH; y <= lb - 3; y++) { const v = lv.get(wx, y); if (v === 1 || v === 7) continue; if (v !== 0) break; setT(wx, y, 1); gate.tiles.length; (gate.walls = gate.walls || []).push([wx, y]); }
+        for (const wx of [ox + 9, ox + 14]) for (let y = oy + CH; y <= lb - 3; y++) { const v = lv.get(wx, y); if (v === 1 || v === 7) continue; if (v !== 0) break; setT(wx, y, 1); (gate.walls = gate.walls || []).push([wx, y]); }
       }
       gate.lb = lb;
-    } else if (side === "U") {
-      /* rissiger Boden über dem Abstieg im Elternraum */
+      return "";
+    },
+    /* rissiger Boden über dem Abstieg im Elternraum */
+    U(B) {
+      const { lv, gate, free, setT, ox, oy } = B, W = lv.W;
       const py = oy - 1;
       for (let q = 10; q <= 13; q++) {
         const x = ox + q;
@@ -2019,41 +2056,98 @@
           gate.tiles.push([x, y, v]); setT(x, y, 1);
         }
       }
-      if (!gate.tiles.length) return back("keinboden");
+      if (!gate.tiles.length) return "keinboden";
       for (const [x, y] of gate.tiles) free.add(y * W + x);
-    } else {
-      const bx = side === "L" ? ox : ox + CW - 1, dir = side === "L" ? 1 : -1;
-      for (let y = oy + 8; y <= oy + 10; y++) if (lv.get(bx, y) !== 0) return back("tuer");
-      if (kind === "nebel") {
-        for (let y = oy + 8; y <= oy + 10; y++) { gate.tiles.push([bx, y, 0]); setT(bx, y, 1); }
-      } else {
-        /* Schattenspalt: vier Spalten im Eingangsgang, nur die unterste Reihe bleibt frei */
-        let j0 = -1;
-        for (let s0 = 0; s0 <= 6 && j0 < 0; s0++) {
-          let ok = true;
-          for (let j = 0; j < s0 + 4 && ok; j++) { const x = bx + dir * j; for (let y = oy + 8; y <= oy + 10; y++) if (lv.get(x, y) !== 0) ok = false; }
-          for (let j = s0; j < s0 + 4 && ok; j++) if (lv.get(bx + dir * j, oy + 11) !== 1) ok = false;
-          if (ok) j0 = s0;
-        }
-        if (j0 < 0) return back("spalt");
-        /* W7: hinter dem Spalt (in der Kammer) muss fester Boden kommen – sonst trägt der Schattensprint einen direkt in einen
-           Abgrund, auf bröckelnde Stege oder eine Fährstrecke und man landet wieder vor dem Spalt („Rune geht nicht“). */
-        for (let j = j0 + 4; j <= j0 + 6; j++) {
-          const x = bx + dir * j; let y = oy + 11; while (y < oy + 16 && (lv.get(x, y) === 0 || lv.get(x, y) === 6)) y++;
-          const f = lv.get(x, y); if (!(f === 1 || f === 7 || f === 2 || f === 8 || f === 4)) return back("spaltboden");
-        }
-        for (let j = j0; j < j0 + 4; j++) {
-          const x = bx + dir * j; let top = oy + 7; while (top > oy && lv.get(x, top) !== 1 && lv.get(x, top) !== 7) top--;
-          if (lv.get(x, top) !== 1 && lv.get(x, top) !== 7) return back("spaltdecke");
-          for (let y = top + 1; y <= oy + 9; y++) { setT(x, y, 1); gate.tiles.push([x, y, 1]); }
-        }
-        gate.slit = { x0: Math.min(bx + dir * j0, bx + dir * (j0 + 3)), x1: Math.max(bx + dir * j0, bx + dir * (j0 + 3)), y: oy + 10 };
-      }
+      return "";
+    },
+    L: B => torGang(B, B.ox, 1),
+    R: B => torGang(B, B.ox + CW - 1, -1)
+  };
+  /* seitlicher Eingang: Nebelwand in der Tür oder Schattenspalt im Gang */
+  function torGang(B, bx, dir) {
+    const { lv, gate, setT, oy, kind } = B;
+    for (let y = oy + 8; y <= oy + 10; y++) if (lv.get(bx, y) !== 0) return "tuer";
+    if (kind === "schatten") return schattenspalt(B, bx, dir);
+    for (let y = oy + 8; y <= oy + 10; y++) { gate.tiles.push([bx, y, 0]); setT(bx, y, 1); }
+    return "";
+  }
+  /* Schattenspalt: vier Spalten im Eingangsgang, nur die unterste Reihe bleibt frei */
+  function schattenspalt({ lv, gate, setT, oy }, bx, dir) {
+    let j0 = -1;
+    for (let s0 = 0; s0 <= 6 && j0 < 0; s0++) {
+      let ok = true;
+      for (let j = 0; j < s0 + 4 && ok; j++) { const x = bx + dir * j; for (let y = oy + 8; y <= oy + 10; y++) if (lv.get(x, y) !== 0) ok = false; }
+      for (let j = s0; j < s0 + 4 && ok; j++) if (lv.get(bx + dir * j, oy + 11) !== 1) ok = false;
+      if (ok) j0 = s0;
     }
-    for (let y = oy; y < oy + CH; y++) for (let x = ox; x < ox + CW; x++) free.add(y * W + x);
+    if (j0 < 0) return "spalt";
+    /* W7: hinter dem Spalt (in der Kammer) muss fester Boden kommen – sonst trägt der Schattensprint einen direkt in einen
+       Abgrund, auf bröckelnde Stege oder eine Fährstrecke und man landet wieder vor dem Spalt („Rune geht nicht“). */
+    for (let j = j0 + 4; j <= j0 + 6; j++) {
+      const x = bx + dir * j; let y = oy + 11; while (y < oy + 16 && (lv.get(x, y) === 0 || lv.get(x, y) === 6)) y++;
+      const f = lv.get(x, y); if (!(f === 1 || f === 7 || f === 2 || f === 8 || f === 4)) return "spaltboden";
+    }
+    for (let j = j0; j < j0 + 4; j++) {
+      const x = bx + dir * j; let top = oy + 7; while (top > oy && lv.get(x, top) !== 1 && lv.get(x, top) !== 7) top--;
+      if (lv.get(x, top) !== 1 && lv.get(x, top) !== 7) return "spaltdecke";
+      for (let y = top + 1; y <= oy + 9; y++) { setT(x, y, 1); gate.tiles.push([x, y, 1]); }
+    }
+    gate.slit = { x0: Math.min(bx + dir * j0, bx + dir * (j0 + 3)), x1: Math.max(bx + dir * j0, bx + dir * (j0 + 3)), y: oy + 10 };
+    return "";
+  }
+  /* Was geht ohne die Rune außerhalb der Kammer verloren? Erlaubt sind nur wenige, unwichtige Simse – kein Raum, keine Tür, Beute, Station */
+  function runenVerlust({ lv, ck, free, inCell }, r0) {
+    const W = lv.W, H = lv.H;
+    let lost = 0; for (let i = 0; i < W * H; i++) if (r0[i] && !lv.reach[i] && !free.has(i)) lost++;
+    if (lost > 60) return "ohne:verlust";
+    if (!lost) return "";
+    /* W13: kein anderer Raum darf ganz verloren gehen (Raumgraph: sonst unerreichbarer Raum ohne Rune) */
+    const has = raeumeIn(lv.reach, W);
+    for (const k2 of raeumeIn(r0, W)) if (k2 !== ck && !has.has(k2) && lv.cells[k2] && lv.cells[k2].kind !== "secret") return "ohne:raum";
+    const keyPts = [];
+    for (const d of lv.doors) keyPts.push([d.x, d.y, "door"]);
+    for (const l of lv.loot) keyPts.push([l.x, l.y, "loot"]);
+    for (const r of lv.rewards) if (r.cell !== ck) keyPts.push([r.x, r.y, "rw"]);
+    for (const f of lv.feats || []) if (f.t !== "mouth" && f.t !== "lock" && f.x != null && f.y != null) keyPts.push([f.x, f.y, f.t]);
+    const kp = keyPts.find(([x, y]) => !inCell(x, y) && beiErreicht(r0, W, x, y) && !beiErreicht(lv.reach, W, x, y));
+    if (!kp) return "";
+    if (Z._rgWhy) Z._rgWhy.push("  pt " + kp.join(",") + " cell " + raumVon(kp[0], kp[1]) + " gate " + ck + " lost " + lost);
+    return "ohne:verlustwichtig";
+  }
+  /* Platz oder ein Nachbar links/rechts davon erreicht */
+  const beiErreicht = (reach, W, x, y) => reach[y * W + x] || reach[y * W + x - 1] || reach[y * W + x + 1];
+  /* Kammer nach gelungenem Bau ausräumen und die Beute aufwerten */
+  function runenBeute(B, rws, extra) {
+    const { lv, c, side, kind, R, ck, gate, inCell, spots } = B, frei = o => !inCell(o.x, o.y);
+    lv.spawns = lv.spawns.filter(frei);
+    if (side === "D") {
+      lv.loot = lv.loot.filter(frei); lv.traps = (lv.traps || []).filter(frei); lv.decor = lv.decor.filter(frei);
+      lv.props = lv.props.filter(frei); lv.lights = (lv.lights || []).filter(frei); c.tpl = "runenschacht"; c.dead = true;
+      lv.rewards = lv.rewards.filter(r => r.cell !== ck);
+      const best = R() < 0.5 ? "waffe" : "glut";
+      spots.forEach(([x, y], i) => lv.rewards.push({ kind: i === 0 ? "runenstein" : best, x, y, tier: 3, cell: ck, rune: kind }));
+      gate.loot = spots.slice();
+      return;
+    }
+    for (const r of rws) { r.tier = 3; r.rune = kind; if (r.kind === "gold" || r.kind === "heil") r.kind = R() < 0.5 ? "glut" : "waffe"; }
+    const sp = extra.sort((a, b) => b[1] - a[1])[0];
+    if (sp) lv.rewards.push({ kind: "runenstein", x: sp[0], y: sp[1], tier: 3, cell: ck, rune: kind });
+    else if (rws[0]) rws[0].kind = "runenstein";
+    gate.loot = lv.rewards.filter(r => r.cell === ck).map(r => [r.x, r.y]);
+  }
+  function tryRuneGate(lv, c, side, kind, R, r0) {
+    const W = lv.W, ck = c.x + "," + c.y, ox = c.x * CW, oy = c.y * CH, u = umbau(lv);
+    const inCell = (x, y) => x >= ox && x < ox + CW && y >= oy && y < oy + CH;
+    const g0 = { reach: lv.reach, back: lv.back, stuck: lv.stuck };
+    const back = why => { if (Z._rgWhy) Z._rgWhy.push(kind + ":" + side + ":" + why); u.undo(); lv.reach = g0.reach; lv.back = g0.back; lv.stuck = g0.stuck; return null; };
+    const gate = { kind, cell: ck, side, tiles: [], rings: [], updraft: null, loot: [] };
+    /* free: Plätze, die ohne Rune nicht mehr erreichbar sein dürfen (Kammer, entfernte Leiter); spots: Schatzplätze einer neu gebauten Kammer */
+    const B = { lv, c, side, kind, R, ck, ox, oy, gate, free: new Set(), setT: u.setT, inCell, spots: null };
+    const gebaut = TORBAU[side](B); if (gebaut) return back(gebaut);
+    for (let y = oy; y < oy + CH; y++) for (let x = ox; x < ox + CW; x++) B.free.add(y * W + x);
     /* Schatzplätze der Kammer */
     const rws = lv.rewards.filter(r => r.cell === ck);
-    let tre = spots ? spots : rws.map(r => [r.x, r.y]);
+    let tre = B.spots || rws.map(r => [r.x, r.y]);
     /* ein Schrein in der Kammer zählt als Schatz (Segen hinter der Sperre) */
     const shrines = (lv.feats || []).filter(f => f.t === "shrine" && inCell(f.x, f.y));
     if (side === "D" && shrines.length) return back("schrein");
@@ -2061,27 +2155,8 @@
     const noTre = !tre.length;
     /* 1) ohne Runen: alles Bisherige außerhalb der Kammer bleibt erreichbar, kein Festsitz, Schatz unerreichbar */
     if (!validate(lv)) return back("ohne:ungueltig");
-    /* Verlust außerhalb der Kammer: nur unwichtige Simse (keine Türen, Beute, Stationen) und nur wenige Plätze */
-    let lost = 0; for (let i = 0; i < W * H; i++) if (r0[i] && !lv.reach[i] && !free.has(i)) lost++;
-    if (lost > 60) return back("ohne:verlust");
-    /* W13: kein anderer Raum darf ganz verloren gehen (Raumgraph: sonst unerreichbarer Raum ohne Rune) */
-    if (lost) {
-      const had = new Set(), has = new Set();
-      for (let i = 0; i < W * H; i++) { if (!r0[i] && !lv.reach[i]) continue; const k2 = Math.floor((i % W) / CW) + "," + Math.floor(((i / W) | 0) / CH); if (k2 === ck) continue; if (r0[i]) had.add(k2); if (lv.reach[i]) has.add(k2); }
-      for (const k2 of had) if (!has.has(k2) && lv.cells[k2] && lv.cells[k2].kind !== "secret") return back("ohne:raum");
-    }
-    if (lost) {
-      const keyPts = [];
-      for (const d of lv.doors) keyPts.push([d.x, d.y, "door"]);
-      for (const l of lv.loot) keyPts.push([l.x, l.y, "loot"]);
-      for (const r of lv.rewards) if (r.cell !== ck) keyPts.push([r.x, r.y, "rw"]);
-      for (const f of lv.feats || []) if (f.t !== "mouth" && f.t !== "lock" && f.x != null && f.y != null) keyPts.push([f.x, f.y, f.t]);
-      const was = (x, y) => r0[y * W + x] || r0[y * W + x - 1] || r0[y * W + x + 1], now = (x, y) => lv.reach[y * W + x] || lv.reach[y * W + x - 1] || lv.reach[y * W + x + 1];
-      const kp = keyPts.find(([x, y]) => !inCell(x, y) && was(x, y) && !now(x, y));
-      if (kp) { if (Z._rgWhy) Z._rgWhy.push("  pt " + kp.join(",") + " cell " + Math.floor(kp[0] / CW) + "," + Math.floor(kp[1] / CH) + " gate " + ck + " lost " + lost); return back("ohne:verlustwichtig"); }
-    }
-    const near = (rc, x, y) => rc[y * W + x] || rc[y * W + x - 1] || rc[y * W + x + 1];
-    if (tre.some(([x, y]) => near(lv.reach, x, y))) return back("ohne:schatzoffen");
+    const verlust = runenVerlust(B, r0); if (verlust) return back(verlust);
+    if (tre.some(([x, y]) => beiErreicht(lv.reach, W, x, y))) return back("ohne:schatzoffen");
     const reachNo = lv.reach;
     /* 2) mit der Rune: Sperre offen, Schatz erreichbar, nirgends Festsitz */
     const opened = gate.tiles.map(([x, y]) => [x, y, lv.get(x, y)]);
@@ -2090,41 +2165,23 @@
     const okAb = validate(lv, ab), reachAb = lv.reach;
     if (noTre && okAb) {
       /* Sackgasse ohne Belohnung: der tiefste mit Rune erreichbare, ohne Rune unerreichbare Platz der Kammer */
-      const sp = spotsIn(lv, c, 2, false).filter(([x, y]) => reachAb[y * W + x] && !near(reachNo, x, y));
+      const sp = spotsIn(lv, c, 2, false).filter(([x, y]) => reachAb[y * W + x] && !beiErreicht(reachNo, W, x, y));
       const cx = side === "L" ? ox + CW : side === "R" ? ox : ox + CW / 2;
       sp.sort((a, b) => Math.abs(b[0] - cx) - Math.abs(a[0] - cx));
       if (sp.length) { tre = [sp[0]]; lv.rewards.push({ kind: "glut", x: sp[0][0], y: sp[0][1], tier: 3, cell: ck }); rws.push(lv.rewards[lv.rewards.length - 1]); }
     }
-    let okT = okAb && tre.length && tre.every(([x, y]) => near(reachAb, x, y));
+    const okT = okAb && tre.length && tre.every(([x, y]) => beiErreicht(reachAb, W, x, y));
     /* weitere Stehplätze für Beute (nur in der Kammer, mit Rune erreichbar) */
-    let extra = [];
-    if (okT) extra = spotsIn(lv, c, 2, false).filter(([x, y]) => reachAb[y * W + x] && !tre.some(([a, b]) => Math.abs(a - x) < 3 && Math.abs(b - y) < 2));
+    const extra = okT ? spotsIn(lv, c, 2, false).filter(([x, y]) => reachAb[y * W + x] && !tre.some(([a, b]) => Math.abs(a - x) < 3 && Math.abs(b - y) < 2)) : [];
     for (const [x, y, v] of opened) lv.set(x, y, v);
     if (!okT) { if (noTre && rws.length) lv.rewards = lv.rewards.filter(r => r !== rws[0]); return back(okAb ? "mit:schatzzu" : "mit:ungueltig"); }
     if (!validate(lv)) return back("ende");
-    /* Kammer ausräumen bzw. aufwerten */
-    const inCk = o => inCell(o.x, o.y);
-    lv.spawns = lv.spawns.filter(o => !inCk(o));
-    if (side === "D") {
-      lv.loot = lv.loot.filter(o => !inCk(o)); lv.traps = (lv.traps || []).filter(o => !inCk(o)); lv.decor = lv.decor.filter(o => !inCk(o));
-      lv.props = lv.props.filter(o => !inCk(o)); lv.lights = (lv.lights || []).filter(o => !inCk(o)); c.tpl = "runenschacht"; c.dead = true;
-      lv.rewards = lv.rewards.filter(r => r.cell !== ck);
-      const best = R() < 0.5 ? "waffe" : "glut";
-      spots.forEach(([x, y], i) => lv.rewards.push({ kind: i === 0 ? "runenstein" : best, x, y, tier: 3, cell: ck, rune: kind }));
-      gate.loot = spots.slice();
-    } else {
-      for (const r of rws) { r.tier = 3; r.rune = kind; if (r.kind === "gold" || r.kind === "heil") r.kind = R() < 0.5 ? "glut" : "waffe"; }
-      const sp = extra.sort((a, b) => b[1] - a[1])[0];
-      if (sp) lv.rewards.push({ kind: "runenstein", x: sp[0], y: sp[1], tier: 3, cell: ck, rune: kind });
-      else if (rws[0]) rws[0].kind = "runenstein";
-      gate.loot = lv.rewards.filter(r => r.cell === ck).map(r => [r.x, r.y]);
-    }
+    runenBeute(B, rws, extra);
     lv.rings.push(...gate.rings); if (gate.updraft) lv.updrafts.push(gate.updraft);
     (lv.secretsList = lv.secretsList || []).push({ k: "rune", cell: ck, kind });
-    gate.changed = changed.length;
+    gate.changed = u.ch.length;
     return gate;
   }
-  Z._runeGates = runeGates; /* für Tests */
 
   /* Nach der Prüfung: Beute, die nur auf unerreichbaren Simsen läge, auf erreichbare Plätze im selben Raum legen;
      Bodengegner an unerreichbaren Stellen weglassen (Geheimräume hinter rissigen Wänden bleiben, wie sie sind) */
@@ -2171,7 +2228,6 @@
     lv.spawns = (lv.spawns || []).filter(s2 => !solid(Math.floor(s2.x), Math.floor(s2.y)));
     if (lv.traps) lv.traps = lv.traps.filter(t => !solid(t.x, t.y));
   }
-  Z._unwall = unwall;
   /* ======================= W13 R4: SONDERRÄUME (nur auf Schleifen-Kanten) =======================
      Selten (≈ 40 % der Karten passender Gebiete) wird eine Verbindung zwischen zwei Räumen, die auf einem Rundweg liegt,
      zu etwas Besonderem – der Rundweg ist dann der (kurze) Umweg, es entsteht keine Sackgasse:
@@ -2197,7 +2253,7 @@
     /* Wer durch eine leere Fährstrecke fällt (Wagen gerade woanders), landet darunter. Von jedem solchen Landeplatz muss ein Ausgang erreichbar
        sein, wenn die Strecke als fester Block zählt (von unten kommt man nicht durch den Wagen, von oben trägt er). */
     const W = lv.W, H = lv.H, g = lv.get, lands = new Set();
-    const solid = v => v === 1 || v === 7 || v === 12;
+    const solid = Z.U.festT;
     for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
       if (g(x, y) !== 11) continue;
       const gef = v => v === 3 || v === 5 || v === 6 || v === 9; /* Stacheln, Lava, Wasser, Abgrund: setzen auf den letzten sicheren Platz zurück */
@@ -2227,16 +2283,47 @@
       lv.faehrAbsatz.push([x, y]);
     }
   }
+  /* ----- Raumgraph: gemeinsame Helfer der Einbauten (Abkürzungen, Besonderheiten, Risse, Runentore) ----- */
+  const raumVon = (x, y) => Math.floor(x / CW) + "," + Math.floor(y / CH);
+  const raumOffen = v => v === true || v === "P";
+  const raumGrad = c => ["L", "R", "U", "D"].filter(s2 => raumOffen(c.need[s2])).length;
+  const RAUM4 = { L: [-1, 0], R: [1, 0], U: [0, -1], D: [0, 1] };
+  /* Weglänge (in Räumen) von a nach b; ohneKante: die direkte Verbindung a–b zählt nicht; 99 = kein Weg */
+  function raumWeg(cells, a, b, ohneKante) {
+    const d = new Map([[a, 0]]), q = [a];
+    for (let h = 0; h < q.length; h++) {
+      const c = q[h]; if (c === b) break;
+      for (const s2 in RAUM4) {
+        if (!raumOffen(c.need[s2])) continue;
+        const o = cells[(c.x + RAUM4[s2][0]) + "," + (c.y + RAUM4[s2][1])];
+        if (!o || d.has(o) || (ohneKante && c === a && o === b)) continue;
+        d.set(o, d.get(c) + 1); q.push(o);
+      }
+    }
+    return d.has(b) ? d.get(b) : 99;
+  }
+  function raeumeIn(reach, W) { const s2 = new Set(); for (let i = 0; i < reach.length; i++) if (reach[i]) s2.add(raumVon(i % W, (i / W) | 0)); return s2; }
+  function bequemeRaeume(lv) { const c = { W: lv.W, H: lv.H, get: lv.get, start: lv.start, doors: lv.doors, cells: lv.cells }; validate(c, null, true); return raeumeIn(c.reach, lv.W); }
+  /* merkt sich, welche Räume jetzt erreichbar sind; die Rückgabe prüft nach einem Umbau: gültig und kein Raum verloren (auch bequem nicht) */
+  function raumWache(lv) {
+    const voll = raeumeIn(lv.reach, lv.W), bequem = bequemeRaeume(lv), alle = (soll, ist) => { for (const k of soll) if (!ist.has(k)) return false; return true; };
+    return () => validate(lv) && alle(voll, raeumeIn(lv.reach, lv.W)) && alle(bequem, bequemeRaeume(lv));
+  }
+  /* Räume mit fester Aufgabe (Runentor, Schloss, Prüfung, Wächter): dort wird nichts umgebaut */
+  function festeRaeume(lv) {
+    const f = new Set();
+    if (lv.warden && lv.warden.cell) f.add(lv.warden.cell.x + "," + lv.warden.cell.y);
+    for (const rg of lv.runeGates || []) f.add(rg.cell);
+    for (const o of lv.feats || []) if (o.t === "lock" || o.t === "trial") f.add(o.cell);
+    return f;
+  }
   function abkuerzungen(lv) {
     if (!lv.cells || lv.hub || lv.arena || lv.passage) return;
     const W = lv.W, g = lv.get, cells = Object.keys(lv.cells).map(k => lv.cells[k]), key = (x, y) => x + "," + y;
     const kids = new Map(); for (const c of cells) if (c.parent) { if (!kids.has(c.parent)) kids.set(c.parent, []); kids.get(c.parent).push(c); }
     const tiefe = c => { let d = 0, x = c; while (x && x.kind === "side") { d++; x = x.parent; } return d; };
-    const roomsOf = rc => { const s2 = new Set(); for (let i = 0; i < rc.length; i++) if (rc[i]) s2.add(Math.floor((i % W) / CW) + "," + Math.floor(((i / W) | 0) / CH)); return s2; };
-    const comfyRooms = () => { const c = { W, H: lv.H, get: g, start: lv.start, doors: lv.doors, cells: lv.cells }; validate(c, null, true); return roomsOf(c.reach); };
     if (!validate(lv)) return;
-    const full0 = roomsOf(lv.reach), comfy0 = comfyRooms();
-    const keepOk = () => { if (!validate(lv)) return false; const f1 = roomsOf(lv.reach); for (const k of full0) if (!f1.has(k)) return false; const c1 = comfyRooms(); for (const k of comfy0) if (!c1.has(k)) return false; return true; };
+    const keepOk = raumWache(lv);
     const nahDing = (x, y0, y1) => (lv.doors || []).some(d => Math.abs(d.x - x) < 4 && d.y >= y0 - 3 && d.y <= y1 + 3) || (lv.traps || []).some(t => Math.abs(t.x - x) < 3 && t.y >= y0 - 2 && t.y <= y1 + 2) ||
       (lv.rewards || []).some(r => Math.abs(r.x - x) < 3 && r.y >= y0 - 2 && r.y <= y1 + 2) || (lv.feats || []).some(f => Math.abs(f.x - x) < 3 && (f.y != null ? f.y : f.y0) >= y0 - 2 && (f.y != null ? f.y : f.y0) <= y1 + 2);
     lv.abkuerzungen = [];
@@ -2264,92 +2351,90 @@
     }
     validate(lv);
   }
+  /* Bauweisen der Gebiets-Besonderheiten: versuchen den Umbau zwischen den Räumen a und b; true = steht, false = passt hier nicht.
+     u: { setT, undo } schreibt Kacheln mit Rücknahme, keepOk prüft, dass kein Raum verloren ging. */
+  const SONDERBAU = {
+    bruecke(lv, a, b, { setT, undo }, keepOk) {
+      const g = lv.get, key = (x, y) => x + "," + y;
+      const x = (a.x + 1) * CW - 1, y0 = a.y * CH + 8; let ok = true;
+      for (let y = y0; y <= y0 + 2; y++) if (g(x, y) !== 0 || g(x + 1, y) !== 0) ok = false;
+      if (!ok) return false;
+      for (let y = y0; y <= y0 + 2; y++) { setT(x, y, 1); setT(x + 1, y, 1); }
+      const na = a.need.R, nb = b.need.L; delete a.need.R; delete b.need.L;
+      if (!keepOk()) { undo(); a.need.R = na; b.need.L = nb; validate(lv); return false; }
+      lv.specials.push({ k: "bruecke", x, y0, a: key(a.x, a.y), b: key(b.x, b.y) });
+      return true;
+    },
+    flut(lv, a, b, { setT, undo }, keepOk) {
+      const W = lv.W, g = lv.get, key = (x, y) => x + "," + y;
+      if ([a, b].some(c => /^(zisterne|stelzensteg)/.test(c.tpl || ""))) return false; /* W43 Gezeiten: die Beckenmauer würde sonst zur Kammerwand – Wasser stünde als Wand neben dem Becken */
+      const bx = (a.x + 1) * CW, top = a.y * CH + 7, bot = a.y * CH + CH - 1, x0 = bx - 5, x1 = bx + 4;
+      let ok = true; const wt = [];
+      for (let x = x0; x <= x1 && ok; x++) {
+        let y = bot; while (y >= top && g(x, y) !== 0) { const v = g(x, y); if (v !== 1 && v !== 7) { ok = false; break; } y--; }
+        if (!ok) break;
+        /* Wasser von unten bis zur Oberfläche: jede Spalte braucht festen Grund innerhalb der Kammer */
+        if (y === bot && g(x, bot + 1) !== 1) { ok = false; break; }
+        for (let yy = y; yy >= top; yy--) { const v = g(x, yy); if (v === 0) wt.push([x, yy]); else if (v !== 1 && v !== 7) { ok = false; break; } }
+      }
+      if (!ok || !wt.length) return false;
+      for (const [x, y] of wt) setT(x, y, 6);
+      if (g(bx, a.y * CH + 9) !== 6 || g(bx - 1, a.y * CH + 9) !== 6) { undo(); return false; }
+      lv.flood = new Set(wt.map(([x, y]) => y * W + x));
+      if (!keepOk()) { undo(); lv.flood = null; validate(lv); return false; }
+      /* Hebel: erreichbarer Stehplatz in einem der beiden Räume, nicht im Wasser, 3+ Kacheln vom Becken */
+      const sp = [a, b].flatMap(c => spotsIn(lv, c, 2, false)).filter(([x, y]) => lv.reach[y * W + x] && (x < x0 - 2 || x > x1 + 2) && !lv.doors.some(d => Math.abs(d.x - x) < 3 && Math.abs(d.y - y) < 3) && !(lv.feats || []).some(f => f.x != null && Math.abs(f.x - x) < 3 && Math.abs(f.y - y) < 2));
+      sp.sort((p, q) => Math.abs(p[0] - bx) - Math.abs(q[0] - bx));
+      /* abgelassen geprüft: auch ohne Wasser sitzt niemand fest */
+      for (const [x, y] of wt) lv.set(x, y, 0); const fineOpen = validate(lv); for (const [x, y] of wt) lv.set(x, y, 6); validate(lv);
+      if (!sp.length || !fineOpen) { undo(); lv.flood = null; validate(lv); return false; }
+      const gi = (lv.gates = lv.gates || []).length;
+      lv.gates.push({ flut: true, x: bx - 1, y0: a.y * CH + 8, tiles: wt.map(([x, y]) => [x, y, 0]), branch: key(a.x, a.y), other: key(b.x, b.y), side: 0, open: false, lever: true });
+      (lv.feats = lv.feats || []).push({ t: "lever", x: sp[0][0], y: sp[0][1], gate: gi, flut: true });
+      /* was jetzt im Wasser stünde: Gegner und Fallen weg, Beute rückt (unwall) */
+      lv.spawns = lv.spawns.filter(o => !lv.flood.has(Math.floor(o.y) * W + Math.floor(o.x)));
+      if (lv.traps) lv.traps = lv.traps.filter(o => !lv.flood.has(o.y * W + o.x));
+      lv.specials.push({ k: "flut", x0, x1, top, bot, gate: gi, a: key(a.x, a.y), b: key(b.x, b.y) });
+      (lv.secretsList = lv.secretsList || []).push({ k: "gate", i: gi }); lv.secretsTotal = lv.secretsList.length; /* der Hebel zählt wie die Abkürzungs-Hebel */
+      return true;
+    },
+    kran(lv, a, b) {
+      const H = lv.H, g = lv.get, key = (x, y) => x + "," + y;
+      /* Plattform in den Spalten 12–13 neben der Leiter (Spalte 11) – fährt von Boden des oberen Raums bis zum Boden darunter */
+      const xs = a.x * CW + 12, fr = (a.y + 1) * CH - 2;
+      if (g(a.x * CW + 9, fr) !== 1 || g(a.x * CW + 14, fr) !== 1) return false;
+      let r = fr, ok = true; while (r < H - 1 && g(xs, r) === 0 && g(xs + 1, r) === 0) r++;
+      if (!(g(xs, r) === 1 && g(xs + 1, r) === 1) || r - fr < 6) ok = false;
+      for (let y = fr - 3; y < fr && ok; y++) if (g(xs, y) !== 0 || g(xs + 1, y) !== 0) ok = false; /* Kopfraum oben */
+      if (!ok) return false;
+      lv.specials.push({ k: "kran", x: xs * T, w: 2 * T, yTop: fr * T, yBot: r * T, a: key(a.x, a.y), b: key(b.x, b.y) });
+      return true;
+    }
+  };
   function specials(lv) {
     lv.specials = []; const kind = SPECIAL[lv.biome]; if (!kind || !lv.cells) return;
     const R = Z.Rng(((lv.seed || 1) ^ 0x5bec1) >>> 0);
     if (Z.specialForce === false || (Z.specialForce !== true && R() > 0.4)) return;
-    const W = lv.W, H = lv.H, g = lv.get, cells = lv.cells, key = (x, y) => x + "," + y;
-    const D4 = { L: [-1, 0], R: [1, 0], U: [0, -1], D: [0, 1] }, OPP = { L: "R", R: "L", U: "D", D: "U" };
-    const open = v => v === true || v === "P";
-    const deg = c => ["L", "R", "U", "D"].filter(s2 => open(c.need[s2])).length;
-    const fixed = new Set(lv.doors.map(d => key(Math.floor(d.x / CW), Math.floor(d.y / CH))));
-    if (lv.warden && lv.warden.cell) fixed.add(key(lv.warden.cell.x, lv.warden.cell.y));
-    for (const rg of lv.runeGates || []) fixed.add(rg.cell);
-    for (const f of lv.feats || []) if (f.t === "lock" || f.t === "trial") fixed.add(f.cell);
-    const roomsOf = rc => { const s2 = new Set(); for (let i = 0; i < rc.length; i++) if (rc[i]) s2.add(Math.floor((i % W) / CW) + "," + Math.floor(((i / W) | 0) / CH)); return s2; };
-    const comfyRooms = () => { const c = { W, H, get: g, start: lv.start, doors: lv.doors, cells }; validate(c, null, true); return roomsOf(c.reach); };
-    const full0 = roomsOf(lv.reach), comfy0 = comfyRooms();
-    /* Umweg im Raumgraphen ohne die Kante a–b */
-    const detour = (a, b) => { const d = new Map([[a, 0]]), q = [a]; for (let h = 0; h < q.length; h++) { const c = q[h]; for (const s2 in D4) { if (!open(c.need[s2])) continue; const o = cells[key(c.x + D4[s2][0], c.y + D4[s2][1])]; if (!o || d.has(o) || (c === a && o === b)) continue; d.set(o, d.get(c) + 1); q.push(o); } } return d.get(b); };
+    const cells = lv.cells, key = (x, y) => x + "," + y, seite = kind === "kran" ? "D" : "R";
+    const fixed = festeRaeume(lv);
+    for (const d of lv.doors) fixed.add(raumVon(d.x, d.y));
+    const keepOk = raumWache(lv);
     const cand = [];
     for (const k in cells) {
       const a = cells[k]; if (a.kind === "secret" || fixed.has(k)) continue;
-      const s2 = kind === "kran" ? "D" : "R", b = cells[key(a.x + D4[s2][0], a.y + D4[s2][1])];
-      if (!b || b.kind === "secret" || fixed.has(key(b.x, b.y)) || a.need[s2] !== true) continue;
-      if (kind !== "kran") { if (deg(a) < 3 || deg(b) < 3) continue; const dt = detour(a, b); if (dt == null || dt > 6) continue; }
-      cand.push({ a, b, s2 });
+      const b = cells[key(a.x + RAUM4[seite][0], a.y + RAUM4[seite][1])];
+      if (!b || b.kind === "secret" || fixed.has(key(b.x, b.y)) || a.need[seite] !== true) continue;
+      if (kind !== "kran" && (raumGrad(a) < 3 || raumGrad(b) < 3 || raumWeg(cells, a, b, true) > 6)) continue;
+      cand.push({ a, b });
     }
     R.shuffle(cand);
-    const keepOk = () => { if (!validate(lv)) return false; const f1 = roomsOf(lv.reach); for (const k of full0) if (!f1.has(k)) return false; const c1 = comfyRooms(); for (const k of comfy0) if (!c1.has(k)) return false; return true; };
-    for (const { a, b, s2 } of cand.slice(0, 10)) {
-      const ch = []; const setT = (x, y, v) => { ch.push([x, y, g(x, y)]); lv.set(x, y, v); };
-      const undo = () => { for (let i = ch.length - 1; i >= 0; i--) lv.set(ch[i][0], ch[i][1], ch[i][2]); };
-      if (kind === "bruecke") {
-        const x = (a.x + 1) * CW - 1, y0 = a.y * CH + 8; let ok = true;
-        for (let y = y0; y <= y0 + 2; y++) if (g(x, y) !== 0 || g(x + 1, y) !== 0) ok = false;
-        if (!ok) continue;
-        for (let y = y0; y <= y0 + 2; y++) { setT(x, y, 1); setT(x + 1, y, 1); }
-        const na = a.need.R, nb = b.need.L; delete a.need.R; delete b.need.L;
-        if (!keepOk()) { undo(); a.need.R = na; b.need.L = nb; validate(lv); continue; }
-        lv.specials.push({ k: "bruecke", x, y0, a: key(a.x, a.y), b: key(b.x, b.y) });
-        break;
-      }
-      if (kind === "flut") {
-        if ([a, b].some(c => /^(zisterne|stelzensteg)/.test(c.tpl || ""))) continue; /* W43 Gezeiten: die Beckenmauer würde sonst zur Kammerwand – Wasser stünde als Wand neben dem Becken */
-        const bx = (a.x + 1) * CW, top = a.y * CH + 7, bot = a.y * CH + CH - 1, x0 = bx - 5, x1 = bx + 4;
-        let ok = true; const wt = [];
-        for (let x = x0; x <= x1 && ok; x++) {
-          let y = bot; while (y >= top && g(x, y) !== 0) { const v = g(x, y); if (v !== 1 && v !== 7) { ok = false; break; } y--; }
-          if (!ok) break;
-          /* Wasser von unten bis zur Oberfläche: jede Spalte braucht festen Grund innerhalb der Kammer */
-          if (y === bot && g(x, bot + 1) !== 1) { ok = false; break; }
-          for (let yy = y; yy >= top; yy--) { const v = g(x, yy); if (v === 0) wt.push([x, yy]); else if (v !== 1 && v !== 7) { ok = false; break; } }
-        }
-        if (!ok || !wt.length) continue;
-        for (const [x, y] of wt) setT(x, y, 6);
-        if (g(bx, a.y * CH + 9) !== 6 || g(bx - 1, a.y * CH + 9) !== 6) { undo(); continue; }
-        lv.flood = new Set(wt.map(([x, y]) => y * W + x));
-        if (!keepOk()) { undo(); lv.flood = null; validate(lv); continue; }
-        /* Hebel: erreichbarer Stehplatz in einem der beiden Räume, nicht im Wasser, 3+ Kacheln vom Becken */
-        const sp = [a, b].flatMap(c => spotsIn(lv, c, 2, false)).filter(([x, y]) => lv.reach[y * W + x] && (x < x0 - 2 || x > x1 + 2) && !lv.doors.some(d => Math.abs(d.x - x) < 3 && Math.abs(d.y - y) < 3) && !(lv.feats || []).some(f => f.x != null && Math.abs(f.x - x) < 3 && Math.abs(f.y - y) < 2));
-        sp.sort((p, q) => Math.abs(p[0] - bx) - Math.abs(q[0] - bx));
-        /* abgelassen geprüft: auch ohne Wasser sitzt niemand fest */
-        for (const [x, y] of wt) lv.set(x, y, 0); const fineOpen = validate(lv); for (const [x, y] of wt) lv.set(x, y, 6); validate(lv);
-        if (!sp.length || !fineOpen) { undo(); lv.flood = null; validate(lv); continue; }
-        const gi = (lv.gates = lv.gates || []).length;
-        lv.gates.push({ flut: true, x: bx - 1, y0: a.y * CH + 8, tiles: wt.map(([x, y]) => [x, y, 0]), branch: key(a.x, a.y), other: key(b.x, b.y), side: 0, open: false, lever: true });
-        (lv.feats = lv.feats || []).push({ t: "lever", x: sp[0][0], y: sp[0][1], gate: gi, flut: true });
-        /* was jetzt im Wasser stünde: Gegner und Fallen weg, Beute rückt (unwall) */
-        lv.spawns = lv.spawns.filter(o => !lv.flood.has(Math.floor(o.y) * W + Math.floor(o.x)));
-        if (lv.traps) lv.traps = lv.traps.filter(o => !lv.flood.has(o.y * W + o.x));
-        lv.specials.push({ k: "flut", x0, x1, top, bot, gate: gi, a: key(a.x, a.y), b: key(b.x, b.y) });
-        (lv.secretsList = lv.secretsList || []).push({ k: "gate", i: gi }); lv.secretsTotal = lv.secretsList.length; /* der Hebel zählt wie die Abkürzungs-Hebel */
-        break;
-      }
-      if (kind === "kran") {
-        /* Plattform in den Spalten 12–13 neben der Leiter (Spalte 11) – fährt von Boden des oberen Raums bis zum Boden darunter */
-        const xs = a.x * CW + 12, fr = (a.y + 1) * CH - 2;
-        if (g(a.x * CW + 9, fr) !== 1 || g(a.x * CW + 14, fr) !== 1) continue;
-        let r = fr, ok = true; while (r < H - 1 && g(xs, r) === 0 && g(xs + 1, r) === 0) r++;
-        if (!(g(xs, r) === 1 && g(xs + 1, r) === 1) || r - fr < 6) ok = false;
-        for (let y = fr - 3; y < fr && ok; y++) if (g(xs, y) !== 0 || g(xs + 1, y) !== 0) ok = false; /* Kopfraum oben */
-        if (!ok) continue;
-        lv.specials.push({ k: "kran", x: xs * T, w: 2 * T, yTop: fr * T, yBot: r * T, a: key(a.x, a.y), b: key(b.x, b.y) });
-        break;
-      }
-    }
+    for (const { a, b } of cand.slice(0, 10)) if (SONDERBAU[kind](lv, a, b, umbau(lv), keepOk)) break;
   }
-  Z._specials = specials;
+  /* Kacheln setzen mit Rücknahme (in umgekehrter Reihenfolge) */
+  function umbau(lv) {
+    const ch = [];
+    return { ch, setT(x, y, v) { ch.push([x, y, lv.get(x, y)]); lv.set(x, y, v); }, undo() { for (let i = ch.length - 1; i >= 0; i--) lv.set(ch[i][0], ch[i][1], ch[i][2]); } };
+  }
   /* ======================= W13 R5: ZERSTÖRBARE UMGEBUNG („The Destroyer“) =======================
      Wucht-Risse: rissiges Mauerwerk (Kachel 7), das nur starke Treffer zerschlagen – Wucht-Schläge der Kombos (heavy/spin),
      Schildstoß, Sturzangriff/Stampfer, Explosionen (erkundung.js filtert leichte Treffer heraus):
@@ -2365,12 +2450,17 @@
     lv.wucht = []; lv.morsch = []; lv.wuchtSet = new Set();
     if (Z.noCracks || !lv.cells || !lv.reach) return;
     const R = Z.Rng(((lv.seed || 1) ^ 0xc7ac4) >>> 0), force = !!Z.crackForce;
-    const W = lv.W, H = lv.H, g = lv.get, cells = lv.cells, key = (x, y) => x + "," + y;
-    const cellAt = (x, y) => cells[key(Math.floor(x / CW), Math.floor(y / CH))];
-    const fixed = new Set();
-    for (const rg of lv.runeGates || []) fixed.add(rg.cell);
-    for (const f of lv.feats || []) if (f.t === "lock" || f.t === "trial") fixed.add(f.cell);
-    if (lv.warden && lv.warden.cell) fixed.add(key(lv.warden.cell.x, lv.warden.cell.y));
+    const nWand = force ? 3 : R() < 0.55 ? 1 : R() < 0.5 ? 2 : 0, nVers = force ? 2 : R() < 0.6 ? 1 : 0, nMorsch = force ? 2 : R() < 0.55 ? 1 : 0;
+    const K = rissKontext(lv, R);
+    if (nWand) rissWaende(K, nWand);
+    if (nVers) rissVerstecke(K, nVers);
+    if (nMorsch) morscheBoeden(K, nMorsch);
+    validate(lv);
+  }
+  /* gemeinsamer Rahmen der drei Arten: Raumsuche, belegte Plätze und die Sammelprüfung über alles bisher Geöffnete */
+  function rissKontext(lv, R) {
+    const W = lv.W, H = lv.H, g = lv.get, cells = lv.cells, key = (x, y) => x + "," + y, fixed = festeRaeume(lv);
+    const cellAt = (x, y) => cells[raumVon(x, y)];
     const okCell = c => c && c.kind !== "secret" && !fixed.has(key(c.x, c.y)) && !c.pit;
     const busy = (x, y) => lv.doors.some(d => Math.abs(d.x - x) < 4 && Math.abs(d.y - y) < 4) || (lv.feats || []).some(f => f.x != null && Math.abs(f.x - x) < 3 && Math.abs(f.y - y) < 3) ||
       (lv.rewards || []).some(o => Math.abs(o.x - x) < 2 && Math.abs(o.y - y) < 2) || (lv.flood && lv.flood.has(y * W + x));
@@ -2387,134 +2477,144 @@
       for (const [x, y, , vc] of extra) lv.set(x, y, vc);
       validate(lv); return okOne;
     };
-    const nWand = force ? 3 : R() < 0.55 ? 1 : R() < 0.5 ? 2 : 0, nVers = force ? 2 : R() < 0.6 ? 1 : 0, nMorsch = force ? 2 : R() < 0.55 ? 1 : 0;
-    /* --- Abkürzungswände --- */
-    if (nWand) {
-      const open = v => v === true || v === "P";
-      const dist = (a, b) => { const D4 = [["L", -1, 0], ["R", 1, 0], ["U", 0, -1], ["D", 0, 1]], d = new Map([[a, 0]]), q = [a]; for (let h = 0; h < q.length; h++) { const c = q[h]; if (c === b) return d.get(c); for (const [s2, dx, dy] of D4) { if (!open(c.need[s2])) continue; const o = cells[key(c.x + dx, c.y + dy)]; if (o && !d.has(o)) { d.set(o, d.get(c) + 1); q.push(o); } } } return 99; };
-      const cand = [];
-      for (const k in cells) {
-        const a = cells[k], b = cells[key(a.x + 1, a.y)];
-        if (!okCell(a) || !okCell(b) || a.need.R) continue;
-        const dd = dist(a, b); if (dd < 4) continue;
-        /* Tunnelhöhe 3 auf irgendeiner Bodenhöhe, auf der beide Räume einen Boden an der Trennwand haben – die kürzeste */
-        const bx = (a.x + 1) * CW; let best = null;
-        for (let y0 = a.y * CH + 2; y0 <= a.y * CH + CH - 5; y0++) {
-          const solidCol = x => g(x, y0) === 1 && g(x, y0 + 1) === 1 && g(x, y0 + 2) === 1;
-          const airCol = x => [0, 1, 2].every(i => g(x, y0 + i) === 0);
-          let lx = bx - 1; while (lx > bx - 9 && solidCol(lx)) lx--;
-          let rx = bx; while (rx < bx + 8 && solidCol(rx)) rx++;
-          if (lx === bx - 1 && rx === bx) continue;
-          if (!airCol(lx) || !airCol(rx) || rx - lx - 1 > 10) continue;
-          let ok = g(lx, y0 + 3) === 1 && g(rx, y0 + 3) === 1 && lv.reach[(y0 + 2) * W + lx] && lv.reach[(y0 + 2) * W + rx];
-          for (let x = lx + 1; x < rx && ok; x++) if (g(x, y0 + 3) !== 1 || g(x, y0 - 1) !== 1) ok = false;
-          if (!ok || busy(lx, y0 + 2) || busy(rx, y0 + 2)) continue;
-          if (!best || rx - lx < best.rx - best.lx) best = { lx, rx, y0 };
-        }
-        if (!best) continue;
-        const { lx, rx, y0 } = best;
-        cand.push({ a, b, lx, rx, y0, w: dd + R() * 2 });
-      }
-      /* dazu: bestehende Türen auf Rundwegen, die zugemauert werden (Umweg 3–8 Räume, beide Räume behalten ≥ 2 Ausgänge) –
-         zerschlagen öffnet die Abkürzung wieder; ohne Zerschlagen bleibt alles erreichbar (geprüft) */
-      const deg = c => ["L", "R", "U", "D"].filter(s2 => open(c.need[s2])).length;
-      for (const k in cells) {
-        const a = cells[k], b = cells[key(a.x + 1, a.y)];
-        if (!okCell(a) || !okCell(b) || a.need.R !== true || deg(a) < 3 || deg(b) < 3) continue;
-        const bx = (a.x + 1) * CW, y0 = a.y * CH + 8;
-        if (![0, 1, 2].every(i => g(bx - 1, y0 + i) === 0 && g(bx, y0 + i) === 0) || g(bx - 1, y0 + 3) !== 1 || g(bx, y0 + 3) !== 1) continue;
-        a.need.R = undefined; const dd = dist(a, b); a.need.R = true;
-        if (dd < 3 || dd > 8) continue;
-        cand.push({ a, b, lx: bx - 2, rx: bx + 1, y0, w: dd + R() * 2, tuer: true });
-      }
-      const rooms = () => { const s2 = new Set(); for (let i = 0; i < lv.reach.length; i++) if (lv.reach[i]) s2.add(Math.floor((i % W) / CW) + "," + Math.floor(((i / W) | 0) / CH)); return s2; };
-      const comfyR = () => { const c = { W, H, get: g, start: lv.start, doors: lv.doors, cells }; validate(c, null, true); const s2 = new Set(); for (let i = 0; i < c.reach.length; i++) if (c.reach[i]) s2.add(Math.floor((i % W) / CW) + "," + Math.floor(((i / W) | 0) / CH)); return s2; };
-      const rooms0 = rooms(), comfy0 = comfyR();
-      cand.sort((p, q) => q.w - p.w);
-      for (const c of cand) {
-        if (lv.wucht.filter(o => o.k === "wand").length >= nWand) break;
-        if (lv.wucht.some(o => o.k === "wand" && (o.a === key(c.a.x, c.a.y) || o.b === key(c.b.x, c.b.y)))) continue;
-        const tiles = []; for (let x = c.lx + 1; x < c.rx; x++) for (let y = c.y0; y <= c.y0 + 2; y++) tiles.push([x, y, 0, 7]);
-        if (c.tuer) {
-          /* zumauern und prüfen: kein Raum verloren, bequem erreichbar wie zuvor */
-          for (const [x, y] of tiles) lv.set(x, y, 7);
-          let ok = validate(lv); if (ok) { const r1 = rooms(); for (const k of rooms0) if (!r1.has(k)) ok = false; }
-          if (ok) { const c1 = comfyR(); for (const k of comfy0) if (!c1.has(k)) ok = false; }
-          if (!ok) { for (const [x, y] of tiles) lv.set(x, y, 0); validate(lv); continue; }
-          delete c.a.need.R; delete c.b.need.L;
-        }
-        if (!testOpen(tiles)) { if (c.tuer) { for (const [x, y] of tiles) lv.set(x, y, 0); c.a.need.R = true; c.b.need.L = true; validate(lv); } continue; }
-        for (const [x, y] of tiles) { lv.set(x, y, 7); lv.wuchtSet.add(y * W + x); } opened.push(...tiles);
-        lv.wucht.push({ k: "wand", tuer: !!c.tuer, tiles: tiles.map(([x, y]) => [x, y]), a: key(c.a.x, c.a.y), b: key(c.b.x, c.b.y), cell: key(c.a.x, c.a.y) });
-      }
-    }
-    /* --- Verstecke: seitlich in dicken Fels (3 hoch) oder unter dem Boden (2 tief) --- */
-    if (nVers) {
-      const cand = [];
-      for (let y = 2; y < H - 3; y++) for (let x = 2; x < W - 2; x++) {
-        if (!lv.reach[y * W + x] || !standable(lv, x, y, 3) || g(x, y + 1) !== 1) continue;
-        const c = cellAt(x, y); if (!okCell(c) || c === lv.startCell || busy(x, y)) continue;
-        const inC = (xx, yy) => xx > 0 && xx < W - 1 && yy > 0 && yy < H - 1 && !(cellAt(xx, yy) && cellAt(xx, yy).kind === "secret");
-        for (const d of [-1, 1]) {
-          /* seitlich: Riss bei x+d, Kammer x+2d..x+3d, Spalten x+d..x+4d in den Zeilen y-3..y+1 fest (Kammer rundum Fels) */
-          let ok = true;
-          for (let i = 1; i <= 4 && ok; i++) { const xx = x + d * i; if (!inC(xx, y - 3) || !inC(xx, y + 1)) ok = false; for (let yy = y - 3; yy <= y + 1 && ok; yy++) if (g(xx, yy) !== 1) ok = false; }
-          if (ok) cand.push({ k: "seite", x, y, d });
-        }
-        /* unten: Boden x-1..x+1 in Zeile y+1 rissig, Kammer y+2..y+3, ringsum fest */
-        let ok = true;
-        for (let xx = x - 2; xx <= x + 2 && ok; xx++) for (let yy = y + 1; yy <= y + 4 && ok; yy++) if (g(xx, yy) !== 1 || !inC(xx, yy)) ok = false;
-        for (let xx = x - 1; xx <= x + 1 && ok; xx++) if (!standable(lv, xx, y, 3)) ok = false;
-        if (ok) cand.push({ k: "boden", x, y });
-      }
-      R.shuffle(cand);
-      for (const c of cand) {
-        if (lv.wucht.filter(o => o.k === "versteck").length >= nVers) break;
-        if (lv.wucht.some(o => Math.abs((o.x || 0) - c.x) < 30 && Math.abs((o.y || 0) - c.y) < 14)) continue;
-        const crack = [], pocket = []; let spot;
-        if (c.k === "seite") {
-          for (let yy = c.y - 2; yy <= c.y; yy++) crack.push([c.x + c.d, yy, 0, 1]);
-          for (let i = 2; i <= 3; i++) for (let yy = c.y - 2; yy <= c.y; yy++) pocket.push([c.x + c.d * i, yy]);
-          spot = [c.x + c.d * 2, c.y];
-        } else {
-          for (let xx = c.x - 1; xx <= c.x + 1; xx++) crack.push([xx, c.y + 1, 0, 1]);
-          for (let xx = c.x - 1; xx <= c.x + 1; xx++) for (let yy = c.y + 2; yy <= c.y + 3; yy++) pocket.push([xx, yy]);
-          spot = [c.x, c.y + 3];
-        }
-        for (const [x, y] of pocket) lv.set(x, y, 0);
-        if (!testOpen(crack)) { for (const [x, y] of pocket) lv.set(x, y, 1); validate(lv); continue; }
-        for (const [x, y] of crack) { lv.set(x, y, 7); lv.wuchtSet.add(y * W + x); } opened.push(...crack);
-        const cell = cellAt(c.x, c.y), r = R();
-        lv.rewards.push({ kind: r < 0.55 ? "gold" : r < 0.82 ? "glut" : "heil", x: spot[0], y: spot[1], tier: 1, cell: key(cell.x, cell.y), versteck: true });
-        lv.wucht.push({ k: "versteck", art: c.k, tiles: crack.map(([x, y]) => [x, y]), x: c.x, y: c.y, cell: key(cell.x, cell.y) });
-      }
-    }
-    /* --- morsche Böden: dünne Simse über erreichbarem Raum, mit 4 Kacheln Luft darüber (Sprung + Sturzangriff geht immer) --- */
-    if (nMorsch) {
-      const cand = [];
-      for (let y = 3; y < H - 4; y++) for (let x = 2; x < W - 4; x++) {
-        let ok = true;
-        for (let xx = x; xx < x + 3 && ok; xx++) if (g(xx, y) !== 1 || g(xx, y - 1) !== 0 || g(xx, y - 2) !== 0 || g(xx, y - 3) !== 0 || g(xx, y - 4) !== 0 || g(xx, y + 1) !== 0 || !lv.reach[(y - 1) * W + xx] || lv.wuchtSet.has(y * W + xx)) ok = false;
-        if (!ok) continue;
-        const c = cellAt(x, y); if (!okCell(c) || cellAt(x + 2, y) !== c || busy(x + 1, y - 1)) continue;
-        /* darunter: in höchstens 9 Kacheln fester Boden, und dort ist man schon */
-        for (let xx = x; xx < x + 3 && ok; xx++) { let yy = y + 1; while (yy < H - 1 && yy - y < 10 && (g(xx, yy) === 0)) yy++; const v = g(xx, yy); if (!(v === 1 || v === 2) || yy - y >= 10 || !lv.reach[(yy - 1) * W + xx]) ok = false; }
-        if (ok) cand.push({ x, y });
-      }
-      R.shuffle(cand);
-      for (const c of cand) {
-        if (lv.morsch.length >= nMorsch) break;
-        if (lv.morsch.some(o => Math.abs(o.x0 - c.x) < 24 && Math.abs(o.y - c.y) < 14)) continue;
-        const tiles = [[c.x, c.y, 0, 1], [c.x + 1, c.y, 0, 1], [c.x + 2, c.y, 0, 1]];
-        if (!testOpen(tiles)) continue;
-        opened.push(...tiles);
-        const cl = cellAt(c.x, c.y);
-        lv.morsch.push({ x0: c.x, x1: c.x + 2, y: c.y, cell: key(cl.x, cl.y) });
-      }
-    }
-    validate(lv);
+    /* Kacheln werden zu Rissen (7) und zählen ab jetzt bei der Sammelprüfung mit */
+    const reissen = tiles => { for (const [x, y] of tiles) { lv.set(x, y, 7); lv.wuchtSet.add(y * W + x); } opened.push(...tiles); };
+    return { lv, R, W, H, g, cells, key, cellAt, okCell, busy, opened, testOpen, reissen };
   }
-  Z._cracks = cracks;
+  /* --- Abkürzungswände --- */
+  function rissWaende(K, nWand) {
+    const { lv, cells, key, testOpen, reissen } = K, setAll = (tiles, v) => { for (const [x, y] of tiles) lv.set(x, y, v); };
+    const cand = felsWaende(K).concat(tuerWaende(K)), keepOk = raumWache(lv);
+    cand.sort((p, q) => q.w - p.w);
+    for (const c of cand) {
+      if (lv.wucht.filter(o => o.k === "wand").length >= nWand) break;
+      if (lv.wucht.some(o => o.k === "wand" && (o.a === key(c.a.x, c.a.y) || o.b === key(c.b.x, c.b.y)))) continue;
+      const tiles = []; for (let x = c.lx + 1; x < c.rx; x++) for (let y = c.y0; y <= c.y0 + 2; y++) tiles.push([x, y, 0, 7]);
+      if (c.tuer) {
+        /* zumauern und prüfen: kein Raum verloren, bequem erreichbar wie zuvor */
+        setAll(tiles, 7);
+        if (!keepOk()) { setAll(tiles, 0); validate(lv); continue; }
+        delete c.a.need.R; delete c.b.need.L;
+      }
+      if (!testOpen(tiles)) { if (c.tuer) { setAll(tiles, 0); c.a.need.R = true; c.b.need.L = true; validate(lv); } continue; }
+      reissen(tiles);
+      lv.wucht.push({ k: "wand", tuer: !!c.tuer, tiles: tiles.map(([x, y]) => [x, y]), a: key(c.a.x, c.a.y), b: key(c.b.x, c.b.y), cell: key(c.a.x, c.a.y) });
+    }
+  }
+  /* Fels zwischen zwei Nachbarräumen, die im Raumgraph mindestens vier Räume auseinander liegen */
+  function felsWaende({ lv, R, W, g, cells, key, okCell, busy }) {
+    const cand = [];
+    for (const k in cells) {
+      const a = cells[k], b = cells[key(a.x + 1, a.y)];
+      if (!okCell(a) || !okCell(b) || a.need.R) continue;
+      const dd = raumWeg(cells, a, b); if (dd < 4) continue;
+      /* Tunnelhöhe 3 auf irgendeiner Bodenhöhe, auf der beide Räume einen Boden an der Trennwand haben – die kürzeste */
+      const bx = (a.x + 1) * CW; let best = null;
+      for (let y0 = a.y * CH + 2; y0 <= a.y * CH + CH - 5; y0++) {
+        const solidCol = x => g(x, y0) === 1 && g(x, y0 + 1) === 1 && g(x, y0 + 2) === 1;
+        const airCol = x => [0, 1, 2].every(i => g(x, y0 + i) === 0);
+        let lx = bx - 1; while (lx > bx - 9 && solidCol(lx)) lx--;
+        let rx = bx; while (rx < bx + 8 && solidCol(rx)) rx++;
+        if (lx === bx - 1 && rx === bx) continue;
+        if (!airCol(lx) || !airCol(rx) || rx - lx - 1 > 10) continue;
+        let ok = g(lx, y0 + 3) === 1 && g(rx, y0 + 3) === 1 && lv.reach[(y0 + 2) * W + lx] && lv.reach[(y0 + 2) * W + rx];
+        for (let x = lx + 1; x < rx && ok; x++) if (g(x, y0 + 3) !== 1 || g(x, y0 - 1) !== 1) ok = false;
+        if (!ok || busy(lx, y0 + 2) || busy(rx, y0 + 2)) continue;
+        if (!best || rx - lx < best.rx - best.lx) best = { lx, rx, y0 };
+      }
+      if (!best) continue;
+      const { lx, rx, y0 } = best;
+      cand.push({ a, b, lx, rx, y0, w: dd + R() * 2 });
+    }
+    return cand;
+  }
+  /* bestehende Türen auf Rundwegen, die zugemauert werden (Umweg 3–8 Räume, beide Räume behalten ≥ 2 Ausgänge) –
+     zerschlagen öffnet die Abkürzung wieder; ohne Zerschlagen bleibt alles erreichbar (geprüft) */
+  function tuerWaende({ R, g, cells, key, okCell }) {
+    const cand = [];
+    for (const k in cells) {
+      const a = cells[k], b = cells[key(a.x + 1, a.y)];
+      if (!okCell(a) || !okCell(b) || a.need.R !== true || raumGrad(a) < 3 || raumGrad(b) < 3) continue;
+      const bx = (a.x + 1) * CW, y0 = a.y * CH + 8;
+      if (![0, 1, 2].every(i => g(bx - 1, y0 + i) === 0 && g(bx, y0 + i) === 0) || g(bx - 1, y0 + 3) !== 1 || g(bx, y0 + 3) !== 1) continue;
+      a.need.R = undefined; const dd = raumWeg(cells, a, b); a.need.R = true;
+      if (dd < 3 || dd > 8) continue;
+      cand.push({ a, b, lx: bx - 2, rx: bx + 1, y0, w: dd + R() * 2, tuer: true });
+    }
+    return cand;
+  }
+  /* --- Verstecke: seitlich in dicken Fels (3 hoch) oder unter dem Boden (2 tief) --- */
+  function rissVerstecke(K, nVers) {
+    const { lv, R, key, cellAt, testOpen, reissen } = K, cand = versteckPlaetze(K);
+    R.shuffle(cand);
+    for (const c of cand) {
+      if (lv.wucht.filter(o => o.k === "versteck").length >= nVers) break;
+      if (lv.wucht.some(o => Math.abs((o.x || 0) - c.x) < 30 && Math.abs((o.y || 0) - c.y) < 14)) continue;
+      const crack = [], pocket = []; let spot;
+      if (c.k === "seite") {
+        for (let yy = c.y - 2; yy <= c.y; yy++) crack.push([c.x + c.d, yy, 0, 1]);
+        for (let i = 2; i <= 3; i++) for (let yy = c.y - 2; yy <= c.y; yy++) pocket.push([c.x + c.d * i, yy]);
+        spot = [c.x + c.d * 2, c.y];
+      } else {
+        for (let xx = c.x - 1; xx <= c.x + 1; xx++) crack.push([xx, c.y + 1, 0, 1]);
+        for (let xx = c.x - 1; xx <= c.x + 1; xx++) for (let yy = c.y + 2; yy <= c.y + 3; yy++) pocket.push([xx, yy]);
+        spot = [c.x, c.y + 3];
+      }
+      for (const [x, y] of pocket) lv.set(x, y, 0);
+      if (!testOpen(crack)) { for (const [x, y] of pocket) lv.set(x, y, 1); validate(lv); continue; }
+      reissen(crack);
+      const cell = cellAt(c.x, c.y), r = R();
+      lv.rewards.push({ kind: r < 0.55 ? "gold" : r < 0.82 ? "glut" : "heil", x: spot[0], y: spot[1], tier: 1, cell: key(cell.x, cell.y), versteck: true });
+      lv.wucht.push({ k: "versteck", art: c.k, tiles: crack.map(([x, y]) => [x, y]), x: c.x, y: c.y, cell: key(cell.x, cell.y) });
+    }
+  }
+  function versteckPlaetze({ lv, W, H, g, cellAt, okCell, busy }) {
+    const cand = [];
+    for (let y = 2; y < H - 3; y++) for (let x = 2; x < W - 2; x++) {
+      if (!lv.reach[y * W + x] || !standable(lv, x, y, 3) || g(x, y + 1) !== 1) continue;
+      const c = cellAt(x, y); if (!okCell(c) || c === lv.startCell || busy(x, y)) continue;
+      const inC = (xx, yy) => xx > 0 && xx < W - 1 && yy > 0 && yy < H - 1 && !(cellAt(xx, yy) && cellAt(xx, yy).kind === "secret");
+      for (const d of [-1, 1]) {
+        /* seitlich: Riss bei x+d, Kammer x+2d..x+3d, Spalten x+d..x+4d in den Zeilen y-3..y+1 fest (Kammer rundum Fels) */
+        let ok = true;
+        for (let i = 1; i <= 4 && ok; i++) { const xx = x + d * i; if (!inC(xx, y - 3) || !inC(xx, y + 1)) ok = false; for (let yy = y - 3; yy <= y + 1 && ok; yy++) if (g(xx, yy) !== 1) ok = false; }
+        if (ok) cand.push({ k: "seite", x, y, d });
+      }
+      /* unten: Boden x-1..x+1 in Zeile y+1 rissig, Kammer y+2..y+3, ringsum fest */
+      let ok = true;
+      for (let xx = x - 2; xx <= x + 2 && ok; xx++) for (let yy = y + 1; yy <= y + 4 && ok; yy++) if (g(xx, yy) !== 1 || !inC(xx, yy)) ok = false;
+      for (let xx = x - 1; xx <= x + 1 && ok; xx++) if (!standable(lv, xx, y, 3)) ok = false;
+      if (ok) cand.push({ k: "boden", x, y });
+    }
+    return cand;
+  }
+  /* --- morsche Böden: dünne Simse über erreichbarem Raum, mit 4 Kacheln Luft darüber (Sprung + Sturzangriff geht immer) --- */
+  function morscheBoeden(K, nMorsch) {
+    const { lv, R, key, cellAt, opened, testOpen } = K, cand = morschPlaetze(K);
+    R.shuffle(cand);
+    for (const c of cand) {
+      if (lv.morsch.length >= nMorsch) break;
+      if (lv.morsch.some(o => Math.abs(o.x0 - c.x) < 24 && Math.abs(o.y - c.y) < 14)) continue;
+      const tiles = [[c.x, c.y, 0, 1], [c.x + 1, c.y, 0, 1], [c.x + 2, c.y, 0, 1]];
+      if (!testOpen(tiles)) continue;
+      opened.push(...tiles);
+      const cl = cellAt(c.x, c.y);
+      lv.morsch.push({ x0: c.x, x1: c.x + 2, y: c.y, cell: key(cl.x, cl.y) });
+    }
+  }
+  function morschPlaetze({ lv, W, H, g, cellAt, okCell, busy }) {
+    const cand = [];
+    for (let y = 3; y < H - 4; y++) for (let x = 2; x < W - 4; x++) {
+      let ok = true;
+      for (let xx = x; xx < x + 3 && ok; xx++) if (g(xx, y) !== 1 || g(xx, y - 1) !== 0 || g(xx, y - 2) !== 0 || g(xx, y - 3) !== 0 || g(xx, y - 4) !== 0 || g(xx, y + 1) !== 0 || !lv.reach[(y - 1) * W + xx] || lv.wuchtSet.has(y * W + xx)) ok = false;
+      if (!ok) continue;
+      const c = cellAt(x, y); if (!okCell(c) || cellAt(x + 2, y) !== c || busy(x + 1, y - 1)) continue;
+      /* darunter: in höchstens 9 Kacheln fester Boden, und dort ist man schon */
+      for (let xx = x; xx < x + 3 && ok; xx++) { let yy = y + 1; while (yy < H - 1 && yy - y < 10 && (g(xx, yy) === 0)) yy++; const v = g(xx, yy); if (!(v === 1 || v === 2) || yy - y >= 10 || !lv.reach[(yy - 1) * W + xx]) ok = false; }
+      if (ok) cand.push({ x, y });
+    }
+    return cand;
+  }
   /* ======================= W13 R7: GEZEITEN (Zisterne, Stelzensteg) =======================
      Das Vorlagen-Wasser (q) ist „sicher“ wie die Flutkammer (lv.flood: kein Schaden, zurück an einen trockenen Platz).
      Darüber steigt das Wasser in einem langsamen Zyklus um bis zu 2 Reihen (erkundung.js: Ebbe 6 s, steigen 2 s, Flut 5 s,
@@ -2528,7 +2628,7 @@
      einen Abgrund), läuft es dort über – die höchste Stufe ohne Ausweg ist die Flut (0–2). Die Ausweg-Stellen der nächsten
      Stufe sind die Überlaufkanten: Dort zeichnet effekte.js bei voller Flut ein Rinnsal über den Rand bis zum Boden darunter.
      Rückgabe: {lmax, rows: [[x, y, stufe]], over: [{x0, x, y, dx, y1}], inlet: [x, y, dx] | null, drain: [x, y] | null}. */
-  const tideBlock = v => v === 1 || v === 7 || v === 12;
+  const tideBlock = Z.U.festT;
   function tideFill(lv, c, ts) {
     const W = lv.W, g = lv.get, yw = Math.min(...ts.map(t => t[1])), xa = Math.min(...ts.map(t => t[0])), xb = Math.max(...ts.map(t => t[0]));
     const rx0 = c.x * CW, rx1 = rx0 + CW - 1, ry0 = c.y * CH;
@@ -2572,7 +2672,6 @@
     let drain = null; if (inlet) { const far = s1.slice().sort((a, b) => inlet[2] > 0 ? b[0] - a[0] : a[0] - b[0]).find(r => g(r[0], r[1] + 1) === 6); if (far) drain = [far[0] - inlet[2], far[1] + 1]; }
     return { lmax, rows, over, inlet, drain, yw, xa, xb };
   }
-  Z._tideFill = tideFill;
   function tides(lv) {
     lv.tides = [];
     const q = lv.qTiles || []; if (!q.length) return;
@@ -2610,8 +2709,6 @@
       td.rows = tf.rows; td.lmax = tf.lmax; td.over = tf.over; td.inlet = tf.inlet; td.drain = tf.drain; return true;
     });
   }
-  Z._tideRecheck = tideRecheck;
-  Z._tides = tides;
   /* W13 Runde 2: BEQUEME WEGE. Der Prüfer rechnet mit Maximalsprüngen (6 hoch, 7 weit); für echte Spieler (und Handheld)
      ist das grenzwertig. Jede Stelle, die nur mit einem solchen Sprung erreichbar ist, bekommt einen Zwischensteg
      (3 Kacheln Brett, von unten durchspringbar) etwa in der Mitte des Sprungs – solange danach weiterhin niemand
@@ -2673,10 +2770,75 @@
     }
     validate(lv); /* lv.reach/back/stuck wieder zum endgültigen Stand */
   }
-  Z._ease = ease;
-  Z._tryGen = (b, s, o) => tryGen(b, s, o || {}); /* für Tests */
   const FERRY_BOOST = 1.75;
   const TPL_BIO_W = 2.2, TPL_REP = 1.2, TPL_RUN = 0.12; /* W13 R6: Gewicht der Gebietsvorlagen, Dämpfung je Wiederholung in einer Karte */
+  function raumEntfernung(path, key, cells) {
+    /* Entfernung jedes Raums vom Start in Räumen (offene Verbindungen; rissige Wände und Gittertore zählen nicht) */
+    {
+      const st = cells[key(path[0][0], path[0][1])], q = [st]; st.dist = 0;
+      const D4 = { L: [-1, 0], R: [1, 0], U: [0, -1], D: [0, 1] };
+      while (q.length) { const c = q.shift(); for (const s2 in D4) { if (c.need[s2] !== true) continue; const o = cells[key(c.x + D4[s2][0], c.y + D4[s2][1])]; if (o && o.dist == null) { o.dist = c.dist + 1; q.push(o); } } }
+      for (const k in cells) if (cells[k].dist == null) cells[k].dist = (cells[k].parent && cells[k].parent.dist != null ? cells[k].parent.dist + 1 : 99);
+    }
+  }
+  function toreSetzen(key, cells) {
+    /* Gittertore (Abkürzungen) merken: waagrecht beide Randspalten der Verbindung (Zeilen 8–10),
+       senkrecht eine Falltür im Boden des oberen Zweigraums (Spalten 10–13) */
+    const gates = [];
+    for (const k in cells) {
+      const c = cells[k];
+      if (c.need.R === "G") {
+        const o = cells[key(c.x + 1, c.y)]; if (!o) continue;
+        const br = c.gate ? c : o, x = (c.x + 1) * CW - 1, y0 = c.y * CH + 8, tiles = [];
+        for (let y = y0; y <= y0 + 2; y++) tiles.push([x, y], [x + 1, y]);
+        gates.push({ x, y0, tiles, branch: key(br.x, br.y), other: key(br === c ? o.x : c.x, br === c ? o.y : c.y), side: br === c ? -1 : 1, open: false });
+      }
+      if (c.need.D === "G") {
+        const o = cells[key(c.x, c.y + 1)]; if (!o) continue;
+        const x = c.x * CW + 10, y0 = (c.y + 1) * CH - 2, tiles = [];
+        /* W13: geöffnet wird die Falltür zum Treppenhaus – in Spalte 11 eine Leiter (dritter Wert = Kachel nach dem Öffnen),
+           darunter hängt schon die Leiter im Hauptweg-Raum: man kommt also auch wieder hinauf (kein Einweg) */
+        for (let q = 0; q < 4; q++) tiles.push([x + q, y0, q === 1 ? 4 : 0], [x + q, y0 + 1, q === 1 ? 4 : 0], [x + q, y0 + 2, q === 1 ? 4 : 0]);
+        /* W13 R22: liegt der Zweig UNTEN (o.gateUnten), öffnet der Hebel im unteren Raum die Falltür – die Leiter führt dann hinauf */
+        if (o.gateUnten) gates.push({ x, y0, tiles, vert: true, unten: true, branch: key(o.x, o.y), other: key(c.x, c.y), side: 0, open: false });
+        else gates.push({ x, y0, tiles, vert: true, branch: key(c.x, c.y), other: key(o.x, o.y), side: 0, open: false });
+      }
+    }
+    return gates;
+  }
+  function aussenAnlegen(B, cells, W, set, get) {
+    /* Außengebiete: oberste Raumreihe ohne Decke, damit der Himmel zu sehen ist */
+    /* (Geheimräume behalten ihre Decke – sonst fiele man von oben hinein und säße hinter rissigen Wänden fest) */
+    if (B.out) for (let x = 1; x < W - 1; x++) for (let y = 1; y <= 2; y++) if (!(cells[Math.floor(x / CW) + ",0"] && cells[Math.floor(x / CW) + ",0"].kind === "secret") && (get(x, y) === 1 && get(x, y + 1) !== 0 || y === 1)) { if (get(x, 3) === 0 || y === 1) set(x, y, 0); }
+  }
+  function senkrechtVerbinden(cells, set, get) {
+    /* senkrechte Verbindungen: Leitern einziehen, damit man auch wieder hinaufkommt */
+    for (const k in cells) {
+      const c = cells[k];
+      if (c.need.U && c.need.U !== "X" && c.need.U !== "G") {
+        const col = c.x * CW + 11;
+        /* im oberen Raum durch dessen Boden */
+        set(col, c.y * CH - 1, 4); set(col, c.y * CH - 2, 4);
+        for (let r = c.y * CH; r < c.y * CH + CH; r++) { const v = get(col, r); if (v === 0 || v === 2) set(col, r, 4); else break; }
+      }
+    }
+  }
+  function falltuerenAnlegen(cells, set, get) {
+    /* W13: unter einer Falltür (Gittertor senkrecht) hängt die Leiter schon im unteren Raum bis zum Boden */
+    for (const k in cells) {
+      const c = cells[k];
+      if (c.need.U !== "G") continue;
+      const col = c.x * CW + 11;
+      for (let r = c.y * CH + 1; r < c.y * CH + CH; r++) { const v = get(col, r); if (v === 0 || v === 2) set(col, r, 4); else break; }
+    }
+  }
+  function geheimgaengeAnlegen(W, H, set, get) {
+    /* senkrechte Geheimgänge: rissige Wand im Boden darf nicht über Leere hängen */
+    /* Treppen und Leitern in Seitenräumen bleiben wie sie sind. Schwebende Einzelkacheln entfernen. */
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+      if (get(x, y) === 1 && get(x - 1, y) === 0 && get(x + 1, y) === 0 && get(x, y - 1) === 0 && get(x, y + 1) === 0) set(x, y, 0);
+    }
+  }
   function tryGen(biomeId, seed, opts) {
     const B = BIOMES[biomeId], R = Z.Rng(seed);
     const [gw, gh] = B.grid;
@@ -2695,13 +2857,7 @@
     for (let i = 1; i < path.length; i++) conn(path[i - 1], path[i]);
     /* Nebenzweige, Schleifen, Abkürzungen und Geheimkammern */
     growBranches(R, cells, gw, gh, lay, conn, key, B.tier || 0);
-    /* Entfernung jedes Raums vom Start in Räumen (offene Verbindungen; rissige Wände und Gittertore zählen nicht) */
-    {
-      const st = cells[key(path[0][0], path[0][1])], q = [st]; st.dist = 0;
-      const D4 = { L: [-1, 0], R: [1, 0], U: [0, -1], D: [0, 1] };
-      while (q.length) { const c = q.shift(); for (const s2 in D4) { if (c.need[s2] !== true) continue; const o = cells[key(c.x + D4[s2][0], c.y + D4[s2][1])]; if (o && o.dist == null) { o.dist = c.dist + 1; q.push(o); } } }
-      for (const k in cells) if (cells[k].dist == null) cells[k].dist = (cells[k].parent && cells[k].parent.dist != null ? cells[k].parent.dist + 1 : 99);
-    }
+    raumEntfernung(path, key, cells);
     /* Kachelraster */
     const W = gw * CW, H = gh * CH;
     const tiles = new Uint8Array(W * H).fill(1);
@@ -2774,56 +2930,14 @@
         else if (n[s] === "G") seal(s, 1); /* Gittertor: bleibt zu, bis der Hebel auf der Zweigseite gezogen wird */
       }
     }
-    /* Gittertore (Abkürzungen) merken: waagrecht beide Randspalten der Verbindung (Zeilen 8–10),
-       senkrecht eine Falltür im Boden des oberen Zweigraums (Spalten 10–13) */
-    const gates = [];
-    for (const k in cells) {
-      const c = cells[k];
-      if (c.need.R === "G") {
-        const o = cells[key(c.x + 1, c.y)]; if (!o) continue;
-        const br = c.gate ? c : o, x = (c.x + 1) * CW - 1, y0 = c.y * CH + 8, tiles = [];
-        for (let y = y0; y <= y0 + 2; y++) tiles.push([x, y], [x + 1, y]);
-        gates.push({ x, y0, tiles, branch: key(br.x, br.y), other: key(br === c ? o.x : c.x, br === c ? o.y : c.y), side: br === c ? -1 : 1, open: false });
-      }
-      if (c.need.D === "G") {
-        const o = cells[key(c.x, c.y + 1)]; if (!o) continue;
-        const x = c.x * CW + 10, y0 = (c.y + 1) * CH - 2, tiles = [];
-        /* W13: geöffnet wird die Falltür zum Treppenhaus – in Spalte 11 eine Leiter (dritter Wert = Kachel nach dem Öffnen),
-           darunter hängt schon die Leiter im Hauptweg-Raum: man kommt also auch wieder hinauf (kein Einweg) */
-        for (let q = 0; q < 4; q++) tiles.push([x + q, y0, q === 1 ? 4 : 0], [x + q, y0 + 1, q === 1 ? 4 : 0], [x + q, y0 + 2, q === 1 ? 4 : 0]);
-        /* W13 R22: liegt der Zweig UNTEN (o.gateUnten), öffnet der Hebel im unteren Raum die Falltür – die Leiter führt dann hinauf */
-        if (o.gateUnten) gates.push({ x, y0, tiles, vert: true, unten: true, branch: key(o.x, o.y), other: key(c.x, c.y), side: 0, open: false });
-        else gates.push({ x, y0, tiles, vert: true, branch: key(c.x, c.y), other: key(o.x, o.y), side: 0, open: false });
-      }
-    }
-    /* Außengebiete: oberste Raumreihe ohne Decke, damit der Himmel zu sehen ist */
-    /* (Geheimräume behalten ihre Decke – sonst fiele man von oben hinein und säße hinter rissigen Wänden fest) */
-    if (B.out) for (let x = 1; x < W - 1; x++) for (let y = 1; y <= 2; y++) if (!(cells[Math.floor(x / CW) + ",0"] && cells[Math.floor(x / CW) + ",0"].kind === "secret") && (get(x, y) === 1 && get(x, y + 1) !== 0 || y === 1)) { if (get(x, 3) === 0 || y === 1) set(x, y, 0); }
+    const gates = toreSetzen(key, cells);
+    aussenAnlegen(B, cells, W, set, get);
     /* Außenrand immer Fels */
     for (let x = 0; x < W; x++) { set(x, 0, 1); set(x, H - 1, 1); }
     for (let y = 0; y < H; y++) { set(0, y, 1); set(W - 1, y, 1); }
-    /* senkrechte Verbindungen: Leitern einziehen, damit man auch wieder hinaufkommt */
-    for (const k in cells) {
-      const c = cells[k];
-      if (c.need.U && c.need.U !== "X" && c.need.U !== "G") {
-        const col = c.x * CW + 11;
-        /* im oberen Raum durch dessen Boden */
-        set(col, c.y * CH - 1, 4); set(col, c.y * CH - 2, 4);
-        for (let r = c.y * CH; r < c.y * CH + CH; r++) { const v = get(col, r); if (v === 0 || v === 2) set(col, r, 4); else break; }
-      }
-    }
-    /* W13: unter einer Falltür (Gittertor senkrecht) hängt die Leiter schon im unteren Raum bis zum Boden */
-    for (const k in cells) {
-      const c = cells[k];
-      if (c.need.U !== "G") continue;
-      const col = c.x * CW + 11;
-      for (let r = c.y * CH + 1; r < c.y * CH + CH; r++) { const v = get(col, r); if (v === 0 || v === 2) set(col, r, 4); else break; }
-    }
-    /* senkrechte Geheimgänge: rissige Wand im Boden darf nicht über Leere hängen */
-    /* Treppen und Leitern in Seitenräumen bleiben wie sie sind. Schwebende Einzelkacheln entfernen. */
-    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-      if (get(x, y) === 1 && get(x - 1, y) === 0 && get(x + 1, y) === 0 && get(x, y - 1) === 0 && get(x, y + 1) === 0) set(x, y, 0);
-    }
+    senkrechtVerbinden(cells, set, get);
+    falltuerenAnlegen(cells, set, get);
+    geheimgaengeAnlegen(W, H, set, get);
     /* Parcours: Gruben in lange Böden schlagen (nicht im Start-/Zielraum, nicht in Leiter-/Türspalten) */
     const carved = new Set();
     carvePits({ get, set, cells, startCell, endCell, W, carved }, R, B);
@@ -2875,16 +2989,15 @@
   const PIT_TRAP = (Z.PIT_TRAP = { schmiede: 5, glut: 5, hafen: 6, see: 6 }); /* sonst Stacheln (3) */
   const PIT_LAVA_ONLY = {}; /* (früher Glutgassen: nur Lavarinnen – zu viel Gefahrenschaden; jetzt auch dort Schächte) */
   const PIT_DROP = 9; /* Fallschaden ab 12 Kacheln (ebenen.js): Schächte bleiben mit Luft für einen Sprung darunter, sonst ein Zwischenpodest */
-  function resolvePits(lv, R, B) {
-    const g = lv.get, W = lv.W, H = lv.H, id = lv.biome, cells = lv.cells;
-    const log = [];
-    if (ABYSS[id]) return log;
-    const trapTile = PIT_TRAP[id] || 3, gentle = !(B.tier || 0);
+  function grubenUnten(lv, g, W, H, cells) {
     /* Gruben ganz unten reichen bis in den Kartenrand: der bleibt Fels */
     for (let x = 0; x < W; x++) for (const y of [0, H - 1]) if (g(x, y) === 9) lv.set(x, y, 1);
     for (let y = 0; y < H; y++) for (const x of [0, W - 1]) if (g(x, y) === 9) lv.set(x, y, 1);
     const cellAt = (x, y) => cells[Math.floor(x / CW) + "," + Math.floor(y / CH)];
-    const rockV = v => v === 1 || v === 7;
+    const rockV = Z.U.fest;
+    return { cellAt, rockV };
+  }
+  function grubenSammeln(g, W, H) {
     /* Zusammenhängende Löcher sammeln */
     const done = new Uint8Array(W * H), comps = [];
     for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
@@ -2896,6 +3009,15 @@
       }
       comps.push(tiles);
     }
+    return comps;
+  }
+  function resolvePits(lv, R, B) {
+    const g = lv.get, W = lv.W, H = lv.H, id = lv.biome, cells = lv.cells;
+    const log = [];
+    if (ABYSS[id]) return log;
+    const trapTile = PIT_TRAP[id] || 3, gentle = !(B.tier || 0);
+    const { cellAt, rockV } = grubenUnten(lv, g, W, H, cells);
+    const comps = grubenSammeln(g, W, H);
     /* Fall wie im Prüfer: bis die nächste Kachel nicht mehr Luft ist; Rückgabe Stehzeile oder -1 bei Gefahr darunter */
     let lastHaz = 0;
     const fallTo = (x, y) => { let yy = y; while (yy < H - 2 && g(x, yy + 1) === 0) yy++; const v = g(x, yy + 1); if (v === 1 || v === 2 || v === 4 || v === 7 || v === 8 || v === 10 || v === 11) return yy; /* auch bröckelnde Stege und Fährstrecken */ lastHaz = v * 100 + ((yy + 1) % CH); return -1; };
@@ -3039,7 +3161,7 @@
     blitz: "luft", hagel: "luft",
     k: "boden", f: "boden", j: "boden", r: "decke", p: "pendel", z: "spann", "<": "wand"
   };
-  Z.TRAPKINDS = TRAPKINDS; Z.TRAPPLACE = TRAPPLACE;
+  Z.TRAPPLACE = TRAPPLACE;
   const trapKeep = {};
   /* Fallendichte: im Torhof (Stufe 0) nur ein Hauch, danach steigt sie mit der Tiefe; Totenkopf-Schädel und der Pakt „Fallensteller“ legen nach */
   function trapDens(B) {
@@ -3049,12 +3171,11 @@
     if (Z.hasPact && Z.hasPact("fallen")) d *= 2;
     return Math.min(1.8, d);
   }
-  Z.trapDens = trapDens;
   function sprinkleTraps(lv, R, B, avoid) {
     const list = (TRAPKINDS[lv.biome] || "").split(" ").filter(Boolean); if (!list.length) return; lv.traps = lv.traps || [];
     /* W13 R17: Gebietsvariante „Fallengänge“ (abenteuer.js Z.fallenFaktor): eigener Faktor, engere Abstände und mehr Versuche je Raum */
     const vf = (Z.fallenFaktor && Z.fallenFaktor()) || 1;
-    const g = lv.get, solid = v => v === 1 || v === 7, taken = [], dens = Math.min(vf > 1 ? 3.2 : 1.8, trapDens(B) * vf), tier = B.tier || 0, gap = vf > 1 ? 4 : 5;
+    const g = lv.get, solid = Z.U.fest, taken = [], dens = Math.min(vf > 1 ? 3.2 : 1.8, trapDens(B) * vf), tier = B.tier || 0, gap = vf > 1 ? 4 : 5;
     const st = lv.start || { x: -99, y: -99 };
     /* im ersten Gebiet: die ersten Schritte bleiben frei, Fallen erst ein gutes Stück hinter dem Eingang */
     const farFromStart = (x, y) => tier > 0 || Math.abs(x - st.x) + Math.abs(y - st.y) > 26;
@@ -3160,9 +3281,7 @@
     return out;
   }
 
-  function placeSpecial(lv, R, B, opts) {
-    for (const k in trapKeep) delete trapKeep[k];
-    lv.spawns = []; lv.loot = []; lv.props = []; lv.doors = []; lv.decor = [];
+  function platzStart(lv) {
     /* Start: im ersten Raum ein Platz für die Eingangstür */
     let sp = spotsIn(lv, lv.startCell, 3, true);
     if (!sp.length) sp = spotsIn(lv, lv.startCell, 2, false);
@@ -3170,6 +3289,61 @@
     const st = sp[0] || [lv.startCell.x * CW + 12, lv.startCell.y * CH + 10];
     lv.start = { x: st[0], y: st[1] };
     lv.doors.push({ kind: "entry", x: st[0], y: st[1] });
+    return st;
+  }
+  function platzMarken(lv, R, B) {
+    /* Markierungen auswerten */
+    const startPx = lv.start.x, startPy = lv.start.y;
+    const nearStart = (x, y) => Math.abs(x - startPx) < 12 && Math.abs(y - startPy) < 7;
+    const nearDoor = (x, y) => lv.doors.some(d => Math.abs(d.x - x) < 3 && Math.abs(d.y - y) < 3);
+    const dens = B.density || 1;
+    let scrolls = 0;
+    for (const m of lv.marks) {
+      if (m.t === "E" && !nearStart(m.x, m.y) && R.chance(0.62 * dens)) lv.spawns.push({ x: m.x, y: m.y, fly: false });
+      if (m.t === "F" && !nearStart(m.x, m.y) && R.chance(0.5 * dens)) lv.spawns.push({ x: m.x, y: m.y, fly: true });
+      if (m.t === "T") lv.loot.push({ kind: m.cell.kind !== "path" || R.chance(0.4) ? "chest" : "item", x: m.x, y: m.y, side: m.cell.kind });
+      if (m.t === "S" && scrolls < 3 && R.chance(0.65)) { lv.loot.push({ kind: "scroll", x: m.x, y: m.y }); scrolls++; }
+      if (m.t === "b" && !nearDoor(m.x, m.y)) lv.props.push({ kind: "breakable", x: m.x, y: m.y });
+      if (m.t === "w") lv.decor.push({ kind: "window", x: m.x, y: m.y });
+      /* W13 R7: Fassrutsche (rollende Fässer) und Kronleuchter zum Schwingen (erkundung.js) */
+      if (m.t === "o" && (lv.rollers || []).length < 2) (lv.rollers = lv.rollers || []).push({ x: m.x, y: m.y, cell: m.cell.x + "," + m.cell.y, dir: m.x - m.cell.x * CW < CW / 2 ? 1 : -1 });
+      if (m.t === "L" && (lv.swings || []).length < 2) (lv.swings = lv.swings || []).push({ x: m.x, y: m.y, cell: m.cell.x + "," + m.cell.y });
+      if ("pfkrjz<>m".includes(m.t)) {
+        /* keine Falle direkt am Eingang (Federn und Fähren bleiben – sie gehören zum Weg) */
+        if ("fkrz<>".includes(m.t) && Math.abs(m.x - startPx) < 9 && Math.abs(m.y - startPy) < 6) continue;
+        if (m.t === "p" && Math.abs(m.x - startPx) < 15 && Math.abs(m.y - startPy) < 12) continue; /* Pendel schwingen weit */
+        /* Fallen nehmen über den Lauf zu: im Torhof wenige, in der Tiefe alle (Federn und Fähren bleiben immer) */
+        if (!"jm".includes(m.t)) { if (!(B.tier || 0) && "pfz<>".includes(m.t)) continue; /* Torhof: sanfter Einstieg – nur gut sichtbare, langsame Fallen */ const k = (m.cell ? m.cell.x + "," + m.cell.y : "") + m.t; trapKeep[k] = trapKeep[k] != null ? trapKeep[k] : R() < Math.min(1, trapDens(B) * 0.85); if (!trapKeep[k]) continue; }
+        (lv.traps = lv.traps || []).push({ t: m.t, x: m.x, y: m.y });
+      }
+    }
+    return { nearStart, nearDoor, dens, scrolls };
+  }
+  function platzBelohnung(lv, R, nearStart, nearDoor, dens, allSpots) {
+    /* Hauptweg wie gehabt gut gefüllt, Nebenzweige etwas lichter (dort warten Wächter und Prüfungen) */
+    let nPath = 0, nSide = 0; for (const k in lv.cells) { if (lv.cells[k].kind === "path") nPath++; else nSide++; }
+    const want = Math.round((nPath * 2.6 + nSide * 1.7) * dens);
+    for (const p of allSpots) {
+      if (lv.spawns.length >= want) break;
+      if (nearStart(p[0], p[1]) || nearDoor(p[0], p[1])) continue;
+      if (lv.spawns.some(s => Math.abs(s.x - p[0]) < 4 && Math.abs(s.y - p[1]) < 3)) continue;
+      lv.spawns.push({ x: p[0], y: p[1], fly: R.chance(0.15) });
+    }
+  }
+  function platzRollen(lv, R, nearStart, nearDoor, scrolls, allSpots) {
+    /* mindestens eine Schriftrolle und zwei Waffenfunde pro Gebiet */
+    const freeSpots = allSpots.filter(p => !nearStart(p[0], p[1]) && !nearDoor(p[0], p[1]) && !lv.loot.some(l => Math.abs(l.x - p[0]) < 3 && l.y === p[1]));
+    while (scrolls < 2 && freeSpots.length) { const p = freeSpots.pop(); lv.loot.push({ kind: "scroll", x: p[0], y: p[1] }); scrolls++; }
+    let items = lv.loot.filter(l => l.kind === "item").length;
+    while (items < 2 && freeSpots.length) { const p = freeSpots.pop(); lv.loot.push({ kind: "item", x: p[0], y: p[1] }); items++; }
+    if (R.chance(0.35) && freeSpots.length) { const p = freeSpots.pop(); lv.loot.push({ kind: "cursed", x: p[0], y: p[1] }); }
+    if (R.chance(0.5) && freeSpots.length) { const p = freeSpots.pop(); lv.loot.push({ kind: "food", x: p[0], y: p[1] }); }
+    return scrolls;
+  }
+  function placeSpecial(lv, R, B, opts) {
+    for (const k in trapKeep) delete trapKeep[k];
+    lv.spawns = []; lv.loot = []; lv.props = []; lv.doors = []; lv.decor = [];
+    const st = platzStart(lv);
     /* Ausgänge über das ganze Gebiet verteilt – dort, wo sie hinführen:
        Wege in die Tiefe (Keller, Verlies, Schlund, See …) liegen unten, Wege nach oben (Wehrgang, Turm, Zinnen …) oben,
        alles andere auf mittlerer Höhe und möglichst weit vom Eingang. */
@@ -3246,53 +3420,15 @@
     }
     order.sort((a, b) => a.i - b.i).forEach(ex => lv.doors.push({ kind: "exit", to: ex.to, x: ex.p[0], y: ex.p[1], dir: ex.v > 0.4 ? "down" : ex.v < -0.4 ? "up" : "mid" }));
     if (B.warden) lv.warden = { id: B.warden, cell: lv.endCell };
-    /* Markierungen auswerten */
-    const startPx = lv.start.x, startPy = lv.start.y;
-    const nearStart = (x, y) => Math.abs(x - startPx) < 12 && Math.abs(y - startPy) < 7;
-    const nearDoor = (x, y) => lv.doors.some(d => Math.abs(d.x - x) < 3 && Math.abs(d.y - y) < 3);
-    const dens = B.density || 1;
-    let scrolls = 0;
-    for (const m of lv.marks) {
-      if (m.t === "E" && !nearStart(m.x, m.y) && R.chance(0.62 * dens)) lv.spawns.push({ x: m.x, y: m.y, fly: false });
-      if (m.t === "F" && !nearStart(m.x, m.y) && R.chance(0.5 * dens)) lv.spawns.push({ x: m.x, y: m.y, fly: true });
-      if (m.t === "T") lv.loot.push({ kind: m.cell.kind !== "path" || R.chance(0.4) ? "chest" : "item", x: m.x, y: m.y, side: m.cell.kind });
-      if (m.t === "S" && scrolls < 3 && R.chance(0.65)) { lv.loot.push({ kind: "scroll", x: m.x, y: m.y }); scrolls++; }
-      if (m.t === "b" && !nearDoor(m.x, m.y)) lv.props.push({ kind: "breakable", x: m.x, y: m.y });
-      if (m.t === "w") lv.decor.push({ kind: "window", x: m.x, y: m.y });
-      /* W13 R7: Fassrutsche (rollende Fässer) und Kronleuchter zum Schwingen (erkundung.js) */
-      if (m.t === "o" && (lv.rollers || []).length < 2) (lv.rollers = lv.rollers || []).push({ x: m.x, y: m.y, cell: m.cell.x + "," + m.cell.y, dir: m.x - m.cell.x * CW < CW / 2 ? 1 : -1 });
-      if (m.t === "L" && (lv.swings || []).length < 2) (lv.swings = lv.swings || []).push({ x: m.x, y: m.y, cell: m.cell.x + "," + m.cell.y });
-      if ("pfkrjz<>m".includes(m.t)) {
-        /* keine Falle direkt am Eingang (Federn und Fähren bleiben – sie gehören zum Weg) */
-        if ("fkrz<>".includes(m.t) && Math.abs(m.x - startPx) < 9 && Math.abs(m.y - startPy) < 6) continue;
-        if (m.t === "p" && Math.abs(m.x - startPx) < 15 && Math.abs(m.y - startPy) < 12) continue; /* Pendel schwingen weit */
-        /* Fallen nehmen über den Lauf zu: im Torhof wenige, in der Tiefe alle (Federn und Fähren bleiben immer) */
-        if (!"jm".includes(m.t)) { if (!(B.tier || 0) && "pfz<>".includes(m.t)) continue; /* Torhof: sanfter Einstieg – nur gut sichtbare, langsame Fallen */ const k = (m.cell ? m.cell.x + "," + m.cell.y : "") + m.t; trapKeep[k] = trapKeep[k] != null ? trapKeep[k] : R() < Math.min(1, trapDens(B) * 0.85); if (!trapKeep[k]) continue; }
-        (lv.traps = lv.traps || []).push({ t: m.t, x: m.x, y: m.y });
-      }
-    }
+    let { nearStart, nearDoor, dens, scrolls } = platzMarken(lv, R, B);
     /* Fallen über die Karte verteilen, nicht direkt an Start und Türen */
     sprinkleTraps(lv, R, B, (x, y) => nearStart(x, y) || nearDoor(x, y) || lv.doors.some(d => Math.abs(d.x - x) < 5 && Math.abs(d.y - y) < 4));
     /* zusätzliche Gegner auf zufälligen Bodenplätzen, damit jede Karte gut gefüllt ist */
     const allSpots = [];
     for (const k in lv.cells) spotsIn(lv, lv.cells[k], 2, false).forEach(p => allSpots.push(p));
     R.shuffle(allSpots);
-    /* Hauptweg wie gehabt gut gefüllt, Nebenzweige etwas lichter (dort warten Wächter und Prüfungen) */
-    let nPath = 0, nSide = 0; for (const k in lv.cells) { if (lv.cells[k].kind === "path") nPath++; else nSide++; }
-    const want = Math.round((nPath * 2.6 + nSide * 1.7) * dens);
-    for (const p of allSpots) {
-      if (lv.spawns.length >= want) break;
-      if (nearStart(p[0], p[1]) || nearDoor(p[0], p[1])) continue;
-      if (lv.spawns.some(s => Math.abs(s.x - p[0]) < 4 && Math.abs(s.y - p[1]) < 3)) continue;
-      lv.spawns.push({ x: p[0], y: p[1], fly: R.chance(0.15) });
-    }
-    /* mindestens eine Schriftrolle und zwei Waffenfunde pro Gebiet */
-    const freeSpots = allSpots.filter(p => !nearStart(p[0], p[1]) && !nearDoor(p[0], p[1]) && !lv.loot.some(l => Math.abs(l.x - p[0]) < 3 && l.y === p[1]));
-    while (scrolls < 2 && freeSpots.length) { const p = freeSpots.pop(); lv.loot.push({ kind: "scroll", x: p[0], y: p[1] }); scrolls++; }
-    let items = lv.loot.filter(l => l.kind === "item").length;
-    while (items < 2 && freeSpots.length) { const p = freeSpots.pop(); lv.loot.push({ kind: "item", x: p[0], y: p[1] }); items++; }
-    if (R.chance(0.35) && freeSpots.length) { const p = freeSpots.pop(); lv.loot.push({ kind: "cursed", x: p[0], y: p[1] }); }
-    if (R.chance(0.5) && freeSpots.length) { const p = freeSpots.pop(); lv.loot.push({ kind: "food", x: p[0], y: p[1] }); }
+    platzBelohnung(lv, R, nearStart, nearDoor, dens, allSpots);
+    scrolls = platzRollen(lv, R, nearStart, nearDoor, scrolls, allSpots);
     /* Dekoration: Requisiten an Wänden und auf Böden */
     decorate(lv, R, B);
   }
@@ -3443,7 +3579,7 @@
   const RING_R = 6.5;
   function runeMoves(ab, k) {
     const { W, H, g, passable, air, canStand, push, seen, q, fall, colFree } = k;
-    const solid = v => v === 1 || v === 7;
+    const solid = Z.U.fest;
     const bodyP = (x, y) => passable(g(x, y)) && passable(g(x, y - 1));
     let cur = -1;
     /* Zwischenknoten: kein Stehplatz, aber freier Körperplatz */
@@ -3775,7 +3911,7 @@
         "########################################################",
         "########################################################"];
     }
-    const lv = fromRows(rows, { biome: A.base, arena: id, out: A.kind === "towertop" || A.kind === "pier", bossId: A.boss });
+    const lv = fromRows(rows, { biome: A.base, arena: id, weit: A.weit || 1, out: A.kind === "towertop" || A.kind === "pier", bossId: A.boss });
     for (const m of lv.marks) {
       if (m.t === "P") lv.start = { x: m.x, y: m.y };
       if (m.t === "B") lv.bossSpot = { x: m.x, y: m.y };

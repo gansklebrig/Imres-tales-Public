@@ -58,25 +58,9 @@
   document.addEventListener("DOMContentLoaded", aussenHalten); addEventListener("load", aussenHalten);
 
   /* ---------- Schalter in „Grafik & Leistung“ ---------- */
-  function menue() {
-    const ui = Z.ui; if (!ui || typeof ui.graphics !== "function") return setTimeout(menue, 60);
-    const g0 = ui.graphics;
-    ui.graphics = function () {
-      const r = g0.apply(this, arguments);
-      try {
-        const m = document.getElementById("modal"); if (!m || m.querySelector("[data-w76]")) return r;
-        const cap = m.querySelector("[data-cap]"), lab = cap && cap.closest("label"); if (!lab) return r;
-        const el = document.createElement("label"); el.className = "schalter";
-        el.innerHTML = '<input type="checkbox" data-w76="1"' + (an() ? " checked" : "") + "> " +
-          L(["Menüs und Pause stromsparend zeichnen", "Draw menus and pause in power-saving mode"]);
-        el.title = L(["Bei offenem Fenster steht die Welt still – sie wird dann nur 20-mal je Sekunde neu gemalt (spart Akku).", "While a window is open the world stands still – it is then redrawn only 20 times per second (saves battery)."]);
-        lab.insertAdjacentElement("afterend", el);
-        el.querySelector("input").onchange = e => { Z.settings.tempo76 = !!e.target.checked; Z.saveSettings && Z.saveSettings(); };
-      } catch (e) { console.error("tempo76", e); }
-      return r;
-    };
-  }
-  menue();
+  Z.menue.haken({ wo: "graphics", k: "w76", s: "tempo76", unter: ['[data-cap]'],
+    text: ["Menüs und Pause stromsparend zeichnen", "Draw menus and pause in power-saving mode"],
+    info: ["Bei offenem Fenster steht die Welt still – sie wird dann nur 20-mal je Sekunde neu gemalt (spart Akku).", "While a window is open the world stands still – it is then redrawn only 20 times per second (saves battery)."] });
 
   Z.tempo76 = {
     stand: () => ({ an: an(), ruhig: ruhig(), gemalt: stat.gemalt, gespart: stat.gespart, aussen: Z.gfx.render === huelle }),

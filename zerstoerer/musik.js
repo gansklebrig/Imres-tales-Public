@@ -31,9 +31,9 @@
   "use strict";
   const Z = window.Z, A = Z.audio;
   const K = n => "klang/" + n + ".mp3";
-  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const clamp = Z.U.clamp;
   const rnd = (a, b) => a + Math.random() * (b - a);
-  const pick = l => l[Math.floor(Math.random() * l.length)];
+  const pick = Z.U.wahl;
 
   /* verfügbare Tonhöhen je Instrument (MIDI-Nummern der Aufnahmen in klang/) */
   const INST = {
@@ -851,37 +851,64 @@
   const titleOn = () => { const el = document.getElementById("title"); return !!(el && !el.hidden); };
   const startTitle = () => { if (!titleOn() || !A.init) return; A.init(); if (A.ok && M.id !== "titel") M.set("titel"); };
   addEventListener("pointerdown", startTitle, true); addEventListener("keydown", startTitle, true);
-  M.update = (dt) => {
-    if (A.ok && titleOn() && M.id !== "titel") M.set("titel");
-    if (!A.ok || !M.prof || !M.out) return;
-    hookSettings();
-    const p = M.prof, c = A.ctx, now = c.currentTime, D = DYN[dynMode()];
-    dt = Math.min(dt || 0, 0.1);
-    const paused = !!(Z.paused && Z.ui && Z.ui.modalOpen) && !(M.prof && M.prof.still); /* Trauer/Abspann laufen unter ihrem Fenster ungedämpft weiter */
-    if (!paused) M.raw = gameIntensity(dt);
-    /* Tod: keine Abtreppung über Kampf/Spannung – Intensität sofort weg, der Tod-Stinger trägt den Übergang */
-    const dead = !!(Z.player && Z.player.dead);
-    if (dead && !M.wasDead) { M.intensity = 0; M.heat = 0; M.pushes.length = 0; M.hold = [0, 0, 0, 0]; M.want = 0; }
-    M.wasDead = dead;
-    /* Bossmusik zählt nur, solange ein Boss lebt (oder sein Einsatz gerade eingeleitet wird);
-       in der Arena vor dem Auftritt bleibt es bei Spannung, nach dem Sieg wird es ruhig */
-    M.bossOn = !!(p.boss && ((Z.boss && !Z.bossDefeated && !Z.boss.dead) || (M.bossLead && now < M.bossLead + 1)));
+  function ruheWahl(dt, now, tr, pm, cm, set) {
+    /* Ruhe-Abschnitt „puls“ braucht Pulsbass- und Schlag-Bus auch in der Erkundung (weich ein- und ausgeblendet) */
+    /* Halftime während der Zeitlupe (mindestens einen halben Takt), Bossphase und Wut */
+    const fx = Z.fx; if (fx && fx.slow > 0 && fx.slowT > 0) M.halfUntil = now + Math.max(fx.slowT, (M.beat || 0.3) * 4);
+    M.half = M.tier >= 2 && M.tier < 4 && now < (M.halfUntil || 0);
+    const bz = Z.boss && !Z.boss.dead && !Z.bossDefeated ? Z.boss : null; M.bossPh = bz ? bz.phase | 0 : 0; M.wut = !!(bz && bz.rage);
+    if (M.wut) M.rage = Math.max(M.rage, 0.4);
+    const rP = tr <= 1 && M.ruheA === "puls" ? 1 : 0; M.rP = (M.rP || 0) + (rP - (M.rP || 0)) * Math.min(1, dt * 0.8);
+    set(M.busPuls, LAY.puls[tr] * pm * cm + 0.55 * M.rP * pm * (M.exq || 1) + (tr === 2 && M.kampfA === "treiben" ? 0.7 * pm * cm : 0));
+    set(M.busPerc, LAY.perc[tr] * pm * cm + 0.5 * M.rP * pm * (M.exq || 1));
+  }
+  function teppichFuehren(dt, now, I, tension) {
+    /* Teppich: im Kampf heller und lauter, bei wenig Leben dunkel */
+    const P = Z.player, lowHp = P && !P.dead && Z.level && !Z.level.hub && P.hpMax ? clamp((0.32 - P.hp / P.hpMax) / 0.22, 0, 1) : 0;
+    M.low += (lowHp - M.low) * Math.min(1, dt * 1.5);
+    if (M.pad) M.pad.f.frequency.setTargetAtTime((600 + 1500 * M.C * I + 300 * tension) * (1 - 0.45 * M.low), now, 0.5);
+  }
+  function pausenDaempfung(dt, p, now, paused) {
+    /* Pause: dumpf und leiser; wenig Leben: Tiefpass, der mit dem Puls atmet */
+    M.pausedMix += ((paused ? 1 : 0) - M.pausedMix) * Math.min(1, dt * 4);
+    const beatPh = (now * (p.bpm / 60)) % 1, pls = M.low > 0.05 ? Math.exp(-beatPh * 6) : 0;
+    let cut = 20000 * Math.pow(0.08, M.low * 0.9) * (1 + pls * M.low * 0.8);
+    cut = Math.min(cut, paused ? 900 : 20000);
+    M.lp.frequency.setTargetAtTime(cut, now, paused ? 0.15 : 0.08);
+  }
+  function klingenKappen(dt, now, paused, bossUp) {
+    /* R15 Dichte-Ausgleich (Desktop, keine Stimmengrenze): klingen mehr als 30 Musikstimmen (Boss Phase 3 + Wut + Stinger: bis 75),
+       wird der Satz weich um √(30/Stimmen) zurückgenommen (höchstens auf 0,6, ~1 s geglättet) – Handheld (≤ 30) unberührt */
+    const dz = clamp(Math.sqrt(30 / Math.max(30, M.live || 0)), 0.6, 1); M.dichteG = (M.dichteG || 1) + (dz - (M.dichteG || 1)) * Math.min(1, dt * 1.2);
+    if (M.eqK) M.eqK.gain.setTargetAtTime((M.tier || 0) >= 2 ? (M.eqKdB != null ? M.eqKdB : -3) : 0, now, 0.8);
+    M.out.gain.setTargetAtTime(0.62 * (M.trim || 1) * bossUp * (paused ? 0.6 : 1) * (1 - 0.15 * M.low) * M.dichteG, now, 0.2);
+  }
+  function taktGeben(p, now, I) {
+    /* Taktgeber: Achtel, 8 je Takt, Phrase = 2 Takte, Akkordfolge = 4 Akkorde */
+    const tempo = p.bpm * (p.calm ? 1 : 1 + 0.05 * M.C + 0.02 * (M.tier >= 3 ? 1 : 0) + 0.03 * M.rage);
+    const beat = (M.beat = 60 / tempo / 2);
+    if (M.next < now - 0.25) { M.next = now + 0.05; } /* nach einem Hänger (Tab im Hintergrund) nicht alles nachholen */
+    let guard = 0;
+    while (M.next < now + 0.16 && guard++ < 16) { scheduleStep(M.next, beat, I); M.step++; M.next += beat; }
+  }
+  function siegAusklang(p, D) {
     /* Boss gefallen: nicht über Elite/Kampf abtreppen, sondern nach dem Siegesakkord direkt zur Ruhe */
     if (M.wasBoss && !M.bossOn && (Z.bossDefeated || (Z.boss && Z.boss.dead))) { M.intensity = Math.min(M.intensity, 0.1); M.heat = 0; M.pushes.length = 0; M.want = 0; M.hold = [0, 0, 0, 0]; M.rage = 0; }
     M.wasBoss = M.bossOn;
     const wait = p.boss && !M.bossOn && Z.level && Z.level.arena && !Z.bossDefeated;
     const goal = clamp(Math.max((M.raw || 0) * (D.k || (M.bossOn ? 1 : 0)), wait ? 0.32 : 0), 0, 1);
+    return goal;
+  }
+  function spannungGlaetten(dt, p, paused, goal) {
     /* Glättung: schnell hinauf, langsam hinab */
     if (!paused) M.intensity += (goal - M.intensity) * Math.min(1, dt * (goal > M.intensity ? 2.2 : 0.5));
     const I = M.bossOn ? Math.max(0.75, M.intensity) : M.intensity;
     M.goal = goal;
     if (!paused) M.want = chooseTier(I, dt);
     if (p.calm && M.tier) { M.tier = M.want = 0; M.combat = false; M.tierName = TIER_NAME[0]; }
-    /* weiche Hilfsgröße für Teppich und Kulisse */
-    const cT = M.tier >= 2 ? 1 : 0;
-    M.C += (cT - M.C) * Math.min(1, dt * (cT > M.C ? 2.5 : 0.35));
-    const tension = p.calm ? 0 : clamp((I - 0.1) / 0.32, 0, 1);
-    M.T = M.tier === 1 ? tension : 0;
+    return I;
+  }
+  function ebenenFuehren(dt, p, now, D, paused, I, tension) {
     /* Ebenen nach Stufe: hinauf schnell (der Einsatz sitzt auf der Taktgrenze, weil vorher keine Noten dieser Ebene
        geplant werden), hinab langsam ausklingend */
     /* Runde 9 (Gesamtmischung über einen Lauf): Ruhe→Kampf sprang die Musik um 6–10 dB – Kampfebenen −2 dB, Ruheebenen +1 dB;
@@ -897,41 +924,39 @@
     set(M.busTen, LAY.ten[tr] * (0.4 + 0.6 * M.T) * pm);
     set(M.busCmb, LAY.cmb[tr] * (0.85 + 0.2 * I) * pm * cm);
     set(M.busDr, LAY.dr[tr] * (0.7 + 0.35 * I) * pm * cm);
-    /* Ruhe-Abschnitt „puls“ braucht Pulsbass- und Schlag-Bus auch in der Erkundung (weich ein- und ausgeblendet) */
-    /* Halftime während der Zeitlupe (mindestens einen halben Takt), Bossphase und Wut */
-    const fx = Z.fx; if (fx && fx.slow > 0 && fx.slowT > 0) M.halfUntil = now + Math.max(fx.slowT, (M.beat || 0.3) * 4);
-    M.half = M.tier >= 2 && M.tier < 4 && now < (M.halfUntil || 0);
-    const bz = Z.boss && !Z.boss.dead && !Z.bossDefeated ? Z.boss : null; M.bossPh = bz ? bz.phase | 0 : 0; M.wut = !!(bz && bz.rage);
-    if (M.wut) M.rage = Math.max(M.rage, 0.4);
-    const rP = tr <= 1 && M.ruheA === "puls" ? 1 : 0; M.rP = (M.rP || 0) + (rP - (M.rP || 0)) * Math.min(1, dt * 0.8);
-    set(M.busPuls, LAY.puls[tr] * pm * cm + 0.55 * M.rP * pm * (M.exq || 1) + (tr === 2 && M.kampfA === "treiben" ? 0.7 * pm * cm : 0));
-    set(M.busPerc, LAY.perc[tr] * pm * cm + 0.5 * M.rP * pm * (M.exq || 1));
-    /* Teppich: im Kampf heller und lauter, bei wenig Leben dunkel */
-    const P = Z.player, lowHp = P && !P.dead && Z.level && !Z.level.hub && P.hpMax ? clamp((0.32 - P.hp / P.hpMax) / 0.22, 0, 1) : 0;
-    M.low += (lowHp - M.low) * Math.min(1, dt * 1.5);
-    if (M.pad) M.pad.f.frequency.setTargetAtTime((600 + 1500 * M.C * I + 300 * tension) * (1 - 0.45 * M.low), now, 0.5);
-    /* Pause: dumpf und leiser; wenig Leben: Tiefpass, der mit dem Puls atmet */
-    M.pausedMix += ((paused ? 1 : 0) - M.pausedMix) * Math.min(1, dt * 4);
-    const beatPh = (now * (p.bpm / 60)) % 1, pls = M.low > 0.05 ? Math.exp(-beatPh * 6) : 0;
-    let cut = 20000 * Math.pow(0.08, M.low * 0.9) * (1 + pls * M.low * 0.8);
-    cut = Math.min(cut, paused ? 900 : 20000);
-    M.lp.frequency.setTargetAtTime(cut, now, paused ? 0.15 : 0.08);
+    ruheWahl(dt, now, tr, pm, cm, set);
+    teppichFuehren(dt, now, I, tension);
+    pausenDaempfung(dt, p, now, paused);
+  }
+  M.update = (dt) => {
+    if (A.ok && titleOn() && M.id !== "titel") M.set("titel");
+    if (!A.ok || !M.prof || !M.out) return;
+    const p = M.prof, c = A.ctx, now = c.currentTime, D = DYN[dynMode()];
+    dt = Math.min(dt || 0, 0.1);
+    const paused = !!(Z.paused && Z.ui && Z.ui.modalOpen) && !(M.prof && M.prof.still); /* Trauer/Abspann laufen unter ihrem Fenster ungedämpft weiter */
+    if (!paused) M.raw = gameIntensity(dt);
+    /* Tod: keine Abtreppung über Kampf/Spannung – Intensität sofort weg, der Tod-Stinger trägt den Übergang */
+    const dead = !!(Z.player && Z.player.dead);
+    if (dead && !M.wasDead) { M.intensity = 0; M.heat = 0; M.pushes.length = 0; M.hold = [0, 0, 0, 0]; M.want = 0; }
+    M.wasDead = dead;
+    /* Bossmusik zählt nur, solange ein Boss lebt (oder sein Einsatz gerade eingeleitet wird);
+       in der Arena vor dem Auftritt bleibt es bei Spannung, nach dem Sieg wird es ruhig */
+    M.bossOn = !!(p.boss && ((Z.boss && !Z.bossDefeated && !Z.boss.dead) || (M.bossLead && now < M.bossLead + 1)));
+    const goal = siegAusklang(p, D);
+    const I = spannungGlaetten(dt, p, paused, goal);
+    /* weiche Hilfsgröße für Teppich und Kulisse */
+    const cT = M.tier >= 2 ? 1 : 0;
+    M.C += (cT - M.C) * Math.min(1, dt * (cT > M.C ? 2.5 : 0.35));
+    const tension = p.calm ? 0 : clamp((I - 0.1) / 0.32, 0, 1);
+    M.T = M.tier === 1 ? tension : 0;
+    ebenenFuehren(dt, p, now, D, paused, I, tension);
     /* Boss: jede Phase etwas lauter (+0,8 dB), Wut +0,4 dB – Steigerung, die Begrenzer und Kompressor nicht ausreizt */
     const bossUp = M.bossOn ? (1 + 0.1 * (M.bossPh || 0)) * (M.wut ? 1.05 : 1) : 1;
-    /* R15 Dichte-Ausgleich (Desktop, keine Stimmengrenze): klingen mehr als 30 Musikstimmen (Boss Phase 3 + Wut + Stinger: bis 75),
-       wird der Satz weich um √(30/Stimmen) zurückgenommen (höchstens auf 0,6, ~1 s geglättet) – Handheld (≤ 30) unberührt */
-    const dz = clamp(Math.sqrt(30 / Math.max(30, M.live || 0)), 0.6, 1); M.dichteG = (M.dichteG || 1) + (dz - (M.dichteG || 1)) * Math.min(1, dt * 1.2);
-    if (M.eqK) M.eqK.gain.setTargetAtTime((M.tier || 0) >= 2 ? (M.eqKdB != null ? M.eqKdB : -3) : 0, now, 0.8);
-    M.out.gain.setTargetAtTime(0.62 * (M.trim || 1) * bossUp * (paused ? 0.6 : 1) * (1 - 0.15 * M.low) * M.dichteG, now, 0.2);
+    klingenKappen(dt, now, paused, bossUp);
     /* Wut der Bossphase klingt langsam ab, bleibt aber, solange der Boss lebt */
     if (M.rage > 0 && !(Z.boss && !Z.bossDefeated)) M.rage = Math.max(0, M.rage - dt * 0.2);
 
-    /* Taktgeber: Achtel, 8 je Takt, Phrase = 2 Takte, Akkordfolge = 4 Akkorde */
-    const tempo = p.bpm * (p.calm ? 1 : 1 + 0.05 * M.C + 0.02 * (M.tier >= 3 ? 1 : 0) + 0.03 * M.rage);
-    const beat = (M.beat = 60 / tempo / 2);
-    if (M.next < now - 0.25) { M.next = now + 0.05; } /* nach einem Hänger (Tab im Hintergrund) nicht alles nachholen */
-    let guard = 0;
-    while (M.next < now + 0.16 && guard++ < 16) { scheduleStep(M.next, beat, I); M.step++; M.next += beat; }
+    taktGeben(p, now, I);
   };
 
   /* ---------- Akzente je Gebiet/Boss (nur in Kampf, Elite, Boss) ---------- */
@@ -981,236 +1006,273 @@
       for (let k = 0; k < 2; k++) playNote(p.col, tone((st * 2 + k) % 4, p.root + 24), t + k * beat * 0.5, 0.045, beat * 0.8, M.busCol);
     }
   };
-  function scheduleStep(t, beat, I) {
-    const p = M.prof, st = M.step % 8, bar = Math.floor(M.step / 8), ph = M.step % 16;
+  /* ---------- Ein Achtelschritt ----------
+     scheduleStep bestimmt Stufe, Akkord und Spielweise des Schritts (Lage s) und ruft dann Stimme für Stimme auf. */
+  function stufenwechsel(t, st, bar) {
     /* Stufenwechsel nur auf Grenzen: Kampf auf jede Viertel, Elite/Boss auf halbe Takte, abwärts auf die Eins */
-    if (M.want !== M.tier) {
-      /* R16: zurück in die Ruhe nur auf den Beginn einer Zwei-Takt-Phrase (vorher: jede Eins) */
-      const raum = M.raumFrei && A.ctx.currentTime - M.raumFrei < 20; /* R18: nach dem letzten Gegner auf die nächste Eins */
-      const w = M.want, ok = w > M.tier ? (w <= 2 ? st % 2 === 0 : st % 4 === 0) : (st === 0 && (w >= 2 || M.tier < 2 || bar % 2 === 0 || raum));
-      const vorher = M.tier;
-      if (ok) commitTier(w, t);
-      /* R16 harmonischer Anschluss: beim Einstieg in den Kampf die Kampf-Akkordfolge so drehen, dass sie mit dem gerade klingenden
-         Akkord weitergeht (statt mitten im Takt auf einen fremden Akkord zu springen); ebenso zurück in die Ruhe */
-      if (ok && (vorher < 2) !== (w < 2) && M.chord != null) {
-        const pr = w >= 2 ? M.progC : M.progE, k = pr ? pr.indexOf(M.chord) : -1;
-        if (k >= 0) { const at = w >= 2 ? bar % 4 : Math.floor(bar / 2) % 4, sh = (k - at + 4) % 4, rot = pr.map((_, i) => pr[(i + sh) % 4]); if (w >= 2) M.progC = rot; else M.progE = rot; M.stats.anschluss = (M.stats.anschluss || 0) + 1; }
-      }
+    if (M.want === M.tier) return;
+    /* R16: zurück in die Ruhe nur auf den Beginn einer Zwei-Takt-Phrase (vorher: jede Eins) */
+    const raum = M.raumFrei && A.ctx.currentTime - M.raumFrei < 20; /* R18: nach dem letzten Gegner auf die nächste Eins */
+    const w = M.want, ok = w > M.tier ? (w <= 2 ? st % 2 === 0 : st % 4 === 0) : (st === 0 && (w >= 2 || M.tier < 2 || bar % 2 === 0 || raum));
+    const vorher = M.tier;
+    if (ok) commitTier(w, t);
+    /* R16 harmonischer Anschluss: beim Einstieg in den Kampf die Kampf-Akkordfolge so drehen, dass sie mit dem gerade klingenden
+       Akkord weitergeht (statt mitten im Takt auf einen fremden Akkord zu springen); ebenso zurück in die Ruhe */
+    if (ok && (vorher < 2) !== (w < 2) && M.chord != null) {
+      const pr = w >= 2 ? M.progC : M.progE, k = pr ? pr.indexOf(M.chord) : -1;
+      if (k >= 0) { const at = w >= 2 ? bar % 4 : Math.floor(bar / 2) % 4, sh = (k - at + 4) % 4, rot = pr.map((_, i) => pr[(i + sh) % 4]); if (w >= 2) M.progC = rot; else M.progE = rot; M.stats.anschluss = (M.stats.anschluss || 0) + 1; }
     }
-    const tr = M.tier, combat = tr >= 2;
-    /* Harmonie: Erkundung zwei Takte je Akkord, Kampf einer */
-    const slow = !combat;
-    const prog = combat ? M.progC : M.progE;
-    const ci = slow ? Math.floor(bar / 2) % 4 : bar % 4;
-    const chord = prog[ci];
-    const chordStart = st === 0 && (!slow || bar % 2 === 0);
-    if (st === 0 && bar % 8 === 0 && M.step > 0) {
-      /* neue Akkordfolge alle 8 Takte, nie dieselbe zweimal */
-      const pool = combat ? (p.progC || PROG_CMB) : (p.progE || PROG_EXP); let np; do { np = pick(pool); } while (np === prog && pool.length > 1);
-      if (combat) M.progC = np; else M.progE = np;
-      if (Math.random() < 0.5) M.ost = pick(OSTP);
-      if (!combat && !M.ruheFix) { M.ruheBars = (M.ruheBars || 0) + 8; if (!M.ruheA || M.ruheBars >= M.ruheLen) pickRuhe(); }
+  }
+  function akkordfolge(p, combat, prog) {
+    /* neue Akkordfolge alle 8 Takte, nie dieselbe zweimal */
+    const pool = combat ? (p.progC || PROG_CMB) : (p.progE || PROG_EXP); let np; do { np = pick(pool); } while (np === prog && pool.length > 1);
+    if (combat) M.progC = np; else M.progE = np;
+    if (Math.random() < 0.5) M.ost = pick(OSTP);
+    if (!combat && !M.ruheFix) { M.ruheBars = (M.ruheBars || 0) + 8; if (!M.ruheA || M.ruheBars >= M.ruheLen) pickRuhe(); }
+  }
+  /* Kampf-Abschnitte: Takte zählen, alle 8 Takte neu wählen; Kette/Adrenalin sofort treiben, Breakdown bei vielen Gegnern in den Aufbau */
+  function kampfAbschnitt() {
+    M.kampfBars = (M.kampfBars || 0) + 1;
+    if (!M.kampfFix) {
+      if (M.kampfBars >= 8) pickKampf();
+      else if (M.kampfA !== "treiben" && ((M.chain || 0) >= 6 || (Z.player && Z.player.st && Z.player.st.adrenalin > 0))) pickKampf("treiben");
+      else if (M.kampfA === "breakdown" && M.kampfBars < 6 && kampfNah() >= 3) M.kampfBars = 6;
     }
-    /* Kampf-Abschnitte: Takte zählen, alle 8 Takte neu wählen; Kette/Adrenalin sofort treiben, Breakdown bei vielen Gegnern in den Aufbau */
-    if (st === 0 && combat && tr < 4 && M.step > 0) {
-      M.kampfBars = (M.kampfBars || 0) + 1;
-      if (!M.kampfFix) {
-        if (M.kampfBars >= 8) pickKampf();
-        else if (M.kampfA !== "treiben" && ((M.chain || 0) >= 6 || (Z.player && Z.player.st && Z.player.st.adrenalin > 0))) pickKampf("treiben");
-        else if (M.kampfA === "breakdown" && M.kampfBars < 6 && kampfNah() >= 3) M.kampfBars = 6;
-      }
-    }
-    M.chord = chord;
-    const tone = (i, base) => deg(p.scale, chord + [0, 2, 4, 7][i], base);
-    if (chordStart) padChord(chord, t, slow ? 0.6 : 0.18);
-    if (ph === 0) planPhrase();
-    const hum = () => t + rnd(-0.006, 0.01);
-    const RA = !combat ? (M.ruheA || "grund") : "grund", lean = !!(Z.gq && Z.gq.lean);
-
-    /* --- Herzschlag bei wenig Leben: im Takt, langsame Musik auf Vierteln, schnelle auf Halben --- */
-    if (M.low > 0.08 && !(Z.player && Z.player.dead)) {
+  }
+  function sHerz(s) {
+    const { p, t, beat, st } = s;
+    /* --- Herzschlag bei wenig Leben oder großer Bedrohung: im Takt, langsame Musik auf Vierteln, schnelle auf Halben --- */
+    const angst = Z.angst ? clamp((Z.angst.w - 0.45) / 0.55, 0, 1) : 0, hz = Math.max(M.low, angst * 0.9); /* Bosskampf: herzklopfen.js */
+    if (hz > 0.08 && !(Z.player && Z.player.dead)) {
       const every = p.bpm < 100 ? 2 : 4;
-      if (st % every === 0) heart(t, 0.22 + 0.3 * M.low, beat);
+      if (st % every === 0) { heart(t, 0.22 + 0.3 * hz, beat); if (Z.angst && A.musAn() && A.vol.music > 0) Z.angst.takt(t - A.ctx.currentTime); }
     }
-
-    /* --- Erkundung --- */
+  }
+  function sBordun(s) {
+    const { p, t, beat, I, chordStart, tone, RA } = s;
     /* Bordun: jeden Takt neu angestoßen und überlappend, damit die kurzen Aufnahmen keine Lücken lassen */
-    if (st === 0) {
-      const len = beat * 8 * 1.45, re = chordStart ? 1 : 0.75;
-      if (p.drone === "didge") playNote("didge", p.root - 12, t, 0.32 * re, len, M.busExp); /* Didgeridoo bleibt als Orgelpunkt auf dem Grundton */
-      else if (RA === "orgel") { playNote(p.drone, p.root - 12, t, 0.27, len, M.busExp); playNote(p.drone, deg(p.scale, 4, p.root - 12), t, 0.12, len, M.busExp); } /* Orgelpunkt: Grundton und Quinte bleiben liegen */
-      else {
-        /* R16: tiefe Tonarten (Bordun unter C2 ≈ 65 Hz: Keller, Verlies, Schlund, See …) – Bordun −3 dB, sonst überdeckt er 60–120 Hz */
-        const bs = tone(0, p.root - 12), dk = bs < 36 ? 0.7 : 1; playNote(p.drone, bs, t, 0.25 * re * dk, len, M.busExp);
-        /* R16 Stimmführung: zweite Bordunstimme nicht stur auf der Quinte (Quintparallelen bei jedem Akkordwechsel), sondern
-           der nächstgelegene Akkordton (Terz oder Quinte) zur vorigen Lage; liegende Töne bleiben liegen */
-        if (I > 0.25 || p.calm) { const d2 = vlNext("dr2", [tone(1, p.root - 12), tone(2, p.root - 12)].filter(m => m > bs), bs); playNote(p.drone, d2, t, 0.12 * re * dk, len, M.busExp, -1); }
-        else VL.dr2 = null;
-      }
+    const len = beat * 8 * 1.45, re = chordStart ? 1 : 0.75;
+    if (p.drone === "didge") playNote("didge", p.root - 12, t, 0.32 * re, len, M.busExp); /* Didgeridoo bleibt als Orgelpunkt auf dem Grundton */
+    else if (RA === "orgel") { playNote(p.drone, p.root - 12, t, 0.27, len, M.busExp); playNote(p.drone, deg(p.scale, 4, p.root - 12), t, 0.12, len, M.busExp); } /* Orgelpunkt: Grundton und Quinte bleiben liegen */
+    else {
+      /* R16: tiefe Tonarten (Bordun unter C2 ≈ 65 Hz: Keller, Verlies, Schlund, See …) – Bordun −3 dB, sonst überdeckt er 60–120 Hz */
+      const bs = tone(0, p.root - 12), dk = bs < 36 ? 0.7 : 1; playNote(p.drone, bs, t, 0.25 * re * dk, len, M.busExp);
+      /* R16 Stimmführung: zweite Bordunstimme nicht stur auf der Quinte (Quintparallelen bei jedem Akkordwechsel), sondern
+         der nächstgelegene Akkordton (Terz oder Quinte) zur vorigen Lage; liegende Töne bleiben liegen */
+      if (I > 0.25 || p.calm) { const d2 = vlNext("dr2", [tone(1, p.root - 12), tone(2, p.root - 12)].filter(m => m > bs), bs); playNote(p.drone, d2, t, 0.12 * re * dk, len, M.busExp, -1); }
+      else VL.dr2 = null;
     }
-    if (p.pad && st === 0) {
-      const len = beat * 8 * 1.35;
-      /* R16: zwei Flächenstimmen mit Stimmführung (nächster Akkordton, Gegenbewegung bevorzugt) statt Terz+Quinte parallel */
-      const cand = [0, 1, 2].flatMap(i => [tone(i, p.root + 12), tone(i, p.root)]).filter(m => m >= p.root + 5 && m <= p.root + 24);
-      const a1 = vlNext("pd1", cand, null), a2 = vlNext("pd2", cand.filter(m => Math.abs(m - a1) >= 3), a1);
-      playNote(p.pad, Math.max(a1, a2), t, 0.09 + I * 0.04, len, M.busExp, -1);
-      playNote(p.pad, Math.min(a1, a2), t, 0.07 + I * 0.04, len, M.busExp, -1);
-    }
+  }
+  function sFlaeche(s) {
+    const { p, t, beat, I, tone } = s;
+    const len = beat * 8 * 1.35;
+    /* R16: zwei Flächenstimmen mit Stimmführung (nächster Akkordton, Gegenbewegung bevorzugt) statt Terz+Quinte parallel */
+    const cand = [0, 1, 2].flatMap(i => [tone(i, p.root + 12), tone(i, p.root)]).filter(m => m >= p.root + 5 && m <= p.root + 24);
+    const a1 = vlNext("pd1", cand, null), a2 = vlNext("pd2", cand.filter(m => Math.abs(m - a1) >= 3), a1);
+    playNote(p.pad, Math.max(a1, a2), t, 0.09 + I * 0.04, len, M.busExp, -1);
+    playNote(p.pad, Math.min(a1, a2), t, 0.07 + I * 0.04, len, M.busExp, -1);
+  }
+  function sFarbe(s) {
+    const { p, t, beat, st, bar, chord, chordStart, tone, hum, RA, lean } = s;
     /* Farbe: gebrochener Akkord bei Akkordwechseln, sonst seltene Einzeltöne in den Atempausen */
-    if (p.col && tr <= 1 && RA === "phasen") {
+    if (RA === "phasen") {
       /* zwei Schleifen: 5 Achtel (Akkordtöne aufwärts) und 7 Achtel (eine Oktave höher, abwärts) – sie treffen sich erst nach 35 Achteln wieder */
       if (M.step % 5 === 0) { playNote(p.col, tone(M.phA % 4, p.root + 12), hum(), 0.085, beat * 5, M.busCol); M.phA++; }
       if (!lean && M.step % 7 === 3) { playNote(p.col, tone(3 - (M.phB % 3), p.root + 24), hum(), 0.05, beat * 6, M.busCol); M.phB++; }
-    } else if (p.col && tr <= 1 && RA === "atem") {
+    } else if (RA === "atem") {
       if (st === 0 && bar % 2 === 1 && Math.random() < 0.7) playNote(p.col, tone(pick([2, 3]), p.root + 24), hum(), 0.06, beat * 10, M.busCol);
-    } else if (p.col && tr <= 1) {
+    } else {
       if (chordStart && Math.random() < 0.35) { const upw = Math.random() < 0.6; for (let i = 0; i < 4; i++) playNote(p.col, tone(upw ? i : 3 - i, p.root + 12), t + i * beat * 0.5, 0.11 - i * 0.012, beat * 4, M.busCol); }
       else if (!M.phrase && (st === 2 || st === 5) && Math.random() < 0.18) playNote(p.col, deg(p.scale, pick([0, 2, 4, 7, 9]) + chord, p.root + 19), hum(), 0.08, beat * 5, M.busCol);
     }
-    if (p.lager && tr <= 1) lagerStep(p, t, st, bar, ph, beat, chord, tone, chordStart, hum);
+  }
+  function sHymne(s) {
+    const { p, t, beat, st, bar, chord, chordStart, tone } = s;
     /* Abspann: Choral – Chor hält den Akkord, Horn singt eine Quint-Linie, Pauke auf jeder zweiten Eins, ab Takt 9 Glocken */
-    if (p.hymne) {
-      if (chordStart) { for (const i of [0, 1, 2]) playNote("aah", tone(i, p.root + 12), t, 0.07, beat * 15, M.busExp, -1); playNote("horn", deg(p.scale, chord + i0(bar), p.root), t, 0.1, beat * 7, M.busMel, 1); }
-      if (st === 0 && bar % 2 === 0) playNote("timpt", tone(0, p.root - 12), t, 0.16, beat * 4, M.busExp);
-      if (st === 0 && bar >= 8 && bar % 4 === 0) [0, 4, 7].forEach((d, k) => playNote("glock", deg(p.scale, chord + d, p.root + 36), t + k * beat, 0.05, beat * 6, M.busCol, -1));
-    }
+    if (chordStart) { for (const i of [0, 1, 2]) playNote("aah", tone(i, p.root + 12), t, 0.07, beat * 15, M.busExp, -1); playNote("horn", deg(p.scale, chord + i0(bar), p.root), t, 0.1, beat * 7, M.busMel, 1); }
+    if (st === 0 && bar % 2 === 0) playNote("timpt", tone(0, p.root - 12), t, 0.16, beat * 4, M.busExp);
+    if (st === 0 && bar >= 8 && bar % 4 === 0) [0, 4, 7].forEach((d, k) => playNote("glock", deg(p.scale, chord + d, p.root + 36), t + k * beat, 0.05, beat * 6, M.busCol, -1));
+  }
+  function sMelodie(s) {
+    const { p, t, beat, I, ph, tr, combat, chord, hum, RA } = s;
     /* Melodie (Leitmotiv-Noten tragen „semi“: Halbtöne über dem Grundton, auch chromatisch) */
-    if (M.phrase) {
-      for (const n of M.phrase) if (n.s === ph) {
-        const calm = !combat;
-        const vol = (calm ? 0.24 : 0.2 + 0.04 * I) * (n.soft ? 0.55 : 1) * (n.s % 4 === 0 ? 1 : 0.85);
-        let midi;
-        if (n.semi != null) midi = p.root + 12 + n.semi;
-        else {
-          let d = n.d;
-          if (n.s % 4 === 0) { /* betonte Zeit: auf einen Akkordton ziehen */
-            const ct = [chord, chord + 2, chord + 4, chord + 7, chord - 3, chord - 5];
-            let best = d, bd = 99; for (const x of ct) for (const o of [-7, 0, 7]) { const y = x + o; if (Math.abs(y - d) < bd) { bd = Math.abs(y - d); best = y; } }
-            if (bd <= 1) d = best;
-          }
-          midi = deg(p.scale, d, p.root + 12);
-        }
-        if (RA === "hoch" && calm) { midi += 12; }
-        playNote(p.mel, midi, hum(), vol * (RA === "hoch" && calm ? 0.72 : 1), beat * n.l * (calm ? 1.6 : 1.1) + 0.1, M.busMel);
-        /* Kanon: die Farbe antwortet einen Takt später eine Quinte höher (nicht auf weichen Echo-Noten) */
-        if (RA === "kanon" && calm && p.col && !n.soft) {
-          const m2 = n.semi != null ? midi + 7 : deg(p.scale, n.d + 4, p.root + 12);
-          playNote(p.col, m2, t + beat * 8, vol * 0.42, beat * n.l * 1.4 + 0.1, M.busCol);
-        }
-        /* höchste Stufen: Blech verdoppelt die Melodie eine Oktave tiefer */
-        if (combat && (tr >= 3 || I > 0.8 || M.rage > 0.3) && n.s % 2 === 0 && p.brass) playNote(p.brass, midi - 12, t, 0.1, beat * n.l, M.busCmb, -1);
-      }
-    }
-
-    /* --- Ruhe-Abschnitt „puls“: weicher Herzpuls (Sub-Trommel 1 und 3, Pulsbass auf den Offbeats, feine Ticks) --- */
-    if (RA === "puls" && tr <= 1 && !p.calm) {
-      if (st === 0 || st === 4) kick(t, st === 0 ? 0.42 : 0.3);
-      if (st % 2 === 1) pulse(tone(0, p.root - 24) + (st === 7 && bar % 2 ? 7 : 0), t, 0.09, beat * 0.9, 0.12 + 0.1 * Math.sin(M.step * 0.07));
-      if (!lean && st % 2 === 1) tick(t + beat / 2, 0.022, 0.03);
-    }
-    /* --- Spannung (Gegner wach, aber noch kein Kampf) --- */
-    if (tr === 1) {
-      if (st === 0 || st === 4) playNote("timpt", tone(st === 0 ? 0 : 2, p.root - 12), t, 0.2 + 0.1 * M.T, beat * 3, M.busTen);
-      if (M.T > 0.45 && (st === 0 || st === 3 || st === 6)) playNote("pizz", tone(st === 6 ? 2 : 0, p.root - 12), hum(), 0.16, beat * 1.5, M.busTen);
-    }
-
-    /* --- Kampf, Elite, Boss --- */
-    /* --- Wasser (See, Demogorgon): Tropfen aus Celesta und seltene Walrufe, in jeder Stufe --- */
-    if (p.water) {
-      if (tr <= 1 && Math.random() < 0.09) playNote("cel", deg(p.scale, chord + pick([0, 2, 4, 7, 9, 11]), p.root + 36), t + beat * 0.5 * Math.floor(Math.random() * 2), 0.045, beat * 6, M.busCol);
-      if (st === 0 && (M.whaleT = (M.whaleT || 0) - 1) <= 0 && (tr <= 1 || Math.random() < 0.3)) {
-        M.whaleT = 10 + Math.floor(Math.random() * 10);
-        const a = deg(p.scale, pick([4, 5, 7]), p.root + 12), b = deg(p.scale, pick([0, 2, 9]), p.root + 12);
-        whale(t, a, b, beat * 8 * rnd(1.3, 2), 0.05 * p.water);
-        M.stats.whale = (M.stats.whale || 0) + 1;
-      }
-    }
-
-    /* --- Kampf, Elite, Boss --- */
-    if (p.ost && combat) {
-      const hi3 = tr >= 3, acc = st === 0 || st === 3 || st === 6; /* 3+3+2 */
-      const oi = M.ost[st], ost = p.ostC || p.ost;
-      /* Kampf-Abschnitte (pickKampf): voll · wechsel (Backbeat 2+4, Ostinato eine Oktave höher, Filter wandert) · breakdown (6 Takte
-         ausgedünnt und gefiltert, 2 Takte Aufbau mit öffnendem Filter, Ticks 8tel→16tel, Wirbel) · treiben (Kick auf allen Vierteln,
-         16tel-Ticks, Pulsbass). Halftime während der Zeitlupe (Schlag auf 1 und 3). Tom-Fill, wenn eine Elite einsetzt.
-         Boss: Phase 2 Spiccato-16tel + Bassverdopplung, Phase 3 tiefer Chor-Orgelpunkt + Fill alle 2 Takte; Wut: Blech-Cluster
-         (Grundton + kleine Sekunde), Posaunen-Stöße, Wirbel alle 4 Takte. */
-      /* R14: lange Wächter-/Bosskämpfe (Stufe 4: 1–2 min ohne Phasenwechsel) – alle 24 Takte 4 Takte „wechsel“ (Backbeat,
-         Ostinato oktaviert, Filter wandert) als Zwischenspiel, damit der Satz nicht 2 Minuten gleich kreist */
-      const boss = tr === 4;
-      if (boss && st === 0 && M.bossBarAt !== t) { M.bossBarAt = t; M.bossBarN = (M.bossBarN || 0) + 1; } else if (!boss) M.bossBarN = 0;
-      const bZw = boss && M.bossBarN % 24 >= 17 && M.bossBarN % 24 <= 20;
-      if (bZw && st === 0 && M.bossBarN % 24 === 17) M.stats.bossZw = (M.stats.bossZw || 0) + 1;
-      const KA = boss ? (bZw ? "wechsel" : "voll") : (M.kampfA || "voll"), kB = M.kampfBars || 0;
-      const brk = KA === "breakdown" && kB < 6, build = KA === "breakdown" && kB >= 6, drv = KA === "treiben", alt = KA === "wechsel";
-      const half = !!M.half, bph = boss ? M.bossPh || 0 : 0, wut = boss && !!M.wut;
-      const fill = !boss && M.want === 3 && M.tier === 2 && st % 4 >= 2;
-      cmFilter(p, t, beat, brk, build, kB, st, bar, half, alt);
-      if (st === 0 && M.kampfNeu) { M.kampfNeu = false; hit("crash", t, 0.16, 1); }
-      /* Kernnoten auf der Eins (Ostinato, Bass, Blech-Akkord, tiefe Trommel) mit Vorrang 1: auf Handheld Grenze 18 statt 14 */
-      const one = st === 0 ? 1 : undefined;
-      if (!(half && st % 2) && !(brk && !acc)) playNote(ost, tone(oi, alt ? p.root : p.root - 12), t, ((acc ? 0.22 : 0.14) + 0.04 * I) * (brk ? 0.85 : 1), beat * (half ? 1.9 : 0.95), M.busCmb, one);
-      if ((I > 0.7 || hi3 || drv) && acc && !brk && !half) playNote(ost, tone(oi, alt ? p.root + 12 : p.root), t, 0.1, beat * 0.9, M.busCmb, -1);
-      if (st === 0 || (!brk && !half && (I > 0.65 || hi3 || drv) && (st === 3 || st === 6))) playNote(p.bass, lift(tone(0, p.root - 24), 30), t, st === 0 ? 0.3 : 0.2, beat * (st === 0 ? 3 : 2.2), M.busCmb, one);
-      if (chordStart && p.brass && !brk && (I > 0.55 || hi3 || drv)) for (const i of (Z.gq && Z.gq.mini ? [0] : Z.gq && Z.gq.lean ? [0, 2] : [0, 1, 2])) playNote(p.brass, tone(i, p.root), t + i * 0.008, 0.11, beat * 1.6, M.busCmb, one); /* Handheld: Grundton + Quinte */
-      if ((hi3 || I > 0.85 || M.rage > 0) && st === 0 && !brk) for (const i of [1, 2]) playNote("vlntrem", tone(i, p.root + 24), t, 0.06 + 0.03 * M.rage, beat * 8.4, M.busCmb, -1);
-      if ((tr === 4 || M.ambush || M.rage > 0) && st === 0 && bar % 2 === 0) for (const i of [0, 1, 2]) playNote("aah", tone(i, p.root + 12), t, 0.07, beat * 16, M.busCmb, -1);
-      /* Boss-Phasen: jede Phase eine neue Schicht */
-      /* Handheld (Grenze 14): Phasen- und Wutschichten ausgedünnt – Spiccato nur auf jeder zweiten Achtel, keine zweite Bassstimme,
-         Posaune nur auf der 3, hohe Trommel nur außerhalb der Wut (die Ticks tragen die Sechzehntel); sonst gingen in Phase 2/3 ~44 % verloren */
-      const ln = !!(Z.gq && Z.gq.lean), mn = !!(Z.gq && Z.gq.mini); /* „minimal“ (Grenze 10): noch eine Stufe schlanker */
-      if (boss && bph >= 1 && !half && !mn && (!ln || st % 2 === 0)) playNote(ost, tone(M.ost[(st + 2) % 8], p.root + 12), t + beat / 2, 0.065 * (ln ? 1.25 : 1), beat * 0.45, M.busCmb);
-      if (boss && bph >= 1 && !ln && (st === 0 || st === 4)) playNote(p.bass, tone(0, p.root - 12), t, 0.15, beat * 1.8, M.busCmb);
-      if (boss && bph >= 2 && st === 0 && bar % 2 === 0) { playNote("ooh", p.root, t, 0.08, beat * 16.5, M.busCmb, -1); playNote("ooh", p.root + 7, t, 0.05, beat * 16.5, M.busCmb, -1); }
-      /* Wut: eigene Farbe */
-      if (wut) {
-        if (st === 0) { const b = p.brass || "blech"; playNote(b, p.root + 12, t, 0.09, beat * 0.8, M.busCmb); playNote(b, p.root + 13, t + 0.01, 0.07, beat * 0.8, M.busCmb); }
-        if ((st === 3 && !mn) || (st === 6 && !ln)) playNote("pos", tone(0, p.root - 12), t, 0.11, beat * 0.6, M.busCmb);
-      }
-      /* Trommeln (Aufnahmen) */
-      const [lo, mid, hi] = p.dr || [];
-      if (half) { if (lo && st === 0) hit(lo, t, 0.8, 0.94, undefined, false, true); if (mid && st === 4) hit(mid, t, 0.62, 0.9); if (st === 0) kick(t, 0.55); }
-      else if (brk) { if (lo && st === 0) hit(lo, t, kB % 2 ? 0.35 : 0.5, 0.95, undefined, false, true); if (st === 0 || st === 4) kick(t, st ? 0.25 : 0.4); }
+    for (const n of M.phrase) if (n.s === ph) {
+      const calm = !combat;
+      const vol = (calm ? 0.24 : 0.2 + 0.04 * I) * (n.soft ? 0.55 : 1) * (n.s % 4 === 0 ? 1 : 0.85);
+      let midi;
+      if (n.semi != null) midi = p.root + 12 + n.semi;
       else {
-        if (lo) { if (st === 0) hit(lo, t, 0.75, 1, undefined, false, true); if ((I > 0.35 || hi3 || drv) && (alt ? st === 5 : (st === 3 || st === 6))) hit(lo, t, 0.45, 1.06); }
-        if (mid) {
-          if (alt) { if (st === 2 || st === 6) hit(mid, t, 0.45); }
-          else if ((I > 0.5 || hi3 || drv) && st === 4) hit(mid, t, 0.5);
-          const fl = (bar % 4 === 3 && (I > 0.6 || hi3)) || (build && kB === 7) || (boss && bph >= 2 && bar % 2 === 1 && !mn); /* minimal: kein Zusatz-Fill in Phase 3 */
-          if (fl && st >= 5) { hit(mid, t, 0.3 + (st - 5) * 0.08, 1.15); if (!ln || st === 7) hit(mid, t + beat / 2, 0.25 + (st - 5) * 0.08, 1.2); }
-          if (build && kB === 7 && st < 5) hit(mid, t, 0.1 + st * 0.04, 1.2);
-          if (fill) { const k = st % 4 - 2; hit(mid, t, 0.3 + k * 0.12, 1.12); hit(mid, t + beat / 2, 0.36 + k * 0.12, 1.2); }
+        let d = n.d;
+        if (n.s % 4 === 0) { /* betonte Zeit: auf einen Akkordton ziehen */
+          const ct = [chord, chord + 2, chord + 4, chord + 7, chord - 3, chord - 5];
+          let best = d, bd = 99; for (const x of ct) for (const o of [-7, 0, 7]) { const y = x + o; if (Math.abs(y - d) < bd) { bd = Math.abs(y - d); best = y; } }
+          if (bd <= 1) d = best;
         }
-        if (hi && (hi3 || I > 0.72 || M.rage > 0.3 || drv) && st % 2 === 1 && !(ln && (wut || bph >= 1 || mn) && st % 4 === 3) && !(mn && (wut || bph >= 1))) hit(hi, hum(), hi === "amboss" ? 0.12 : 0.22, 1 + rnd(-0.03, 0.03));
-        if ((bar % 8 === 7 && st === 4 && (I > 0.6 || hi3)) || (build && kB === 7 && st === 0) || (wut && st === 0 && bar % 4 === 3)) hit("timproll", t, 0.22);
-        /* Sub-Trommel: stützt die tiefe Trommel; im Boss und beim Treiben auf allen Vierteln */
-        if (st === 0 || ((boss || drv) && st % 2 === 0) || ((I > 0.35 || hi3) && (st === 3 || st === 6))) kick(t, st === 0 ? 0.5 : drv ? 0.42 : 0.34);
+        midi = deg(p.scale, d, p.root + 12);
       }
-      /* Ticks: ab mittlerer Intensität Achtel, ab Elite/Treiben/Wut Sechzehntel; im Aufbau anschwellend (8tel, dann 16tel) */
-      if (!half && !brk && (hi3 || I > 0.6 || drv || build || wut)) {
-        const many = hi3 || drv || wut || (build && kB === 7);
-        const v = (many ? 0.07 : 0.05) * (build ? 0.35 + 0.5 * ((kB - 6) * 8 + st) / 16 : 1);
-        const dm = p.tickDec ? p.tickDec / 0.022 : 1;
-        tick(t, (st % 2 === 0 ? v : v * 0.6) * rnd(0.85, 1.1), (st % 4 === 2 ? 0.05 : 0.022) * dm);
-        if (many) tick(t + beat / 2, v * (drv ? 0.6 : 0.4) * rnd(0.8, 1.1), (drv && st % 2 === 1 ? 0.06 : 0.022) * dm);
+      if (RA === "hoch" && calm) { midi += 12; }
+      playNote(p.mel, midi, hum(), vol * (RA === "hoch" && calm ? 0.72 : 1), beat * n.l * (calm ? 1.6 : 1.1) + 0.1, M.busMel);
+      /* Kanon: die Farbe antwortet einen Takt später eine Quinte höher (nicht auf weichen Echo-Noten) */
+      if (RA === "kanon" && calm && p.col && !n.soft) {
+        const m2 = n.semi != null ? midi + 7 : deg(p.scale, n.d + 4, p.root + 12);
+        playNote(p.col, m2, t + beat * 8, vol * 0.42, beat * n.l * 1.4 + 0.1, M.busCol);
       }
-      /* Akzent des Gebiets bzw. Bosses; Mini-Boss in der Nähe: Blech und Pauke auf jedem Akkord */
-      const fx = p.acc && ACC[p.acc];
-      if (fx && !brk && !half) fx({ p, t, st, bar, beat, tr, I, tone, chordStart, hum });
-      if (M.miniNear && tr >= 3 && !p.boss) {
-        if (st === 0) { playNote("timpt", tone(0, p.root - 12), t, 0.3, beat * 3, M.busCmb); if (p.brass) [0, 1, 2].forEach(i => playNote(p.brass, tone(i, p.root), t, 0.09, beat * 3, M.busCmb)); }
-        if (st === 4 && bar % 2 === 1) playNote("timpt", tone(2, p.root - 12), t, 0.22, beat * 2, M.busCmb);
-      }
-      /* Pulsbass ab Elite (und beim Treiben): Sechzehntelraster, Grundton des Akkords, ab und zu die Quinte */
-      if ((hi3 || drv) && !half) {
-        const pat = tr === 4 ? PULS.boss : PULS.elite, sixt = beat / 2;
-        for (let k = 0; k < 2; k++) {
-          const v = pat[st * 2 + k]; if (!v) continue;
-          const midi = (st === 7 && k === 1) ? tone(2, p.root - 24) : tone(0, p.root - 24);
-          pulse(midi, t + k * sixt, 0.16 * v, sixt * 1.6, v * (0.4 + 0.4 * I));
-        }
-      }
+      /* höchste Stufen: Blech verdoppelt die Melodie eine Oktave tiefer */
+      if (combat && (tr >= 3 || I > 0.8 || M.rage > 0.3) && n.s % 2 === 0 && p.brass) playNote(p.brass, midi - 12, t, 0.1, beat * n.l, M.busCmb, -1);
     }
+  }
+  function sPuls(s) {
+    const { p, t, beat, st, bar, tone, lean } = s;
+    /* --- Ruhe-Abschnitt „puls“: weicher Herzpuls (Sub-Trommel 1 und 3, Pulsbass auf den Offbeats, feine Ticks) --- */
+    if (st === 0 || st === 4) kick(t, st === 0 ? 0.42 : 0.3);
+    if (st % 2 === 1) pulse(tone(0, p.root - 24) + (st === 7 && bar % 2 ? 7 : 0), t, 0.09, beat * 0.9, 0.12 + 0.1 * Math.sin(M.step * 0.07));
+    if (!lean && st % 2 === 1) tick(t + beat / 2, 0.022, 0.03);
+  }
+  function sSpannung(s) {
+    const { p, t, beat, st, tone, hum } = s;
+    /* --- Spannung (Gegner wach, aber noch kein Kampf) --- */
+    if (st === 0 || st === 4) playNote("timpt", tone(st === 0 ? 0 : 2, p.root - 12), t, 0.2 + 0.1 * M.T, beat * 3, M.busTen);
+    if (M.T > 0.45 && (st === 0 || st === 3 || st === 6)) playNote("pizz", tone(st === 6 ? 2 : 0, p.root - 12), hum(), 0.16, beat * 1.5, M.busTen);
+  }
+  function sWasser(s) {
+    const { p, t, beat, st, tr, chord } = s;
+    /* --- Wasser (See, Demogorgon): Tropfen aus Celesta und seltene Walrufe, in jeder Stufe --- */
+    if (tr <= 1 && Math.random() < 0.09) playNote("cel", deg(p.scale, chord + pick([0, 2, 4, 7, 9, 11]), p.root + 36), t + beat * 0.5 * Math.floor(Math.random() * 2), 0.045, beat * 6, M.busCol);
+    if (st === 0 && (M.whaleT = (M.whaleT || 0) - 1) <= 0 && (tr <= 1 || Math.random() < 0.3)) {
+      M.whaleT = 10 + Math.floor(Math.random() * 10);
+      const a = deg(p.scale, pick([4, 5, 7]), p.root + 12), b = deg(p.scale, pick([0, 2, 9]), p.root + 12);
+      whale(t, a, b, beat * 8 * rnd(1.3, 2), 0.05 * p.water);
+      M.stats.whale = (M.stats.whale || 0) + 1;
+    }
+  }
+  function kKern(s) {
+    const { p, t, beat, I, st, bar, tr, chordStart, tone, hi3, acc, oi, ost, brk, drv, alt, half } = s;
+    /* Kernnoten auf der Eins (Ostinato, Bass, Blech-Akkord, tiefe Trommel) mit Vorrang 1: auf Handheld Grenze 18 statt 14 */
+    const one = st === 0 ? 1 : undefined;
+    if (!(half && st % 2) && !(brk && !acc)) playNote(ost, tone(oi, alt ? p.root : p.root - 12), t, ((acc ? 0.22 : 0.14) + 0.04 * I) * (brk ? 0.85 : 1), beat * (half ? 1.9 : 0.95), M.busCmb, one);
+    if ((I > 0.7 || hi3 || drv) && acc && !brk && !half) playNote(ost, tone(oi, alt ? p.root + 12 : p.root), t, 0.1, beat * 0.9, M.busCmb, -1);
+    if (st === 0 || (!brk && !half && (I > 0.65 || hi3 || drv) && (st === 3 || st === 6))) playNote(p.bass, lift(tone(0, p.root - 24), 30), t, st === 0 ? 0.3 : 0.2, beat * (st === 0 ? 3 : 2.2), M.busCmb, one);
+    if (chordStart && p.brass && !brk && (I > 0.55 || hi3 || drv)) for (const i of (Z.gq && Z.gq.mini ? [0] : Z.gq && Z.gq.lean ? [0, 2] : [0, 1, 2])) playNote(p.brass, tone(i, p.root), t + i * 0.008, 0.11, beat * 1.6, M.busCmb, one); /* Handheld: Grundton + Quinte */
+    if ((hi3 || I > 0.85 || M.rage > 0) && st === 0 && !brk) for (const i of [1, 2]) playNote("vlntrem", tone(i, p.root + 24), t, 0.06 + 0.03 * M.rage, beat * 8.4, M.busCmb, -1);
+    if ((tr === 4 || M.ambush || M.rage > 0) && st === 0 && bar % 2 === 0) for (const i of [0, 1, 2]) playNote("aah", tone(i, p.root + 12), t, 0.07, beat * 16, M.busCmb, -1);
+  }
+  function kBoss(s) {
+    const { p, t, beat, st, bar, tone, ost, boss, half, bph, wut, ln, mn } = s;
+    /* Boss-Phasen: jede Phase eine neue Schicht */
+    /* Handheld (Grenze 14): Phasen- und Wutschichten ausgedünnt – Spiccato nur auf jeder zweiten Achtel, keine zweite Bassstimme,
+       Posaune nur auf der 3, hohe Trommel nur außerhalb der Wut (die Ticks tragen die Sechzehntel); sonst gingen in Phase 2/3 ~44 % verloren */
+    if (boss && bph >= 1 && !half && !mn && (!ln || st % 2 === 0)) playNote(ost, tone(M.ost[(st + 2) % 8], p.root + 12), t + beat / 2, 0.065 * (ln ? 1.25 : 1), beat * 0.45, M.busCmb);
+    if (boss && bph >= 1 && !ln && (st === 0 || st === 4)) playNote(p.bass, tone(0, p.root - 12), t, 0.15, beat * 1.8, M.busCmb);
+    if (boss && bph >= 2 && st === 0 && bar % 2 === 0) { playNote("ooh", p.root, t, 0.08, beat * 16.5, M.busCmb, -1); playNote("ooh", p.root + 7, t, 0.05, beat * 16.5, M.busCmb, -1); }
+    /* Wut: eigene Farbe */
+    if (wut) {
+      if (st === 0) { const b = p.brass || "blech"; playNote(b, p.root + 12, t, 0.09, beat * 0.8, M.busCmb); playNote(b, p.root + 13, t + 0.01, 0.07, beat * 0.8, M.busCmb); }
+      if ((st === 3 && !mn) || (st === 6 && !ln)) playNote("pos", tone(0, p.root - 12), t, 0.11, beat * 0.6, M.busCmb);
+    }
+  }
+  function kTrommeln(s) {
+    const { p, t, beat, I, st, bar, hum, hi3, boss, kB, brk, build, drv, alt, half, bph, wut, fill, ln, mn } = s;
+    /* Trommeln (Aufnahmen) */
+    const [lo, mid, hi] = p.dr || [];
+    if (half) { if (lo && st === 0) hit(lo, t, 0.8, 0.94, undefined, false, true); if (mid && st === 4) hit(mid, t, 0.62, 0.9); if (st === 0) kick(t, 0.55); }
+    else if (brk) { if (lo && st === 0) hit(lo, t, kB % 2 ? 0.35 : 0.5, 0.95, undefined, false, true); if (st === 0 || st === 4) kick(t, st ? 0.25 : 0.4); }
+    else {
+      if (lo) { if (st === 0) hit(lo, t, 0.75, 1, undefined, false, true); if ((I > 0.35 || hi3 || drv) && (alt ? st === 5 : (st === 3 || st === 6))) hit(lo, t, 0.45, 1.06); }
+      if (mid) {
+        if (alt) { if (st === 2 || st === 6) hit(mid, t, 0.45); }
+        else if ((I > 0.5 || hi3 || drv) && st === 4) hit(mid, t, 0.5);
+        const fl = (bar % 4 === 3 && (I > 0.6 || hi3)) || (build && kB === 7) || (boss && bph >= 2 && bar % 2 === 1 && !mn); /* minimal: kein Zusatz-Fill in Phase 3 */
+        if (fl && st >= 5) { hit(mid, t, 0.3 + (st - 5) * 0.08, 1.15); if (!ln || st === 7) hit(mid, t + beat / 2, 0.25 + (st - 5) * 0.08, 1.2); }
+        if (build && kB === 7 && st < 5) hit(mid, t, 0.1 + st * 0.04, 1.2);
+        if (fill) { const k = st % 4 - 2; hit(mid, t, 0.3 + k * 0.12, 1.12); hit(mid, t + beat / 2, 0.36 + k * 0.12, 1.2); }
+      }
+      if (hi && (hi3 || I > 0.72 || M.rage > 0.3 || drv) && st % 2 === 1 && !(ln && (wut || bph >= 1 || mn) && st % 4 === 3) && !(mn && (wut || bph >= 1))) hit(hi, hum(), hi === "amboss" ? 0.12 : 0.22, 1 + rnd(-0.03, 0.03));
+      if ((bar % 8 === 7 && st === 4 && (I > 0.6 || hi3)) || (build && kB === 7 && st === 0) || (wut && st === 0 && bar % 4 === 3)) hit("timproll", t, 0.22);
+      /* Sub-Trommel: stützt die tiefe Trommel; im Boss und beim Treiben auf allen Vierteln */
+      if (st === 0 || ((boss || drv) && st % 2 === 0) || ((I > 0.35 || hi3) && (st === 3 || st === 6))) kick(t, st === 0 ? 0.5 : drv ? 0.42 : 0.34);
+    }
+  }
+  function kTicks(s) {
+    const { p, t, beat, I, st, hi3, kB, brk, build, drv, half, wut } = s;
+    /* Ticks: ab mittlerer Intensität Achtel, ab Elite/Treiben/Wut Sechzehntel; im Aufbau anschwellend (8tel, dann 16tel) */
+    if (!half && !brk && (hi3 || I > 0.6 || drv || build || wut)) {
+      const many = hi3 || drv || wut || (build && kB === 7);
+      const v = (many ? 0.07 : 0.05) * (build ? 0.35 + 0.5 * ((kB - 6) * 8 + st) / 16 : 1);
+      const dm = p.tickDec ? p.tickDec / 0.022 : 1;
+      tick(t, (st % 2 === 0 ? v : v * 0.6) * rnd(0.85, 1.1), (st % 4 === 2 ? 0.05 : 0.022) * dm);
+      if (many) tick(t + beat / 2, v * (drv ? 0.6 : 0.4) * rnd(0.8, 1.1), (drv && st % 2 === 1 ? 0.06 : 0.022) * dm);
+    }
+  }
+  function kAkzente(s) {
+    const { p, t, beat, I, st, bar, tr, chordStart, tone, hum, brk, half } = s;
+    /* Akzent des Gebiets bzw. Bosses; Mini-Boss in der Nähe: Blech und Pauke auf jedem Akkord */
+    const fx = p.acc && ACC[p.acc];
+    if (fx && !brk && !half) fx({ p, t, st, bar, beat, tr, I, tone, chordStart, hum });
+    if (M.miniNear && tr >= 3 && !p.boss) {
+      if (st === 0) { playNote("timpt", tone(0, p.root - 12), t, 0.3, beat * 3, M.busCmb); if (p.brass) [0, 1, 2].forEach(i => playNote(p.brass, tone(i, p.root), t, 0.09, beat * 3, M.busCmb)); }
+      if (st === 4 && bar % 2 === 1) playNote("timpt", tone(2, p.root - 12), t, 0.22, beat * 2, M.busCmb);
+    }
+  }
+  function kPulsbass(s) {
+    const { p, t, beat, I, st, tr, tone } = s;
+    /* Pulsbass ab Elite (und beim Treiben): Sechzehntelraster, Grundton des Akkords, ab und zu die Quinte */
+    const pat = tr === 4 ? PULS.boss : PULS.elite, sixt = beat / 2;
+    for (let k = 0; k < 2; k++) {
+      const v = pat[st * 2 + k]; if (!v) continue;
+      const midi = (st === 7 && k === 1) ? tone(2, p.root - 24) : tone(0, p.root - 24);
+      pulse(midi, t + k * sixt, 0.16 * v, sixt * 1.6, v * (0.4 + 0.4 * I));
+    }
+  }
+  function sKampf(s) {
+    const { p, t, beat, st, bar, tr } = s;
+    const hi3 = tr >= 3, acc = st === 0 || st === 3 || st === 6; /* 3+3+2 */
+    const oi = M.ost[st], ost = p.ostC || p.ost;
+    /* Kampf-Abschnitte (pickKampf): voll · wechsel (Backbeat 2+4, Ostinato eine Oktave höher, Filter wandert) · breakdown (6 Takte
+       ausgedünnt und gefiltert, 2 Takte Aufbau mit öffnendem Filter, Ticks 8tel→16tel, Wirbel) · treiben (Kick auf allen Vierteln,
+       16tel-Ticks, Pulsbass). Halftime während der Zeitlupe (Schlag auf 1 und 3). Tom-Fill, wenn eine Elite einsetzt.
+       Boss: Phase 2 Spiccato-16tel + Bassverdopplung, Phase 3 tiefer Chor-Orgelpunkt + Fill alle 2 Takte; Wut: Blech-Cluster
+       (Grundton + kleine Sekunde), Posaunen-Stöße, Wirbel alle 4 Takte. */
+    /* R14: lange Wächter-/Bosskämpfe (Stufe 4: 1–2 min ohne Phasenwechsel) – alle 24 Takte 4 Takte „wechsel“ (Backbeat,
+       Ostinato oktaviert, Filter wandert) als Zwischenspiel, damit der Satz nicht 2 Minuten gleich kreist */
+    const boss = tr === 4;
+    if (boss && st === 0 && M.bossBarAt !== t) { M.bossBarAt = t; M.bossBarN = (M.bossBarN || 0) + 1; } else if (!boss) M.bossBarN = 0;
+    const bZw = boss && M.bossBarN % 24 >= 17 && M.bossBarN % 24 <= 20;
+    if (bZw && st === 0 && M.bossBarN % 24 === 17) M.stats.bossZw = (M.stats.bossZw || 0) + 1;
+    const KA = boss ? (bZw ? "wechsel" : "voll") : (M.kampfA || "voll"), kB = M.kampfBars || 0;
+    const brk = KA === "breakdown" && kB < 6, build = KA === "breakdown" && kB >= 6, drv = KA === "treiben", alt = KA === "wechsel";
+    const half = !!M.half, bph = boss ? M.bossPh || 0 : 0, wut = boss && !!M.wut;
+    const fill = !boss && M.want === 3 && M.tier === 2 && st % 4 >= 2;
+    cmFilter(p, t, beat, brk, build, kB, st, bar, half, alt);
+    if (st === 0 && M.kampfNeu) { M.kampfNeu = false; hit("crash", t, 0.16, 1); }
+    Object.assign(s, { hi3, acc, oi, ost, boss, kB, brk, build, drv, alt, half, bph, wut, fill, ln: !!(Z.gq && Z.gq.lean), mn: !!(Z.gq && Z.gq.mini) }); /* „minimal“ (Grenze 10): noch eine Stufe schlanker als lean (Grenze 14) */
+    kKern(s); kBoss(s); kTrommeln(s); kTicks(s); kAkzente(s);
+    if ((hi3 || drv) && !half) kPulsbass(s);
+  }
+  function scheduleStep(t, beat, I) {
+    const p = M.prof, st = M.step % 8, bar = Math.floor(M.step / 8), ph = M.step % 16;
+    stufenwechsel(t, st, bar);
+    const tr = M.tier, combat = tr >= 2;
+    /* Harmonie: Erkundung zwei Takte je Akkord, Kampf einer */
+    const slow = !combat, prog = combat ? M.progC : M.progE;
+    const chord = prog[slow ? Math.floor(bar / 2) % 4 : bar % 4], chordStart = st === 0 && (!slow || bar % 2 === 0);
+    if (st === 0 && bar % 8 === 0 && M.step > 0) akkordfolge(p, combat, prog);
+    if (st === 0 && combat && tr < 4 && M.step > 0) kampfAbschnitt();
+    M.chord = chord;
+    const tone = (i, base) => deg(p.scale, chord + [0, 2, 4, 7][i], base);
+    const hum = () => t + rnd(-0.006, 0.01);
+    if (chordStart) padChord(chord, t, slow ? 0.6 : 0.18);
+    if (ph === 0) planPhrase();
+    const s = { p, t, beat, I, st, bar, ph, tr, combat, chord, chordStart, tone, hum, RA: !combat ? (M.ruheA || "grund") : "grund", lean: !!(Z.gq && Z.gq.lean) };
+    sHerz(s);
+    if (st === 0) { sBordun(s); if (p.pad) sFlaeche(s); }
+    if (p.col && tr <= 1) sFarbe(s);
+    if (p.lager && tr <= 1) lagerStep(p, t, st, bar, ph, beat, chord, tone, chordStart, hum);
+    if (p.hymne) sHymne(s);
+    if (M.phrase) sMelodie(s);
+    if (s.RA === "puls" && tr <= 1 && !p.calm) sPuls(s);
+    if (tr === 1) sSpannung(s);
+    if (p.water) sWasser(s);
+    if (p.ost && combat) sKampf(s);
   }
   /* Filterfahrten der Kampfebene (Ostinato/Bass/Blech) und der Trommeln */
   function cmFilter(p, t, beat, brk, build, kB, st, bar, half, alt) {
@@ -1582,32 +1644,10 @@
   };
 
   /* ---------- Einstellung „Musikdynamik“ ----------
-     Wird als kleine Ergänzung in die Einstellungsseite von ui.js eingehängt (ohne ui.js zu ändern):
-     nach dem Musik-Regler eine Auswahl aus / normal / stark. Gespeichert in Z.settings.musikDyn. */
+     Unter dem Musik-Regler eine Auswahl aus / normal / stark (menuezeilen.js wird erst nach dieser Datei geladen). Gespeichert in Z.settings.musikDyn. */
   M.setDynamics = m => { if (!DYN[m]) return; Z.settings.musikDyn = m; if (Z.saveSettings) Z.saveSettings(); };
-  function hookSettings() {
-    const U = Z.ui; if (!U || typeof U.settings !== "function" || U.settings._musik) return;
-    const orig = U.settings;
-    U.settings = function () {
-      const r = orig.apply(this, arguments);
-      try {
-        const sl = document.querySelector('#modal input[data-vol="music"]') || document.querySelector('input[data-vol="music"]');
-        const lab = sl && sl.closest("label");
-        if (lab && !document.querySelector("[data-musikdyn]")) {
-          const de = !(Z.settings && Z.settings.lang === "en"), cur = dynMode();
-          const opt = [["aus", de ? "aus" : "off"], ["normal", "normal"], ["stark", de ? "stark" : "strong"]];
-          const el = document.createElement("label"); el.className = "schalter";
-          el.title = de ? "Wie stark die Musik auf Kämpfe, Elites und Kill-Ketten reagiert" : "How strongly the music reacts to fights, elites and kill streaks";
-          el.innerHTML = (de ? "Musikdynamik" : "Music dynamics") + ' <select data-musikdyn="1">' + opt.map(([v, n]) => '<option value="' + v + '"' + (v === cur ? " selected" : "") + ">" + n + "</option>").join("") + "</select>";
-          lab.insertAdjacentElement("afterend", el);
-          el.querySelector("select").onchange = e => M.setDynamics(e.target.value);
-        }
-      } catch (_) {}
-      return r;
-    };
-    U.settings._musik = 1;
-  }
-  window.addEventListener("load", hookSettings);
+  addEventListener("load", () => Z.menue.haken({ wo: "settings", k: "musikdyn", unter: ['[data-vol="music"]'], text: ["Musikdynamik", "Music dynamics"], lies: dynMode, setze: M.setDynamics,
+    info: ["Wie stark die Musik auf Kämpfe, Elites und Kill-Ketten reagiert", "How strongly the music reacts to fights, elites and kill streaks"], werte: [["aus", ["aus", "off"]], ["normal", ["normal", "normal"]], ["stark", ["stark", "strong"]]] }));
 
   M.debug = () => ({ kampf: M.kampfA, half: M.half, bossPh: M.bossPh, wut: M.wut, ruhe: M.ruheA, id: M.id, key: M.key().name, bpm: M.prof && M.prof.bpm, tier: M.tierName, want: TIER_NAME[M.want], intensity: +M.intensity.toFixed(3), raw: +(M.raw || 0).toFixed(3), parts: Object.assign({}, M.parts), live: M.live, dyn: dynMode(), pushes: M.pushes.length });
 

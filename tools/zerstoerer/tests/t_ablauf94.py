@@ -35,7 +35,7 @@ WELLE = """([plank]) => { const P = Z.player, e = Z.boss, lv = Z.level, T = Z.TI
            alt: Z.bossPh.floorAt(X + 6), neu: Z.bossPh.floorAt(X + 6, null, true) }; }"""
 
 # Benutzen in der Überblendung (verfluchte Truhe vor den Füßen, Überblendung in ein anderes Gebiet, Benutzen nach 120 ms)
-BLENDE = """(aus) => new Promise(res => { Z.settings.ablauf94 = !aus; Z.ui.close(); const P = Z.player, lv = Z.level, T = Z.TILE;
+BLENDE = """(aus) => new Promise(res => { Z.blende.an.benutzen = !aus; Z.ui.close(); const P = Z.player, lv = Z.level, T = Z.TILE;
   Z.godMode = true; Z.enemies.length = 0;
   const p = Z.spawnPickup("cursed", P.x + P.w / 2, P.y + P.h, {}); /* verfluchte Truhe vor den Füßen */
   setTimeout(() => {
@@ -43,7 +43,7 @@ BLENDE = """(aus) => new Promise(res => { Z.settings.ablauf94 = !aus; Z.ui.close
     const ct = Z.ui.cursedChest; let cc = 0; if (ct) Z.ui.cursedChest = function () { cc++; return ct.apply(this, arguments); };
     Z.ui.fade(() => { Z.loadArea(lv.id === 'torhof' ? 'hallen' : 'torhof'); });
     setTimeout(() => { Z.input.pressed.use = true; }, 120);
-    setTimeout(() => { Z.ui.open = o0; if (ct) Z.ui.cursedChest = ct; const r = { aus, cc, auf, modal: Z.ui.modalOpen, neu: Z.level !== lv, st: Z.ablauf94.stand() }; Z.ui.close(); Z.settings.ablauf94 = true; res(r); }, 1200);
+    setTimeout(() => { Z.ui.open = o0; if (ct) Z.ui.cursedChest = ct; const r = { aus, cc, auf, modal: Z.ui.modalOpen, neu: Z.level !== lv, st: Z.blende.stand() }; Z.ui.close(); Z.blende.an.benutzen = true; res(r); }, 1200);
   }, 300); })"""
 
 # echter Zug „blitzlauf“ (Bosszug erzwingen, Spiel von Hand getaktet)
@@ -60,7 +60,7 @@ FLUT = """() => { const out = []; const T = Z.TILE, C = Z.PC;
     for (const k of lv.flood) { const tx = k % lv.W, ty = Math.floor(k / lv.W); if (lv.get(tx, ty) !== 6) continue;
       Object.assign(P, { h: 12, rollT: 0.2, x: tx * T + 2, y: ty * T - 3 }); P.lastSafe = null; const r = Z.flutSicher(P);
       if (r && P.lastSafe) { const L = P.lastSafe; const fuesse = L.y + C.H;
-        hit = { a, sd, steckt: Z.bewegung90.steckt({ x: L.x, y: L.y, w: P.w, h: C.H }, 0.5), alt: Z.bewegung90.steckt({ x: L.x, y: fuesse - 12, w: P.w, h: C.H }, 0.5),
+        hit = { a, sd, steckt: Z.bewegungsnetz.steckt({ x: L.x, y: L.y, w: P.w, h: C.H }, 0.5), alt: Z.bewegungsnetz.steckt({ x: L.x, y: fuesse - 12, w: P.w, h: C.H }, 0.5),
                 boden: Z.world.solidT(lv.get(Math.floor((L.x + P.w / 2) / T), Math.floor(fuesse / T))) }; break; } }
     if (hit) out.push(hit); if (out.length >= 2) break; } }
   return out; }"""
@@ -94,11 +94,11 @@ with sync_playwright() as pw:
     pg.evaluate("() => { Z.ui.close(); Z.loadArea('torhof'); Z.ui.close(); }")
     pg.wait_for_timeout(400)
     g = pg.evaluate(BLENDE, False)
-    T.check("Überblendung: Benutzen an der verfluchten Truhe öffnet kein Fenster über dem neuen Gebiet", g["neu"] and not g["auf"] and not g["modal"] and g["cc"] == 0 and g["st"]["geschluckt"] >= 1, g)
+    T.check("Überblendung: Benutzen an der verfluchten Truhe öffnet kein Fenster über dem neuen Gebiet", g["neu"] and not g["auf"] and not g["modal"] and g["cc"] == 0 and g["st"]["benutzen"] >= 1, g)
     pg.wait_for_timeout(300)
     g2 = pg.evaluate(BLENDE, True)
     T.check("Gegenprobe Schalter aus: Truhenfenster bleibt über dem neuen Gebiet offen", g2["neu"] and g2["cc"] == 1 and g2["modal"], g2)
-    T.check("nach der Überblendung wirkt Benutzen wieder", not pg.evaluate("Z.ablauf94.stand().offen"))
+    T.check("nach der Überblendung wirkt Benutzen wieder", not pg.evaluate("Z.blende.stand().offen"))
 
     # ---------- 3) Interaktions-Fuzzer ----------
     pg.evaluate("() => { Z.ui.close(); Z.loadArea('torhof'); Z.ui.close(); }")

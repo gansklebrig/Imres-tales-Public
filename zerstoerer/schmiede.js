@@ -10,12 +10,12 @@
 (function () {
   "use strict";
   const Z = window.Z, U = Z.U, T = Z.TILE, FX = Z.fx, A = Z.audio, L = v => Z.L(v), inp = Z.input, ui = Z.ui;
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const later = (fn, ms) => (Z.bossLater ? Z.bossLater(fn, ms) : window.setTimeout(fn, ms));
+  const esc = Z.U.esc;
+  const later = Z.U.spaeter;
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const F = () => (Z.meta.forge = Z.meta.forge && typeof Z.meta.forge === "object" ? Z.meta.forge : {});
-  const tierNow = () => (Z.run ? Z.run.tier || 0 : 0);
+  const tierNow = Z.U.rang;
   const keyHint = a => { const k = inp.device === "touch" || (ui.touchOn && inp.device !== "pad") ? "" : inp.label(a); return k ? "<kbd>" + esc(k) + "</kbd>" : ""; };
   const digitHint = n => (inp.device === "keys" && !ui.touchOn ? "<kbd>" + n + "</kbd> " : "");
 
@@ -71,13 +71,10 @@
   /* ======================= SPIELER: Glut und Schlüssel ======================= */
   const np0 = Z.newPlayer;
   Z.newPlayer = function () { const P = np0.apply(this, arguments); P.glut = 0; P.keys = 0; return P; };
-  const start0 = Z.startRun;
-  Z.startRun = function () {
-    const r = start0.apply(this, arguments);
+  Z.dazu("startRun", function () {
     const P = Z.player; if (P) { P.glut = F().beutel || 0; P.keys = 0; }
     chain.n = 0;
-    return r;
-  };
+  });
   Z.hasKey = () => !!(Z.player && Z.player.keys > 0);
   Z.useKey = () => { const P = Z.player; if (!P || !(P.keys > 0)) return false; P.keys--; A.play("chain", { vol: 0.5, rate: 1.3 }); return true; };
 
@@ -347,6 +344,53 @@
     raf = requestAnimationFrame(loop);
   }
   const HIT_T = [0.22, 0.5, 0.78], ANIM_END = 1.3; /* kurz – und jede Taste überspringt */
+  function schmiedeWand(c, W, H, sc) {
+    /* Hintergrund: warme Esse */
+    const bg = c.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#140a0a"); bg.addColorStop(1, "#2a1410"); c.fillStyle = bg; c.fillRect(-10, -10, W + 20, H + 20);
+    const gl = c.createRadialGradient(W * 0.5, H * 0.62, 10, W * 0.5, H * 0.62, W * 0.45); gl.addColorStop(0, "rgba(255,120,40," + (0.25 + 0.35 * sc.heat) + ")"); gl.addColorStop(1, "rgba(255,80,20,0)"); c.fillStyle = gl; c.fillRect(0, 0, W, H);
+  }
+  function schmiedeEsse(t, c, H, sc) {
+    /* Esse links mit Flammen */
+    c.fillStyle = "#2e2420"; c.fillRect(30, H * 0.48, 110, H * 0.52); c.fillStyle = "#1a1210"; c.fillRect(44, H * 0.56, 82, 40);
+    for (let i = 0; i < 6; i++) { const fx = 54 + i * 13, fh = 18 + Math.sin(t * 9 + i * 1.7) * 7 + sc.heat * 10; const g = c.createLinearGradient(0, H * 0.56 + 40 - fh, 0, H * 0.56 + 40); g.addColorStop(0, "rgba(255,200,90,0)"); g.addColorStop(1, "rgba(255,110,30,.9)"); c.fillStyle = g; c.beginPath(); c.moveTo(fx - 6, H * 0.56 + 40); c.quadraticCurveTo(fx, H * 0.56 + 40 - fh * 1.4, fx + 6, H * 0.56 + 40); c.fill(); }
+  }
+  function schmiedeWaffe(t, c, sc, an, ax, ay) {
+    /* Waffe auf dem Amboss, glühend */
+    const it = an ? an.it : sc.showIt || null; if (an) sc.showIt = an.it;
+    if (it) {
+      const d = Z.itemDef(it);
+      c.save(); c.translate(ax, ay - 24); if (d.kind !== "shield") c.rotate(Math.PI / 4); Z.drawIcon(c, d.icon, 0, 0, 64, d.col); c.restore();
+      c.save(); c.globalCompositeOperation = "lighter"; const hg = c.createRadialGradient(ax, ay - 22, 2, ax, ay - 22, 70); hg.addColorStop(0, "rgba(255,170,60," + (0.2 + 0.55 * sc.heat) + ")"); hg.addColorStop(1, "rgba(255,90,20,0)"); c.fillStyle = hg; c.fillRect(ax - 80, ay - 90, 160, 140); c.restore();
+    } else {
+      /* untätig: ein Barren glüht vor sich hin */
+      c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = "rgba(255,150,60," + (0.5 + 0.2 * Math.sin(t * 3)) + ")"; c.fillRect(ax - 22, ay - 20, 44, 6); c.restore();
+      if (Math.random() < 0.2) sc.sparks.push({ x: ax + (Math.random() - 0.5) * 40, y: ay - 20, vx: (Math.random() - 0.5) * 30, vy: -40 - Math.random() * 40, life: 0.8, max: 0.8, col: "#ffb060" });
+    }
+  }
+  function schmiedeFunken(dt, c, H, sc) {
+    /* Funken */
+    c.save(); c.globalCompositeOperation = "lighter";
+    for (const s of sc.sparks) { s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 520 * dt; s.vx *= 1 - 1.2 * dt; const a = clamp(s.life / s.max, 0, 1); c.globalAlpha = a; c.strokeStyle = s.col; c.lineWidth = 2; c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - s.vx * 0.025, s.y - s.vy * 0.025); c.stroke(); }
+    c.restore(); sc.sparks = sc.sparks.filter(s => s.life > 0 && s.y < H + 20);
+  }
+  function schmiedeRunen(dt, c, sc, ax, ay) {
+    /* Runen-Glühen */
+    if (sc.runeFlash) { const rf = sc.runeFlash; rf.t += dt; const r = Z.RUNES[rf.k], a = clamp(1 - rf.t / 1.2, 0, 1); c.save(); c.globalCompositeOperation = "lighter"; c.globalAlpha = a; c.font = "700 " + Math.round(46 + rf.t * 30) + "px serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = r.col; c.shadowColor = r.col; c.shadowBlur = 24; c.fillText(r.ico, ax, ay - 34 - rf.t * 20); c.restore(); if (rf.t > 1.2) sc.runeFlash = null; }
+    c.restore();
+  }
+  function schmiedeBlitz(c, W, H, an, flash) {
+    /* Abschluss-Blitz und „+N" */
+    if (an && an.final) {
+      const u = clamp((an.t - HIT_T[2] - 0.12) / 0.35, 0, 1);
+      c.save(); c.globalAlpha = flash * 0.55; c.fillStyle = Z.plusCol(an.to); c.fillRect(0, 0, W, H); c.restore();
+      c.save(); c.globalAlpha = Math.min(1, u * 2); c.font = "700 " + Math.round(40 + 18 * (1 - u)) + "px " + (getComputedStyle(document.documentElement).getPropertyValue("--fd") || "serif"); c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = Z.plusCol(an.to); c.shadowColor = "#000"; c.shadowBlur = 10; c.fillText("+" + an.to, W * 0.78, H * 0.32); c.restore();
+    }
+  }
+  function schmiedeStufen(c, W, an) {
+    /* Stufen-Pips über dem Amboss */
+    const lv = an ? (an.final ? an.to : an.from) : -1;
+    if (lv >= 0) for (let i = 0; i < MAXP; i++) { const px = W * 0.5 - 40 + i * 20, on = i < lv; c.fillStyle = on ? Z.plusCol(i + 1) : "#3a2c2c"; c.beginPath(); c.moveTo(px, 18); c.lineTo(px + 6, 24); c.lineTo(px, 30); c.lineTo(px - 6, 24); c.closePath(); c.fill(); }
+  }
   function drawScene(cv, t, dt) {
     const c = cv.getContext("2d"), W = cv.width, H = cv.height, sc = scene;
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
@@ -379,12 +423,8 @@
     } else sc.heat = Math.max(0.15, sc.heat - dt * 0.25);
     const sh = sc.shake > 0 ? (sc.shake -= dt, (Math.random() - 0.5) * 6 * sc.shake / 0.18) : 0;
     c.save(); c.translate(sh, sh * 0.5);
-    /* Hintergrund: warme Esse */
-    const bg = c.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#140a0a"); bg.addColorStop(1, "#2a1410"); c.fillStyle = bg; c.fillRect(-10, -10, W + 20, H + 20);
-    const gl = c.createRadialGradient(W * 0.5, H * 0.62, 10, W * 0.5, H * 0.62, W * 0.45); gl.addColorStop(0, "rgba(255,120,40," + (0.25 + 0.35 * sc.heat) + ")"); gl.addColorStop(1, "rgba(255,80,20,0)"); c.fillStyle = gl; c.fillRect(0, 0, W, H);
-    /* Esse links mit Flammen */
-    c.fillStyle = "#2e2420"; c.fillRect(30, H * 0.48, 110, H * 0.52); c.fillStyle = "#1a1210"; c.fillRect(44, H * 0.56, 82, 40);
-    for (let i = 0; i < 6; i++) { const fx = 54 + i * 13, fh = 18 + Math.sin(t * 9 + i * 1.7) * 7 + sc.heat * 10; const g = c.createLinearGradient(0, H * 0.56 + 40 - fh, 0, H * 0.56 + 40); g.addColorStop(0, "rgba(255,200,90,0)"); g.addColorStop(1, "rgba(255,110,30,.9)"); c.fillStyle = g; c.beginPath(); c.moveTo(fx - 6, H * 0.56 + 40); c.quadraticCurveTo(fx, H * 0.56 + 40 - fh * 1.4, fx + 6, H * 0.56 + 40); c.fill(); }
+    schmiedeWand(c, W, H, sc);
+    schmiedeEsse(t, c, H, sc);
     /* Amboss */
     const ax = W * 0.5, ay = H * 0.62;
     c.fillStyle = "#3a2c26"; c.fillRect(ax - 34, ay + 26, 68, H - ay - 26);           /* Holzblock */
@@ -394,38 +434,16 @@
     c.fillStyle = "#6e6468"; c.fillRect(ax - 80, ay - 14, 150, 4);
     const heatCol = "rgba(255," + Math.round(120 + 100 * sc.heat) + ",40," + (0.25 + 0.5 * sc.heat) + ")";
     c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = heatCol; c.fillRect(ax - 40, ay - 14, 80, 4); c.restore();
-    /* Waffe auf dem Amboss, glühend */
-    const it = an ? an.it : sc.showIt || null; if (an) sc.showIt = an.it;
-    if (it) {
-      const d = Z.itemDef(it);
-      c.save(); c.translate(ax, ay - 24); if (d.kind !== "shield") c.rotate(Math.PI / 4); Z.drawIcon(c, d.icon, 0, 0, 64, d.col); c.restore();
-      c.save(); c.globalCompositeOperation = "lighter"; const hg = c.createRadialGradient(ax, ay - 22, 2, ax, ay - 22, 70); hg.addColorStop(0, "rgba(255,170,60," + (0.2 + 0.55 * sc.heat) + ")"); hg.addColorStop(1, "rgba(255,90,20,0)"); c.fillStyle = hg; c.fillRect(ax - 80, ay - 90, 160, 140); c.restore();
-    } else {
-      /* untätig: ein Barren glüht vor sich hin */
-      c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = "rgba(255,150,60," + (0.5 + 0.2 * Math.sin(t * 3)) + ")"; c.fillRect(ax - 22, ay - 20, 44, 6); c.restore();
-      if (Math.random() < 0.2) sc.sparks.push({ x: ax + (Math.random() - 0.5) * 40, y: ay - 20, vx: (Math.random() - 0.5) * 30, vy: -40 - Math.random() * 40, life: 0.8, max: 0.8, col: "#ffb060" });
-    }
+    schmiedeWaffe(t, c, sc, an, ax, ay);
     /* Hammer (dreht um einen Punkt rechts) */
     c.save(); c.translate(ax + 150, ay - 20); c.rotate(-hammer - 0.15);
     c.fillStyle = "#6a4a2a"; c.fillRect(-120, -4, 120, 8);
     c.fillStyle = "#3a3438"; c.fillRect(-140, -18, 30, 36); c.fillStyle = "#6e6468"; c.fillRect(-140, -18, 30, 5);
     c.restore();
-    /* Funken */
-    c.save(); c.globalCompositeOperation = "lighter";
-    for (const s of sc.sparks) { s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 520 * dt; s.vx *= 1 - 1.2 * dt; const a = clamp(s.life / s.max, 0, 1); c.globalAlpha = a; c.strokeStyle = s.col; c.lineWidth = 2; c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - s.vx * 0.025, s.y - s.vy * 0.025); c.stroke(); }
-    c.restore(); sc.sparks = sc.sparks.filter(s => s.life > 0 && s.y < H + 20);
-    /* Runen-Glühen */
-    if (sc.runeFlash) { const rf = sc.runeFlash; rf.t += dt; const r = Z.RUNES[rf.k], a = clamp(1 - rf.t / 1.2, 0, 1); c.save(); c.globalCompositeOperation = "lighter"; c.globalAlpha = a; c.font = "700 " + Math.round(46 + rf.t * 30) + "px serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = r.col; c.shadowColor = r.col; c.shadowBlur = 24; c.fillText(r.ico, ax, ay - 34 - rf.t * 20); c.restore(); if (rf.t > 1.2) sc.runeFlash = null; }
-    c.restore();
-    /* Abschluss-Blitz und „+N" */
-    if (an && an.final) {
-      const u = clamp((an.t - HIT_T[2] - 0.12) / 0.35, 0, 1);
-      c.save(); c.globalAlpha = flash * 0.55; c.fillStyle = Z.plusCol(an.to); c.fillRect(0, 0, W, H); c.restore();
-      c.save(); c.globalAlpha = Math.min(1, u * 2); c.font = "700 " + Math.round(40 + 18 * (1 - u)) + "px " + (getComputedStyle(document.documentElement).getPropertyValue("--fd") || "serif"); c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = Z.plusCol(an.to); c.shadowColor = "#000"; c.shadowBlur = 10; c.fillText("+" + an.to, W * 0.78, H * 0.32); c.restore();
-    }
-    /* Stufen-Pips über dem Amboss */
-    const lv = an ? (an.final ? an.to : an.from) : -1;
-    if (lv >= 0) for (let i = 0; i < MAXP; i++) { const px = W * 0.5 - 40 + i * 20, on = i < lv; c.fillStyle = on ? Z.plusCol(i + 1) : "#3a2c2c"; c.beginPath(); c.moveTo(px, 18); c.lineTo(px + 6, 24); c.lineTo(px, 30); c.lineTo(px - 6, 24); c.closePath(); c.fill(); }
+    schmiedeFunken(dt, c, H, sc);
+    schmiedeRunen(dt, c, sc, ax, ay);
+    schmiedeBlitz(c, W, H, an, flash);
+    schmiedeStufen(c, W, an);
   }
 
   /* ======================= META: Nundros Glutschmiede (Seelensplitter) ======================= */
@@ -438,7 +456,6 @@
     rabatt: { max: 2, cost: [60, 150], n: ["Nundros Kniff", "Nundro's knack"], d: ["Aufwerten am Glutamboss kostet 15 % weniger Gold je Stufe.", "Upgrading at an ember anvil costs 15% less gold per level."] },
     amboss: { max: 1, cost: [180], n: ["Zäher Amboss", "Sturdy anvil"], d: ["Jeder Glutamboss hält einen Schlag mehr aus (3 statt 2).", "Every ember anvil takes one more strike (3 instead of 2)."] }
   };
-  Z.FORGE_UPS = UPS;
   Z.forgeGlutHTML = function () {
     const M = Z.meta, f = F();
     let h = '<p class="hinweis">' + L(["Glut und Gold verbrauchst du in der Feste am Glutamboss. Hier, am Lagerfeuer, macht Nundro die Schmiede selbst besser – dauerhaft, mit Seelensplittern.", "Embers and gold are spent in the keep at an ember anvil. Here by the campfire Nundro improves the forge itself – permanently, with soul shards."]) + '</p><div class="liste">';
@@ -458,11 +475,9 @@
 
   /* ======================= KAMPF: Runen, Faden-Markierung, Adrenalin ======================= */
   let inRune = false;
-  const hit0 = Z.hitEnemy;
-  Z.hitEnemy = function (e, dmg, o) {
-    o = o || {};
-    const P = Z.player;
-    if (!e || e.dead || o.dot || !P || inRune) return hit0.call(this, e, dmg, o);
+  const innen = Z.treffer("schmiede", { vor(h, P) {
+    const e = h.e; let o = h.o, dmg = h.dmg;
+    if (o.dot || !P || inRune) return;
     const it = o.it, fromHand = !!(it && P.slots && (P.slots.a1 === it || P.slots.a2 === it));
     /* Faden-Markierung: Nahkampf auf markiertem Ziel trifft garantiert kritisch */
     let markUsed = false;
@@ -477,8 +492,10 @@
       if (Z.hasRune(it, "bruch")) { if (!(e.st.sunder > 0)) e.st.sunderN = 0; dmg *= 1 + 0.06 * (e.st.sunderN || 0); }
       if (Z.hasRune(it, "wucht") && o.kb) o = Object.assign({}, o, { kb: o.kb * 1.6 });
     }
-    const r = hit0.call(this, e, dmg, o);
-    if (!(r > 0)) return r;
+    h.o = o; h.dmg = dmg; h.schmiede = [fromHand, markUsed];
+  }, nach(r, { e, o, schmiede }, P) {
+    if (!schmiede) return;
+    const it = o.it, [fromHand, markUsed] = schmiede;
     const ex = e.x + e.w / 2, ey = e.y + e.h * 0.4;
     if (markUsed) {
       e.st.hmark = 0; Z.stats.markCrits = (Z.stats.markCrits || 0) + 1;
@@ -504,12 +521,11 @@
         if (Z.hasRune(it, "kette") && Z.R() < 0.2) Z.chainLightning(P, ex, ey, r * 0.4, 3, {}, null);
         if (Z.hasRune(it, "echo")) {
           it._echo = (it._echo || 0) + 1;
-          if (it._echo % 4 === 0) later(() => { if (!e.dead && Z.enemies.includes(e)) { inRune = true; try { hit0(e, r * 0.5, { src: "echo", kb: 30, dir: o.dir, col: "#d890ff" }); } finally { inRune = false; } FX.ring(ex, ey, 18, "#d890ff", 0.25, 2); A.play("magic", { vol: 0.3, rate: 1.6 }); } }, 120);
+          if (it._echo % 4 === 0) later(() => { if (!e.dead && Z.enemies.includes(e)) { inRune = true; try { innen({ e, dmg: r * 0.5, o: { src: "echo", kb: 30, dir: o.dir, col: "#d890ff" } }); } finally { inRune = false; } FX.ring(ex, ey, 18, "#d890ff", 0.25, 2); A.play("magic", { vol: 0.3, rate: 1.6 }); } }, 120);
         }
       } finally { inRune = false; }
     }
-    return r;
-  };
+  } });
   Z.onPerfectDodge = function (P) {
     FX.text(P.x + P.w / 2, P.y - 22, L(["Adrenalin! +25 %", "Adrenaline! +25%"]), "#ff8a5a", true);
   };
@@ -520,24 +536,23 @@
   Z.killChain = () => chain;
   const gold0 = Z.dropGold;
   Z.dropGold = function (x, y, n) { return gold0.call(this, x, y, n * goldMulNow); };
-  const kill0 = Z.killEnemy;
-  Z.killEnemy = function (e, o) {
-    if (!e || e.dead || e.dummy || !Z.run || (e.def && e.def.boss)) return kill0.apply(this, arguments);
-    const now = Z.run.time || 0;
-    const n = now - chain.last < 3 ? chain.n + 1 : 1;
-    goldMulNow = chainMul(n);
-    let r;
-    try { r = kill0.apply(this, arguments); } finally { goldMulNow = 1; }
-    if (!e.dead) return r;
-    chain.n = n; chain.last = now;
-    if ([3, 5, 8, 12].includes(n)) { const P = Z.player; if (P) { FX.text(P.x + P.w / 2, P.y - 26, L(["Kette ", "Chain "]) + n + " · " + L(["Gold ×", "Gold ×"]) + chainMul(n).toFixed(2).replace(/0$/, "").replace(/\.$/, ""), "#ffd27a", true); A.play("coin", { vol: 0.5, rate: 0.8 + n * 0.03 }); } }
-    const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
-    if (e.elite) {
-      if (Z.R() < 0.48 /* W9 9. Runde: 0,35 → 0,48 (belohnt gründliches Aufräumen) */ * glutMul()) Z.spawnReward("glut", cx, cy, { n: tierNow() >= 4 && Z.R() < 0.25 ? 2 : 1 });
-      if (Z.R() < 0.1) Z.spawnReward("rolle", cx, e.y + e.h, { drop: true });
-    } else if (Z.R() < 0.006 * glutMul()) Z.spawnReward("glut", cx, cy, { n: 1 });
-    return r;
-  };
+  Z.tod("ketten", {
+    vor(h) {
+      const e = h.e; if (e.dummy || !Z.run || (e.def && e.def.boss)) return;
+      h.kette = (Z.run.time || 0) - chain.last < 3 ? chain.n + 1 : 1; goldMulNow = chainMul(h.kette);
+    },
+    nach(r, { e, kette: n }) {
+      if (!n) return; goldMulNow = 1;
+      chain.n = n; chain.last = Z.run.time || 0;
+      if ([3, 5, 8, 12].includes(n)) { const P = Z.player; if (P) { FX.text(P.x + P.w / 2, P.y - 26, L(["Kette ", "Chain "]) + n + " · " + L(["Gold ×", "Gold ×"]) + chainMul(n).toFixed(2).replace(/0$/, "").replace(/\.$/, ""), "#ffd27a", true); A.play("coin", { vol: 0.5, rate: 0.8 + n * 0.03 }); } }
+      const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
+      if (e.elite) {
+        if (Z.R() < 0.48 /* W9 9. Runde: 0,35 → 0,48 (belohnt gründliches Aufräumen) */ * glutMul()) Z.spawnReward("glut", cx, cy, { n: tierNow() >= 4 && Z.R() < 0.25 ? 2 : 1 });
+        if (Z.R() < 0.1) Z.spawnReward("rolle", cx, e.y + e.h, { drop: true });
+      } else if (Z.R() < 0.006 * glutMul()) Z.spawnReward("glut", cx, cy, { n: 1 });
+    },
+    immer() { goldMulNow = 1; }
+  });
   /* Truhen und Bosse (Haken aus spiel.js) */
   Z.onChestOpen = function (p, cursed) {
     if (Z.chChest) Z.chChest();
@@ -637,11 +652,8 @@
         if (bi >= 0) { const p = Z.pickups[bi]; ui.worldLabel("staender" + bi, { x: p.x, y: y - 28, text: Z.itemTitle(p.it), cls: "leise", jetzt: true }); } }
     }
   }
-  const wp0 = Z.drawWorldProps;
-  Z.drawWorldProps = function (c, t) { if (wp0) wp0(c, t); const lv = Z.level; if (lv && lv.hub) drawRack(c, lv, t); };
-  const dp0 = Z.drawParcours;
-  Z.drawParcours = function (c, t) {
-    if (dp0) dp0(c, t);
+  Z.dazu("drawWorldProps", function (c, t) { const lv = Z.level; if (lv && lv.hub) drawRack(c, lv, t); });
+  Z.dazu("drawParcours", function (c, t) {
     for (const a of Z.anvils) drawAnvil(c, a, t);
     for (const o of Z.interacts || []) if (o.orb) drawOrb(c, o, t);
     /* Faden-Markierungen über Gegnern */
@@ -654,7 +666,7 @@
     /* Adrenalin-Aura */
     const P = Z.player;
     if (P && P.st && P.st.adrenalin > 0 && !P.dead) { c.save(); c.globalCompositeOperation = "lighter"; Z.draw.glow(c, P.x + P.w / 2, P.y + P.h / 2, 18 + Math.sin(t * 14) * 2, "rgba(255,110,60," + (0.22 * Math.min(1, P.st.adrenalin)) + ")"); c.restore(); if (Math.random() < 0.3) FX.p({ x: P.x + Math.random() * P.w, y: P.y + P.h, vx: 0, vy: -50, life: 0.4, size: 1.4, col: "#ff8a5a", kind: "spark", add: true }); }
-  };
+  });
 
   /* ======================= KARTE: Runen und Stufe ======================= */
   /* Faden-Stücke aus anderen Modulen (zur Ladezeit vorhanden) */

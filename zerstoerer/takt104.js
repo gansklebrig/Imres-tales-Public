@@ -23,10 +23,10 @@
   "use strict";
   const Z = window.Z; if (!Z || Z.takt104 || !Z.ui) return;
   const L = v => Z.L(v), ui = Z.ui;
-  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
   if (Z.settings && typeof Z.settings.takt104 !== "boolean") Z.settings.takt104 = true;
   const schalter = () => !Z.settings || Z.settings.takt104 !== false;
-  const online = () => { const S = Z.online && Z.online.S; return !!(S && (S.playing || S.role)); };
+  const online = Z.U.online;
   const runs = () => (Z.meta && +Z.meta.runs) || 0;
   const jetzt = () => performance.now();
 
@@ -237,30 +237,10 @@
   setInterval(() => { try { if (!Z.level || !Z.run) { if (MQ.length && !haltZeit()) meldTakt(0.4); document.body.classList.remove("t104zielspaet"); } } catch (_) {} }, 400);
 
   /* ---------- Einstellungen: Komfort → „Hinweise nacheinander“ ---------- */
-  function menue() {
-    const u = Z.ui; if (!u || !u.komfort || !u.actions) return setTimeout(menue, 60);
-    const k0 = u.komfort;
-    u.komfort = function () {
-      const r = k0.apply(this, arguments);
-      try {
-        const box = document.querySelector("#modal .komfort"); if (!box || box.querySelector('[data-k="takt104"]')) return r;
-        const on = schalter(), seg = (v, n) => '<button class="k-seg' + (String(on) === v ? " an" : "") + '" role="radio" aria-checked="' + (String(on) === v) + '" data-act="t104set" data-arg="' + v + '">' + esc(L(n)) + "</button>";
-        const zeile = '<div class="k-zeile" data-k="takt104"><div class="k-text"><b>' + esc(L(["Hinweise nacheinander", "One hint at a time"])) + "</b><small>" +
-          esc(L(["In den ersten Läufen steht immer nur ein Lern-Hinweis – der, den du gerade brauchst; Nebensächliches wartet kurz.", "In your first runs only one tutorial hint shows at a time – the one you need right now; minor messages wait briefly."])) +
-          '</small></div><div class="k-wahl" role="radiogroup">' + seg("true", ["an", "on"]) + seg("false", ["aus", "off"]) + "</div></div>";
-        const vor = box.querySelector('[data-k="ebenen99"]') || box.querySelector('[data-k="klar89"]') || box.querySelector('[data-k="einstieg64"]');
-        if (vor) vor.insertAdjacentHTML("afterend", zeile); else { const a = box.querySelector(".k-schnell"); if (a) a.insertAdjacentHTML("beforebegin", zeile); else box.insertAdjacentHTML("beforeend", zeile); }
-      } catch (e) { console.error("takt104", e); }
-      return r;
-    };
-    u.actions.t104set = (arg, btn) => {
-      Z.settings.takt104 = String(arg) === "true"; Z.saveSettings && Z.saveSettings();
-      const w = btn && btn.closest(".k-wahl");
-      if (w) w.querySelectorAll(".k-seg").forEach(x => { const a = x === btn; x.classList.toggle("an", a); x.setAttribute("aria-checked", a); });
-      if (!Z.settings.takt104) { S.halter = null; S.wunsch = {}; ankunftEnde(); }
-    };
-  }
-  setTimeout(menue, 0);
+  Z.menue.wahl({ k: "takt104", act: "t104set", s: "takt104", unter: ['[data-k="ebenen99"]', '[data-k="klar89"]', '[data-k="einstieg64"]'],
+    text: ["Hinweise nacheinander", "One hint at a time"],
+    info: ["In den ersten Läufen steht immer nur ein Lern-Hinweis – der, den du gerade brauchst; Nebensächliches wartet kurz.", "In your first runs only one tutorial hint shows at a time – the one you need right now; minor messages wait briefly."],
+    danach: v => { if (!v) { S.halter = null; S.wunsch = {}; ankunftEnde(); } } });
 
   Z.takt104 = {
     an, frage, k89, wartet,

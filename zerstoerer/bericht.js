@@ -12,7 +12,7 @@
 (function () {
   "use strict";
   const Z = window.Z, L = v => Z.L(v);
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
   const MAX = 200, MAXBYTES = 350000, FORMAT = "zerstoerer-bericht/1";
   const VERSION = (() => { try { const s = document.querySelector('script[src*="zerstoerer/kern.js"]'); const m = s && /[?&]v=([^&]+)/.exec(s.getAttribute("src")); return m ? m[1] : "?"; } catch (_) { return "?"; } })();
   const KEY = n => "imres-zerstoerer-bericht-" + (n || (Z.slots && Z.slots.active ? Z.slots.active() : 1));
@@ -63,12 +63,9 @@
   /* eigene Spielzeit (Z.run.time springt beim Tod auf die Wanduhr seit Laufbeginn) */
   const runT = () => (Z.run && Z.run._w31 ? Z.run._w31.zeit : 0);
 
-  const nr0 = Z.newRun;
-  Z.newRun = function () { const r = nr0.apply(this, arguments); try { if (Z.run) Z.run._w31 = frisch(); } catch (e) { console.error("bericht", e); } return r; };
+  Z.dazu("newRun", function () { try { if (Z.run) Z.run._w31 = frisch(); } catch (e) { console.error("bericht", e); } });
 
-  const la0 = Z.loadArea;
-  Z.loadArea = function (id) {
-    const r = la0.apply(this, arguments);
+  Z.dazu("loadArea", function (id) {
     try {
       const w = Z.run && !rausch() ? W() : null, lv = Z.level;
       if (w && lv && !lv.hub && !w.ende) {
@@ -77,26 +74,15 @@
         if (g) w.route.push({ g, t0: rnd(t, 1), ende: null, stufe: ((Z.BIOMES[g] || Z.ARENAS[g] || {}).tier) | 0 });
       }
     } catch (e) { console.error("bericht", e); }
-    return r;
-  };
+  });
 
-  const kill0 = Z.killEnemy;
-  Z.killEnemy = function (e, o) {
-    const dead0 = e && e.dead;
-    const r = kill0.apply(this, arguments);
-    try {
-      if (e && !dead0 && !e.dummy && Z.run && !rausch()) {
-        const w = W(), id = e.id || "?";
-        if (!(Z.BOSSDEF && Z.BOSSDEF[id])) w.kills[id] = (w.kills[id] | 0) + 1;
-      }
-    } catch (_) {}
-    return r;
-  };
+  Z.tod("bericht", { nach(r, { e }) {
+    if (e.dummy || !Z.run || rausch()) return;
+    const w = W(), id = e.id || "?"; if (!(Z.BOSSDEF && Z.BOSSDEF[id])) w.kills[id] = (w.kills[id] | 0) + 1;
+  } });
 
   /* pro Schritt: Tränke, Bosskampf-Beginn/-Ende, Eingabegerät */
-  const bt0 = Z.bilanzTick;
-  Z.bilanzTick = function (dt) {
-    if (bt0) bt0.apply(this, arguments);
+  Z.dazu("bilanzTick", function (dt) {
     try {
       if (!Z.run || rausch()) return;
       const w = W(), P = Z.player; if (!P || w.ende) return;
@@ -112,7 +98,7 @@
       if (w.boss && (Z.bossDefeated || (w.boss.e && w.boss.e.dead) || !Z.boss)) bossEnde(w, !!(Z.bossDefeated || (w.boss.e && w.boss.e.dead)));
       const ein = eingabe(); w.eingabe[ein] = (w.eingabe[ein] || 0) + (dt || 0);
     } catch (_) {}
-  };
+  });
   function bossEnde(w, sieg, tod) {
     const b = w.boss; if (!b) return; w.boss = null; w.bossZu = b.e; /* W70 */
     const rest = b.e && !sieg ? Math.max(0, +b.e.hp || 0) : 0;
@@ -173,14 +159,11 @@
     try { if (!was && Z.player && Z.player.dead) setTimeout(() => { try { abschluss("tod"); } catch (e) { console.error("bericht", e); } }, 0); } catch (e) { console.error("bericht", e); } /* einen Takt später: rueckblick.js trägt die Ursache erst nach dem tödlichen Treffer ein */
     return r;
   };
-  const back0 = Z.backToCamp;
-  Z.backToCamp = function () { try { if (Z.run && !(Z.run._w31 && Z.run._w31.gespeichert)) abschluss(Z.player && Z.player.dead ? "tod" : "abbruch"); } catch (e) { console.error("bericht", e); } return back0.apply(this, arguments); };
+  Z.zuvor("backToCamp", function () { try { if (Z.run && !(Z.run._w31 && Z.run._w31.gespeichert)) abschluss(Z.player && Z.player.dead ? "tod" : "abbruch"); } catch (e) { console.error("bericht", e); } });
+  Z.fenster("ending", "bericht", { nach(r, h) { abschluss("sieg", h.a); } });
+  Z.fenster("deathScreen", "bericht", { vor(h) { if (h.a && h.a.abort) abschluss("abbruch"); } });
   function wireUI() {
     const ui = Z.ui; if (!ui || !ui.ending || !ui.deathScreen || !ui.actions || !ui.settings || !ui.open) return setTimeout(wireUI, 50);
-    const end0 = ui.ending;
-    ui.ending = function (key) { const res = end0.apply(this, arguments); try { abschluss("sieg", key); } catch (e) { console.error(e); } return res; };
-    const ds0 = ui.deathScreen;
-    ui.deathScreen = function (o) { try { if (o && o.abort) abschluss("abbruch"); } catch (e) { console.error(e); } return ds0.apply(this, arguments); };
     const A = ui.actions;
     A.w31Bericht = () => { ui.onClose = null; ui.close(); fenster(); };
     A.w31BerDatei = () => datei();
@@ -191,19 +174,11 @@
     };
     A.w31BerZurueck = () => { const z = zurueck; zurueck = null; ui.onClose = null; ui.close(); if (z) z(); else ui.settings(); };
     /* Knopf in den Einstellungen (unter „Grafik …“) */
-    const s0 = ui.settings;
-    ui.settings = function () {
-      const r = s0.apply(this, arguments);
-      try {
-        const box = document.querySelector("#modal .einst"), g = box && box.querySelector('[data-act="graphics"]');
-        if (box && !box.querySelector('[data-act="w31Bericht"]')) {
-          const b = document.createElement("button"); b.className = "steuerknopf"; b.dataset.act = "w31Bericht";
-          b.innerHTML = esc(L(["Spielbericht exportieren", "Export play report"])) + " <small>· " + lesen().length + L([" Läufe", " runs"]) + "</small>";
-          if (g) g.after(b); else box.appendChild(b);
-        }
-      } catch (e) { console.error("bericht", e); }
-      return r;
-    };
+    Z.menue.einbau("settings", m => {
+      const b = document.createElement("button"); b.className = "steuerknopf"; b.dataset.act = "w31Bericht";
+      b.innerHTML = esc(L(["Spielbericht exportieren", "Export play report"])) + " <small>· " + lesen().length + L([" Läufe", " runs"]) + "</small>";
+      m.querySelector('[data-act="graphics"]').after(b);
+    });
     /* Knopf im Lauf-Rückblick */
     const o0 = ui.open;
     ui.open = function (html, opts) {

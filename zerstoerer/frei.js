@@ -118,19 +118,19 @@
       const o = p ? hochOff() : 0;
       if (!o) return u0.apply(this, arguments);
       const q = Object.create(p); q.y = p.y + o; /* Ziel tiefer → Figur höher im Bild; alle anderen Felder wie gehabt */
-      const lk = c.lock; if (lk && typeof lk.y === "number") lk.y += o; /* W38 QA: auch bei Boss-/Ereignis-Kamera (Lock) */
-      try { return u0.call(this, dt, q); } finally { if (lk && typeof lk.y === "number") lk.y -= o; }
+      const lk = c.lock, ol = lk && lk.raum ? o * 2.5 : o; if (lk && typeof lk.y === "number") lk.y += ol; /* W38 QA: auch bei Boss-/Ereignis-Kamera (Lock); Wächterkammer: ihre Mitte liegt über dem Boden, auf dem gekämpft wird */
+      try { return u0.call(this, dt, q); } finally { if (lk && typeof lk.y === "number") lk.y -= ol; }
     };
     c.update._w38f = true;
-    /* Kurze Gebiete sind hochkant kaum höher als das Bild: die Kamera darf um den Versatz unter den unteren Rand schauen
-       (dort liegen ohnehin die Touch-Knöpfe) – sonst bliebe Ezekiel trotz Versatz hinter der Leiste. */
+    /* Hochkant darf die Kamera unter den unteren Kartenrand schauen (dort liegen ohnehin die Touch-Knöpfe) – sonst bliebe
+       Ezekiel trotz Versatz hinter Leiste und Knöpfen, sobald er auf der untersten Ebene steht. */
     const k0 = c.clamp;
     if (k0 && !k0._w38f) {
       c.clamp = function () {
         const o = hochOff(), b = c.bounds;
         if (!o || !b) return k0.apply(this, arguments);
         if (b.h <= c.h) { const r = k0.apply(this, arguments); c.y += o; return r; } /* W38 QA: kurze Arenen (ganz im Bild) – Ausschnitt um den Versatz tiefer */
-        c.bounds = { x: b.x, y: b.y, w: b.w, h: b.h + o };
+        c.bounds = { x: b.x, y: b.y, w: b.w, h: b.h + c.h * 0.42 }; /* so weit, dass er auch auf der untersten Ebene über der Leiste steht und nicht hinter den Knöpfen kämpft */
         try { return k0.apply(this, arguments); } finally { c.bounds = b; }
       };
       c.clamp._w38f = true;
@@ -142,7 +142,7 @@
   const FX = Z.fx;
   const NUM = /^[+\-−]?\d+$/;
   const ALARM = new Set(["!", "?!", "?", "Alarm!"]);
-  const lean = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini || Z.gq.level === 0));
+  const lean = Z.U.schlank;
   const ruf = t => t && t.big && !NUM.test(String(t.txt).trim()) && !ALARM.has(String(t.txt).trim()) && t.t < t.life * 0.8 && !t._w38weg;
   const rang = t => (t._pr != null ? t._pr : 3) + (String(t.txt).length >= 14 ? 1 : 0); /* lange Boss-/Lernhinweise wiegen mehr */
   let drops = 0;
@@ -232,14 +232,7 @@
     if (sp.classList.contains("w38-flach") || box.scrollHeight <= box.clientHeight + 4) return;
     sp.classList.add("w38-flach");
   }
-  function wirePause() {
-    const ui = Z.ui; if (!ui || typeof ui.pause !== "function") return setTimeout(wirePause, 80);
-    if (ui.pause._w38z) return;
-    const p0 = ui.pause;
-    ui.pause = function () { const r = p0.apply(this, arguments); try { pauseSpalten(); pauseFlach(); } catch (e) { console.error("W38 Frei", e); } return r; };
-    ui.pause._w38z = true;
-  }
-  wirePause();
+  addEventListener("load", () => Z.fenster("pause", "frei", { nach() { pauseSpalten(); pauseFlach(); } })); /* als Letzter: misst, ob alles hineinpasst */
   /* W38 QA: Lange Fenster (Zielbuch, Fundbuch, Erfolge …): Knopfleiste klebt unten, wenn der Inhalt rollt – „Schließen“
      war sonst erst nach dem Rollen zu sehen (Messung: Zielbuch 92–123 px Überlauf auf 1920/3440). */
   function klebe() {
@@ -268,29 +261,12 @@
      Die Anzeige sitzt bewusst im 16:9-Bereich (--safe-x). Auf 21:9/32:9 schwebt die Lebensleiste dadurch weit im Bild;
      neue Einstellung „Anzeige an den Bildrand“ (nur auf Breitbild angeboten), gilt für Lebensleiste, Karte, Boss-Leiste. */
   const hudRand = () => { try { document.body.classList.toggle("w38-hudrand", !!(Z.settings && Z.settings.w38hudRand) && !off()); } catch (_) {} };
-  function wireSet() {
-    const ui = Z.ui; if (!ui || typeof ui.settings !== "function" || !document.body) return setTimeout(wireSet, 80);
-    hudRand();
-    if (ui.settings._w38h) return;
-    const s0 = ui.settings;
-    ui.settings = function () {
-      const r = s0.apply(this, arguments);
-      try {
-        if (innerWidth / innerHeight > 1.85 && !document.querySelector('#modal [data-w38h]')) {
-          const ref = document.querySelector('#modal [data-set="autoAim"]'), lab = ref && ref.closest("label");
-          if (lab) {
-            const el = document.createElement("label"); el.className = "schalter";
-            el.innerHTML = '<input type="checkbox" data-w38h="1"' + (Z.settings.w38hudRand ? " checked" : "") + "> " + Z.L(["Breitbild: Anzeige an den Bildrand", "Ultrawide: HUD at the screen edges"]);
-            lab.parentNode.insertBefore(el, lab);
-            el.querySelector("input").onchange = e => { Z.settings.w38hudRand = e.target.checked; try { Z.saveSettings && Z.saveSettings(); } catch (_) {} hudRand(); };
-          }
-        }
-      } catch (e) { console.error("W38 Frei", e); }
-      return r;
-    };
-    ui.settings._w38h = true;
-  }
-  wireSet();
+  hudRand();
+  Z.menue.einbau("settings", m => {
+    if (innerWidth / innerHeight <= 1.85) return;
+    m.querySelector('[data-set="autoAim"]').closest("label").insertAdjacentHTML("beforebegin", '<label class="schalter"><input type="checkbox" data-w38h="1"' + (Z.settings.w38hudRand ? " checked" : "") + "> " + Z.L(["Breitbild: Anzeige an den Bildrand", "Ultrawide: HUD at the screen edges"]) + "</label>");
+    m.querySelector("[data-w38h]").onchange = e => { Z.settings.w38hudRand = e.target.checked; Z.saveSettings(); hudRand(); };
+  });
 
   /* ---------- 10) Online-Gast: wer ist wer, und die Herausforderungen des Gebiets ----------
      Probelauf (Gastgeber Desktop, Gast Handy quer, 4 Gebiete): Beim Gast zeigt die große Lebensleiste Ezekiel (Gastgeber),

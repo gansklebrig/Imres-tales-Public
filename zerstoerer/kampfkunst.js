@@ -4,11 +4,10 @@
    Gegner: mehr Angriffe je Typ, Kombo-Ketten, Ausweichen, Konter gegen Hämmern, mehr Schaden – aber alles mit klarer Vorwarnung. */
 (function () {
   "use strict";
-  /* Verzögerungen in Spielzeit (Pause/Zeitlupe/Gebietswechsel-sicher), sonst Rückfall auf setTimeout */
-  const later = (fn, ms) => (Z.bossLater ? Z.bossLater(fn, ms) : window.setTimeout(fn, ms));
   const Z = window.Z, U = Z.U, FX = Z.fx, A = Z.audio, W = Z.world, L = v => Z.L(v);
+  const later = Z.U.spaeter; /* Verzögerung in Spielzeit */
   const inp = Z.input, { limb, circ, poly, ell, glow } = Z.draw;
-  const alive = e => e && !e.dead && !(e.intro > 0);
+  const alive = Z.U.lebt;
   const big = e => e.def.boss || e.def.heavy;
   const wd = it => (it ? Z.WEAPONS[it.id] : Z.WEAPONS.faeuste);
   const has = id => { const P = Z.player; if (!P) return false; for (const s of ["a1", "a2", "s1", "s2"]) if (P.slots[s] && P.slots[s].id === id) return true; return false; };
@@ -45,7 +44,6 @@
     bow: "regen", xbow: "salve", knives: "faecher", vial: "phiole", staff: "blitz", web: "netz", schleuder: "faecher", feuerkugel: "phiole", eiszapfen: "faecher"
   };
   const DIVEN = { meteor: ["Meteor", "Meteor"], wirbel: ["Wirbelsturz", "Spin dive"], meuchel: ["Meuchelsturz", "Assassin dive"], morgen: ["Morgenfall", "Dawnfall"], beben: ["Erdbeben", "Earthquake"], mond: ["Sensenmond", "Reaper moon"], kette: ["Kettensturz", "Chain dive"], pfahl: ["Pfähler", "Impaler"], glut: ["Glutsturz", "Ember dive"], schild: ["Schildsurfer", "Shield surfer"] };
-  Z.DIVEN = DIVEN;
   function styleOf(d) { if (d.kind === "shield") return "schild"; return DIVE[d.icon] || (d.kind === "ranged" ? "faecher" : "meteor"); }
   Z.diveStart = function (P, s, it, d) {
     const st = styleOf(d);
@@ -236,46 +234,45 @@
     for (const s of SYN) { let ok = false; try { ok = !!s.ok(); } catch (_) {} if (ok && !act.has(s.id)) { act.add(s.id); Z.toast && Z.toast("<b>" + L(["Paarung: ", "Pairing: "]) + L(s.n) + "</b><br><small>" + L(s.d) + "</small>", 3600); A.play("magic", { vol: 0.4, rate: 1.4 }); Z.meta.syn = Z.meta.syn || {}; Z.meta.syn[s.id] = 1; } else if (!ok) act.delete(s.id); }
   }
   /* Wirkungen */
-  const hit0 = Z.hitEnemy;
   let lastSlotHit = null, lastSlotT = 0;
-  Z.hitEnemy = function (e, dmg, o) {
-    o = o || {};
-    if (e && !e.dead && !o.dot && act.size) {
-      if (act.has("eisbrecher") && e.frozenT > 0) dmg *= 1.9;
-      if (act.has("netzjaeger") && e.st.root > 0 && o.src === "ranged") { dmg *= 1.5; o.crit = true; }
-      if (act.has("blutrausch") && e.st.bleed > 0) dmg *= 1.3;
-      if (act.has("jagd") && (e.st.root > 0 || e.st.slow > 0)) dmg *= 1.6;
-      if (act.has("heilig") && (e.def.undead || e.def.demon)) dmg *= 1.5;
-      if (act.has("gift") && e.st.poison > 0) dmg *= e.acidT > 0 ? 1.5 : 1.25;
-      if (act.has("kettenreaktion") && (e.kbT > 0 || e.floatT > 0)) dmg *= 1.4;
-      if (act.has("kettenreaktion") && o.it && ["kettenpeitsche", "anker"].includes(o.it.id)) o.eff = Object.assign({ stun: 0.5 }, o.eff || {});
-      if (act.has("fernmeister") && o.src === "ranged") dmg *= 1.2;
-      if (act.has("barde") && e.st.weak > 0) dmg *= 1.25;
-      if (act.has("phalanx") && o.it && ["scherenspeer", "hellebarde", "kampfstab"].includes(o.it.id)) { dmg *= 1.3; o.eff = Object.assign({ stun: 0.3 }, o.eff || {}); }
-      if (act.has("klingenwechsel") && o.src === "melee" && o.it) { const P = Z.player, now = P.time; if (lastSlotHit && lastSlotHit !== o.it.uid && now - lastSlotT < 0.7) dmg *= 1.3; if (!o.it.uid) o.it.uid = Math.random(); lastSlotHit = o.it.uid; lastSlotT = now; }
-      if (act.has("sturmlauf") && o.crit && Z.player && Z.player.act && Z.player.act.def && Z.player.act.def.lunge >= 300) dmg *= 2;
-    }
-    const n = hit0(e, dmg, o);
-    if (act.has("fernmeister") && o.crit && o.src === "ranged" && !o.bounced && n > 0) { let b = null, bd = 120; for (const x of Z.enemies) if (alive(x) && x !== e) { const d = U.dist(x.x, x.y, e.x, e.y); if (d < bd) { bd = d; b = x; } } if (b) { Z.bolts.push({ x0: e.x + e.w / 2, y0: e.y + e.h / 2, x1: b.x + b.w / 2, y1: b.y + b.h / 2, t: 0, life: 0.15 }); Z.hitEnemy(b, dmg * 0.6, { src: "ranged", bounced: true, kb: 40 }); } }
-    return n;
+  const wirke = (o, eff) => { o.eff = Object.assign(eff, o.eff || {}); }; /* Zusatzwirkung, Vorhandenes geht vor */
+  /* Schaden je aktiver Paarung: Faktor oder nichts */
+  const STAERKER = {
+    eisbrecher: e => e.frozenT > 0 && 1.9,
+    netzjaeger: (e, o) => e.st.root > 0 && o.src === "ranged" && (o.crit = true) && 1.5,
+    blutrausch: e => e.st.bleed > 0 && 1.3,
+    jagd: e => (e.st.root > 0 || e.st.slow > 0) && 1.6,
+    heilig: e => (e.def.undead || e.def.demon) && 1.5,
+    gift: e => e.st.poison > 0 && (e.acidT > 0 ? 1.5 : 1.25),
+    kettenreaktion: (e, o) => { if (o.it && ["kettenpeitsche", "anker"].includes(o.it.id)) wirke(o, { stun: 0.5 }); return (e.kbT > 0 || e.floatT > 0) && 1.4; },
+    fernmeister: (e, o) => o.src === "ranged" && 1.2,
+    barde: e => e.st.weak > 0 && 1.25,
+    phalanx: (e, o) => { if (!o.it || !["scherenspeer", "hellebarde", "kampfstab"].includes(o.it.id)) return 0; wirke(o, { stun: 0.3 }); return 1.3; },
+    klingenwechsel(e, o, P) {
+      if (o.src !== "melee" || !o.it) return 0; if (!o.it.uid) o.it.uid = Math.random();
+      const wechsel = lastSlotHit && lastSlotHit !== o.it.uid && P.time - lastSlotT < 0.7; lastSlotHit = o.it.uid; lastSlotT = P.time; return wechsel && 1.3;
+    },
+    sturmlauf: (e, o, P) => o.crit && P && P.act && P.act.def && P.act.def.lunge >= 300 && 2
   };
-  const kill0 = Z.killEnemy;
-  Z.killEnemy = function (e, o) {
-    const burning = e && e.st && e.st.burn > 0;
-    const r = kill0.apply(this, arguments);
-    if (e && !e.dummy && Z.player) {
-      if (act.has("blutrausch")) Z.healPlayer(Z.player.hpMax * 0.03);
-      if (act.has("feuersturm") && burning && !(o && o.self)) { Z.explode(e.x + e.w / 2, e.y + e.h / 2, 40, 22 * (1 + 0.2 * (Z.run ? Z.run.tier : 0)), "p", { burn: 1 }); }
-      if (o && o.it && o.it.id === "krallen" && Z.metaLvl("krallen") >= 3) Z.healPlayer(Z.player.hpMax * 0.03);
+  Z.treffer("paarungen", {
+    vor(h, P) { if (!h.o.dot && act.size) for (const id in STAERKER) if (act.has(id)) h.dmg *= STAERKER[id](h.e, h.o, P) || 1; },
+    nach(n, { e, o, dmg }) { /* Fernmeister: kritische Schüsse springen auf den nächsten Gegner über */
+      if (!act.has("fernmeister") || !o.crit || o.src !== "ranged" || o.bounced) return;
+      let b = null, bd = 120; for (const x of Z.enemies) if (alive(x) && x !== e) { const d = U.dist(x.x, x.y, e.x, e.y); if (d < bd) { bd = d; b = x; } }
+      if (b) { Z.bolts.push({ x0: e.x + e.w / 2, y0: e.y + e.h / 2, x1: b.x + b.w / 2, y1: b.y + b.h / 2, t: 0, life: 0.15 }); Z.hitEnemy(b, dmg * 0.6, { src: "ranged", bounced: true, kb: 40 }); }
     }
-    return r;
-  };
+  });
+  Z.tod("paarungen", { nach(r, { e, o, brannte }, P) {
+    if (e.dummy || !P) return;
+    if (act.has("blutrausch")) Z.healPlayer(P.hpMax * 0.03);
+    if (act.has("feuersturm") && brannte && !o.self) { Z.explode(e.x + e.w / 2, e.y + e.h / 2, 40, 22 * (1 + 0.2 * (Z.run ? Z.run.tier : 0)), "p", { burn: 1 }); }
+    if (o.it && o.it.id === "krallen" && Z.metaLvl("krallen") >= 3) Z.healPlayer(P.hpMax * 0.03);
+  } });
   const chain0 = Z.chainLightning;
   Z.chainLightning = function (P, x, y, dmg, jumps, eff, it, sky) { return chain0(P, x, y, dmg, jumps + (act.has("donnerschild") ? 2 : 0), eff, it, sky); };
   const ally0 = Z.spawnAlly;
   Z.spawnAlly = function (kind, x, y, o) { const a = ally0(kind, x, y, o); if (a && kind === "rex" && act.has("rudel")) { a.dmg *= 2; a.life += 6; } return a; };
-  const sh0 = Z.shieldHook;
-  Z.shieldHook = function (ev, P, o, dmg) { if (ev === "parry" && act.has("bollwerk")) Z.healPlayer(P.hpMax * 0.06); return sh0 ? sh0(ev, P, o, dmg) : undefined; };
+  Z.zuvor("shieldHook", function (ev, P, o, dmg) { if (ev === "parry" && act.has("bollwerk")) Z.healPlayer(P.hpMax * 0.06); });
   let prevCd = { s1: 0, s2: 0 }, prevRoll = 0, prevShield = false;
   function synEffects(dt) {
     const P = Z.player; if (!P) return;
@@ -317,12 +314,7 @@
     }
   }
   /* Schaden etwas hoch, schwere Brocken etwas weniger zäh */
-  const spawn0 = Z.spawnEnemy;
-  Z.spawnEnemy = function (id, x, y, o) {
-    const e = spawn0(id, x, y, o);
-    if (e && !e.def.boss && !e.dummy) { e.dmgMul *= 1.3; if (e.def.heavy && e.hpMax > 120) { e.hpMax = e.hp = Math.round(e.hpMax * 0.88); } }
-    return e;
-  };
+  Z.erscheinen("kampfkunst", { nach(e) { if (!e.def.boss && !e.dummy) { e.dmgMul *= 1.3; if (e.def.heavy && e.hpMax > 120) e.hpMax = e.hp = Math.round(e.hpMax * 0.88); } } });
   function startAct(e, a, P) {
     e.act = { a, phase: "pre", t: 0, n: 0, hit: false, fast: e.elite === "wuetend" ? 0.75 : 1, armor: a.armor || e.elite === "gepanzert" };
     e.uses[a.k] = (e.uses[a.k] || 0) + 1;
@@ -331,10 +323,8 @@
   }
   const COUNTER = { k: "hit", r: [0, 80], pre: 0.3, act: 0.12, post: 0.45, box: [-26, -40, 52, 44], armor: true, glyph: "!!", sfx: "swingHeavy", hitSfx: "hitHeavy", kb: 320, dmg: 1.1, counter: true };
   /* Treffer mitzählen: wer gegen einen Gegner nur hämmert, wird ausgekontert */
-  const hit1 = Z.hitEnemy;
-  Z.hitEnemy = function (e, dmg, o) {
-    o = o || {};
-    if (e && !e.dead && !o.dot && !e.def.boss && !e.thief && (o.src === "melee") && e.hpMax > 60) {
+  Z.treffer("konter", { vor({ e, o }) {
+    if (!o.dot && !e.def.boss && !e.thief && o.src === "melee" && e.hpMax > 60) {
       const now = Z.player ? Z.player.time : 0; e.hitLog = (e.hitLog || []).filter(t => now - t < 1.5); e.hitLog.push(now);
       if (e.hitLog.length >= 5 && (e.counterCd || 0) <= 0 && !(e.st.stun > 0.4) && !e.frozenT) {
         e.counterCd = 5; e.hitLog.length = 0; e.stagger = 0; e.kbT = 0;
@@ -342,8 +332,7 @@
         FX.text(e.x + e.w / 2, e.y - 14, L(["Konter!", "Counter!"]), "#ff6a4a", true); A.play("roar", { x: e.x, vol: 0.4, rate: 1.3 });
       }
     }
-    return hit1(e, dmg, o);
-  };
+  } });
   /* Gegner-Taktik je Schritt: Ketten-Angriffe, Ausweichen, Abstand nach dem Schlag */
   function enemyTick(dt) {
     const P = Z.player; if (!P || P.dead) return;

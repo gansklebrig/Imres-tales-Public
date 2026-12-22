@@ -17,7 +17,7 @@
   const S = () => Z.settings || {};
   if (Z.settings && typeof Z.settings.hud83 !== "boolean") Z.settings.hud83 = true;
   const an = () => S().hud83 !== false;
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
 
   const CSS = [
     /* Zahlen gleich breit */
@@ -47,9 +47,7 @@
     /* kleine Höhe: kompakter */
     "@media (max-height:430px){body.h83 #hud #minimap{max-width:110px}body.h83 #hud #area{font-size:15px}body.h83 #hud .hr{gap:6px}" +
       "body.h83 #hud #hfzeile{font-size:11px;padding:3px 7px;line-height:1.25}body.h83 #hud #hfzeile h4{font-size:13px;margin-bottom:1px}body.h83 #hud #hfzeile .hz{padding:1px 0}" +
-      "body.h83 #hud .res{margin-top:6px;font-size:13px;line-height:18px}}",
-    /* Einstellungsschalter */
-    ".h83-einst{display:flex;flex-direction:column;gap:.15em;margin:.35em 0;padding:.35em .5em;border-left:2px solid #e5b454;background:rgba(80,50,20,.18)} .h83-einst .h83-kopf{font-size:.9em;color:#f0c870;letter-spacing:.04em}"
+      "body.h83 #hud .res{margin-top:6px;font-size:13px;line-height:18px}}"
   ].join("\n");
   try { const st = document.createElement("style"); st.id = "hud83-stil"; st.textContent = CSS; document.head.appendChild(st); } catch (_) {}
 
@@ -83,24 +81,8 @@
   setInterval(function () { try { takt(); } catch (err) { console.error("W83", err); } }, 150);
 
   /* Schalter in den Einstellungen */
-  function menue() {
-    const ui = Z.ui; if (!ui || typeof ui.settings !== "function") return setTimeout(menue, 60);
-    const s0 = ui.settings;
-    ui.settings = function () {
-      const r = s0.apply(this, arguments);
-      try {
-        const box = document.querySelector("#modal .einst"); if (!box || box.querySelector(".h83-einst")) return r;
-        const html = '<div class="h83-einst"><b class="h83-kopf">' + esc(L(["Anzeige im Spiel", "In-game display"])) + '</b><label class="schalter"><input type="checkbox" data-h83="1"' +
-          (an() ? " checked" : "") + "> " + esc(L(["Ruhiges HUD (Nebensachen treten in Ruhe zurück, Lebensbalken glüht bei wenig Leben)", "Calm HUD (extras fade back when calm, health bar glows when low)"])) + "</label></div>";
-        const vor = box.querySelector(".w77-wucht");
-        if (vor) vor.insertAdjacentHTML("afterend", html); else box.insertAdjacentHTML("beforeend", html);
-        const c = box.querySelector("[data-h83]");
-        if (c) c.onchange = () => { Z.settings.hud83 = c.checked; Z.saveSettings && Z.saveSettings(); takt(); };
-      } catch (err) { console.error("W83", err); }
-      return r;
-    };
-  }
-  menue();
+  Z.menue.gruppe({ cls: "h83-einst", kopf: ["Anzeige im Spiel", "In-game display"], unter: [".w77-wucht"], zeilen: [{ k: "h83", s: "hud83", danach: () => takt(),
+    text: ["Ruhiges HUD (Nebensachen treten in Ruhe zurück, Lebensbalken glüht bei wenig Leben)", "Calm HUD (extras fade back when calm, health bar glows when low)"] }] });
 
   Z.hud83 = { stand: () => Object.assign({ an: an() }, stat), takt: takt };
 })();

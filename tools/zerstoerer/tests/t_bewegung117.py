@@ -20,24 +20,24 @@ RAF = """(() => { const raf = window.requestAnimationFrame.bind(window); window.
 
 # 1) Prüfstrecke mit Leiter (Spalte cx+4) von ty-1 bis ty-6, Felsdecke ty-7/ty-8, darüber Leiter weiter bis ty-12
 LEITER = """([w117, w90, rauf]) => { const w = __w98, P = Z.player, T = Z.TILE, inp = Z.input, lv = Z.world.lv;
-  Z.settings.bewegung117 = w117; Z.settings.bewegung90 = w90;
+  Z.bewegungsnetz.an.decke = w117; Z.bewegungsnetz.an.netz = w90;
   const [cx, ty] = w.strecke({}); const lx = cx + 4;
   for (let tx = cx - 6; tx <= cx + 12; tx++) { lv.set(tx, ty - 7, 1); lv.set(tx, ty - 8, 1); }
   for (let k = 1; k <= 6; k++) lv.set(lx, ty - k, 4); for (let k = 9; k <= 12; k++) lv.set(lx, ty - k, 4);
   Object.assign(P, { x: lx * T + T / 2 - P.w / 2, y: ty * T - P.h, vx: 0, vy: 0 });
   for (let i = 0; i < 4; i++) { __z.step(1); inp.endFrame(); }
-  const n90 = Z.bewegung90.stand().netz, n117 = Z.bewegung117.stand().kopf, decke = (ty - 6) * T; /* Unterkante der Felsdecke */
+  const n90 = Z.bewegungsnetz.stand().netz, n117 = Z.bewegungsnetz.stand().kopf, decke = (ty - 6) * T; /* Unterkante der Felsdecke */
   let maxIn = 0, minY = P.y, kletternd = 0;
   for (let i = 0; i < rauf; i++) { w.halte({ up: 1 }); __z.step(1); inp.endFrame(); maxIn = Math.max(maxIn, w.tief(P)); minY = Math.min(minY, P.y); if (P.climbing) kletternd++; }
   const oben = { y: +P.y.toFixed(2), kopfUnterDecke: P.y >= decke - 0.01, climbing: !!P.climbing };
   const yOben = P.y; for (let i = 0; i < 40; i++) { w.halte({ down: 1 }); __z.step(1); inp.endFrame(); maxIn = Math.max(maxIn, w.tief(P)); }
   w.leer(); for (let i = 0; i < 4; i++) { __z.step(1); inp.endFrame(); }
-  Z.settings.bewegung117 = true; Z.settings.bewegung90 = true;
-  return { netz: Z.bewegung90.stand().netz - n90, kopf: Z.bewegung117.stand().kopf - n117, maxIn: +maxIn.toFixed(2), minY: +minY.toFixed(2), decke, oben, kletternd, runter: +(P.y - yOben).toFixed(2) }; }"""
+  Z.bewegungsnetz.an.decke = true; Z.bewegungsnetz.an.netz = true;
+  return { netz: Z.bewegungsnetz.stand().netz - n90, kopf: Z.bewegungsnetz.stand().kopf - n117, maxIn: +maxIn.toFixed(2), minY: +minY.toFixed(2), decke, oben, kletternd, runter: +(P.y - yOben).toFixed(2) }; }"""
 
 # 1b) dasselbe für Spieler 2 (Koop, eigene Leiter-Logik in koop.js, kein W90-Netz)
 LEITER2 = """(w117) => { const w = __w98, P = Z.player, T = Z.TILE, inp = Z.input, lv = Z.world.lv, K = Z.koop;
-  Z.settings.bewegung117 = w117; const [cx, ty] = w.strecke({}); const lx = cx + 4;
+  Z.bewegungsnetz.an.decke = w117; const [cx, ty] = w.strecke({}); const lx = cx + 4;
   for (let tx = cx - 6; tx <= cx + 12; tx++) { lv.set(tx, ty - 7, 1); lv.set(tx, ty - 8, 1); }
   for (let k = 1; k <= 6; k++) lv.set(lx, ty - k, 4); for (let k = 9; k <= 12; k++) lv.set(lx, ty - k, 4);
   if (!K.p2) K.join('G', { kind: 'net' }); const Q = K.p2;
@@ -47,11 +47,11 @@ LEITER2 = """(w117) => { const w = __w98, P = Z.player, T = Z.TILE, inp = Z.inpu
   let maxIn = 0, minY = Q.y, kl = 0;
   for (let i = 0; i < 240; i++) { K.held.up = true; __z.step(1); inp.endFrame(); maxIn = Math.max(maxIn, w.tief(Q)); minY = Math.min(minY, Q.y); if (Q.climbing) kl++; }
   K.held.up = false; const r = { maxIn: +maxIn.toFixed(2), minY: +minY.toFixed(2), decke: (ty - 6) * T, kletternd: kl, climbing: !!Q.climbing };
-  K.leave(); Z.settings.bewegung117 = true; return r; }"""
+  K.leave(); Z.bewegungsnetz.an.decke = true; return r; }"""
 
 # 2) Gezeiten: Gebiet mit Flutbecken und trockenem Stehplatz im Flutbereich suchen, Ezekiel dort halten (Kampf-Zweig:
 #    _flutT frisch → Schaden statt kostenlosem Rücksetzen), Takte bis das Wasser steigt und ihn zurücksetzt
-FLUT = """(w117) => { const T = Z.TILE, inp = Z.input, W = Z.world; Z.settings.bewegung117 = w117; let td = null;
+FLUT = """() => { const T = Z.TILE, inp = Z.input, W = Z.world; let td = null;
   const stehen = (t, x, y) => (W.solidT(Z.level.get(x, y + 1)) || W.isPlat(x, y + 1)) && !W.solidT(Z.level.get(x, y)) && !W.solidT(Z.level.get(x, y - 1)) && (y + 1) * T - 3 < t.yw * T + 2 && (y + 1) * T - 3 > t.yw * T - (t.lmax || 2) * T + 4;
   for (let s = 0; s < 40 && !td; s++) for (const a of ['hafen', 'see', 'verlies', 'keller']) { Z.newRun(); Z.run.seed = (117000 + s * 7919) >>> 0; Z.run.route = []; Z.loadArea(a); Z.ui.modalOpen && Z.ui.close(); for (const t of Z.level.tides || []) if (t.rows.some(([x, y]) => stehen(t, x, y))) { td = t; break; } if (td) break; }
   if (!td) return { flut: false };
@@ -62,9 +62,9 @@ FLUT = """(w117) => { const T = Z.TILE, inp = Z.input, W = Z.world; Z.settings.b
   const halte = () => Object.assign(P, { x: zelle[0] * T + T / 2 - P.w / 2, y: fuss + 3 - P.h, vx: 0, vy: 0, h: 28, crouch: false, act: null, rollT: 0, ledge: null, climbing: false, iframe: 0, _hzRT: null, _flutT: P.time || 0, hp: P.hpMax });
   let reset = null, n = 0;
   for (; n < 3000 && !reset; n++) { halte(); const hx = P.x; __z.step(1); inp.endFrame(); if (Math.abs(P.x - hx) > 6) reset = { x: P.x, y: P.y, vx: P.vx, vy: P.vy }; }
-  if (!reset) { Z.godMode = true; Z.settings.bewegung117 = true; Z.paused = true; return { flut: true, reset: false, n, gebiet: Z.level.id }; }
+  if (!reset) { Z.godMode = true; Z.paused = true; return { flut: true, reset: false, n, gebiet: Z.level.id }; }
   let maxDx = 0, minY = reset.y; for (let i = 0; i < 30; i++) { P.hp = P.hpMax; __z.step(1); inp.endFrame(); maxDx = Math.max(maxDx, Math.abs(P.x - reset.x)); minY = Math.min(minY, P.y); }
-  Z.godMode = true; Z.settings.bewegung117 = true; Z.paused = true;
+  Z.godMode = true; Z.paused = true;
   return { flut: true, reset: true, gebiet: Z.level.id, n, nach: { vx: reset.vx, vy: reset.vy }, maxDx: +maxDx.toFixed(2), hoch: +(reset.y - minY).toFixed(2) }; }""".replace("w98leer()", "__w98.leer()")
 
 with sync_playwright() as pw:
@@ -74,7 +74,7 @@ with sync_playwright() as pw:
     pg.evaluate("() => { Z.ui.modalOpen && Z.ui.close(); __z.god(true); __z.area('torhof'); }"); pg.wait_for_timeout(400)
     pg.evaluate("Z.ui.modalOpen && Z.ui.close(); Z.paused = true; window.__manual = true"); pg.wait_for_timeout(200)
     pg.evaluate(GZ)
-    T.check("Modul geladen", pg.evaluate("!!Z.bewegung117 && typeof Z.bewegung117.leiterKopf === 'function'"))
+    T.check("Modul geladen", pg.evaluate("!!Z.bewegungsnetz && typeof Z.bewegungsnetz.leiterKopf === 'function'"))
 
     # ---------- 1) Leiter unter Felsdecke ----------
     r = pg.evaluate(LEITER, [True, True, 240])
@@ -92,11 +92,9 @@ with sync_playwright() as pw:
     T.check("Gegenprobe Schalter aus: Spieler 2 klettert in den Fels (alter Fehler)", r0["maxIn"] > 8 and r0["decke"] - r0["minY"] > 20, r0)
 
     # ---------- 2) Gezeiten-Rücksetzen ohne Rückstoß ----------
-    r = pg.evaluate(FLUT, True)
+    r = pg.evaluate(FLUT)
     T.check("Gezeiten-Rücksetzen im Kampf: steht danach still auf dem trockenen Platz (kein Rückstoß, kein Hüpfer)",
             r.get("reset") and r["nach"]["vx"] == 0 and r["nach"]["vy"] == 0 and r["maxDx"] <= 2 and r["hoch"] <= 1, r)
-    r0 = pg.evaluate(FLUT, False)
-    T.check("Gegenprobe Schalter aus: Rückstoß wirft ihn vom Platz (alter Fehler)", r0.get("reset") and abs(r0["nach"]["vx"]) >= 150 and r0["nach"]["vy"] < -100 and r0["maxDx"] > 10, r0)
 
     pg.evaluate("window.__manual = false; __pump(performance.now())")
     T.keine_seitenfehler()

@@ -20,7 +20,7 @@ UEBERLAPP = """() => { const e = document.getElementById('e64'), m = document.ge
   return { ueber: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, warte: Z.fluss73.warten() || !!Z.ui.w99warte, /* W99: unter der Fundkarte warten sie über ebenen99.js */
            op: getComputedStyle(m).opacity, n: m.children.length, e64: [a.top, a.bottom], mel: [b.top, b.bottom],
            /* W96: nur die beiden eigenen Meldungen zählen – unter Last kam eine Spielmeldung (Laufbeginn) später an: 3 statt 2 */
-           eigen: [...m.children].filter(x => /Rex hat|Omen: Gute Nase/.test(x.textContent)).length,
+           eigen: [...m.children].filter(x => /Rex hat dir etwas|Omen: Gute Nase/.test(x.textContent)).length,
            texte: [...m.children].map(x => x.textContent.slice(0, 50)) }; }"""
 
 with sync_playwright() as pw:
@@ -82,9 +82,9 @@ with sync_playwright() as pw:
     u2 = pg2.evaluate(UEBERLAPP)
     T.check("Meldungen verfallen beim Warten nicht", u2 and u2["eigen"] == 2 and u2["warte"], u2)  # W96: eigene Meldungen
     pg2.evaluate("() => { const p = window.__p73; const i = Z.pickups.indexOf(p); if (i >= 0) Z.pickups.splice(i, 1); Z.settings.einstieg64 = false; }")
-    zurueck = warte(pg2, "!Z.fluss73.warten() && !Z.ui.w99warte && !document.getElementById('meldungen').classList.contains('w73warte') && [...document.getElementById('meldungen').children].filter(x => /Rex hat|Omen: Gute Nase/.test(x.textContent)).length === 2", 3000)  # W96
+    zurueck = warte(pg2, "!Z.fluss73.warten() && !Z.ui.w99warte && !document.getElementById('meldungen').classList.contains('w73warte') && [...document.getElementById('meldungen').children].filter(x => /Rex hat dir etwas|Omen: Gute Nase/.test(x.textContent)).length === 2", 3000)  # W96
     T.check("Hinweis weg: Meldungen kommen zurück", zurueck, pg2.evaluate(UEBERLAPP))
-    T.check("danach verfallen sie wie gewohnt", warte(pg2, "![...document.querySelectorAll('#meldungen > .an')].some(e => /Rex hat|Omen: Gute Nase/.test(e.textContent))", 6000), pg2.evaluate("[...document.querySelectorAll('#meldungen > *')].map(e => e.className + ': ' + e.textContent.slice(0, 60))"))
+    T.check("danach verfallen sie wie gewohnt", warte(pg2, "![...document.querySelectorAll('#meldungen > .an')].some(e => /Rex hat dir etwas|Omen: Gute Nase/.test(e.textContent))", 6000), pg2.evaluate("[...document.querySelectorAll('#meldungen > *')].map(e => e.className + ': ' + e.textContent.slice(0, 60))"))
 
     T.keine_seitenfehler()
     b.close()

@@ -26,12 +26,7 @@
   const skullComp = () => { const s = (Z.run && Z.run.skulls) || 0, f = s > 0 && Z.BAL.skullHp ? Z.BAL.skullHp(s) : 1; return f > 1 ? 1 / Math.sqrt(f) : 1; };
   Z.BAL.bossHp = (t, id) => 1.75 * (BOSS_F[id] || 1) * skullComp();
   const MUL = { melee: 1.4, dive: 1.4, parry: 1.2, ranged: 0.92, skill: 1.1 };
-  const hit0 = Z.hitEnemy;
-  Z.hitEnemy = function (e, dmg, o) {
-    if (o && !o.dot && !o.fx && MUL[o.src]) dmg *= MUL[o.src];
-    else if (o && !o.src && !o.dot && !o.fx) dmg *= 1.25;
-    return hit0.call(this, e, dmg, o);
-  };
+  Z.treffer("ausgleich", { vor(h) { if (!h.o.dot && !h.o.fx) h.dmg *= h.o.src ? MUL[h.o.src] || 1 : 1.25; } });
   if (Z.WEAPONS.bogen) Z.WEAPONS.bogen.shoot.dmgFull = 27;
   /* ---------- W6-Waffenausgleich (Puppe, Stufe 3, +0; Bot-Läufe) ----------
      Ausreißer nach oben: Waffen, die ihren Krit-Zustand selbst herstellen (Hammer/Morgenstern betäuben, Chasme-Stachel
@@ -80,20 +75,12 @@
     goblinBogen: { dmg: 0.9 }    /* größter Einzelanteil am Schaden gewöhnlicher Gegner (Torhof bis Glockenturm) */
   };
   Z.BAL.w51 = { gebiet: W51_GEBIET, art: W51_ART };
-  const sp51 = Z.spawnEnemy;
-  Z.spawnEnemy = function (id, x, y, o) {
-    const e = sp51.apply(this, arguments);
-    try {
-      if (e && e.def && !e.def.boss && !/^mb_/.test(e.id || id) && !e._w51) {
-        e._w51 = 1;
-        const g = (Z.level && W51_GEBIET[Z.level.id]) || null, a = W51_ART[e.id || id] || null;
-        const hp = (g && g.hp || 1) * (a && a.hp || 1), dm = (g && g.dmg || 1) * (a && a.dmg || 1);
-        if (hp !== 1) { e.hpMax = Math.max(1, Math.round(e.hpMax * hp)); e.hp = Math.max(1, Math.round(e.hp * hp)); }
-        if (dm !== 1) e.dmgMul *= dm;
-      }
-    } catch (err) { console.error("w51", err); }
-    return e;
-  };
+  Z.erscheinen("ausgleich", { nach(e) {
+    if (e.def.boss || /^mb_/.test(e.id) || e._w51) return; e._w51 = 1;
+    const g = (Z.level && W51_GEBIET[Z.level.id]) || {}, a = W51_ART[e.id] || {}, hp = (g.hp || 1) * (a.hp || 1), dm = (g.dmg || 1) * (a.dmg || 1);
+    if (hp !== 1) { e.hpMax = Math.max(1, Math.round(e.hpMax * hp)); e.hp = Math.max(1, Math.round(e.hp * hp)); }
+    if (dm !== 1) e.dmgMul *= dm;
+  } });
 
   /* ---------- W54 Balance: Stufe 4 entlasten, Boss-Reihenfolge, Ausreißer bei Waffen/Fähigkeiten/Mutationen ----------
      Prüfstände /home/claude/test/w54_balance: s4bank.py (Start direkt in Schlund/Runenschmiede/Zinnen, frische Ausrüstung +1,

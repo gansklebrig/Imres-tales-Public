@@ -50,8 +50,7 @@
     if (mood === "sporen") add("spores");
     const nm = NAMES[mood]; if (nm) setTimeout(() => { if (W && W.mood === mood) if (Z.ui && Z.ui.notify) Z.ui.notify(L(nm), { prio: 0, key: "wetter", dauer: 2000 }); else Z.toast && Z.toast("<small>" + L(nm) + "</small>", 1800); /* Stimmung: leiseste Stufe, entfällt bei „Hinweise: wenige/keine“ */ }, 1900);
   }
-  const load0 = Z.loadArea;
-  Z.loadArea = function () { const r = load0.apply(this, arguments); try { setup(Z.level); } catch (e) { console.error(e); } return r; };
+  Z.dazu("loadArea", function () { try { setup(Z.level); } catch (e) { console.error(e); } });
   (Z.rueckHooks = Z.rueckHooks || []).push({ id: "wetter", save: () => ({ W, w: Z.biome ? Z.biome.weather : null }), load: s => { W = s.W; if (Z.biome && s.w) Z.biome.weather = s.w; } }); /* W14 Rückweg-Gnade (rueckweg.js): Gebietszustand merken/einsetzen */
 
   /* ---------- Ereignisse ---------- */
@@ -84,9 +83,7 @@
   }
   function draught() { A.play("roar", { vol: 0.12, rate: 0.5 }); W.dim = 2.2; Z.windX = 40; }
 
-  const tick0 = Z.ebenenTick;
-  Z.ebenenTick = function (dt) {
-    if (tick0) tick0(dt);
+  Z.dazu("ebenenTick", function (dt) {
     if (!W || !Z.level) return;
     W.t += dt; W.ev -= dt;
     const m = W.mood;
@@ -121,13 +118,11 @@
         }
       }
     }
-  };
+  });
 
   /* ---------- Zeichnen ---------- */
   /* Blitze in der Ferne, vor der Bilderbuch-Kulisse */
-  const life0 = Z.drawBackLife;
-  Z.drawBackLife = function (c, cam, t, B, oy, LH) {
-    if (life0) life0.apply(this, arguments);
+  Z.dazu("drawBackLife", function (c, cam, t, B, oy, LH) {
     if (!W) return;
     for (const b of W.bolts) {
       const u = b.t / b.life, a = u < 0.15 ? 1 : (1 - u) * (Math.sin(b.t * 60) > 0 ? 1 : 0.5);
@@ -141,11 +136,9 @@
       c.restore();
     }
     if (W.mood === "gewitter" && Math.random() < 0.004) { W.bolts.push({ pts: [[cam.x + Math.random() * cam.w, cam.y + cam.h * 0.3], [cam.x + Math.random() * cam.w, cam.y + cam.h * 0.33]], branch: [], t: 0, life: 0.2, px: cam.x, py: cam.y }); }
-  };
+  });
   /* Nebelbänke, Mondlichtstrahlen, gedimmtes Licht */
-  const al0 = Z.drawAfterLight;
-  Z.drawAfterLight = function (c, cam, W2, H2, t) {
-    if (al0) al0.apply(this, arguments);
+  Z.dazu("drawAfterLight", function (c, cam, W2, H2, t) {
     if (!W) return;
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
     /* W11 R36: Nebelbänke jetzt VOR dem Licht (Z.drawParcours unten) – nach dem Licht lagen sie als hellgraue Platten
@@ -163,7 +156,7 @@
     if (W.dim > 0) { const a = Math.min(1, W.dim / 0.6) * 0.3 * (0.6 + 0.4 * Math.sin(t * 23)); c.fillStyle = "rgba(4,2,8," + a + ")"; c.fillRect(0, 0, W2, H2); }
     if ((W.mood === "regen" || W.mood === "gewitter") && rainFrame !== Z.gfx.frame) { c.fillStyle = RAIN_TINT; c.fillRect(0, 0, W2, H2); }
     c.restore();
-  };
+  });
   /* Regendüster: lieber in der Lichtkarte (kein eigener Vollbild-Durchgang); leicht violettgrau, kein Blau */
   const RAIN_TINT = "rgba(44,38,50,.08)";
   let rainFrame = -1, blob = null;
@@ -171,22 +164,18 @@
     if (!W || !(W.mood === "regen" || W.mood === "gewitter")) return;
     l.fillStyle = RAIN_TINT; l.fillRect(0, 0, LW, LH); rainFrame = Z.gfx.frame;
   });
-  const dpF = Z.drawParcours;
-  Z.drawParcours = function (c, t) {
-    if (dpF) dpF.apply(this, arguments);
+  Z.dazu("drawParcours", function (c, t) {
     if (!W || !W.fogs.length || (Z.gq && Z.gq.level === 0)) return; /* Handheld: keine Nebelbänke */
     const W2 = c.canvas.width, H2 = c.canvas.height;
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalAlpha = 0.7; /* R39: im Himmel (Hafen) wirkten die Bänke als helle Flecken – flacher und schwächer */
     for (const f of W.fogs) { const x = f.x * W2 * 1.4 - W2 * 0.2, y = f.y * H2, w = W2 * 0.85 * f.s, h = H2 * 0.15 * f.s; c.drawImage(fogBlob(), x - w * 0.5, y - h * 0.5, w, h); }
     c.restore();
-  };
+  });
   /* R41 Sturm: Gischt – vom Wind über die Oberkanten freistehender Felsblöcke gerissene Sprühfahnen (Stufe ≥ 1, nicht lean).
      Ecken einmal je Gebiet gesammelt; je Bild nur die sichtbaren, deterministisch nach Zeit. Schalter Z.gfx.off.gischt. */
   let gCache = null;
-  const dpG = Z.drawParcours;
-  Z.drawParcours = function (c, t) {
-    if (dpG) dpG.apply(this, arguments);
+  Z.dazu("drawParcours", function (c, t) {
     const lv = Z.level; if (!lv || lv.biome !== "sturm" || (Z.gfx.off && Z.gfx.off.gischt) || !Z.gq || Z.gq.level < 1 || Z.gq.lean || Z.gq.mini || !Z.gfx.sky) return;
     if (!gCache || gCache.lv !== lv) { const out = [], sol = (x, y) => { const v = lv.get(x, y); return v === 1 || v === 7; }, sk = Z.gfx.sky;
       for (let y = 2; y < lv.H; y++) for (let x = 1; x < lv.W - 1; x++) { if (!sol(x, y) || sol(x, y - 1) || !sk[(y - 1) * lv.W + x]) continue; const l = !sol(x - 1, y), r = !sol(x + 1, y); if (l) out.push(x * T, y * T, -1); if (r) out.push(x * T + T, y * T, 1); }
@@ -202,7 +191,7 @@
       if (((tt * 3 + h0 * 7) % 1) < 0.25) { c.fillStyle = "rgba(240,234,244,.35)"; c.fillRect(x + dir * 6 * h0, y - 3 - h0 * 4, 1, 1); }
     }
     c.restore();
-  };
+  });
   let sprayC = null;
   function sprayBlob() { if (sprayC) return sprayC; sprayC = document.createElement("canvas"); sprayC.width = sprayC.height = 32; const g = sprayC.getContext("2d"), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, "rgba(232,226,240,.9)"); gr.addColorStop(0.5, "rgba(232,226,240,.35)"); gr.addColorStop(1, "rgba(232,226,240,0)"); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return sprayC; }
   function fogBlob() {
@@ -212,5 +201,4 @@
     g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return blob;
   }
   Z.wetter = () => W;
-  Z.wetterForce = m => { if (!W) return; W.mood = m; W.ev = 0.1; };
 })();

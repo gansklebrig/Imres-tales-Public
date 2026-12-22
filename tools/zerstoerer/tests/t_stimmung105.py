@@ -112,6 +112,7 @@ with sync_playwright() as pw:
     T.check("keine Farbe im Blaubereich", not pr["blau"], pr["blau"])
 
     lauf_starten(pg)
+    pg.evaluate("Z.run.seed = 99")  # immer dieselben Gebiete: mit Zufallsgebieten fehlten mal Messpunkte, mal lag die feste Ansicht im Dunkeln
     # 3) Stufe 0: nur statische Ebene
     pg.evaluate("Z.setGfx('preset', 0)"); pg.wait_for_timeout(300)
     gebiet(pg, "verlies")

@@ -1,11 +1,11 @@
-"""W109 Fassung 1.1 – Schluss-QA und Schaufenster.
-1) Z.FASSUNG = "1.1": Titelbild-Fuß („Fassung 1.1“ / „Version 1.1“), Querformat-Ecke (auftritt59: „Fassung 1.1 · <Ladenummer>“),
-   Abspann („Gemacht mit Claude · Fassung 1.1“).
+"""Fassung 1.2 – Schluss-QA und Schaufenster.
+1) Z.FASSUNG = "1.2": Titelbild-Fuß („Fassung 1.2“ / „Version 1.2“), Querformat-Ecke (auftritt59: „Fassung 1.2 · <Ladenummer>“),
+   Abspann („Gemacht mit Claude · Fassung 1.2“).
 2) Kleine Funde aus dem Schluss-Rundgang:
    – Interaktions-Hinweis (#prompt) wird am Bildrand nicht mehr abgeschnitten (Handy hochkant, Lagertor „Die Feste der Fäden“).
    – Lauf-Rückblick/Kapitelende nennen den Ort mit richtigem Vorwort: „im Torhof“ statt „in Der Torhof“ (Z.areaIn aus nemesis.js).
-3) Spielesaal-Eintrag: Stand 2026-12-22, Vorschau-Marken ?v=7, Neuerungen 1.1 im deutschen und englischen Text, index.html lädt
-   spielesaal.js mit Marke 20261222w109; neuer Clip (640×400, 10–12,5 s, mp4 ≤ 720 KB, ohne Ton) und Standbilder 1000×625.
+3) Spielesaal-Eintrag: Stand 2026-12-22, Vorschau-Marken ?v=8, Neuerungen 1.2 im deutschen und englischen Text, index.html lädt
+   spielesaal.js mit Marke 20261222w118; neuer Clip (640×400, 10–12,5 s, mp4 ≤ 720 KB, ohne Ton) und Standbilder 1000×625.
    Seitendateien und vorschau/ fehlen im CI-Teil-Checkout – dann werden diese Prüfungen übersprungen.
 Keine Seitenfehler."""
 import json
@@ -23,21 +23,21 @@ MOB = {"is_mobile": True, "has_touch": True, "device_scale_factor": 2}
 
 with sync_playwright() as pw:
     b = browser_starten(pw)
-    # ---------- 1) Fassung 1.1 ----------
+    # ---------- 1) Fassung 1.2 ----------
     pg = T.seite(b, "q", 860, 412, **MOB)
     pg.goto(URL)
     pg.wait_for_function("window.Z && Z.ui && window.__z && !!document.querySelector('#title .tfoot')", timeout=30000)
     pg.wait_for_timeout(600)
-    T.check("Z.FASSUNG ist 1.1", pg.evaluate("Z.FASSUNG") == "1.1", pg.evaluate("Z.FASSUNG"))
+    T.check("Z.FASSUNG ist 1.2", pg.evaluate("Z.FASSUNG") == "1.2", pg.evaluate("Z.FASSUNG"))
     fuss = pg.evaluate("document.querySelector('#title .tfoot').textContent").strip()
-    T.check("Titelbild-Fuß endet mit „Fassung 1.1“", fuss.endswith("Fassung 1.1"), fuss)
+    T.check("Titelbild-Fuß endet mit „Fassung 1.2“", fuss.endswith("Fassung 1.2"), fuss)
     warte(pg, "!!document.getElementById('w59fassung')", 5000)
     ecke = pg.evaluate("(document.getElementById('w59fassung') || {}).textContent || ''")
-    T.check("Querformat-Ecke: „Fassung 1.1 · <Ladenummer>“", re.search(r"Fassung 1\.1( · \d+)?$", ecke.strip()) is not None, ecke)
+    T.check("Querformat-Ecke: „Fassung 1.2 · <Ladenummer>“", re.search(r"Fassung 1\.2( · \d+)?$", ecke.strip()) is not None, ecke)
     T.check("Querformat-Ecke liegt im Bild", pg.evaluate("(() => { const r = document.getElementById('w59fassung').getBoundingClientRect(); return r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && r.left >= 0; })()"))
     pg.evaluate("() => { Z.settings.lang = 'en'; Z.ui.showTitle(); }")
     fuss_en = pg.evaluate("document.querySelector('#title .tfoot').textContent").strip()
-    T.check("Englisch: „Version 1.1“", fuss_en.endswith("Version 1.1"), fuss_en)
+    T.check("Englisch: „Version 1.2“", fuss_en.endswith("Version 1.2"), fuss_en)
     pg.evaluate("() => { Z.settings.lang = 'de'; }")
     pg.context.close()
 
@@ -85,7 +85,7 @@ with sync_playwright() as pw:
     pg.evaluate("() => { Z.ui.modalOpen && Z.ui.close(); Z.w67.abspann(true, { lang: false }); }")
     pg.wait_for_timeout(300)
     txt = pg.evaluate("(document.querySelector('#w67abspann .w67-claude') || {}).textContent || ''")
-    T.check("Abspann: „Gemacht mit Claude · Fassung 1.1“", txt.strip() == "Gemacht mit Claude · Fassung 1.1", txt)
+    T.check("Abspann: „Gemacht mit Claude · Fassung 1.2“", txt.strip() == "Gemacht mit Claude · Fassung 1.2", txt)
     pg.wait_for_timeout(800); pg.keyboard.press("Escape"); pg.wait_for_timeout(500)
     T.keine_seitenfehler()
     b.close()
@@ -98,11 +98,11 @@ if os.path.exists(os.path.join(WURZEL, "spielesaal.js")):  # im CI (Teil-Checkou
     m = re.search(r'stand: "(\d{4}-\d{2}-\d{2})"', eintrag)
     T.check("Spielesaal: Stand 2026-12-22", bool(m) and m.group(1) >= "2026-12-22", m and m.group(1))
     vs = [int(v) for v in re.findall(r"zerstoerer-(?:1\.webp|2\.webp|3\.webp|clip\.mp4)\?v=(\d+)", eintrag)]
-    T.check("Spielesaal: Standbilder und Clip mit ?v≥7 (alle gleich)", len(vs) == 4 and min(vs) >= 7 and len(set(vs)) == 1, vs)
-    T.check("Spielesaal: Neuerungen 1.1 deutsch und englisch", "Neu in Fassung 1.1" in saal and "New in version 1.1" in saal)
+    T.check("Spielesaal: Standbilder und Clip mit ?v≥8 (alle gleich)", len(vs) == 4 and min(vs) >= 8 and len(set(vs)) == 1, vs)
+    T.check("Spielesaal: Neuerungen 1.2 deutsch und englisch", "Neu in Fassung 1.2" in saal and "New in version 1.2" in saal)
     idx = open(os.path.join(WURZEL, "index.html"), encoding="utf-8").read()
     m = re.search(r"spielesaal\.js\?v=(\d{8}w\d+)", idx)
-    T.check("index.html lädt spielesaal.js mit Marke ≥ 20261222w109", bool(m) and m.group(1) >= "20261222w109", m and m.group(1))
+    T.check("index.html lädt spielesaal.js mit Marke ≥ 20261222w118", bool(m) and m.group(1) >= "20261222w118", m and m.group(1))
 
 
 def webp_mass(pfad):

@@ -30,7 +30,7 @@
   const hooks = () => Z.rueckHooks || [];
   const KEEP = ["enemies", "pickups", "propsLive", "stuck", "allies", "hazards", "gadgets"]; /* bleiben, wie sie waren */
   const DROP = ["projs", "bolts"]; /* Geschosse im Flug: nicht zurückholen */
-  const lean = () => !!(Z.gq && (Z.gq.lean || Z.gq.level === 0));
+  const lean = Z.U.schlank;
 
   let back = null; /* Gnade im aktuellen Gebiet: { snap, lv, gx, gy, door, t, st, ... } */
   let fwd = null; /* nach dem Zurückgehen: { snap (Folgegebiet), lv (aktuelles), door (Ausgangstür) } */
@@ -229,20 +229,15 @@
     if (why) endGrace(why);
   }
   /* Treffer ausgeteilt (auch ohne Tötung) */
-  const hit0 = Z.hitEnemy;
   const ENV = { fall: 1, trap: 1, hazard: 1, env: 1, dot: 1 }; /* Sturz, Fallen, Umgebung: hat nicht Ezekiel getan */
-  Z.hitEnemy = function (e, dmg, o) { if (back && (back.st === "open" || back.st === "opening") && e && !e.dummy && back.lv === Z.level && !(o && (ENV[o.src] || o.dot))) endGrace("treffer" + (o && o.src ? ":" + o.src : "")); return hit0.apply(this, arguments); };
-  const heal0 = Z.healPlayer;
-  if (heal0) Z.healPlayer = function () { const P = Z.player, h = P ? P.hp : 0; const r = heal0.apply(this, arguments); if (back && P && P.hp > h + 0.5 && back.lv === Z.level) endGrace("heilung"); return r; };
+  Z.zuvor("hitEnemy", function (e, dmg, o) { if (back && (back.st === "open" || back.st === "opening") && e && !e.dummy && back.lv === Z.level && !(o && (ENV[o.src] || o.dot))) endGrace("treffer" + (o && o.src ? ":" + o.src : "")); });
+  Z.heilung("rueckweg", { vor(h, P) { h.hp0 = P ? P.hp : 0; }, nach(r, h, P) { if (back && P && P.hp > h.hp0 + 0.5 && back.lv === Z.level) endGrace("heilung"); } });
   /* jeden Rechenschritt prüfen (läuft in tick, also nicht während Pause/Fenster) */
-  const up0 = Z.updatePickups;
-  Z.updatePickups = function (dt) { const r = up0.apply(this, arguments); try { check(dt); } catch (e) { console.error("rueckweg", e); back = null; } return r; };
+  Z.dazu("updatePickups", function (dt) { try { check(dt); } catch (e) { console.error("rueckweg", e); back = null; } });
 
   /* Jedes echte Laden (anderes Tor, Lager, Tod, neuer Lauf) verwirft beide Schnappschüsse */
-  const la0 = Z.loadArea;
-  Z.loadArea = function () { back = null; fwd = null; busy = false; return la0.apply(this, arguments); };
-  const nr0 = Z.newRun;
-  Z.newRun = function () { back = null; fwd = null; return nr0.apply(this, arguments); };
+  Z.zuvor("loadArea", function () { back = null; fwd = null; busy = false; });
+  Z.zuvor("newRun", function () { back = null; fwd = null; });
 
   /* ======================= ZEICHNEN ======================= */
   /* W11 R21 (Grafik): Optik auf Pracht-Niveau – Schimmer mit aufsteigenden Hitzeschlieren im Torbogen, warme Lichtsäule
@@ -329,8 +324,7 @@
     const left = GRACE_S - b.t, k = left < 5 ? 0.45 + 0.55 * Math.max(0, left / 5) : 1;
     add(b.gx, b.gy - 16, 70, "#ffb060", 0.4 * k, 0);
   });
-  const al0 = Z.drawAfterLight;
-  Z.drawAfterLight = function (c, cam, W2, H2, t) { if (al0) al0.apply(this, arguments); try { drawGate(c, t || 0); } catch (e) { console.error("rueckweg", e); } };
+  Z.dazu("drawAfterLight", function (c, cam, W2, H2, t) { try { drawGate(c, t || 0); } catch (e) { console.error("rueckweg", e); } });
 
   /* ======================= Schnittstelle ======================= */
   Z.rueckweg = {

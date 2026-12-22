@@ -28,11 +28,10 @@
   const Z = window.Z; if (!Z || Z.gefaehrten93 || !Z.koop) return;
   const K = Z.koop, PI = Math.PI;
   const an = () => !Z.settings || Z.settings.schwung91 !== false;
-  const mq = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : null;
-  const ruhig = () => !!(mq && mq.matches) || !!(Z.settings && Z.settings.shake === 0);
-  const low = () => !!(Z.gq && (Z.gq.lean || Z.gq.level === 0));
-  const cl = (v, a, b) => (v < a ? a : v > b ? b : v), lp = (a, b, k) => a + (b - a) * k;
-  const eo = k => 1 - (1 - k) * (1 - k), eio = k => (k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k));
+  const ruhig = Z.U.ruhig;
+  const low = Z.U.schlank;
+  const cl = Z.U.clamp, lp = Z.U.lerp;
+  const eo = Z.U.easeOut, eio = Z.U.easeInOut;
   const stat = { p2: 0, ms: 0, n: 0, portraet: 0, alt: 0, gesten: 0, blitz: 0, funken: 0, f: 0, geste: {} };
   const fehler = e => { if (!stat.f++) console.error("W93", e); };
   const haut = id => (Z.schwung91 && Z.schwung91.hautObj ? Z.schwung91.hautObj(id) : null);

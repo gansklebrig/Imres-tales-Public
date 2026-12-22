@@ -41,12 +41,15 @@ with sync_playwright() as p:
     for _ in range(20):  # CI unter Last: Rückweg ins Lager (Abblende, Rückblick-Fenster) kann länger dauern – geduldig warten, offene Fenster schließen
         if pg.evaluate("Z.level && Z.level.id === 'lager'"):
             break
+        if pg.evaluate("!!document.getElementById('w67abspann')"):  # beim ersten Ende läuft der Abspann – überspringen wie ein Spieler (beliebige Taste)
+            pg.keyboard.press("Enter"); pg.wait_for_timeout(700)
+            continue
         pg.evaluate("""() => { const b = document.querySelector('#modal [data-act=toCamp]') || document.querySelector('#modal .rb21box [data-act=close]');
           if (b) { b.click(); return; }
           if (Z.ui.modalOpen) { Z.ui.close(); return; }  // anderes Fenster (Kapitelende, Hinweis) obenauf
           if (Z.player && !Z.player.dead && Z.level && Z.level.id !== 'lager') { __z.god(false); Z.player.iframe = 0; Z.hurtPlayer(99999, {force: true}); } }""")
         pg.wait_for_timeout(500)
-    T.check("Zurück im Lager mit Seelensplittern", pg.evaluate("Z.level.id") == "lager" and pg.evaluate("Z.meta.shards") > 0, (pg.evaluate("Z.level.id"), pg.evaluate("Z.meta.shards")))
+    T.check("Zurück im Lager mit Seelensplittern", pg.evaluate("Z.level.id") == "lager" and pg.evaluate("Z.meta.shards") > 0, pg.evaluate("() => ({ ort: Z.level.id, splitter: Z.meta.shards, lauf: !!Z.run, tot: Z.player && Z.player.dead, fenster: Z.ui.modalOpen, pause: Z.paused, knoepfe: [...document.querySelectorAll('#modal [data-act]')].map(b => b.dataset.act).slice(0, 8), blende: Z.fade ? 1 : 0, titel: (document.querySelector('#modal h2') || {}).textContent })"))
     T.keine_seitenfehler()
     b.close()
 T.ende()

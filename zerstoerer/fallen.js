@@ -15,13 +15,13 @@
 
   /* ======================= WERKZEUGE ======================= */
   const P0 = () => { const P = Z.player; return P && !P.dead ? P : null; };
-  const pcx = P => P.x + P.w / 2;
+  const pcx = Z.U.mx;
   /* Trefferfläche des Spielers (schmaler als sein Körper, beim Rollen nur unten) */
   const HB = P => (Z.playerHurtBox ? Z.playerHurtBox(P) : P);
   const vis = (x, y, m) => { const cam = Z.cam; m = m || 60; return x > cam.x - m && x < cam.x + cam.w + m && y > cam.y - m - 120 && y < cam.y + cam.h + m; };
   const near = (x, y, d) => { const P = Z.player; return !!P && Math.abs(pcx(P) - x) < (d || 420) && Math.abs(P.y + P.h / 2 - y) < 300; };
-  const lo = () => !!(Z.gq && Z.gq.level === 0);
-  const tier = () => (Z.run ? Z.run.tier || 0 : 0);
+  const lo = Z.U.schlank;
+  const tier = Z.U.rang;
   const sc = n => n * (1 + tier() * 0.35);
   const amb = (b, n) => "amb/" + b + (1 + ((Math.random() * n) | 0)) + ".mp3";
   function play(name, x, y, o) { if (!near(x, y, 520)) return; A.play(name, Object.assign({ x, y, warn: true }, o || {})); } /* R19: Fallen = Warnklänge (immer hörbar) */
@@ -1537,9 +1537,7 @@
     }
     return out;
   };
-  const up0 = Z.updateParcours;
-  Z.updateParcours = function (dt) {
-    if (up0) up0.apply(this, arguments);
+  Z.dazu("updateParcours", function (dt) {
     clock += dt; toastCd = Math.max(0, toastCd - dt);
     if (!Z.level) return;
     const P = P0();
@@ -1602,21 +1600,17 @@
     foesBox = null;
     /* Erstkontakt-Hinweis: einmal pro Bild genügt (lean) */
     if (fcTakt(dt)) firstContact();
-  };
+  });
 
   /* ======================= LICHT ======================= */
-  const le0 = Z.lightExtra;
-  Z.lightExtra = function (hole) {
-    if (le0) le0(hole);
+  Z.dazu("lightExtra", function (hole) {
     for (const tr of list) { const d = D[tr.k]; if (d && d.light && vis(tr.x, tr.y || tr.fy, 120)) d.light(tr, hole); }
     for (const s of shots) if (s.k !== "bolzen") hole(s.x, s.y, 18, 0.6, "#ff8a3a");
     for (const q of pools) if (q.hot && q.t < q.life * 0.6) hole(q.x, q.y - 2, 18, 0.4, "#ff8a3a");
-  };
+  });
 
   /* ======================= ZEICHNEN ======================= */
-  const dr0 = Z.drawParcours;
-  Z.drawParcours = function (c, t) {
-    if (dr0) dr0.apply(this, arguments);
+  Z.dazu("drawParcours", function (c, t) {
     const low = lo();
     for (const q of pools) {
       if (!vis(q.x, q.y)) continue;
@@ -1635,7 +1629,7 @@
       else { circ(c, m.x, m.y, 1.4, "#f0ece4"); if (!low) { c.save(); c.globalAlpha = 0.3; c.fillStyle = "#f0ece4"; c.fillRect(m.x - 0.3, m.y - 6, 0.6, 5); c.restore(); } }
     }
     for (const w of waves) { if (!vis(w.x, w.y, 100)) continue; c.save(); c.globalAlpha = 0.5 * (1 - w.t / w.life); c.strokeStyle = "#ffe0a0"; c.lineWidth = 2; c.beginPath(); c.arc(w.x, w.y, w.r, 0, 6.283); c.stroke(); c.lineWidth = 0.8; c.beginPath(); c.arc(w.x, w.y, w.r * 0.8, 0, 6.283); c.stroke(); c.restore(); }
-  };
+  });
 
   /* ======================= GLOSSAR ======================= */
   const INFO = {};
@@ -1643,6 +1637,5 @@
   Z.FALLEN_INFO = INFO;
   /* Klänge der Gebietsfallen vorladen, sobald ein Gebiet steht */
   const PRE = ["g_falle_", 3, "g_knarren_", 5, "n_windstoss_", 1, "e_windstoss_", 1, "n_blubb_", 3, "n_zischen_", 5, "e_holzpoltern_", 7, "n_ratte_", 6, "e_kette_", 4, "e_tuch_", 3, "g_ruestung_", 3, "e_brutzeln_", 2, "e_riegel_", 4, "e_tuerknarren_", 4, "n_kette_", 4, "n_knarren_", 22, "e_spinne_", 6, "g_schleim_", 10, "e_zischen_", 2, "e_blasebalg_", 2, "n_steinschlag_", 5, "e_schlange_", 4, "e_grollen_", 2, "n_kies_", 8];
-  const sp0 = Z.setupFallen;
-  Z.setupFallen = function () { const r = sp0.apply(this, arguments); try { if (A.ok && A.load) for (let i = 0; i < PRE.length; i += 2) for (let n = 1; n <= Math.min(PRE[i + 1], 4); n++) A.load("amb/" + PRE[i] + n + ".mp3"); } catch (_) {} return r; };
+  Z.dazu("setupFallen", function () { try { if (A.ok && A.load) for (let i = 0; i < PRE.length; i += 2) for (let n = 1; n <= Math.min(PRE[i + 1], 4); n++) A.load("amb/" + PRE[i] + n + ".mp3"); } catch (_) {} });
 })();

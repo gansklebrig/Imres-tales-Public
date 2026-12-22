@@ -3,7 +3,7 @@
    Fallen aus den Raumvorlagen (lv.traps): p Pendel, f Flammendüse, k Stachelfalle, r Steinschlag, j Sprungfeder, z Säge, < > Pfeilfalle, m Fähre. */
 (function () {
   "use strict";
-  const Z = window.Z, U = Z.U, T = Z.TILE, FX = Z.fx, A = Z.audio, W = Z.world, L = v => Z.L(v);
+  const Z = window.Z, U = Z.U, T = Z.TILE, FX = Z.fx, A = Z.audio, W = Z.world;
   const { limb, circ, poly, ell, glow } = Z.draw;
   let traps = [], movers = [], crumbles = [], voidTops = [], voidRuns = [];
   /* Gebietsfarben der Grundfallen: Stachel im Keller rostig, in der Schmiede glühend, im Schlund aus Chitin … */
@@ -27,7 +27,7 @@
   Z.trapSkin = () => skin;
   Z.traps = traps; Z.parcoursMovers = movers;
 
-  const tier = () => (Z.run ? Z.run.tier || 0 : 0);
+  const tier = Z.U.rang;
   /* Torhof: Fallen beißen nur leicht (sanfter Einstieg); danach mit der Tiefe härter */
   const biomeMul = () => (tier() === 0 ? 0.6 : 1);
   const dmgFrac = f => { const P = Z.player; return Math.max(1, Math.round((P ? P.hpMax : 100) * f * (1 + tier() * 0.12) * biomeMul())); };
@@ -68,8 +68,7 @@
     }
     if (Z.setupFallen) try { Z.setupFallen(lv, extra, rnd); } catch (e) { console.error(e); }
   };
-  const load0 = Z.loadArea;
-  Z.loadArea = function () { const r = load0.apply(this, arguments); try { Z.setupParcours(Z.level); } catch (e) { console.error(e); } return r; };
+  Z.dazu("loadArea", function () { try { Z.setupParcours(Z.level); } catch (e) { console.error(e); } });
   (Z.rueckHooks = Z.rueckHooks || []).push({ id: "parcours", save: () => [traps, movers, crumbles, voidTops, voidRuns].map(a => a.slice()), load: s => { [traps, movers, crumbles, voidTops, voidRuns].forEach((a, i) => { a.length = 0; for (const x of s[i]) a.push(x); }); } }); /* W14 Rückweg-Gnade (rueckweg.js): Gebietszustand merken/einsetzen */
 
   /* ======================= TREFFER ======================= */
@@ -93,82 +92,76 @@
   Z.trapApi = { dmgFrac, hitP, hitE, circRect, ceilingAbove, floorBelow, shade: (h, k) => shade(h, k), clock: () => clock, biomeMul };
 
   /* ======================= UPDATE ======================= */
+  const PARCOURS_SCHRITT = {
+    pendel(tr, dt, P, near) {
+      const a = Math.sin(clock * 6.283 / tr.per + tr.ph) * tr.amp;
+      const ox = tr.bx; tr.bx = tr.ax + Math.sin(a) * tr.len; tr.by = tr.ay + Math.cos(a) * tr.len; tr.v = Math.abs(tr.bx - ox) / Math.max(dt, 1e-4);
+      if (near(tr.ax, tr.ay) && Math.abs(a) < 0.15 && !tr.swoosh) { tr.swoosh = true; A.play("swingHeavy", { x: tr.bx, y: tr.by, vol: 0.35, rate: 0.7 }); } else if (Math.abs(a) > 0.3) tr.swoosh = false;
+      if (P && circRect(tr.bx, tr.by, 11, hbP(P))) hitP(tr, 0.14, tr.bx);
+      for (const e of Z.enemies) if (!e.dead && !e.def.boss && circRect(tr.bx, tr.by, 11, e)) hitE(tr, e, 40);
+    },
+    flamme(tr, dt, P, near) {
+      const t = (clock + tr.ph) % tr.cyc; tr.state = t < 0.7 ? "warn" : t < 1.8 ? "fire" : "off";
+      if (tr.state === "warn" && Math.random() < dt * 30 && near(tr.x, tr.y)) FX.p({ x: tr.x + (Math.random() - 0.5) * 6, y: tr.y - 2, vx: (Math.random() - 0.5) * 20, vy: -40 - Math.random() * 30, life: 0.3, size: 1.4, col: skin.fl[1], kind: "spark", add: true });
+      if (tr.state === "warn" && !tr.wsnd && near(tr.x, tr.y, 300)) { tr.wsnd = true; A.play("amb/n_zischen_" + (1 + ((Math.random() * 5) | 0)) + ".mp3", { x: tr.x, y: tr.y, vol: 0.3, gap: 0.3 }); } else if (tr.state !== "warn") tr.wsnd = false;
+      if (tr.state === "fire") {
+        if (!tr.on) { tr.on = true; if (near(tr.x, tr.y)) A.play("fireBig", { x: tr.x, vol: 0.35, rate: 1.2 }); }
+        const r = { x: tr.x - 7, y: tr.y - 58, w: 14, h: 58 };
+        const pz = skin.burn === "poison";
+        if (P && U.overlap(r, hbP(P)) && hitP(tr, 0.12, tr.x, { kb: 120 }) !== false) Z.addStatus(P, pz ? "poison" : "burn", pz ? 2 : 1.5, true);
+        for (const e of Z.enemies) if (!e.dead && U.overlap(r, e)) { hitE(tr, e, 30); Z.addStatus(e, pz ? "poison" : "burn", 2); }
+        if (Math.random() < dt * 70) FX.p({ x: tr.x + (Math.random() - 0.5) * 8, y: tr.y - 4, vx: (Math.random() - 0.5) * 30, vy: -170 - Math.random() * 80, life: 0.35, size: 3, col: Math.random() < 0.5 ? skin.fl[1] : skin.fl[0], kind: "glow", add: true });
+      } else tr.on = false;
+    },
+    stachel(tr, dt, P, near) {
+      const t = (clock + tr.ph) % tr.cyc, want = t < 0.95 ? 1 : t > tr.cyc - 0.35 ? 0.25 : 0;
+      if (want === 1 && tr.up < 1 && near(tr.x, tr.y, 260)) A.play("chain", { x: tr.x, vol: 0.3, rate: 1.6, gap: 0.05 });
+      tr.up = U.approach(tr.up, want, dt * (want === 1 ? 18 : 6));
+      if (tr.up > 0.8) {
+        const r = { x: tr.x - 7, y: tr.y - 10, w: 14, h: 10 };
+        if (P && U.overlap(r, hbP(P))) hitP(tr, 0.12, tr.x, { kb: 60, kbUp: 300 });
+        for (const e of Z.enemies) if (!e.dead && !e.def.fly && U.overlap(r, e)) hitE(tr, e, 25);
+      }
+    },
+    stein(tr, dt, P) {
+      tr.t += dt;
+      if (tr.st === "hang") {
+        tr.grow = Math.min(1, tr.grow + dt * 0.8);
+        if (tr.grow >= 1 && P && Math.abs(P.x + P.w / 2 - tr.x) < 26 && P.y > tr.ay && P.y - tr.ay < 230 && W.los(tr.x, tr.ay + 6, P.x + P.w / 2, P.y)) { tr.st = "shake"; tr.t = 0; A.play("rock", { x: tr.x, vol: 0.4, rate: 1.4 }); }
+      } else if (tr.st === "shake") {
+        if (Math.random() < dt * 20) FX.p({ x: tr.x + (Math.random() - 0.5) * 8, y: tr.ay + 2, vx: 0, vy: 30, g: 400, life: 0.5, size: 1.4, col: Z.dustCol || "#8a7a70", kind: "shard" });
+        if (tr.t > 0.42) { tr.st = "fall"; tr.y = tr.ay + 6; tr.vy = 0; }
+      } else if (tr.st === "fall") {
+        tr.vy = Math.min(tr.vy + 1300 * dt, 700); tr.y += tr.vy * dt;
+        const b = { x: tr.x - 6, y: tr.y - 6, w: 12, h: 16 };
+        if (P && U.overlap(b, hbP(P))) { hitP(tr, 0.15, tr.x, { kb: 120, kbUp: 100 }); tr.st = "gone"; tr.t = 0; shatter(tr); }
+        for (const e of Z.enemies) if (!e.dead && U.overlap(b, e)) { hitE(tr, e, 50, { eff: { stun: 1 } }); tr.st = "gone"; tr.t = 0; shatter(tr); break; }
+        if (tr.st === "fall" && W.solidAt(tr.x, tr.y + 10)) { tr.st = "gone"; tr.t = 0; shatter(tr); }
+      } else if (tr.st === "gone" && tr.t > 5) { tr.st = "hang"; tr.grow = 0; }
+    },
+    feder(tr, dt, P) {
+      tr.sq = Math.max(0, tr.sq - dt);
+      const r = { x: tr.x - 8, y: tr.y - 7, w: 16, h: 8 };
+      if (P && P.vy >= 0 && U.overlap(r, P) && !P.climbing) { P.vy = -680; P.onGround = false; P.airJumps = 1; P.cut = true; P.coyote = 0; tr.sq = 0.25; A.play("jump", { vol: 0.6, rate: 0.6 }); FX.burst(tr.x, tr.y - 6, 8, { col: ["#ffd27a", "#fff"], sp: 80, ang: -Math.PI / 2, spread: 1, life: 0.3, size: 1.6, kind: "spark", add: true }); Z.input.rumble(0.2, 40); }
+      for (const e of Z.enemies) if (!e.dead && !e.def.boss && !e.def.fly && e.vy >= 0 && U.overlap(r, e)) { e.vy = -560; e.onGround = false; tr.sq = 0.25; }
+    },
+    pfeil(tr, dt, P, near) {
+      if (!near(tr.x, tr.y, 360)) return;
+      tr.t += dt;
+      tr.warn = tr.t > tr.per - 0.4;
+      if (tr.t >= tr.per) { tr.t = 0; Z.spawnProj("e_bolzen", tr.x + tr.dir * 4, tr.y, tr.dir, { dmg: dmgFrac(0.1), vy: 0, g: 0, speed: 330 }); A.play("bow", { x: tr.x, vol: 0.4, rate: 1.3 }); }
+    },
+    saege(tr, dt, P, near, moved) {
+      if (!moved) sawMove(tr, dt);
+      if (Math.random() < dt * 25 && near(tr.x, tr.y)) FX.p({ x: tr.x - tr.dir * 8, y: tr.y + 2, vx: -tr.dir * (60 + Math.random() * 80), vy: -60 - Math.random() * 60, g: 500, life: 0.3, size: 1.2, col: "#ffd27a", kind: "spark", add: true });
+      if (near(tr.x, tr.y, 200) && Math.random() < dt * 3) A.play("hitMetal", { x: tr.x, vol: 0.12, rate: 2, gap: 0.2 });
+      if (P && circRect(tr.x, tr.y, 10, hbP(P)) && !(tr._pHit > clock)) { hitP(tr, 0.13, tr.x, { kb: 220, kbUp: 260 }); /* nach dem Treffer kurz anhalten und vom Spieler weg laufen */ tr.pause = 0.7; tr.dir = P.x + P.w / 2 < tr.x ? 1 : -1; }
+      for (const e of Z.enemies) if (!e.dead && !e.def.fly && circRect(tr.x, tr.y, 10, e)) { hitE(tr, e, 35, { eff: { bleed: 2 } }); }
+    }
+  };
   /* eine Falle einen Schritt (dt) weiterrechnen */
   function stepTrap(tr, dt, P, near, moved) {
-      switch (tr.k) {
-        case "pendel": {
-          const a = Math.sin(clock * 6.283 / tr.per + tr.ph) * tr.amp;
-          const ox = tr.bx; tr.bx = tr.ax + Math.sin(a) * tr.len; tr.by = tr.ay + Math.cos(a) * tr.len; tr.v = Math.abs(tr.bx - ox) / Math.max(dt, 1e-4);
-          if (near(tr.ax, tr.ay) && Math.abs(a) < 0.15 && !tr.swoosh) { tr.swoosh = true; A.play("swingHeavy", { x: tr.bx, y: tr.by, vol: 0.35, rate: 0.7 }); } else if (Math.abs(a) > 0.3) tr.swoosh = false;
-          if (P && circRect(tr.bx, tr.by, 11, hbP(P))) hitP(tr, 0.14, tr.bx);
-          for (const e of Z.enemies) if (!e.dead && !e.def.boss && circRect(tr.bx, tr.by, 11, e)) hitE(tr, e, 40);
-          break;
-        }
-        case "flamme": {
-          const t = (clock + tr.ph) % tr.cyc; tr.state = t < 0.7 ? "warn" : t < 1.8 ? "fire" : "off";
-          if (tr.state === "warn" && Math.random() < dt * 30 && near(tr.x, tr.y)) FX.p({ x: tr.x + (Math.random() - 0.5) * 6, y: tr.y - 2, vx: (Math.random() - 0.5) * 20, vy: -40 - Math.random() * 30, life: 0.3, size: 1.4, col: skin.fl[1], kind: "spark", add: true });
-          if (tr.state === "warn" && !tr.wsnd && near(tr.x, tr.y, 300)) { tr.wsnd = true; A.play("amb/n_zischen_" + (1 + ((Math.random() * 5) | 0)) + ".mp3", { x: tr.x, y: tr.y, vol: 0.3, gap: 0.3 }); } else if (tr.state !== "warn") tr.wsnd = false;
-          if (tr.state === "fire") {
-            if (!tr.on) { tr.on = true; if (near(tr.x, tr.y)) A.play("fireBig", { x: tr.x, vol: 0.35, rate: 1.2 }); }
-            const r = { x: tr.x - 7, y: tr.y - 58, w: 14, h: 58 };
-            const pz = skin.burn === "poison";
-            if (P && U.overlap(r, hbP(P)) && hitP(tr, 0.12, tr.x, { kb: 120 }) !== false) Z.addStatus(P, pz ? "poison" : "burn", pz ? 2 : 1.5, true);
-            for (const e of Z.enemies) if (!e.dead && U.overlap(r, e)) { hitE(tr, e, 30); Z.addStatus(e, pz ? "poison" : "burn", 2); }
-            if (Math.random() < dt * 70) FX.p({ x: tr.x + (Math.random() - 0.5) * 8, y: tr.y - 4, vx: (Math.random() - 0.5) * 30, vy: -170 - Math.random() * 80, life: 0.35, size: 3, col: Math.random() < 0.5 ? skin.fl[1] : skin.fl[0], kind: "glow", add: true });
-          } else tr.on = false;
-          break;
-        }
-        case "stachel": {
-          const t = (clock + tr.ph) % tr.cyc, want = t < 0.95 ? 1 : t > tr.cyc - 0.35 ? 0.25 : 0;
-          if (want === 1 && tr.up < 1 && near(tr.x, tr.y, 260)) A.play("chain", { x: tr.x, vol: 0.3, rate: 1.6, gap: 0.05 });
-          tr.up = U.approach(tr.up, want, dt * (want === 1 ? 18 : 6));
-          if (tr.up > 0.8) {
-            const r = { x: tr.x - 7, y: tr.y - 10, w: 14, h: 10 };
-            if (P && U.overlap(r, hbP(P))) hitP(tr, 0.12, tr.x, { kb: 60, kbUp: 300 });
-            for (const e of Z.enemies) if (!e.dead && !e.def.fly && U.overlap(r, e)) hitE(tr, e, 25);
-          }
-          break;
-        }
-        case "stein": {
-          tr.t += dt;
-          if (tr.st === "hang") {
-            tr.grow = Math.min(1, tr.grow + dt * 0.8);
-            if (tr.grow >= 1 && P && Math.abs(P.x + P.w / 2 - tr.x) < 26 && P.y > tr.ay && P.y - tr.ay < 230 && W.los(tr.x, tr.ay + 6, P.x + P.w / 2, P.y)) { tr.st = "shake"; tr.t = 0; A.play("rock", { x: tr.x, vol: 0.4, rate: 1.4 }); }
-          } else if (tr.st === "shake") {
-            if (Math.random() < dt * 20) FX.p({ x: tr.x + (Math.random() - 0.5) * 8, y: tr.ay + 2, vx: 0, vy: 30, g: 400, life: 0.5, size: 1.4, col: Z.dustCol || "#8a7a70", kind: "shard" });
-            if (tr.t > 0.42) { tr.st = "fall"; tr.y = tr.ay + 6; tr.vy = 0; }
-          } else if (tr.st === "fall") {
-            tr.vy = Math.min(tr.vy + 1300 * dt, 700); tr.y += tr.vy * dt;
-            const b = { x: tr.x - 6, y: tr.y - 6, w: 12, h: 16 };
-            if (P && U.overlap(b, hbP(P))) { hitP(tr, 0.15, tr.x, { kb: 120, kbUp: 100 }); tr.st = "gone"; tr.t = 0; shatter(tr); }
-            for (const e of Z.enemies) if (!e.dead && U.overlap(b, e)) { hitE(tr, e, 50, { eff: { stun: 1 } }); tr.st = "gone"; tr.t = 0; shatter(tr); break; }
-            if (tr.st === "fall" && W.solidAt(tr.x, tr.y + 10)) { tr.st = "gone"; tr.t = 0; shatter(tr); }
-          } else if (tr.st === "gone" && tr.t > 5) { tr.st = "hang"; tr.grow = 0; }
-          break;
-        }
-        case "feder": {
-          tr.sq = Math.max(0, tr.sq - dt);
-          const r = { x: tr.x - 8, y: tr.y - 7, w: 16, h: 8 };
-          if (P && P.vy >= 0 && U.overlap(r, P) && !P.climbing) { P.vy = -680; P.onGround = false; P.airJumps = 1; P.cut = true; P.coyote = 0; tr.sq = 0.25; A.play("jump", { vol: 0.6, rate: 0.6 }); FX.burst(tr.x, tr.y - 6, 8, { col: ["#ffd27a", "#fff"], sp: 80, ang: -Math.PI / 2, spread: 1, life: 0.3, size: 1.6, kind: "spark", add: true }); Z.input.rumble(0.2, 40); }
-          for (const e of Z.enemies) if (!e.dead && !e.def.boss && !e.def.fly && e.vy >= 0 && U.overlap(r, e)) { e.vy = -560; e.onGround = false; tr.sq = 0.25; }
-          break;
-        }
-        case "pfeil": {
-          if (!near(tr.x, tr.y, 360)) break;
-          tr.t += dt;
-          tr.warn = tr.t > tr.per - 0.4;
-          if (tr.t >= tr.per) { tr.t = 0; Z.spawnProj("e_bolzen", tr.x + tr.dir * 4, tr.y, tr.dir, { dmg: dmgFrac(0.1), vy: 0, g: 0, speed: 330 }); A.play("bow", { x: tr.x, vol: 0.4, rate: 1.3 }); }
-          break;
-        }
-        case "saege": {
-          if (!moved) sawMove(tr, dt);
-          if (Math.random() < dt * 25 && near(tr.x, tr.y)) FX.p({ x: tr.x - tr.dir * 8, y: tr.y + 2, vx: -tr.dir * (60 + Math.random() * 80), vy: -60 - Math.random() * 60, g: 500, life: 0.3, size: 1.2, col: "#ffd27a", kind: "spark", add: true });
-          if (near(tr.x, tr.y, 200) && Math.random() < dt * 3) A.play("hitMetal", { x: tr.x, vol: 0.12, rate: 2, gap: 0.2 });
-          if (P && circRect(tr.x, tr.y, 10, hbP(P)) && !(tr._pHit > clock)) { hitP(tr, 0.13, tr.x, { kb: 220, kbUp: 260 }); /* nach dem Treffer kurz anhalten und vom Spieler weg laufen */ tr.pause = 0.7; tr.dir = P.x + P.w / 2 < tr.x ? 1 : -1; }
-          for (const e of Z.enemies) if (!e.dead && !e.def.fly && circRect(tr.x, tr.y, 10, e)) { hitE(tr, e, 35, { eff: { bleed: 2 } }); }
-          break;
-        }
-      }
+      if (PARCOURS_SCHRITT[tr.k]) PARCOURS_SCHRITT[tr.k](tr, dt, P, near, moved);
   }
   /* Handheld (lean): Fallen und Fähren weit außerhalb des Bildes nur jedes CULL_N-te Bild rechnen; die ausgelassene Zeit wird
      beim nächsten Schritt nachgeholt (dt aufgespart). Pendel und Flammendüsen ergeben sich ohnehin aus der Uhr, Sägen/Fähren holen
@@ -186,6 +179,56 @@
   function moverStep(m, dt) {
     if (m.pause > 0) m.pause -= dt;
     else { m.x += m.dir * m.sp * dt; if (m.x + m.w > m.x1) { m.x = m.x1 - m.w; m.dir = -1; m.pause = 0.55; } if (m.x < m.x0) { m.x = m.x0; m.dir = 1; m.pause = 0.55; } }
+  }
+  function faehrenFahren(dt, P) {
+    /* Fähren: bewegen und Spieler mitnehmen (immer jeden Schritt – billig und muss exakt bleiben) */
+    for (const m of movers) {
+      const ox = m.x;
+      moverStep(m, dt);
+      m.dx = m.x - ox;
+      if (!P || P.dead) continue;
+      const over = P.x + P.w > m.x + 1 && P.x < m.x + m.w - 1;
+      if (P.onMover === m) {
+        if (over && P.vy >= 0 && Math.abs(P.y + P.h - m.y) < 3 && !P.grapple) { P.x += m.dx; P.y = m.y - P.h; P.vy = 0; P.onGround = true; }
+        else P.onMover = null;
+      } else if (over && P.vy >= 0 && P.y + P.h >= m.y - 1 && P.y + P.h - P.vy * dt <= m.y + 4 && !P.dropT && !P.grapple) {
+        const land = P.vy > 120; P.y = m.y - P.h; if (land) { P.anim.land = Math.min(1, P.vy / 500); A.play("stepWood", { vol: 0.5 }); } P.vy = 0; P.onGround = true; P.onMover = m; P.cut = false;
+      }
+    }
+  }
+  function stegeBroeckeln(dt, P) {
+    /* bröckelnde Stege */
+    for (const c of crumbles) {
+      c.t += dt;
+      if (c.st === "ok" && P && P.onGround && !P.onMover) {
+        const fy = Math.floor((P.y + P.h + 1) / T);
+        if (fy === c.y && P.x + P.w > c.x0 * T && P.x < (c.x1 + 1) * T) { c.st = "shake"; c.t = 0; A.play("rock", { x: P.x, vol: 0.35, rate: 1.6 }); }
+      } else if (c.st === "shake" && c.t > 0.5) {
+        c.st = "gone"; c.t = 0;
+        for (let x = c.x0; x <= c.x1; x++) { Z.level.set(x, c.y, 0); FX.burst(x * T + 8, c.y * T + 3, 6, { col: [Z.dustCol || "#8a7a70", "#5a4a40"], sp: 50, ang: Math.PI / 2, spread: 1.6, life: 0.7, size: 2.6, kind: "shard", g: 500 }); }
+        A.play("rock", { x: c.x0 * T, vol: 0.55 });
+      } else if (c.st === "gone" && c.t > 3.6) {
+        const r = { x: c.x0 * T, y: c.y * T - 2, w: (c.x1 - c.x0 + 1) * T, h: 8 };
+        if (!P || !U.overlap(r, P)) { c.st = "ok"; c.t = 0; for (let x = c.x0; x <= c.x1; x++) Z.level.set(x, c.y, 10); }
+      }
+    }
+  }
+  function gegnerMitfahren(cull, live) {
+    /* Gegner, die in den Abgrund stürzen */
+    const en = Z.enemies, odd = frameN & 1;
+    for (let i = 0; i < en.length; i++) {
+      const e = en[i]; if (e.dead || e.def.fly) continue;
+      if (cull && (i & 1) !== odd && !live(e.x, e.y)) continue; /* außerhalb des Bildes: jedes zweite Bild genügt */
+      if (W.tile(Math.floor((e.x + e.w / 2) / T), Math.floor((e.y + e.h * 0.4) / T)) === 9) { e.hp = 0; Z.killEnemy && Z.killEnemy(e, { src: "fall" }); }
+    }
+  }
+  function nebelSteigt(dt, cam) {
+    /* aufsteigender Nebel aus der Tiefe */
+    const q = Z.gq && Z.gq.part != null ? Z.gq.part : 1;
+    for (const [x, y] of voidTops) {
+      const px = x * T, py = y * T; if (px < cam.x - 16 || px > cam.x + cam.w || py < cam.y - 16 || py > cam.y + cam.h + 16) continue;
+      if (Math.random() < dt * 1.6 * q) FX.p({ x: px + Math.random() * T, y: py + 10, vx: (Math.random() - 0.5) * 6, vy: -8 - Math.random() * 10, life: 2.2, size: 7, col: "rgba(40,30,36,.35)", kind: "smoke", drag: 1, keep: false });
+    }
   }
   Z.updateParcours = function (dt) {
     clock += dt; frameN++;
@@ -209,55 +252,15 @@
       /* zurück im Bild: aufgesparte Zeit nachholen (die Säge ist ihren Weg schon gefahren) */
       if (tr._acc) { const d = tr.k === "saege" ? dt : tr._acc + dt; tr._acc = 0; stepTrap(tr, d, P, near); } else stepTrap(tr, dt, P, near);
     }
-    /* Fähren: bewegen und Spieler mitnehmen (immer jeden Schritt – billig und muss exakt bleiben) */
-    for (const m of movers) {
-      const ox = m.x;
-      moverStep(m, dt);
-      m.dx = m.x - ox;
-      if (!P || P.dead) continue;
-      const over = P.x + P.w > m.x + 1 && P.x < m.x + m.w - 1;
-      if (P.onMover === m) {
-        if (over && P.vy >= 0 && Math.abs(P.y + P.h - m.y) < 3 && !P.grapple) { P.x += m.dx; P.y = m.y - P.h; P.vy = 0; P.onGround = true; }
-        else P.onMover = null;
-      } else if (over && P.vy >= 0 && P.y + P.h >= m.y - 1 && P.y + P.h - P.vy * dt <= m.y + 4 && !P.dropT && !P.grapple) {
-        const land = P.vy > 120; P.y = m.y - P.h; if (land) { P.anim.land = Math.min(1, P.vy / 500); A.play("stepWood", { vol: 0.5 }); } P.vy = 0; P.onGround = true; P.onMover = m; P.cut = false;
-      }
-    }
-    /* bröckelnde Stege */
-    for (const c of crumbles) {
-      c.t += dt;
-      if (c.st === "ok" && P && P.onGround && !P.onMover) {
-        const fy = Math.floor((P.y + P.h + 1) / T);
-        if (fy === c.y && P.x + P.w > c.x0 * T && P.x < (c.x1 + 1) * T) { c.st = "shake"; c.t = 0; A.play("rock", { x: P.x, vol: 0.35, rate: 1.6 }); }
-      } else if (c.st === "shake" && c.t > 0.5) {
-        c.st = "gone"; c.t = 0;
-        for (let x = c.x0; x <= c.x1; x++) { Z.level.set(x, c.y, 0); FX.burst(x * T + 8, c.y * T + 3, 6, { col: [Z.dustCol || "#8a7a70", "#5a4a40"], sp: 50, ang: Math.PI / 2, spread: 1.6, life: 0.7, size: 2.6, kind: "shard", g: 500 }); }
-        A.play("rock", { x: c.x0 * T, vol: 0.55 });
-      } else if (c.st === "gone" && c.t > 3.6) {
-        const r = { x: c.x0 * T, y: c.y * T - 2, w: (c.x1 - c.x0 + 1) * T, h: 8 };
-        if (!P || !U.overlap(r, P)) { c.st = "ok"; c.t = 0; for (let x = c.x0; x <= c.x1; x++) Z.level.set(x, c.y, 10); }
-      }
-    }
-    /* Gegner, die in den Abgrund stürzen */
-    const en = Z.enemies, odd = frameN & 1;
-    for (let i = 0; i < en.length; i++) {
-      const e = en[i]; if (e.dead || e.def.fly) continue;
-      if (cull && (i & 1) !== odd && !live(e.x, e.y)) continue; /* außerhalb des Bildes: jedes zweite Bild genügt */
-      if (W.tile(Math.floor((e.x + e.w / 2) / T), Math.floor((e.y + e.h * 0.4) / T)) === 9) { e.hp = 0; Z.killEnemy && Z.killEnemy(e, { src: "fall" }); }
-    }
-    /* aufsteigender Nebel aus der Tiefe */
-    const q = Z.gq && Z.gq.part != null ? Z.gq.part : 1;
-    for (const [x, y] of voidTops) {
-      const px = x * T, py = y * T; if (px < cam.x - 16 || px > cam.x + cam.w || py < cam.y - 16 || py > cam.y + cam.h + 16) continue;
-      if (Math.random() < dt * 1.6 * q) FX.p({ x: px + Math.random() * T, y: py + 10, vx: (Math.random() - 0.5) * 6, vy: -8 - Math.random() * 10, life: 2.2, size: 7, col: "rgba(40,30,36,.35)", kind: "smoke", drag: 1, keep: false });
-    }
+    faehrenFahren(dt, P);
+    stegeBroeckeln(dt, P);
+    gegnerMitfahren(cull, live);
+    nebelSteigt(dt, cam);
   };
   function shatter(tr) { FX.burst(tr.x, tr.y + 6, 12, { col: [Z.dustCol || "#8a7a70", "#6a5a50"], sp: 120, ang: -Math.PI / 2, spread: 2.6, life: 0.5, size: 2.4, kind: "shard", g: 600 }); A.play("rock", { x: tr.x, vol: 0.6 }); FX.addShake(2); }
 
   /* ======================= LICHT ======================= */
-  const lightPrev = Z.lightExtra;
-  Z.lightExtra = function (hole) {
-    if (lightPrev) lightPrev(hole);
+  Z.dazu("lightExtra", function (hole) {
     /* Zinnen: aus den Abgründen scheint der brennende Himmel herauf */
     if (voidRuns.length && Z.level && Z.level.biome === "zinnen") { const cam = Z.cam; for (const r of voidRuns) { const px = (r.x0 + r.x1 + 1) * T / 2, py = (r.y + 1) * T; if (px > cam.x - 60 && px < cam.x + cam.w + 60 && py > cam.y - 60 && py < cam.y + cam.h + 60) hole(px, py, 20 + (r.x1 - r.x0 + 1) * 7, 0.4, "#ff7a3a"); } }
     for (const tr of traps) {
@@ -267,13 +270,9 @@
       else if (tr.k === "pfeil" && tr.warn) hole(tr.x, tr.y, 22, 0.6, "#ff8a3a");
       else if (tr.k === "stachel" && skin.hot) hole(tr.x, tr.y - 4, 24, 0.35 + tr.up * 0.3, "#ff7a2a");
     }
-  };
+  });
 
-  /* ======================= ZEICHNEN ======================= */
-  Z.drawParcours = function (c, t) {
-    const cam = Z.cam, vis = (x, y, m) => x > cam.x - (m || 60) && x < cam.x + cam.w + (m || 60) && y > cam.y - (m || 60) - 120 && y < cam.y + cam.h + (m || 60);
-    const B = Z.biome || {}, plat = B.plat || "#6a5040";
-    if (voidRuns.length) drawVoids(c, t, B, vis);
+  function stegeMalen(c, t, vis, B, plat) {
     /* bröckelnde Stege */
     for (const cr of crumbles) {
       if (cr.st === "gone") { if (cr.t > 3.0) { c.save(); c.globalAlpha = (cr.t - 3) / 0.6 * 0.4; for (let x = cr.x0; x <= cr.x1; x++) { c.fillStyle = plat; c.fillRect(x * T, cr.y * T, T, 5); } c.restore(); } continue; }
@@ -291,6 +290,95 @@
       if (skin.hot && Z.gq.level !== 0) glow(c, px0 + (cr.x1 - cr.x0 + 1) * T / 2, py + 3, (cr.x1 - cr.x0 + 1) * 6, "rgba(255,110,30,.22)");
       if (cr.st === "shake" && Math.random() < 0.4) FX.p({ x: px0 + Math.random() * (cr.x1 - cr.x0 + 1) * T, y: py + 5, vx: 0, vy: 20, g: 400, life: 0.5, size: 1.2, col: "#6a5a50", kind: "shard" });
     }
+  }
+  const PARCOURS_BILD = {
+    pendel(c, vis, tr, lo, S) {
+      if (!vis(tr.ax, tr.ay + tr.len / 2, 160)) return;
+      /* Kette aus Gliedern statt Strich */
+      const dx = tr.bx - tr.ax, dy = tr.by - tr.ay, L0 = Math.hypot(dx, dy), n = Math.max(2, Math.floor(L0 / 5));
+      c.strokeStyle = "#2a2226"; c.lineWidth = 2.2; c.beginPath(); c.moveTo(tr.ax, tr.ay); c.lineTo(tr.bx, tr.by); c.stroke();
+      if (!lo) { c.fillStyle = S.m1; for (let i = 1; i < n; i++) { const k = i / n; c.fillRect(tr.ax + dx * k - 1, tr.ay + dy * k - 1, 2, 2); } }
+      /* Halterung an der Decke */
+      c.fillStyle = "#2a2226"; c.fillRect(tr.ax - 5, tr.ay, 10, 3); circ(c, tr.ax, tr.ay + 3, 2.6, S.m0); circ(c, tr.ax, tr.ay + 3, 1.1, S.m2);
+      const ang = Math.atan2(dy, dx);
+      if (tr.v > 160 && !lo) { c.save(); c.globalAlpha = Math.min(0.3, tr.v / 1800); c.strokeStyle = S.blade[1]; c.lineWidth = 12; c.beginPath(); c.arc(tr.ax, tr.ay, tr.len, ang - 0.14, ang + 0.14); c.stroke(); c.restore(); }
+      c.save(); c.translate(tr.bx, tr.by); c.rotate(ang - Math.PI / 2);
+      /* Schaft, Klinge mit Schneide, Gravur */
+      c.fillStyle = S.wood; c.fillRect(-2, -8, 4, 8); c.fillStyle = S.m0; c.fillRect(-3, -2, 6, 2.5);
+      c.fillStyle = S.m0; c.beginPath(); c.moveTo(-13, -2); c.quadraticCurveTo(0, 17, 13, -2); c.lineTo(9, -4); c.quadraticCurveTo(0, 7, -9, -4); c.closePath(); c.fill();
+      c.fillStyle = S.blade[0]; c.beginPath(); c.moveTo(-12, -1); c.quadraticCurveTo(0, 15.5, 12, -1); c.lineTo(8.5, -3); c.quadraticCurveTo(0, 7.5, -8.5, -3); c.closePath(); c.fill();
+      c.fillStyle = S.blade[1]; c.beginPath(); c.moveTo(-11, 0.5); c.quadraticCurveTo(0, 15, 11, 0.5); c.quadraticCurveTo(0, 12.5, -11, 0.5); c.fill();
+      if (!lo) { c.strokeStyle = "rgba(30,20,20,.35)"; c.lineWidth = 0.6; c.beginPath(); c.arc(0, 1, 4, 0.3, Math.PI - 0.3); c.stroke(); if (S.spike === "rust") { c.fillStyle = "rgba(140,70,30,.55)"; c.fillRect(-7, 2, 3, 2); c.fillRect(4, 4, 2, 2); } }
+      c.fillStyle = "rgba(140,20,20,.55)"; c.fillRect(-3, 8, 3, 2);
+      c.restore();
+    },
+    flamme(c, vis, tr, lo, S, t) {
+      if (!vis(tr.x, tr.y)) return;
+      /* Düse: Gussrost mit Nieten, je Gebiet getönt */
+      c.fillStyle = "#1e1618"; c.fillRect(tr.x - 7, tr.y - 3, 14, 3); c.fillStyle = S.m0; c.fillRect(tr.x - 6, tr.y - 4, 12, 2); c.fillStyle = S.m1; c.fillRect(tr.x - 6, tr.y - 4, 12, 0.7);
+      c.fillStyle = "#120c0e"; for (let i = -1; i <= 1; i++) c.fillRect(tr.x + i * 3 - 0.6, tr.y - 4, 1.2, 1.5);
+      if (tr.state === "warn") { c.fillStyle = S.fl[1]; for (let i = -1; i <= 1; i++) c.fillRect(tr.x + i * 3 - 0.6, tr.y - 4, 1.2, 1); glow(c, tr.x, tr.y - 4, 8 + Math.sin(t * 40) * 2, S.fl[0], 0.7); }
+      else { c.fillStyle = "#120c0e"; c.fillRect(tr.x - 2, tr.y - 4, 4, 1); }
+      if (tr.state === "fire") {
+        const k = (clock + tr.ph) % tr.cyc - 0.7, hh = 58 * Math.min(1, k * 8) * (0.9 + Math.sin(t * 50) * 0.1);
+        const spr = flameSpr(S.fl);
+        c.save(); c.globalCompositeOperation = "lighter";
+        for (let i = 0; i < (lo ? 2 : 3); i++) { const w = 20 - i * 5, sk = Math.sin(t * 28 + i * 2) * 0.12; c.save(); c.translate(tr.x, tr.y - 2); c.transform(1, 0, sk, 1, 0, 0); c.drawImage(spr, -w / 2, -hh * (1 - i * 0.12), w, hh * (1 - i * 0.12)); c.restore(); }
+        c.restore();
+      }
+    },
+    stachel(c, vis, tr, lo, S, t) {
+      if (!vis(tr.x, tr.y)) return;
+      c.fillStyle = "#1e1618"; c.fillRect(tr.x - 8, tr.y - 2, 16, 2); c.fillStyle = S.m0; c.fillRect(tr.x - 8, tr.y - 2, 16, 0.8);
+      const hh = tr.up * 10;
+      if (hh > 0.5) drawSpikes(c, tr.x, tr.y - 1, hh, t, lo);
+      else if (!lo) { c.fillStyle = S.m1; for (let i = 0; i < 4; i++) c.fillRect(tr.x - 6 + i * 4 - 0.5, tr.y - 2, 1, 0.8); }
+    },
+    stein(c, vis, tr, lo, S, t, B) {
+      if (!vis(tr.x, tr.ay, 40)) return;
+      const TL = B.tile || {}, sb = TL.base || "#4a4044", sl = TL.light || "#6a6064";
+      if (tr.st === "hang" || tr.st === "shake") {
+        const sx = tr.st === "shake" ? (Math.random() - 0.5) * 2 : 0, g = tr.grow;
+        c.fillStyle = shade(sb, -0.25); c.beginPath(); c.moveTo(tr.x - 8 * g + sx, tr.ay); c.quadraticCurveTo(tr.x - 3 * g + sx, tr.ay + 8 * g, tr.x + 1 + sx, tr.ay + 19 * g); c.quadraticCurveTo(tr.x + 4 * g + sx, tr.ay + 8 * g, tr.x + 8 * g + sx, tr.ay); c.closePath(); c.fill();
+        c.fillStyle = sl; c.beginPath(); c.moveTo(tr.x - 5 * g + sx, tr.ay); c.quadraticCurveTo(tr.x - 2 * g + sx, tr.ay + 7 * g, tr.x + 1 + sx, tr.ay + 15 * g); c.lineTo(tr.x + sx, tr.ay); c.closePath(); c.fill();
+        if (!lo) { c.fillStyle = "rgba(255,255,255,.18)"; c.fillRect(tr.x - 3 * g + sx, tr.ay + 2, 1, 6 * g); }
+        if (S.hot) { glow(c, tr.x + 1, tr.ay + 14 * g, 6, "rgba(255,120,40,.6)"); c.fillStyle = "#ffb060"; c.fillRect(tr.x, tr.ay + 15 * g, 1.5, 3 * g); }
+        /* Vorwarnung: Schatten am Boden unter dem Stein, deutlicher beim Wackeln */
+        if (tr.st === "shake" || (tr.grow >= 1 && !lo)) { const fy = tr.fy || (tr.fy = floorBelow(Math.floor(tr.x / T), Math.floor(tr.ay / T) + 1)); c.save(); c.globalAlpha = tr.st === "shake" ? 0.45 : 0.14; ell(c, tr.x, fy - 0.5, 8, 2, "#000"); c.restore(); }
+      } else if (tr.st === "fall") {
+        c.fillStyle = shade(sb, -0.25); c.beginPath(); c.moveTo(tr.x - 8, tr.y - 6); c.quadraticCurveTo(tr.x - 3, tr.y + 2, tr.x + 1, tr.y + 12); c.quadraticCurveTo(tr.x + 4, tr.y + 2, tr.x + 8, tr.y - 6); c.closePath(); c.fill();
+        c.save(); c.globalAlpha = 0.25; c.fillStyle = "#e8e0d8"; c.fillRect(tr.x - 5, tr.y - 22, 10, 14); c.restore();
+      }
+    },
+    feder(c, vis, tr) {
+      if (!vis(tr.x, tr.y)) return;
+      const s2 = tr.sq > 0 ? 1 - Math.sin(tr.sq / 0.25 * Math.PI) * 0.5 : 1;
+      c.strokeStyle = "#a89a8a"; c.lineWidth = 1.2; c.beginPath(); for (let i = 0; i <= 4; i++) { const y = tr.y - i * 1.6 * s2 - 1; c.lineTo(tr.x + (i % 2 ? 4 : -4), y); } c.stroke();
+      c.fillStyle = "#c8a040"; c.fillRect(tr.x - 7, tr.y - 8 * s2 - 2, 14, 2.4); c.fillStyle = "#ffe08a"; c.fillRect(tr.x - 7, tr.y - 8 * s2 - 2, 14, 0.8);
+      c.fillStyle = "#3a3034"; c.fillRect(tr.x - 6, tr.y - 1.5, 12, 1.5);
+    },
+    pfeil(c, vis, tr, lo, S, t, B) {
+      if (!vis(tr.x, tr.y)) return;
+      const TL = B.tile || {}, bx = tr.dir > 0 ? tr.x - 2 : tr.x - 6;
+      c.fillStyle = TL.dark || "#3a3236"; c.fillRect(bx, tr.y - 6, 8, 12); c.fillStyle = TL.det || "#5a5256"; c.fillRect(bx + 1, tr.y - 5, 6, 10);
+      if (!lo) { c.fillStyle = TL.light || "#7a6a62"; c.fillRect(bx + 1, tr.y - 5, 6, 1); c.fillStyle = "rgba(0,0,0,.4)"; c.fillRect(bx + 1, tr.y + 4, 6, 1); }
+      circ(c, tr.x + tr.dir * 2, tr.y, 2.2, "#120c0e");
+      if (tr.warn) { circ(c, tr.x + tr.dir * 2, tr.y, 1.6, "#ff8a3a"); glow(c, tr.x + tr.dir * 3, tr.y, 8, "rgba(255,120,40,.7)"); }
+    },
+    saege(c, vis, tr, lo, S) {
+      if (!vis(tr.x, tr.y)) return;
+      /* Schlitz mit Rand im Boden */
+      c.fillStyle = "#0e0a0c"; c.fillRect(tr.x0 - 10, tr.y + 1.5, tr.x1 - tr.x0 + 20, 2.5); c.fillStyle = S.m0; c.fillRect(tr.x0 - 11, tr.y + 1, 2, 3); c.fillRect(tr.x1 + 9, tr.y + 1, 2, 3);
+      c.save(); c.translate(tr.x, tr.y); c.rotate(tr.rot);
+      c.fillStyle = S.hot ? "#c8501a" : S.blade[0]; c.beginPath(); for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, a2 = a + 0.22; c.lineTo(Math.cos(a) * 11.5, Math.sin(a) * 11.5); c.lineTo(Math.cos(a2) * 8.5, Math.sin(a2) * 8.5); } c.closePath(); c.fill();
+      circ(c, 0, 0, 8, S.hot ? "#7a3a1a" : S.m1); circ(c, 0, 0, 6.5, S.hot ? "#a84a1a" : S.blade[0]);
+      if (!lo) { c.fillStyle = "#2a2226"; for (let i = 0; i < 3; i++) { const a = i * 2.094; c.beginPath(); c.arc(Math.cos(a) * 4, Math.sin(a) * 4, 1.4, 0, 6.283); c.fill(); } }
+      circ(c, 0, 0, 2.4, "#2a2226"); c.fillStyle = "rgba(255,255,255,.45)"; c.fillRect(-6, -1, 12, 0.8);
+      c.restore();
+      if (S.hot) glow(c, tr.x, tr.y, 14, "rgba(255,110,30,.45)");
+    }
+  };
+  function faehrenMalen(c, t, vis, B, plat) {
     /* Fähren */
     for (const m of movers) {
       if (!vis(m.x, m.y)) continue;
@@ -308,100 +396,16 @@
     }
     const lo = Z.gq && Z.gq.level === 0, S = skin;
     for (const tr of traps) {
-      switch (tr.k) {
-        case "pendel": {
-          if (!vis(tr.ax, tr.ay + tr.len / 2, 160)) break;
-          /* Kette aus Gliedern statt Strich */
-          const dx = tr.bx - tr.ax, dy = tr.by - tr.ay, L0 = Math.hypot(dx, dy), n = Math.max(2, Math.floor(L0 / 5));
-          c.strokeStyle = "#2a2226"; c.lineWidth = 2.2; c.beginPath(); c.moveTo(tr.ax, tr.ay); c.lineTo(tr.bx, tr.by); c.stroke();
-          if (!lo) { c.fillStyle = S.m1; for (let i = 1; i < n; i++) { const k = i / n; c.fillRect(tr.ax + dx * k - 1, tr.ay + dy * k - 1, 2, 2); } }
-          /* Halterung an der Decke */
-          c.fillStyle = "#2a2226"; c.fillRect(tr.ax - 5, tr.ay, 10, 3); circ(c, tr.ax, tr.ay + 3, 2.6, S.m0); circ(c, tr.ax, tr.ay + 3, 1.1, S.m2);
-          const ang = Math.atan2(dy, dx);
-          if (tr.v > 160 && !lo) { c.save(); c.globalAlpha = Math.min(0.3, tr.v / 1800); c.strokeStyle = S.blade[1]; c.lineWidth = 12; c.beginPath(); c.arc(tr.ax, tr.ay, tr.len, ang - 0.14, ang + 0.14); c.stroke(); c.restore(); }
-          c.save(); c.translate(tr.bx, tr.by); c.rotate(ang - Math.PI / 2);
-          /* Schaft, Klinge mit Schneide, Gravur */
-          c.fillStyle = S.wood; c.fillRect(-2, -8, 4, 8); c.fillStyle = S.m0; c.fillRect(-3, -2, 6, 2.5);
-          c.fillStyle = S.m0; c.beginPath(); c.moveTo(-13, -2); c.quadraticCurveTo(0, 17, 13, -2); c.lineTo(9, -4); c.quadraticCurveTo(0, 7, -9, -4); c.closePath(); c.fill();
-          c.fillStyle = S.blade[0]; c.beginPath(); c.moveTo(-12, -1); c.quadraticCurveTo(0, 15.5, 12, -1); c.lineTo(8.5, -3); c.quadraticCurveTo(0, 7.5, -8.5, -3); c.closePath(); c.fill();
-          c.fillStyle = S.blade[1]; c.beginPath(); c.moveTo(-11, 0.5); c.quadraticCurveTo(0, 15, 11, 0.5); c.quadraticCurveTo(0, 12.5, -11, 0.5); c.fill();
-          if (!lo) { c.strokeStyle = "rgba(30,20,20,.35)"; c.lineWidth = 0.6; c.beginPath(); c.arc(0, 1, 4, 0.3, Math.PI - 0.3); c.stroke(); if (S.spike === "rust") { c.fillStyle = "rgba(140,70,30,.55)"; c.fillRect(-7, 2, 3, 2); c.fillRect(4, 4, 2, 2); } }
-          c.fillStyle = "rgba(140,20,20,.55)"; c.fillRect(-3, 8, 3, 2);
-          c.restore(); break;
-        }
-        case "flamme": {
-          if (!vis(tr.x, tr.y)) break;
-          /* Düse: Gussrost mit Nieten, je Gebiet getönt */
-          c.fillStyle = "#1e1618"; c.fillRect(tr.x - 7, tr.y - 3, 14, 3); c.fillStyle = S.m0; c.fillRect(tr.x - 6, tr.y - 4, 12, 2); c.fillStyle = S.m1; c.fillRect(tr.x - 6, tr.y - 4, 12, 0.7);
-          c.fillStyle = "#120c0e"; for (let i = -1; i <= 1; i++) c.fillRect(tr.x + i * 3 - 0.6, tr.y - 4, 1.2, 1.5);
-          if (tr.state === "warn") { c.fillStyle = S.fl[1]; for (let i = -1; i <= 1; i++) c.fillRect(tr.x + i * 3 - 0.6, tr.y - 4, 1.2, 1); glow(c, tr.x, tr.y - 4, 8 + Math.sin(t * 40) * 2, S.fl[0], 0.7); }
-          else { c.fillStyle = "#120c0e"; c.fillRect(tr.x - 2, tr.y - 4, 4, 1); }
-          if (tr.state === "fire") {
-            const k = (clock + tr.ph) % tr.cyc - 0.7, hh = 58 * Math.min(1, k * 8) * (0.9 + Math.sin(t * 50) * 0.1);
-            const spr = flameSpr(S.fl);
-            c.save(); c.globalCompositeOperation = "lighter";
-            for (let i = 0; i < (lo ? 2 : 3); i++) { const w = 20 - i * 5, sk = Math.sin(t * 28 + i * 2) * 0.12; c.save(); c.translate(tr.x, tr.y - 2); c.transform(1, 0, sk, 1, 0, 0); c.drawImage(spr, -w / 2, -hh * (1 - i * 0.12), w, hh * (1 - i * 0.12)); c.restore(); }
-            c.restore();
-          }
-          break;
-        }
-        case "stachel": {
-          if (!vis(tr.x, tr.y)) break;
-          c.fillStyle = "#1e1618"; c.fillRect(tr.x - 8, tr.y - 2, 16, 2); c.fillStyle = S.m0; c.fillRect(tr.x - 8, tr.y - 2, 16, 0.8);
-          const hh = tr.up * 10;
-          if (hh > 0.5) drawSpikes(c, tr.x, tr.y - 1, hh, t, lo);
-          else if (!lo) { c.fillStyle = S.m1; for (let i = 0; i < 4; i++) c.fillRect(tr.x - 6 + i * 4 - 0.5, tr.y - 2, 1, 0.8); }
-          break;
-        }
-        case "stein": {
-          if (!vis(tr.x, tr.ay, 40)) break;
-          const TL = B.tile || {}, sb = TL.base || "#4a4044", sl = TL.light || "#6a6064";
-          if (tr.st === "hang" || tr.st === "shake") {
-            const sx = tr.st === "shake" ? (Math.random() - 0.5) * 2 : 0, g = tr.grow;
-            c.fillStyle = shade(sb, -0.25); c.beginPath(); c.moveTo(tr.x - 8 * g + sx, tr.ay); c.quadraticCurveTo(tr.x - 3 * g + sx, tr.ay + 8 * g, tr.x + 1 + sx, tr.ay + 19 * g); c.quadraticCurveTo(tr.x + 4 * g + sx, tr.ay + 8 * g, tr.x + 8 * g + sx, tr.ay); c.closePath(); c.fill();
-            c.fillStyle = sl; c.beginPath(); c.moveTo(tr.x - 5 * g + sx, tr.ay); c.quadraticCurveTo(tr.x - 2 * g + sx, tr.ay + 7 * g, tr.x + 1 + sx, tr.ay + 15 * g); c.lineTo(tr.x + sx, tr.ay); c.closePath(); c.fill();
-            if (!lo) { c.fillStyle = "rgba(255,255,255,.18)"; c.fillRect(tr.x - 3 * g + sx, tr.ay + 2, 1, 6 * g); }
-            if (S.hot) { glow(c, tr.x + 1, tr.ay + 14 * g, 6, "rgba(255,120,40,.6)"); c.fillStyle = "#ffb060"; c.fillRect(tr.x, tr.ay + 15 * g, 1.5, 3 * g); }
-            /* Vorwarnung: Schatten am Boden unter dem Stein, deutlicher beim Wackeln */
-            if (tr.st === "shake" || (tr.grow >= 1 && !lo)) { const fy = tr.fy || (tr.fy = floorBelow(Math.floor(tr.x / T), Math.floor(tr.ay / T) + 1)); c.save(); c.globalAlpha = tr.st === "shake" ? 0.45 : 0.14; ell(c, tr.x, fy - 0.5, 8, 2, "#000"); c.restore(); }
-          } else if (tr.st === "fall") {
-            c.fillStyle = shade(sb, -0.25); c.beginPath(); c.moveTo(tr.x - 8, tr.y - 6); c.quadraticCurveTo(tr.x - 3, tr.y + 2, tr.x + 1, tr.y + 12); c.quadraticCurveTo(tr.x + 4, tr.y + 2, tr.x + 8, tr.y - 6); c.closePath(); c.fill();
-            c.save(); c.globalAlpha = 0.25; c.fillStyle = "#e8e0d8"; c.fillRect(tr.x - 5, tr.y - 22, 10, 14); c.restore();
-          }
-          break;
-        }
-        case "feder": {
-          if (!vis(tr.x, tr.y)) break;
-          const s2 = tr.sq > 0 ? 1 - Math.sin(tr.sq / 0.25 * Math.PI) * 0.5 : 1;
-          c.strokeStyle = "#a89a8a"; c.lineWidth = 1.2; c.beginPath(); for (let i = 0; i <= 4; i++) { const y = tr.y - i * 1.6 * s2 - 1; c.lineTo(tr.x + (i % 2 ? 4 : -4), y); } c.stroke();
-          c.fillStyle = "#c8a040"; c.fillRect(tr.x - 7, tr.y - 8 * s2 - 2, 14, 2.4); c.fillStyle = "#ffe08a"; c.fillRect(tr.x - 7, tr.y - 8 * s2 - 2, 14, 0.8);
-          c.fillStyle = "#3a3034"; c.fillRect(tr.x - 6, tr.y - 1.5, 12, 1.5);
-          break;
-        }
-        case "pfeil": {
-          if (!vis(tr.x, tr.y)) break;
-          const TL = B.tile || {}, bx = tr.dir > 0 ? tr.x - 2 : tr.x - 6;
-          c.fillStyle = TL.dark || "#3a3236"; c.fillRect(bx, tr.y - 6, 8, 12); c.fillStyle = TL.det || "#5a5256"; c.fillRect(bx + 1, tr.y - 5, 6, 10);
-          if (!lo) { c.fillStyle = TL.light || "#7a6a62"; c.fillRect(bx + 1, tr.y - 5, 6, 1); c.fillStyle = "rgba(0,0,0,.4)"; c.fillRect(bx + 1, tr.y + 4, 6, 1); }
-          circ(c, tr.x + tr.dir * 2, tr.y, 2.2, "#120c0e");
-          if (tr.warn) { circ(c, tr.x + tr.dir * 2, tr.y, 1.6, "#ff8a3a"); glow(c, tr.x + tr.dir * 3, tr.y, 8, "rgba(255,120,40,.7)"); }
-          break;
-        }
-        case "saege": {
-          if (!vis(tr.x, tr.y)) break;
-          /* Schlitz mit Rand im Boden */
-          c.fillStyle = "#0e0a0c"; c.fillRect(tr.x0 - 10, tr.y + 1.5, tr.x1 - tr.x0 + 20, 2.5); c.fillStyle = S.m0; c.fillRect(tr.x0 - 11, tr.y + 1, 2, 3); c.fillRect(tr.x1 + 9, tr.y + 1, 2, 3);
-          c.save(); c.translate(tr.x, tr.y); c.rotate(tr.rot);
-          c.fillStyle = S.hot ? "#c8501a" : S.blade[0]; c.beginPath(); for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, a2 = a + 0.22; c.lineTo(Math.cos(a) * 11.5, Math.sin(a) * 11.5); c.lineTo(Math.cos(a2) * 8.5, Math.sin(a2) * 8.5); } c.closePath(); c.fill();
-          circ(c, 0, 0, 8, S.hot ? "#7a3a1a" : S.m1); circ(c, 0, 0, 6.5, S.hot ? "#a84a1a" : S.blade[0]);
-          if (!lo) { c.fillStyle = "#2a2226"; for (let i = 0; i < 3; i++) { const a = i * 2.094; c.beginPath(); c.arc(Math.cos(a) * 4, Math.sin(a) * 4, 1.4, 0, 6.283); c.fill(); } }
-          circ(c, 0, 0, 2.4, "#2a2226"); c.fillStyle = "rgba(255,255,255,.45)"; c.fillRect(-6, -1, 12, 0.8);
-          c.restore();
-          if (S.hot) glow(c, tr.x, tr.y, 14, "rgba(255,110,30,.45)");
-          break;
-        }
-      }
+      if (PARCOURS_BILD[tr.k]) PARCOURS_BILD[tr.k](c, vis, tr, lo, S, t, B);
     }
+  }
+  /* ======================= ZEICHNEN ======================= */
+  Z.drawParcours = function (c, t) {
+    const cam = Z.cam, vis = (x, y, m) => x > cam.x - (m || 60) && x < cam.x + cam.w + (m || 60) && y > cam.y - (m || 60) - 120 && y < cam.y + cam.h + (m || 60);
+    const B = Z.biome || {}, plat = B.plat || "#6a5040";
+    if (voidRuns.length) drawVoids(c, t, B, vis);
+    stegeMalen(c, t, vis, B, plat);
+    faehrenMalen(c, t, vis, B, plat);
   };
   /* Echte Abgründe (Spinnenschlund, Zinnen) deutlich als Gefahr: Licht bzw. Dunst aus der Tiefe, abgebrochene Kanten,
      im Schlund Netzfäden über dem Spalt. Verläufe einmal je Gebiet gebacken (lokal 0…2 Kacheln, per translate verschoben). */

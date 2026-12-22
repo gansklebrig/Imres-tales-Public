@@ -5,7 +5,7 @@
    Dazu neue Elite-Arten mit eigener Aura: giftig, eisig, explosiv – und sichtbare Auren für alle Eliten. */
 (function () {
   "use strict";
-  const Z = window.Z, FX = Z.fx, A = Z.audio, L = v => Z.L(v), U = Z.U;
+  const Z = window.Z, FX = Z.fx, A = Z.audio, L = v => Z.L(v);
   const TAU = Math.PI * 2;
   const N = (de, en) => [de, en];
   /* Baukasten */
@@ -68,36 +68,23 @@
   Z.ELITE.giftig = ["Giftig", "Venomous"];
   Z.ELITE.eisig = ["Eisig", "Frostbound"];
   Z.ELITE.explosiv = ["Explosiv", "Volatile"];
-  const hurt0 = Z.hurtPlayer;
-  Z.hurtPlayer = function (dmg, o) {
-    const P = Z.player, before = P ? P.hp : 0;
-    const r = hurt0.apply(this, arguments);
-    const at = o && o.attacker;
-    if (P && at && P.hp < before) {
-      if (at.elite === "giftig") Z.addStatus(P, "poison", 2, true);
-      if (at.elite === "eisig") { Z.addStatus(P, "slow", 1.6, true); FX.burst(P.x + P.w / 2, P.y + P.h / 2, 10, { col: ["#e8f4f0", "#c8e0d8"], sp: 80, life: 0.5, size: 2, kind: "shard", g: 300 }); }
-    }
-    return r;
-  };
-  const kill0 = Z.killEnemy;
-  Z.killEnemy = function (e, o) {
-    const was = e && e.dead;
-    const r = kill0.apply(this, arguments);
-    if (e && !was && e.dead && e.elite === "explosiv") {
-      const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
-      FX.text(cx, e.y - 12, L(["Gleich knallt's!", "About to blow!"]), "#ff8a3a", true); A.play("fire", { vol: 0.5, x: cx });
-      /* Zünder läuft in Spielzeit (Pause, Gebietswechsel und Tod halten ihn an bzw. löschen ihn) */
-      bombs.push({ x: cx, y: cy, t: 0, dmg: e.dmgMul * 1.6 });
-    }
-    return r;
-  };
+  Z.wunde("eliten", { nach(r, { o: { attacker: at } }, P) {
+    if (!at) return;
+    if (at.elite === "giftig") Z.addStatus(P, "poison", 2, true);
+    if (at.elite === "eisig") { Z.addStatus(P, "slow", 1.6, true); FX.burst(P.x + P.w / 2, P.y + P.h / 2, 10, { col: ["#e8f4f0", "#c8e0d8"], sp: 80, life: 0.5, size: 2, kind: "shard", g: 300 }); }
+  } });
+  Z.tod("explosiv", { nach(r, { e }) {
+    if (e.elite !== "explosiv") return;
+    const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
+    FX.text(cx, e.y - 12, L(["Gleich knallt's!", "About to blow!"]), "#ff8a3a", true); A.play("fire", { vol: 0.5, x: cx });
+    /* Zünder läuft in Spielzeit (Pause, Gebietswechsel und Tod halten ihn an bzw. löschen ihn) */
+    bombs.push({ x: cx, y: cy, t: 0, dmg: e.dmgMul * 1.6 });
+  } });
   let bombs = [];
   /* giftige Eliten hinterlassen Pfützen */
-  const tick0 = Z.ebenenTick;
   /* Eliten-Liste: neu nur bei neuem Bild oder geänderter Gegnerzahl (statt 50–90 Gegner je Teilschritt durchzusehen) */
   let elit = [], eKey = "";
-  Z.ebenenTick = function (dt) {
-    if (tick0) tick0(dt);
+  Z.dazu("ebenenTick", function (dt) {
     const key = Z.bildNr + ":" + Z.enemies.length;
     if (key !== eKey || !(Z.gq && Z.gq.lean) || Z.bildTaktCull === false) { eKey = key; elit = Z.enemies.filter(e => e.elite); }
     for (const e of elit) {
@@ -105,7 +92,7 @@
       if (e.elite === "giftig" && e.onGround && Math.abs(e.vx) > 30) { e.trailT = (e.trailT || 0) - dt; if (e.trailT <= 0) { e.trailT = 0.7; Z.spawnHazard({ kind: "poisonpool", x: e.x + e.w / 2, y: e.y + e.h, w: 18, life: 3, dmg: e.dmgMul * 0.08, owner: "e", eff: { poison: 1 } }); } }
     }
     for (let i = bombs.length - 1; i >= 0; i--) { const b = bombs[i]; b.t += dt; if (b.t >= 0.9) { bombs.splice(i, 1); if (Z.level) Z.explode(b.x, b.y, 52, b.dmg, "e"); } }
-  };
+  });
 
   /* ---------- Zeichnen: Namen der Techniken, Elite-Auren ---------- */
   /* W41 Leistung: „?“-Blase und Technik-Namen als fertige Bildchen (Schrift zeichnen ist auf schwachen Geräten teuer; bei
@@ -145,9 +132,33 @@
     c.fillStyle = "#b8742a"; c.font = "700 6px 'Alegreya Sans',sans-serif"; c.textAlign = "center"; c.fillText("?", 0, -1.8);
     c.restore();
   }
-  const dp0 = Z.drawProjs;
-  Z.drawProjs = function (c) {
-    if (dp0) dp0.apply(this, arguments);
+  const ELITE_BILD = {
+    schnell(e, cx, c, t) {
+      for (let k = 0; k < 3; k++) { c.globalAlpha = 0.25; c.strokeStyle = "#e8f0e0"; c.lineWidth = 0.8; const yy = e.y + e.h * (0.25 + k * 0.25) + Math.sin(t * 9 + k) * 1.5, len = 8 + Math.abs(e.vx) * 0.06; c.beginPath(); c.moveTo(cx - Math.sign(e.vx || e.face) * (e.w * 0.6), yy); c.lineTo(cx - Math.sign(e.vx || e.face) * (e.w * 0.6 + len), yy); c.stroke(); }
+    },
+    beschwoerer(e, cx, c, t, cy, fy) {
+      c.globalAlpha = 0.55; c.strokeStyle = "#c070ff"; c.lineWidth = 1; c.save(); c.translate(cx, fy); c.scale(1, 0.3); c.rotate(t); c.beginPath(); c.arc(0, 0, e.w + 6, 0, TAU); c.stroke(); for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; c.beginPath(); c.moveTo(Math.cos(a) * (e.w + 6), Math.sin(a) * (e.w + 6)); c.lineTo(Math.cos(a + TAU * 2 / 5) * (e.w + 6), Math.sin(a + TAU * 2 / 5) * (e.w + 6)); c.stroke(); } c.restore();
+    },
+    gepanzert(e, cx, c, t, cy) {
+      c.globalAlpha = 0.3 + 0.15 * Math.sin(t * 3); c.strokeStyle = "#e8d8b0"; c.lineWidth = 0.8; const r = Math.max(e.w, e.h) * 0.7; c.beginPath(); for (let k = 0; k <= 6; k++) { const a = k / 6 * TAU + t * 0.4; const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 1.1; k ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke();
+    },
+    wuetend(e, cx, c, t, cy, fy) {
+      for (let k = 0; k < 4; k++) { const ph = (t * 1.6 + k / 4) % 1; c.globalAlpha = (1 - ph) * 0.5; c.fillStyle = "#ff4a2a"; c.beginPath(); c.ellipse(cx + Math.sin(k * 3 + t * 4) * e.w * 0.4, fy - ph * e.h * 1.2, 2.5 * (1 - ph) + 0.5, 4 * (1 - ph) + 1, 0, 0, TAU); c.fill(); }
+    },
+    teleport(e, cx, c, t, cy, fy) {
+      if (Math.random() < 0.3) FX.p({ x: cx + (Math.random() - 0.5) * e.w, y: fy - Math.random() * e.h, vx: 0, vy: -15, life: 0.6, size: 3, col: "#2a1830", kind: "smoke" });
+    },
+    giftig(e, cx, c, t, cy) {
+      c.globalAlpha = 0.35; const g = c.createRadialGradient(cx, cy, 0, cx, cy, e.h); g.addColorStop(0, "rgba(140,220,60,.5)"); g.addColorStop(1, "rgba(80,160,30,0)"); c.fillStyle = g; c.beginPath(); c.arc(cx, cy, e.h, 0, TAU); c.fill(); if (Math.random() < 0.15) FX.p({ x: cx + (Math.random() - 0.5) * e.w, y: e.y, vx: 0, vy: -20, life: 0.8, size: 2, col: "#9ad04a", kind: "bubble" });
+    },
+    eisig(e, cx, c, t, cy) {
+      c.globalAlpha = 0.5; c.fillStyle = "#e8f6f0"; for (let k = 0; k < 6; k++) { const a = t * 1.2 + k / 6 * TAU, r = e.w * 0.9; const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.5; c.save(); c.translate(x, y); c.rotate(a); c.fillRect(-0.5, -2.5, 1, 5); c.fillRect(-2.5, -0.5, 5, 1); c.restore(); }
+    },
+    explosiv(e, cx, c, t, cy) {
+      const p = 0.5 + 0.5 * Math.sin(t * (6 + (1 - e.hp / e.hpMax) * 10)); c.globalAlpha = 0.25 + p * 0.3; const g = c.createRadialGradient(cx, cy, 0, cx, cy, e.h * 0.9); g.addColorStop(0, "rgba(255,170,60,.7)"); g.addColorStop(1, "rgba(255,80,20,0)"); c.fillStyle = g; c.beginPath(); c.arc(cx, cy, e.h * 0.9, 0, TAU); c.fill();
+    }
+  };
+  Z.dazu("drawProjs", function (c) {
     const t = Z.gfx.time || 0, cam = Z.cam;
     c.save();
     { const m = c.getTransform(); w41ps = !Z.w41aus && fontsOk() && !m.b && !m.c && m.a > 0 ? Math.min(8, Math.ceil(m.a * 2) / 2) : 0; } /* W41 Leistung */
@@ -158,9 +169,9 @@
       if (ac && ac.a && ac.a.name && ac.phase !== "post" && !(e.hidden > 0)) {
         const u = ac.phase === "pre" ? Math.min(1, ac.t / 0.15) : 1;
         c.globalAlpha = u;
-        if (w41ps > 0) { const lb = labSpr(c, L(ac.a.name), ac.a.unblockable ? "#ff6a8a" : "#ffcf8a", w41ps), y = e.y - (e.elite ? 22 : 14); c.drawImage(lb.cv, cx - lb.w / 2, y - 7, lb.w, 9); c.globalAlpha = 1; } else { /* W41 Leistung: Bildchen statt Schrift */
+        if (w41ps > 0) { const lb = labSpr(c, L(ac.a.name), ac.a.unblockable ? "#ff6a8a" : "#ffcf8a", w41ps), y = Z.oben(e) - (e.elite ? 22 : 14); c.drawImage(lb.cv, cx - lb.w / 2, y - 7, lb.w, 9); c.globalAlpha = 1; } else { /* W41 Leistung: Bildchen statt Schrift */
         c.font = "italic 700 7px 'Alegreya Sans',sans-serif"; c.textAlign = "center";
-        const s = L(ac.a.name), w = c.measureText(s).width + 8, y = e.y - (e.elite ? 22 : 14);
+        const s = L(ac.a.name), w = c.measureText(s).width + 8, y = Z.oben(e) - (e.elite ? 22 : 14);
         c.fillStyle = "rgba(20,8,10,.75)"; c.fillRect(cx - w / 2, y - 7, w, 9);
         c.fillStyle = ac.a.unblockable ? "#ff6a8a" : "#ffcf8a"; c.fillText(s, cx, y);
         c.globalAlpha = 1; }
@@ -172,16 +183,7 @@
       if (e.def.lantern && !(e.hidden > 0)) lanternPool(c, e, t);
       if (!e.elite || e.disguise) continue;
       c.save(); c.globalCompositeOperation = "lighter";
-      switch (e.elite) {
-        case "schnell": for (let k = 0; k < 3; k++) { c.globalAlpha = 0.25; c.strokeStyle = "#e8f0e0"; c.lineWidth = 0.8; const yy = e.y + e.h * (0.25 + k * 0.25) + Math.sin(t * 9 + k) * 1.5, len = 8 + Math.abs(e.vx) * 0.06; c.beginPath(); c.moveTo(cx - Math.sign(e.vx || e.face) * (e.w * 0.6), yy); c.lineTo(cx - Math.sign(e.vx || e.face) * (e.w * 0.6 + len), yy); c.stroke(); } break;
-        case "beschwoerer": { c.globalAlpha = 0.55; c.strokeStyle = "#c070ff"; c.lineWidth = 1; c.save(); c.translate(cx, fy); c.scale(1, 0.3); c.rotate(t); c.beginPath(); c.arc(0, 0, e.w + 6, 0, TAU); c.stroke(); for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; c.beginPath(); c.moveTo(Math.cos(a) * (e.w + 6), Math.sin(a) * (e.w + 6)); c.lineTo(Math.cos(a + TAU * 2 / 5) * (e.w + 6), Math.sin(a + TAU * 2 / 5) * (e.w + 6)); c.stroke(); } c.restore(); break; }
-        case "gepanzert": { c.globalAlpha = 0.3 + 0.15 * Math.sin(t * 3); c.strokeStyle = "#e8d8b0"; c.lineWidth = 0.8; const r = Math.max(e.w, e.h) * 0.7; c.beginPath(); for (let k = 0; k <= 6; k++) { const a = k / 6 * TAU + t * 0.4; const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 1.1; k ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); break; }
-        case "wuetend": { for (let k = 0; k < 4; k++) { const ph = (t * 1.6 + k / 4) % 1; c.globalAlpha = (1 - ph) * 0.5; c.fillStyle = "#ff4a2a"; c.beginPath(); c.ellipse(cx + Math.sin(k * 3 + t * 4) * e.w * 0.4, fy - ph * e.h * 1.2, 2.5 * (1 - ph) + 0.5, 4 * (1 - ph) + 1, 0, 0, TAU); c.fill(); } break; }
-        case "teleport": if (Math.random() < 0.3) FX.p({ x: cx + (Math.random() - 0.5) * e.w, y: fy - Math.random() * e.h, vx: 0, vy: -15, life: 0.6, size: 3, col: "#2a1830", kind: "smoke" }); break;
-        case "giftig": { c.globalAlpha = 0.35; const g = c.createRadialGradient(cx, cy, 0, cx, cy, e.h); g.addColorStop(0, "rgba(140,220,60,.5)"); g.addColorStop(1, "rgba(80,160,30,0)"); c.fillStyle = g; c.beginPath(); c.arc(cx, cy, e.h, 0, TAU); c.fill(); if (Math.random() < 0.15) FX.p({ x: cx + (Math.random() - 0.5) * e.w, y: e.y, vx: 0, vy: -20, life: 0.8, size: 2, col: "#9ad04a", kind: "bubble" }); break; }
-        case "eisig": { c.globalAlpha = 0.5; c.fillStyle = "#e8f6f0"; for (let k = 0; k < 6; k++) { const a = t * 1.2 + k / 6 * TAU, r = e.w * 0.9; const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.5; c.save(); c.translate(x, y); c.rotate(a); c.fillRect(-0.5, -2.5, 1, 5); c.fillRect(-2.5, -0.5, 5, 1); c.restore(); } break; }
-        case "explosiv": { const p = 0.5 + 0.5 * Math.sin(t * (6 + (1 - e.hp / e.hpMax) * 10)); c.globalAlpha = 0.25 + p * 0.3; const g = c.createRadialGradient(cx, cy, 0, cx, cy, e.h * 0.9); g.addColorStop(0, "rgba(255,170,60,.7)"); g.addColorStop(1, "rgba(255,80,20,0)"); c.fillStyle = g; c.beginPath(); c.arc(cx, cy, e.h * 0.9, 0, TAU); c.fill(); break; }
-      }
+      if (ELITE_BILD[e.elite]) ELITE_BILD[e.elite](e, cx, c, t, cy, fy);
       c.restore();
     }
     /* W10: Fadennetze der Drider */
@@ -197,9 +199,8 @@
     /* Zündende Explosiv-Leichen */
     for (const b of bombs) { const u = Math.min(1, b.t / 0.9); c.save(); c.globalCompositeOperation = "lighter"; c.strokeStyle = "rgba(255,120,40," + (0.4 + 0.6 * Math.abs(Math.sin(u * 20))) + ")"; c.lineWidth = 1.5; c.beginPath(); c.arc(b.x, b.y, 52 * u, 0, TAU); c.stroke(); c.fillStyle = "rgba(255,140,60," + 0.15 * u + ")"; c.beginPath(); c.arc(b.x, b.y, 52, 0, TAU); c.fill(); c.restore(); }
     c.restore();
-  };
-  const load0 = Z.loadArea;
-  Z.loadArea = function () { bombs = []; if (Z.webStrips) Z.webStrips.length = 0; if (Z.player) Z.player.rustT = 0; return load0.apply(this, arguments); };
+  });
+  Z.zuvor("loadArea", function () { bombs = []; if (Z.webStrips) Z.webStrips.length = 0; if (Z.player) Z.player.rustT = 0; });
   (Z.rueckHooks = Z.rueckHooks || []).push({ id: "gegnerkunst", load: () => { bombs = []; } }); /* W14 Rückweg-Gnade (rueckweg.js): Gebietszustand merken/einsetzen */
   let noteCv = null;
   function noteSpr() {

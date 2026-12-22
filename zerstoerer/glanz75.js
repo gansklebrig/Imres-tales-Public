@@ -19,9 +19,9 @@
   const Z = window.Z; if (!Z || !Z.gfx) return;
   if (Z.settings && typeof Z.settings.glanz75 !== "boolean") Z.settings.glanz75 = true;
   const L = v => (Z.L ? Z.L(v) : v[0]);
-  const reduziert = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const reduziert = Z.U.wenigBewegung;
   /* Stufe wie bild.js (eigene Werte: Ebenen an → 2) */
-  const stufe = () => { const q = Z.gq; if (!q || !Number.isFinite(q.level)) return 2; return q.level < 0 ? (q.layers === false ? 1 : 2) : q.level; };
+  const stufe = Z.U.stufe;
   const an = () => !!(Z.settings && Z.settings.glanz75 !== false && stufe() >= 2 && !(Z.gq && (Z.gq.lean || Z.gq.mini)));
   const off = k => !!(Z.gfx.off && Z.gfx.off[k]);
 
@@ -31,7 +31,9 @@
     hallen: ["#f0a868", 0.22, 1, "staub"], wehrgang: ["#e8a080", 0.18, 0.9, "asche"], verlies: ["#c89a68", 0.22, 1, "staub"],
     hafen: ["#d8b080", 0.18, 0.9, "asche"], glocken: ["#e8b078", 0.2, 1, "staub"], schlund: ["#ff8a4a", 0.26, 1.15, "glut"],
     schmiede: ["#ff9850", 0.26, 1.1, "glut"], zinnen: ["#e89878", 0.18, 0.9, "asche"], see: ["#c8c080", 0.20, 1, "sporen"],
-    glut: ["#ff8040", 0.28, 1.2, "glut"], sturm: ["#d8a888", 0.18, 0.95, "asche"], stollen: ["#e0a868", 0.22, 1, "sporen"]
+    glut: ["#ff8040", 0.28, 1.2, "glut"], sturm: ["#d8a888", 0.18, 0.95, "asche"], stollen: ["#e0a868", 0.22, 1, "sporen"],
+    /* Bosshöhlen, die anders leuchten als ihr Gebiet: der Hort golden statt rot, das Labor nach Säure, die Turmspitze nach Gift */
+    themberchaud: ["#ffd070", 0.24, 0.62, "glut"], labor: ["#c8d890", 0.18, 0.9, "sporen"], venomfang: ["#c0cc88", 0.16, 0.85, "asche"], herz: ["#e89a98", 0.2, 0.95, "staub"]
   };
   const STD = ["#e8a070", 0.2, 1, "staub"];
   const stimmung = lv => { const k = lv && (lv.arena && STIMMUNG[lv.arena] ? lv.arena : lv.biome); return STIMMUNG[k] || STD; };
@@ -208,9 +210,7 @@
   if (Z.gfx.lightOver) Z.gfx.lightOver.unshift(lichtTon); /* vor Sichtnebel und Vignette */
 
   /* ---------- Figuren heben sich ab: warmer Lichthof in der Lichtkarte ---------- */
-  const le0 = Z.lightExtra;
-  Z.lightExtra = function (hole) {
-    if (le0) le0.apply(this, arguments);
+  Z.dazu("lightExtra", function (hole) {
     if (!an() || off("glanzHof")) return;
     const cam = Z.cam; if (!cam) return;
     let n = 0;
@@ -220,27 +220,12 @@
       hole(e.x + e.w / 2, e.y + e.h * 0.45, 22 + e.h * 0.55, 0.3, "#ffb878"); n++;
     }
     const P = Z.player; if (P && !P.dead) hole(P.x + P.w / 2, P.y + P.h * 0.45, 40, 0.32, "#ffc890");
-  };
+  });
 
   /* ---------- Schalter in „Grafik & Leistung“ ---------- */
-  function menue() {
-    const ui = Z.ui; if (!ui || !ui.graphics) return setTimeout(menue, 60);
-    const g0 = ui.graphics;
-    ui.graphics = function () {
-      const r = g0.apply(this, arguments);
-      try {
-        const m = document.getElementById("modal"); if (!m || m.querySelector("[data-glanz75]")) return r;
-        const vig = m.querySelector('[data-gq="vignette"]'), lab = vig && vig.closest("label");
-        const html = '<label class="schalter" title="' + L(["Nur ab Qualität „Hoch“", "Only from quality “High”"]) + '"><input type="checkbox" data-glanz75="1"' + (Z.settings.glanz75 !== false ? " checked" : "") + "> " +
-          L(["Glanz (Leuchten, Farbstimmung, Glutflocken – ab „Hoch“)", "Glow (bloom, colour grading, embers – from “High”)"]) + "</label>";
-        if (lab) lab.insertAdjacentHTML("afterend", html); else { const e = m.querySelector(".einst"); if (e) e.insertAdjacentHTML("beforeend", html); }
-        const cb = m.querySelector("[data-glanz75]");
-        if (cb) cb.onchange = () => { Z.settings.glanz75 = !!cb.checked; Z.saveSettings && Z.saveSettings(); };
-      } catch (e) { console.error("glanz75", e); }
-      return r;
-    };
-  }
-  menue();
+  Z.menue.haken({ wo: "graphics", k: "glanz75", s: "glanz75", unter: ['[data-gq="vignette"]'],
+    text: ["Glanz (Leuchten, Farbstimmung, Glutflocken – ab „Hoch“)", "Glow (bloom, colour grading, embers – from “High”)"],
+    info: ["Nur ab Qualität „Hoch“", "Only from quality “High”"] });
 
   Z.glanz75 = {
     an,

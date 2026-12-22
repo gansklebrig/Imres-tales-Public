@@ -14,11 +14,11 @@
   const Z = window.Z, T = Z.TILE, L = v => Z.L(v), FX = Z.fx;
   const { limb, circ, poly, ell, glow } = Z.draw;
   const TAU = Math.PI * 2;
-  const lo = () => !!(Z.gq && Z.gq.level === 0);
+  const lo = Z.U.schlank;
   const M = () => Z.meta;
   const ui = () => Z.ui || {};
   const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
 
   /* ======================= SPEICHER ======================= */
   function LW() {
@@ -80,7 +80,7 @@
   }
   /* Oberflächen: Kacheloberkanten (fest oder Steg), auf denen Schnee, Laub und Blumen liegen */
   function surfaces(lv) {
-    const out = [], solid = g => g === 1 || g === 7, plat = g => g === 2;
+    const out = [], solid = Z.U.fest, plat = g => g === 2;
     for (let y = 2; y < lv.H; y++) {
       let run = null;
       for (let x = 0; x < lv.W; x++) {
@@ -136,7 +136,7 @@
     const k = lo() ? 2 : 3, id = key + "@" + k; let s = SPR.get(id); if (s) return s;
     const cv = document.createElement("canvas"); cv.width = Math.ceil(w * k); cv.height = Math.ceil(h * k);
     const c = cv.getContext("2d"); c.scale(k, k); c.translate(w / 2, h);
-    try { fn(c, w, h); } catch (err) { console.error(err); }
+    try { Z.draw.mitTusche(0.6, fn, null, [c, w, h]); } catch (err) { console.error(err); }
     s = { cv, w, h }; if (SPR.size > 80) SPR.clear(); SPR.set(id, s); return s;
   }
   const put = (c, s, x, y) => c.drawImage(s.cv, x - s.w / 2, y - s.h, s.w, s.h);
@@ -437,21 +437,13 @@
   /* ======================= EINHÄNGEN ======================= */
   let drawErr = 0;
   const oops = err => { if (!drawErr) { drawErr = 1; console.error(err); } };
-  const la0 = Z.loadArea;
-  Z.loadArea = function () {
-    const r = la0.apply(this, arguments);
+  Z.dazu("loadArea", function () {
     try { const lv = Z.level; if (lv && lv.hub) setup(lv); else W = null; } catch (err) { console.error(err); }
-    return r;
-  };
-  const lt0 = Z.lagerTick;
-  Z.lagerTick = function (dt) {
-    const r = lt0 ? lt0.apply(this, arguments) : undefined;
+  });
+  Z.dazu("lagerTick", function (dt) {
     try { if (W && Z.level === W.lv) { W.t += dt; wxTick(dt); } } catch (err) { oops(err); }
-    return r;
-  };
-  const mid0 = Z.drawMidLife;
-  Z.drawMidLife = function (c, cam, t) {
-    const r = mid0 ? mid0.apply(this, arguments) : undefined;
+  });
+  Z.dazu("drawMidLife", function (c, cam, t) {
     try {
       if (W && Z.level === W.lv && cam) {
         drawGround(c, cam, t); drawFireRing(c, t);
@@ -460,8 +452,7 @@
         if (!lo()) for (const o of W.troph) if (vis(cam, o.x - 20, o.x + 20)) trophyLive(c, o, t);
       }
     } catch (err) { oops(err); }
-    return r;
-  };
+  });
   function trophyLive(c, o, t) {
     c.save(); c.globalCompositeOperation = "lighter";
     if (o.id === "wraith") glow(c, o.x + 6, o.y - 28, 9 + Math.sin(t * 3) * 1.5, "rgba(240,215,240,.45)");
@@ -472,12 +463,9 @@
     else if (o.id === "venomfang") glow(c, o.x + 9, o.y - 1.4, 3 + Math.sin(t * 4) * 0.6, "rgba(160,220,80,.45)");
     c.restore();
   }
-  const wp0 = Z.drawWorldProps;
-  Z.drawWorldProps = function (c, t) {
-    const r = wp0 ? wp0.apply(this, arguments) : undefined;
+  Z.dazu("drawWorldProps", function (c, t) {
     try { if (W && Z.level === W.lv && Z.cam) { drawFireLive(c, t); drawGround(c, Z.cam, t, true); drawParts(c, t); drawTint(c, Z.cam); drawPlaques(c, t); } } catch (err) { oops(err); }
-    return r;
-  };
+  });
   if (Z.slots && Z.slots.onSwap) Z.slots.onSwap(() => { W = null; });
 
   /* ======================= SCHNITTSTELLE / TESTS ======================= */

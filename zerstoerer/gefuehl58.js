@@ -24,7 +24,7 @@
   const G = (Z.g58 = { stats: { hs: 0, kick: 0, kill: 0, skid: 0 } });
   const aus = () => !!Z.g58aus;
   const cl = (v, a, b) => v < a ? a : v > b ? b : v;
-  const lowQ = () => !!(Z.gq && (Z.gq.lean || Z.gq.level === 0));
+  const lowQ = Z.U.schlank;
   const online = () => { const o = Z.online && Z.online.S; return !!(o && o.playing && o.role); };
   const gast = () => { const o = Z.online && Z.online.S; return !!(o && o.playing && o.role === "guest"); };
 

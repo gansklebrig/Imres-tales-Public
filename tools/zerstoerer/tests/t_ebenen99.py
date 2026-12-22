@@ -158,6 +158,23 @@ with sync_playwright() as pw:
     T.check("Schalter aus wirkt und wird gespeichert", pg.evaluate("Z.settings.ebenen99 === false && JSON.parse(localStorage.getItem('imres-zerstoerer-einst')).ebenen99 === false"))
     pg.evaluate("() => { Z.settings.ebenen99 = true; Z.saveSettings(); }")
 
+    # ---------- kleiner Schirm (Anzeige 72 %): Fundkarte unter der Titelkarte ----------
+    # Früher pendelte die Karte in jedem Lauf zwischen zwei Plätzen (translate zählt in den Maßen des Elements, gemessen wird in
+    # Bildschirmpunkten); traf das mit einer Änderung der Titelkarte zusammen, drehte sich der Beobachter endlos im Kreis: Spiel eingefroren.
+    pg.context.close(); pg = T.seite(b, "klein", 640, 360); zum_lager(pg)
+    pg.evaluate("Z.meta.tut = true; Z.startRun()"); pg.wait_for_timeout(1500); pg.evaluate("Z.ui.modalOpen && Z.ui.close()"); pg.wait_for_timeout(5500)
+    r = pg.evaluate("""async () => { const b = document.getElementById('banner'), c = document.getElementById('card'), w = ms => new Promise(r => setTimeout(r, ms)), aus = {};
+      b.innerHTML = '<b>Der Torhof</b><small>Mondlicht über der Feste der Fäden – Die Zugbrücke ist unten. Niemand hält Wache. Natürlich nicht.</small>';
+      Object.defineProperty(c, 'hidden', { get: () => false, set: () => {}, configurable: true }); c.removeAttribute('hidden');
+      c.innerHTML = '<h4>Kurzschwert</h4><p>Eine Probe mit etwas mehr Text, damit die Karte hoch wird.</p><ul><li>eins</li><li>zwei</li><li>drei</li></ul>';
+      Object.defineProperty(c.style, 'transform', { get: () => '', set: () => {}, configurable: true });
+      for (const [x, y] of [[254, 60], [120, 40], [300, 120]]) { c.style.setProperty('transform', 'translate(' + x + 'px,' + y + 'px)'); const L = [], l0 = Z.ebenen99.stand().laeufe; let ueber = 0;
+        for (let i = 0; i < 20; i++) { b.classList.add('an'); document.body.classList.add('banner-an'); await w(40); if (i < 6) continue; const q = c.getBoundingClientRect(), t = b.getBoundingClientRect(); L.push(Math.round(q.left) + ',' + Math.round(q.top)); if (q.left < t.right && q.right > t.left && q.top < t.bottom && q.bottom > t.top) ueber++; }
+        aus[x + '/' + y] = { zoom: +getComputedStyle(c).zoom, plaetze: new Set(L).size, ueber, laeufe: Z.ebenen99.stand().laeufe - l0 }; }
+      delete c.hidden; delete c.style.transform; c.hidden = true; return aus; }""")
+    T.check("klein: Fundkarte findet neben der Titelkarte einen Platz und bleibt dort (kein Pendeln)", all(v["zoom"] < 1 and v["plaetze"] == 1 and v["ueber"] == 0 for v in r.values()), r)
+    T.check("klein: eigene Änderungen wecken den Beobachter nicht (Läufe begrenzt)", all(v["laeufe"] < 120 for v in r.values()), {k: v["laeufe"] for k, v in r.items()})
+
     T.keine_seitenfehler()
     b.close()
 T.ende()

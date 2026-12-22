@@ -17,13 +17,13 @@
   const Z = window.Z; if (!Z || Z.atmo56) return;
   const L = v => (Z.L ? Z.L(v) : v[0]);
   const rnd = () => Math.random();
-  const pick = a => a[(Math.random() * a.length) | 0];
+  const pick = Z.U.wahl;
   const errN = {};
   const safe = (tag, fn) => { try { return fn(); } catch (e) { if (!errN[tag]) { errN[tag] = 1; console.error("W56 Atmo", tag, e); } } };
   const S = () => Z.settings || {};
   const cineOn = () => !S().cineOff;
-  const low = () => !!(Z.gq && Z.gq.level === 0);
-  const gast = () => { const o = Z.online && Z.online.S; return !!(o && o.role === "guest" && o.playing); };
+  const low = Z.U.schlank;
+  const gast = Z.U.gast;
   const online = () => !!(Z.online && Z.online.S && Z.online.S.playing);
   const AT = (Z.atmo56 = { stats: { chronik: 0, ezekiel: 0, rufe: 0, klang: 0, atem: 0, tropfen: 0, dampf: 0 }, log: [] });
 
@@ -117,7 +117,7 @@
     AT.stats.chronik++; AT.log.push(["chronik", p.b, p.i]);
     safe("chronikKlang", () => zither());
   }
-  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
 
   /* ======================= 2./3. WORTE ÜBER KÖPFEN ======================= */
   const WORTE = []; /* { ent, txt, t, life, col, ez } */
@@ -302,7 +302,7 @@
   const kl = { next: {}, lv: null, beat: 0, beatOn: false };
   function klangTick(dt) {
     const lv = Z.level, b = bus(); if (!lv || !b || Z.paused || lv.hub || A.ctx.state !== "running") return;
-    if (kl.lv !== lv) { kl.lv = lv; kl.next = {}; kl.beat = 2; for (const [k] of FERN_JE[lv.biome] || []) stand56(k); if (lv.biome === "see" || lv.id === "demogorgon") stand56("herz"); preZit(); } /* W57: vorladen */
+    if (kl.lv !== lv) { kl.lv = lv; kl.next = {}; kl.beat = 2; for (const [k] of FERN_JE[lv.biome] || []) stand56(k); if (lv.biome === "see" || lv.id === "demogorgon" || lv.id === "herz") stand56("herz"); preZit(); } /* W57: vorladen */
     if (A.fxAn && !A.fxAn()) return;
     const calm = calmNear(320);
     const list = FERN_JE[lv.biome] || [];
@@ -317,7 +317,7 @@
     }
     /* Herzschlag: im Herz des Sees deutlich (schneller, wenn Demogorgon wütet), am schwarzen See tief unten ganz leise */
     let hv = 0, bpm = 46;
-    if (lv.id === "demogorgon" || (lv.arena && lv.biome === "see" && Z.boss)) { hv = 0.5; if (Z.boss && Z.boss.hpMax > 0) bpm = 48 + 26 * (1 - Math.max(0, Z.boss.hp) / Z.boss.hpMax); if (Z.bossDefeated) hv = 0; }
+    if ((lv.id === "demogorgon" || lv.id === "herz") && !Z.boss) hv = 0.5; /* Herz des Sees, Herz der Fäden vor dem Erwachen; im Kampf übernimmt herzklopfen.js */
     else if (lv.biome === "see" && !lv.arena && Z.player && lv.h) { const tiefe = Z.player.y / (lv.h * (Z.TILE || 16)); hv = tiefe > 0.55 ? 0.22 * Math.min(1, (tiefe - 0.55) / 0.3) : 0; }
     if (hv > 0.01) {
       kl.beat -= dt;
@@ -390,7 +390,7 @@
   }
   const neu = () => safe("plan", () => { chronikPlan(Z.level); WORTE.length = 0; });
   if (Z.haken) Z.haken.nach("loadArea", "w56atmo", neu);
-  else if (typeof Z.loadArea === "function") { const la0 = Z.loadArea; Z.loadArea = function () { const r = la0.apply(this, arguments); neu(); return r; }; }
+  else if (typeof Z.loadArea === "function") { Z.dazu("loadArea", function () { neu(); }); }
   /* Online-Gast: Gebiete kommen über das Netz (kein loadArea) – Gebietswechsel am Takt erkennen */
   let lvSeen = null;
   setInterval(() => { if (Z.level !== lvSeen) { const war = lvSeen; lvSeen = Z.level; if (war !== null && (!pending || pending.lv !== Z.level) && (!shown || shown.lv !== Z.level) && online()) neu(); } }, 500);

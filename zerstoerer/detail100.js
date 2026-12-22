@@ -36,10 +36,9 @@
   const PI = Math.PI, TAU = PI * 2, L = a => (Z.settings && Z.settings.lang === "en" ? a[1] : a[0]);
   if (Z.settings && typeof Z.settings.detail100 !== "boolean") Z.settings.detail100 = true;
   const an = () => !Z.settings || (Z.settings.detail100 !== false && Z.settings.regung80 !== false);
-  const mq = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : null;
-  const ruhig = () => !!(mq && mq.matches) || !!(Z.settings && Z.settings.shake === 0);
-  const low = () => !!(Z.gq && (Z.gq.lean || Z.gq.level === 0));
-  const cl = (v, a, b) => (v < a ? a : v > b ? b : v), lp = (a, b, k) => a + (b - a) * k;
+  const ruhig = Z.U.ruhig;
+  const low = Z.U.schlank;
+  const cl = Z.U.clamp;
   const stat = { augen: 0, augenBild: 0, schwing: 0, direkt: 0, zerfall: 0, teilchen: 0, gesten: 0, f: 0, bilder: 0, msLicht: 0, msGegner: 0, msWelt: 0 }; /* W100b: eigene Zeit je Abschnitt */
   /* eigener Zufall (die Spiel-Zufallsfolge bleibt unberührt) */
   let seed = 0x2f6b1d;
@@ -60,20 +59,7 @@
     drider: ["#ff5a6a", [3.75, -23.45]], rustmonster: ["#ffb04a", [7.8, -8.2]], quasit: ["#ff8a3a", [2.8, -11.4]],
     gargoyle: ["#ff8a3a", [4.2, -20.2]], grindylow: ["#e0f07a", [3.4, -14.4]], firebat: ["#ffe8a0", [1.2, -4.6]],
     salamander: ["#ffd04a", [4, -18.2]], slug: ["#e8f0a0", [8, -12], [10, -11.33]], mephit: ["#fff0b0", [2, -13]],
-    w49alch: ["#ff8a3a", [2.9, -18.9]],
-    /* Bosse (nur die mit klar sitzendem Kopf; die übrigen leuchten ohnehin) */
-    bugbear: ["#ffd23a", [6, -29.05]], vulture: ["#ff4a3a", [8.25, -26.75]], dragon: ["#ffd84a", [19.9, -20.2]], giant: ["#ffb060", [5.3, -33.3]]
-  };
-  /* W108: Bosse, deren Gestalt anders aussieht als die gleichnamige Grundgestalt oder die noch keine Augen hatten
-     (vermessen aus den Gestalt-Zeichnungen, Ruhehaltung; gilt nur für d.boss). Die Erzpriesterin (kuotoa) und Glasstab
-     (human) sitzen schon richtig. Demogorgon bewusst ohne: demogorgon.js zeichnet ihn in der Arena selbst (nicht über diese
-     Gestalt) und lässt seine Augen schon im eigenen Leuchtdurchgang nach dem Licht glühen. */
-  const EYB = {
-    spider: ["#ff3a3a", [4.74, -8.2], [3.69, -9.16], [2.23, -9.37]], /* Weberin: Augenkranz über dem Kopfbruststück */
-    wasp: ["#ff4a3a", [8.6, -9]], /* Chasme: Facettenauge */
-    druidin: ["#c8f06a", [2.85, -21.35]], /* Ilvara */
-    golem: ["#ffb040", [1.9, -27.65], [3.6, -27.65]], /* Schmiedewächter: Visierschlitz */
-    w49buppido: ["#ffe86a", [3.46, -19.76], [0.55, -19.9]] /* Buppido: große Glotzaugen */
+    w49alch: ["#ff8a3a", [2.9, -18.9]]
   };
   /* Arten mit eigener Farbe */
   const EYDEF = { magmaHund: "#ff9a3a", glutling: "#ffb040", glutlingKlein: "#ffb040", leichenskelett: "#e8ff9a" };
@@ -143,7 +129,7 @@
   /* ---------- 4. Leerlauf: Gewichtsverlagerung und Gesten (Ganzkörper, außerhalb der Gestalt) ---------- */
   function leerlauf(e, d, s, dt, time) {
     const sh = d.shape || "human";
-    if (d.boss || STARR[sh] || e.dead || e.act || e.frozenT > 0 || e.sleep || e.hidden > 0 || e.disguise || ruhig()) { s.ga = null; s.auge = 0; return null; }
+    if (STARR[sh] || e.dead || e.act || e.frozenT > 0 || e.sleep || e.hidden > 0 || e.disguise || ruhig()) { s.ga = null; s.auge = 0; return null; }
     const ruhend = Math.abs(e.vx || 0) < 15 && (e.onGround !== false || d.fly);
     if (!ruhend || (e.flash || 0) > 0 || e.kbT > 0 || (e.alertT || 0) > 0 || (e.st && e.st.stun > 0)) { s.ga = null; s.auge = 0; return null; }
     const T = takt(sh), sch = !!(SCHWEB[sh] || d.fly);
@@ -181,13 +167,12 @@
   const AUGEN = []; let augenFrame = -1;
   function frame() { return Z.gfx ? Z.gfx.frame : 0; }
   function augenMerken(c, e, d, s, alpha, time) {
-    const sh = d.shape, E = (d.boss && EYB[sh]) || EY[sh]; if (!E) return; /* W108: Boss-Augen */
+    const sh = d.shape, E = EY[sh]; if (!E) return;
     if (e.sleep || e.disguise || e.hidden > 0 || (NURWACH[sh] && !e.revealed)) return;
     const fr = frame(); if (fr !== augenFrame) { AUGEN.length = 0; augenFrame = fr; }
     /* Helligkeit: ahnungslos matt, wachsam heller, Angriff am hellsten; Tod: aufflackern, erlöschen */
     let I = e.aware ? 0.8 : 0.5;
     const a = e.act; if (a && (a.phase === "pre" || a.phase === "act")) I = 1;
-    if (d.boss) I = Math.max(I, 0.85);
     if (e.dead) { const t = s.tot >= 0 ? Math.max(0, time - s.tot) : e.deadT || 0; I = t < 0.06 ? 1.2 : Math.max(0, 1 - (t - 0.06) / 0.3); if (I <= 0) return; }
     else {
       s.blink -= s.dt || 0;
@@ -255,11 +240,11 @@
     STUMM = o; stummVon = fx; return o;
   }
   function aufgluehen(c, e, d, s, fn, args) {
-    const t = s.tot >= 0 ? Math.max(0, args[2] - s.tot) : e.deadT || 0, D = d.boss ? 0.9 : 0.35; /* eigene Uhr: Gefallene, die W80 nach dem Entfernen weiterzeichnet, behalten ihr deadT */
+    const t = s.tot >= 0 ? Math.max(0, args[2] - s.tot) : e.deadT || 0, D = 0.35; /* eigene Uhr: Gefallene, die W80 nach dem Entfernen weiterzeichnet, behalten ihr deadT */
     if (t > D || low()) return;
     const u = t / D, k = u < 0.25 ? K1 : u < 0.6 ? K2 : K3;
     const a0 = c.globalAlpha;
-    c.globalAlpha = a0 * (d.boss ? 0.85 : 0.7) * (1 - u * u);
+    c.globalAlpha = a0 * 0.7 * (1 - u * u);
     const op = c.globalCompositeOperation; c.globalCompositeOperation = "lighter";
     /* zweiter Aufruf der Gestalt: ohne Teilchen und ohne die Spiel-Zufallsfolge zu verbrauchen */
     const mr = Math.random, fx = Z.fx; Math.random = rnd; Z.fx = stummFx(fx);
@@ -271,15 +256,14 @@
   function zerfallStart(e, d) {
     stat.zerfall++;
     if (low()) return;
-    const n = d.boss ? 90 : Math.round(cl(e.w * e.h / 8, 14, 40));
-    for (let i = 0; i < n; i++) teilchen(e, d, rnd() * (d.boss ? 1.2 : 0.55));
+    const n = Math.round(cl(e.w * e.h / 8, 14, 40));
+    for (let i = 0; i < n; i++) teilchen(e, d, rnd() * 0.55);
   }
   function teilchen(e, d, verz) {
     const max = Z.gq && Z.gq.level === 1 ? 180 : 420; if (TEIL.length >= max * 8) return;
-    const glut = rnd() < (d.boss ? 0.55 : 0.45);
-    /* W108: Bosse zerfallen aus Rumpf und Kopf (obere ~70 %) – der Boden, auf den gleich die Beute fällt, bleibt frei */
-    const x = e.x + e.w * (0.1 + rnd() * 0.8), y = e.y + e.h * (d.boss ? 0.08 + rnd() * 0.62 : 0.15 + rnd() * 0.8);
-    TEIL.push(x, y, (rnd() - 0.5) * 22, -(24 + rnd() * (d.boss ? 60 : 36)), -verz, (glut ? 0.8 : 1.1) + rnd() * (d.boss ? 1.3 : 0.7), glut ? 1 : 0, (glut ? 1.1 : 1) + rnd() * (d.boss ? 1.6 : 1));
+    const glut = rnd() < 0.45;
+    const x = e.x + e.w * (0.1 + rnd() * 0.8), y = e.y + e.h * (0.15 + rnd() * 0.8);
+    TEIL.push(x, y, (rnd() - 0.5) * 22, -(24 + rnd() * 36), -verz, (glut ? 0.8 : 1.1) + rnd() * 0.7, glut ? 1 : 0, (glut ? 1.1 : 1) + rnd());
     stat.teilchen++;
   }
   /* Asche: Weltkoordinaten, mit den Welt-Requisiten (vor Beute, Geschossen, Gegnern, Spieler, Warnzeichen);
@@ -374,26 +358,9 @@
   if (document.readyState === "complete") setTimeout(anbringen, 0); else window.addEventListener("load", () => setTimeout(anbringen, 0));
 
   /* ---------- Schalter in „Grafik & Leistung“ (unter „Ausdrucksstarke Gegner-Animation“) ---------- */
-  function menue() {
-    const ui = Z.ui; if (!ui || typeof ui.graphics !== "function") return setTimeout(menue, 60);
-    const g0 = ui.graphics;
-    ui.graphics = function () {
-      const r = g0.apply(this, arguments);
-      try {
-        const m = document.getElementById("modal"); if (!m || m.querySelector("[data-w100]")) return r;
-        const w97 = m.querySelector("[data-w97]"), w80 = m.querySelector("[data-w80]"), cap = m.querySelector("[data-cap]");
-        const lab = (w97 && w97.closest("label")) || (w80 && w80.closest("label")) || (cap && cap.closest("label")); if (!lab) return r;
-        const el = document.createElement("label"); el.className = "schalter";
-        el.innerHTML = '<input type="checkbox" data-w100="1"' + (Z.settings.detail100 !== false ? " checked" : "") + "> " + L(["Gegner-Details", "Enemy details"]);
-        el.title = L(["Glimmende Augen (verraten Gegner im Dunkeln), nachschwingende Ohren, Schwänze und Umhänge, Zerfall zu Glut und Asche, Atmen und kleine Gesten im Leerlauf. Ändert nur das Bild.",
-          "Glowing eyes (give enemies away in the dark), swinging ears, tails and cloaks, crumbling into embers and ash, idle breathing and small gestures. Only changes the picture."]);
-        lab.insertAdjacentElement("afterend", el);
-        el.querySelector("input").onchange = ev => { Z.settings.detail100 = !!ev.target.checked; Z.saveSettings && Z.saveSettings(); };
-      } catch (err) { console.error("W100", err); }
-      return r;
-    };
-  }
-  menue();
+  Z.menue.haken({ wo: "graphics", k: "w100", s: "detail100", unter: ['[data-w97]', '[data-w80]', '[data-cap]'],
+    text: ["Gegner-Details", "Enemy details"],
+    info: ["Glimmende Augen (verraten Gegner im Dunkeln), nachschwingende Ohren, Schwänze und Umhänge, Zerfall zu Glut und Asche, Atmen und kleine Gesten im Leerlauf. Ändert nur das Bild.", "Glowing eyes (give enemies away in the dark), swinging ears, tails and cloaks, crumbling into embers and ash, idle breathing and small gestures. Only changes the picture."] });
 
   Z.detail100 = {
     nach: nach, schwing: schwing,
@@ -401,7 +368,7 @@
       msJeBild: stat.bilder ? +((stat.msLicht + stat.msGegner + stat.msWelt) / stat.bilder).toFixed(3) : 0, msLichtJeBild: stat.bilder ? +(stat.msLicht / stat.bilder).toFixed(3) : 0 }, stat),
     feder: e => { const s = ES.get(e); return s ? { x: s.x, y: s.y, aktiv: s.aktiv, geste: s.ga } : null; },
     pruef: pruef, /* Tests: pruef.an = true → pruef.augen = [x, y, Maßstab, Helligkeit, Farbe, …] des letzten Bildes (Leinwand-Pixel), pruef.welt = Welt→Leinwand */
-    tabelle: EY, bossTabelle: EYB, /* W108 */
+    tabelle: EY,
     teilchen: () => TEIL.slice(), /* W108 Prüfhilfe: [x, y, vx, vy, t, Leben, Glut?, Größe, …] */
     reset: () => { for (const k in stat) stat[k] = 0; TEIL.length = 0; }
   };

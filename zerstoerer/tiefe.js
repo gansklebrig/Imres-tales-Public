@@ -17,12 +17,12 @@
   "use strict";
   const Z = window.Z; if (!Z || Z.tiefe) return;
   const T = Z.TILE, A = Z.audio, L = v => Z.L(v), TAU = Math.PI * 2;
-  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
   const M = () => Z.meta || {};
-  const gast = () => { const s = Z.online && Z.online.S; return !!(s && s.role === "guest" && s.playing); };
+  const gast = Z.U.gast;
   const rausch = () => !!(Z.bossrausch && Z.bossrausch.aktiv && Z.bossrausch.aktiv());
-  const lo = () => !!(Z.gq && (Z.gq.level === 0 || Z.gq.lean));
-  const later = (fn, ms) => (Z.bossLater ? Z.bossLater(fn, ms) : setTimeout(fn, ms));
+  const lo = Z.U.schlank;
+  const later = Z.U.spaeter;
   const HP_K = 0.16, DMG_K = 0.10, MINTIER = 5; /* Bot-Messung: mit +15 %/+7 % blieb Tiefe 12 zu harmlos */
 
   function TM() { const m = M(); let t = m.w38tiefe; if (!t || typeof t !== "object" || Array.isArray(t)) t = m.w38tiefe = {}; t.best = +t.best || 0; t.laeufe = +t.laeufe || 0; return t; }
@@ -104,24 +104,18 @@
     return r;
   };
   /* Gegner der Tiefe: mindestens Stufe 5, dazu Tiefen-Aufschlag; ab Tiefe 4 mehr Eliten */
-  const sp0 = Z.spawnEnemy;
-  Z.spawnEnemy = function (id, x, y, o) {
-    const t = tf(), nE = t ? (t.load || t.n) : 0;
-    if (t && nE > 0 && Z.level && !Z.level.passage && !Z.level.hub && !gast()) {
-      const d = Z.ENEMIES[id] || (Z.BOSSDEF && Z.BOSSDEF[id]);
-      o = Object.assign({}, o);
+  Z.erscheinen("tiefe", {
+    vor(h) {
+      const t = tf(), nE = t ? t.load || t.n : 0; if (!t || !(nE > 0) || !Z.level || Z.level.passage || Z.level.hub || gast()) return;
+      const d = Z.ENEMIES[h.id] || (Z.BOSSDEF && Z.BOSSDEF[h.id]), o = (h.o = Object.assign({}, h.o)); h.tiefe = nE;
       if (o.tier == null) o.tier = Math.max((Z.run && Z.run.tier) || 0, MINTIER);
       if (nE >= 4 && d && !d.boss && !o.elite && !d.group && Z.R() < Math.min(0.12, 0.02 * (nE - 3))) o.elite = true;
+    },
+    nach(e, h) {
+      if (!h.tiefe || e.w38t) return; const k = mul(h.tiefe); e.w38t = h.tiefe;
+      e.hp = Math.round(e.hp * k.hp); e.hpMax = Math.round(e.hpMax * k.hp); e.dmgMul = (e.dmgMul || 1) * k.dmg;
     }
-    const e = sp0.call(this, id, x, y, o);
-    try {
-      if (e && t && nE > 0 && Z.level && !Z.level.passage && !Z.level.hub && !gast() && !e.w38t) {
-        const k = mul(nE); e.w38t = nE;
-        e.hp = Math.round(e.hp * k.hp); e.hpMax = Math.round(e.hpMax * k.hp); e.dmgMul = (e.dmgMul || 1) * k.dmg;
-      }
-    } catch (err) { console.error("W38 Endspiel", err); }
-    return e;
-  };
+  });
   /* Kapitelseite: Tiefe zusätzlich zur Lage */
   if (Z.abw && Z.abw.pageLines) {
     const pl0 = Z.abw.pageLines;
@@ -185,56 +179,37 @@
     const ui = Z.ui; if (!ui || !ui.ending || !ui.actions || typeof ui.pause !== "function") return setTimeout(wireUI, 60);
     ui.actions.w38Tiefe = () => { try { return start(); } catch (e) { console.error("W38 Endspiel", e); } }; /* W38: Knopf-Aktionen abgesichert */
     ui.actions.w38Schacht = () => { try { schachtMenu(); } catch (e) { console.error("W38 Endspiel", e); } };
-    const end0 = ui.ending;
-    ui.ending = function () {
-      const r = end0.apply(this, arguments);
-      try {
-        if (frei() && !gast() && !rausch() && Z.run && !tf()) {
-          const k = document.querySelector("#modal .knoepfe");
-          if (k && !k.querySelector('[data-act="w38Tiefe"]')) {
-            const b = document.createElement("button"); b.dataset.act = "w38Tiefe"; b.className = "w38-tiefknopf";
-            b.textContent = "⬇ " + L(["In die Tiefe", "Into the Depths"]);
-            b.title = L(["Mit dieser Ausrüstung weiter hinab – Gebiet um Gebiet härter.", "Go deeper with this gear – each area harder."]);
-            k.insertBefore(b, k.firstChild);
-            const p = document.createElement("p"); p.className = "w38-tiefhinweis";
-            p.textContent = L(["Die Fäden reißen nicht ganz. Unter dir öffnet sich die Tiefe – bisher erreicht: Tiefe ", "The threads don't fully snap. The depths open beneath you – best so far: depth "]) + TM().best + ".";
-            /* Knopfleiste samt Hinweis unten festhalten, damit „In die Tiefe“ ohne Scrollen neben „Zurück ins Lager“ sichtbar ist */
-            const bar = document.createElement("div"); bar.className = "w38-endleiste";
-            k.parentNode.insertBefore(bar, k); bar.appendChild(p); bar.appendChild(k);
-          }
-        }
-      } catch (e) { console.error("W38 Endspiel", e); }
-      return r;
-    };
-    if (!ui.pause._w38t) {
-      const p0 = ui.pause;
-      ui.pause = function () {
-        const r = p0.apply(this, arguments);
-        try {
-          const t = tf(), box = document.querySelector("#modal .knoepfe.senk") || document.querySelector("#modal .knoepfe");
-          const gn = !t && gast() && Z.level && !Z.level.hub ? (Z.level.w38tn | 0) || gastMax : 0; /* W38 Online: Pausenzeile beim Gast */
-          if ((t || gn) && box && !document.querySelector("#modal .w38-tiefpause")) {
-            const n = t ? t.n : gn, k = mul(n), p = document.createElement("p"); p.className = "w38-pause w38-tiefpause";
-            p.innerHTML = "<b>⬇ " + esc(L(["Tiefe ", "Depth "]) + n) + "</b> – " + esc(L(["Gegner +", "foes +"]) + Math.round((k.hp - 1) * 100) + L([" % Leben, +", "% health, +"]) + Math.round((k.dmg - 1) * 100) + (t ? L([" % Schaden · Bestwert ", "% damage · best "]) + TM().best : L([" % Schaden · Abstieg des Gastgebers", "% damage · host's descent"])));
-            box.parentNode.insertBefore(p, box);
-          }
-        } catch (e) { console.error("W38 Endspiel", e); }
-        return r;
-      };
-      ui.pause._w38t = true;
-    }
   }
   wireUI();
+  Z.fenster("ending", "tiefe", { nach(r, { m }) {
+    if (frei() && !gast() && !rausch() && Z.run && !tf()) {
+      const k = m.querySelector(".knoepfe");
+      if (k && !k.querySelector('[data-act="w38Tiefe"]')) {
+        const b = document.createElement("button"); b.dataset.act = "w38Tiefe"; b.className = "w38-tiefknopf";
+        b.textContent = "⬇ " + L(["In die Tiefe", "Into the Depths"]);
+        b.title = L(["Mit dieser Ausrüstung weiter hinab – Gebiet um Gebiet härter.", "Go deeper with this gear – each area harder."]);
+        k.insertBefore(b, k.firstChild);
+        const p = document.createElement("p"); p.className = "w38-tiefhinweis";
+        p.textContent = L(["Die Fäden reißen nicht ganz. Unter dir öffnet sich die Tiefe – bisher erreicht: Tiefe ", "The threads don't fully snap. The depths open beneath you – best so far: depth "]) + TM().best + ".";
+        /* Knopfleiste samt Hinweis unten festhalten, damit „In die Tiefe“ ohne Scrollen neben „Zurück ins Lager“ sichtbar ist */
+        const bar = document.createElement("div"); bar.className = "w38-endleiste";
+        k.parentNode.insertBefore(bar, k); bar.appendChild(p); bar.appendChild(k);
+      }
+    }
+  } });
+  Z.fenster("pause", "tiefe", { nach(r, { m }) {
+    const t = tf(), gn = !t && gast() && Z.level && !Z.level.hub ? (Z.level.w38tn | 0) || gastMax : 0; /* W38 Online: Pausenzeile beim Gast */
+    if (!t && !gn) return; const n = t ? t.n : gn, k = mul(n);
+    Z.fenster.zeile(m, "w38-tiefpause", "<b>⬇ " + esc(L(["Tiefe ", "Depth "]) + n) + "</b> – " + esc(L(["Gegner +", "foes +"]) + Math.round((k.hp - 1) * 100) + L([" % Leben, +", "% health, +"]) + Math.round((k.dmg - 1) * 100) + (t ? L([" % Schaden · Bestwert ", "% damage · best "]) + TM().best : L([" % Schaden · Abstieg des Gastgebers", "% damage · host's descent"]))));
+  } });
   /* Ende eines Tiefen-Laufs: Meldung im Lager */
-  const btc0 = Z.backToCamp;
-  Z.backToCamp = function () {
+  Z.zuvor("backToCamp", function () {
     const t = tf();
     if (t && !t.fertig && !gast()) {
       t.fertig = true; const tm = TM(); tm.last = { n: t.n, d: Date.now() }; try { Z.saveMeta(); } catch (_) {}
       if (t.n > 0) setTimeout(() => { /* bossLater verfällt mit dem Lauf – Meldung im Lager kam sonst nie */ if (Z.ui && Z.ui.notify) Z.ui.notify("<b>⬇ " + esc(L(["Tiefe ", "Depth "]) + t.n + L([" erreicht", " reached"])) + "</b><br><small>" + esc(L(["Bestwert: Tiefe ", "Best: depth "]) + tm.best) + "</small>", { prio: 2, art: "gold", key: "w38tiefende", dauer: 6500 }); }, 2400);
     }
-    return btc0.apply(this, arguments);
-  };
+  });
 
   let schacht = null;
   function placeSchacht(lv) {
@@ -273,11 +248,9 @@
   if (Z.ACH) for (const a of ERF) if (!Z.ACH.some(x => x.id === a.id)) Z.ACH.push(a);
 
   /* ======================= Zeichnen: Schacht im Lager ======================= */
-  const wp0 = Z.drawWorldProps;
-  Z.drawWorldProps = function (c, t) {
-    if (wp0) wp0.apply(this, arguments);
+  Z.dazu("drawWorldProps", function (c, t) {
     try { if (schacht && Z.level === schacht.lv && Z.level.hub) drawSchacht(c, schacht.x, schacht.y, t); } catch (e) { if (!dErr++) console.error("W38 Endspiel", e); }
-  };
+  });
   let dErr = 0;
   function drawSchacht(c, x, y, t) {
     const cam = Z.cam; if (cam && (x < cam.x - 40 || x > cam.x + cam.w + 40)) return;

@@ -247,6 +247,7 @@
     if (Z.run) { Z.run.area = id; if (Z.BIOMES[id]) Z.run.tier = Z.BIOMES[id].tier; if (Z.ARENAS[id]) Z.run.tier = Z.ARENAS[id].tier; }
     /* W19 Slots: höchstes erreichtes Gebiet für die Spielstand-Übersicht */
     { const d = Z.BIOMES[id] || Z.ARENAS[id], g = Z.meta.gebiet; if (d && Number.isFinite(d.tier) && (!g || typeof g !== "object" || !(g.tier >= d.tier))) Z.meta.gebiet = { id, tier: d.tier }; }
+    Z.massstab();
     Z.gfx.setLevel(lv, B);
     /* Spieler */
     const P = Z.player || (Z.player = Z.newPlayer());
@@ -341,8 +342,9 @@
       lv.wardenSpawned = true;
       const sp = lv.doors.find(d => d.kind === "exit") || { x: c.x * Z.CW + 12, y: c.y * Z.CH + 10 };
       const bx = (P.x < sp.x * T ? sp.x * T + 40 : sp.x * T - 40);
+      /* vor dem Auftritt: die Begegnungsszene (erzaehlung67.js) merkt sich diese Bindung und stellt sie danach wieder her */
+      Z.cam.lock = { x: x0 + Z.CW * T / 2, y: y0 + Z.CH * T / 2 + 20, k: 0.55, raum: true };
       startBoss(lv.warden.id, U.clamp(bx, x0 + 40, x0 + Z.CW * T - 40), (sp.y + 1) * T - 2, true);
-      Z.cam.lock = { x: x0 + Z.CW * T / 2, y: y0 + Z.CH * T / 2 + 20, k: 0.55 };
     }
   }
   function startBoss(id, x, y, warden) {
@@ -355,21 +357,27 @@
     A.play("gong", { vol: 0.7 }); A.play("roar", { vol: 0.6, delay: 0.4 });
     Z.meta.bosses[id] = Z.meta.bosses[id] || { seen: 0, won: 0 }; Z.meta.bosses[id].seen++;
   }
+  /* Auftritt im Bild: steht der Boss sonst hinter dem Bildrand, tritt er näher heran (nie über eine Grube, nie näher als 15 Kacheln) */
+  function auftrittX(lv, P) {
+    const s = lv.bossSpot; let x = Math.min(s.x, Math.floor((P.x + Math.max(15 * T, Z.cam.w * 0.62)) / T));
+    while (x < s.x && !(lv.get(x - 1, s.y + 1) === 1 && lv.get(x, s.y + 1) === 1 && lv.get(x + 1, s.y + 1) === 1)) x++;
+    return x * T + 8;
+  }
   function bossUpdate(dt) {
     const lv = Z.level, P = Z.player;
     if (lv.arena && lv.bossPending && P.x > 8 * T) {
       lv.bossPending = false;
-      startBoss(lv.bossId, lv.bossSpot.x * T + 8, (lv.bossSpot.y + 1) * T - 2, false);
+      startBoss(lv.bossId, auftrittX(lv, P), (lv.bossSpot.y + 1) * T - 2, false);
     }
     const b = Z.boss;
     if (!b) return;
     /* Nezna flieht, wenn der Bugbear fällt */
     if (b.partner && !b.partner.dead && b.hp <= 0) { const n = b.partner; n.dead = true; n.deadT = 0; FX.burst(n.x + n.w / 2, n.y + 10, 20, { col: ["#3a2a4a", "#b080ff"], sp: 90, life: 0.6, size: 3, kind: "smoke" }); A.play("bat"); FX.text(n.x + n.w / 2, n.y - 10, L(["Nezna flieht als Fledermaus!", "Nezna flees as a bat!"]), "#b080ff", true); }
     if (b.partner && b.partner.hp <= 0 && !b.partner.dead) { b.partner.dead = true; b.partner.deadT = 0; }
-    if (b.hp <= 0 && !Z.bossDefeated) bossDefeated(b);
+    if ((b.hp <= 0 || b.dead) && !Z.bossDefeated) { b.hp = Math.min(b.hp, 0); bossDefeated(b); } /* auch wenn etwas anderes ihn tötet (Abgrund, Falle): der Weg wird frei */
   }
   function bossDefeated(b) {
-    Z.bossDefeated = true; b.dead = true; b.deadT = 0;
+    Z.bossDefeated = true; b.dead = true; b.deadT = 0; b.siegT = Z.run.time;
     for (const e of Z.enemies) if (e.master === b && !e.dead) Z.killEnemy(e, { self: true });
     FX.slowmo(0.25, 1.2); FX.flashScreen("#fff2d0", 0.5); FX.addShake(12); A.play("roar", { vol: 0.8 }); A.play("gong", { vol: 0.6, delay: 0.5 });
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
@@ -406,7 +414,7 @@
     let best = null, bd = 22;
     const consider = (o, x, y, r) => { const d = Math.abs(x - px) + Math.abs(y - py) * 0.6; if (d < (r || bd) && d < bd + (r ? r - 22 : 0)) { bd = d; best = o; } };
     for (const p of Z.pickups) if (["item", "scroll", "chest", "cursed", "food"].includes(p.kind) && !p.open) consider({ type: "pickup", p }, p.x, p.y, 24);
-    for (const d of lv.doors) if (d.kind === "exit" || d.kind === "gate") consider({ type: "door", d }, d.x * T + 8, (d.y + 1) * T, 26);
+    if (!Z.bosskampf()) for (const d of lv.doors) if (d.kind === "exit" || d.kind === "gate") consider({ type: "door", d }, d.x * T + 8, (d.y + 1) * T, 26);
     for (const s of lv.props) if (s.kind === "npc" || s.kind === "station") consider({ type: s.kind, s }, s.x * T + 8, (s.y + 1) * T, 28);
     for (const o of Z.interacts || []) if (!o.off && (!o.ok || o.ok())) consider({ type: "obj", o }, o.x, o.y, o.r || 26);
     return best;
@@ -496,6 +504,19 @@
      (Frontpuffer auf ChromeOS/Android). alpha:false bleibt (deckende Leinwand, billigeres Zusammensetzen). */
   const cv = document.getElementById("cv"), ctx = cv.getContext("2d", { alpha: false }) || cv.getContext("2d");
   let VW = 0, VH = 0, dpr = 1;
+  /* Maßstab: Weltpunkte → Bildpunkte. Arenen mit riesigen Bossen (ARENAS.weit) zeigen mehr Welt, damit das Tier ins Bild passt;
+     auf kleinen Schirmen nur so weit, dass Figuren lesbar bleiben. */
+  function massstab() {
+    /* sichtbarer Weltausschnitt: ~250 Einheiten hoch im Querformat */
+    let S = Math.min(VW / 400, VH / 250);
+    /* W24 Auflösung: faire Sichtweite – über 2,4:1 (breiter als UWQHD 3440×1440, z. B. 32:9) nicht beliebig weit sehen,
+       sondern etwas heranzoomen (Ausschnitt höchstens ~600 breit, mindestens 210 hoch); hochkant (Handy, schmales Fenster)
+       höchstens 320 breit, damit die Figuren nicht winzig werden. 16:9 bis 21:9 bleiben unverändert. */
+    if (VW > VH * 2.4) S = Math.max(S, Math.min(VW / 600, VH / 210));
+    else if (VH > VW) S = Math.min(VW / 320, Math.max(S, VH / 520));
+    const w = (Z.level && Z.level.weit) || 1; if (w > 1) S = Math.min(S, Math.max(S / w, dpr * 1.2));
+    Z.gfx.scale = S; Z.gfx.bs = Math.min(S, 3); Z.cam.w = VW / S; Z.cam.h = VH / S;
+  }
   function resize() {
     const q = Z.gq || {};
     dpr = Math.min(window.devicePixelRatio || 1, q.level === 3 ? 3 : 2);
@@ -505,18 +526,10 @@
     dpr *= q.res || 1; dpr = Math.max(0.35, dpr);
     VW = cv.width = Math.round(cw * dpr); VH = cv.height = Math.round(ch * dpr);
     cv.style.width = cw + "px"; cv.style.height = ch + "px";
-    /* sichtbarer Weltausschnitt: ~250 Einheiten hoch im Querformat */
-    let S = Math.min(VW / 400, VH / 250);
-    /* W24 Auflösung: faire Sichtweite – über 2,4:1 (breiter als UWQHD 3440×1440, z. B. 32:9) nicht beliebig weit sehen,
-       sondern etwas heranzoomen (Ausschnitt höchstens ~600 breit, mindestens 210 hoch); hochkant (Handy, schmales Fenster)
-       höchstens 320 breit, damit die Figuren nicht winzig werden. 16:9 bis 21:9 bleiben unverändert. */
-    if (VW > VH * 2.4) S = Math.max(S, Math.min(VW / 600, VH / 210));
-    else if (VH > VW) S = Math.min(VW / 320, Math.max(S, VH / 520));
-    Z.gfx.scale = S; Z.gfx.bs = Math.min(S, 3);
-    Z.cam.w = VW / S; Z.cam.h = VH / S;
+    massstab();
     if (Z.level) { Z.gfx.chunks.clear(); Z.gfx.buildLayers(); Z.cam.clamp(); }
   }
-  addEventListener("resize", resize); Z.resize = resize; resize();
+  addEventListener("resize", resize); Z.resize = resize; Z.massstab = massstab; resize();
 
   /* W22 Geist: abgefangene Fehler der Hauptschleife (je Ort einmal in Z.diag) */
   function caught(ort, e) { try { if (Z.diag && Z.diag.caught) Z.diag.caught(ort, e); else console.error(e); } catch (_) {} }
@@ -594,9 +607,7 @@
     for (const e of Z.enemies) if (!e.dead && e.aware && !e.dummy && Math.abs(e.x - P.x) < 180 && Math.abs(e.y - P.y) < 120) return false;
     return true;
   }
-  function tick(dt, first) {
-    const P = Z.player, lv = Z.level;
-    if (!first) { for (const k in inp.pressed) inp.pressed[k] = false; }
+  function interaktionTick(dt, P, lv) {
     /* Interaktion */
     Z.interactTarget = findInteract();
     if (inp.pressed.use && Z.interactTarget && !P.dead && !(Z.ui && Z.ui.choiceActive)) { inp.consume("use"); interact(Z.interactTarget); }
@@ -621,8 +632,16 @@
     if (Z.darkness > 0) Z.darkness -= dt;
     if (lv.warden) checkWarden();
     bossUpdate(dt);
+  }
+  function puppeHeilt(dt) {
     /* Trainingspuppe heilt sich */
     for (const e of Z.enemies) if (e.dummy) { e.lastHp = e.lastHp || e.hp; if (e.hp < e.lastHp) { e.dpsAcc = (e.dpsAcc || 0) + (e.lastHp - e.hp); e.wob = 0.3; } e.lastHp = e.hp; e.dpsT = (e.dpsT || 0) + dt; if (e.wob > 0) e.wob -= dt; if (e.dpsT > 2.5) { if (e.dpsAcc > 0) FX.text(e.x + e.w / 2, e.y - 20, Math.round(e.dpsAcc / 2.5) + " " + L(["Schaden/s", "dmg/s"]), "#ffd27a", true); e.dpsAcc = 0; e.dpsT = 0; e.hp = e.hpMax; } e.dead = false; e.st = {}; }
+  }
+  function tick(dt, first) {
+    const P = Z.player, lv = Z.level;
+    if (!first) { for (const k in inp.pressed) inp.pressed[k] = false; }
+    interaktionTick(dt, P, lv);
+    puppeHeilt(dt);
     /* Intensität für die Musik */
     let near = 0;
     for (const e of Z.enemies) if (!e.dead && e.aware && Math.abs(e.x - P.x) < 300 && Math.abs(e.y - P.y) < 200) near += e.elite ? 2 : 1;

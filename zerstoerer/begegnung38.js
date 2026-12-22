@@ -26,7 +26,7 @@
   const M = () => (Z.meta.w38beg = Z.meta.w38beg || { seen: {}, done: {}, since: 0 });
   const NAME = { gnom: ["Verletzter Tiefgnom", "Wounded Deep Gnome"], pilz: ["Myconid-Kreis", "Myconid Circle"], spiegel: ["Schattenspiegel", "Shadow Mirror"] };
   let ev = null;
-  const gast = () => { const s = Z.online && Z.online.S; return !!(s && s.role === "guest" && s.playing); };
+  const gast = Z.U.gast;
 
   /* ---------- Platz finden ---------- */
   function spot(lv, minD, maxD, side) {
@@ -78,8 +78,7 @@
     if (ev.k === "pilz" && ev.st === "lauf") s += "|" + ev.sporen.map(o => o.got ? "" : Math.round(o.x / T) + "." + Math.round(o.y / T)).join(";");
     lv.w38beg = s.slice(0, 63);
   }
-  const load0 = Z.loadArea;
-  Z.loadArea = function () { const r = load0.apply(this, arguments); safe("setup", () => setup(Z.level)); return r; };
+  Z.dazu("loadArea", function () { safe("setup", () => setup(Z.level)); });
 
   /* ---------- Lohn ---------- */
   function lohnText(t) { Z.toast && Z.toast(t, 3400); }
@@ -201,9 +200,7 @@
   }
 
   /* ---------- Takt ---------- */
-  const ue0 = Z.updateEnemies;
-  Z.updateEnemies = function (dt) {
-    const r = ue0.apply(this, arguments);
+  Z.dazu("updateEnemies", function (dt) {
     safe("takt", () => {
       if (!ev || ev.lv !== Z.level || gast()) return;
       ev.t += dt;
@@ -213,8 +210,7 @@
         ausloesen(Z.player);
       } else if (ev.st === "lauf") { if (ev.k === "pilz") pilzTick(dt); else if (ev.k === "spiegel") spiegelTick(); }
     });
-    return r;
-  };
+  });
   /* Rückweg: Zustand bleibt am Gebiet (lv.w38begDone) – keine zweite Begegnung im selben Gebiet */
 
   /* ---------- Zeichnen (Weltkoordinaten) ---------- */
@@ -299,22 +295,20 @@
     const w = c.measureText(s).width + 8, y0 = o.y - (o.k === "pilz" ? 36 : o.k === "gnom" ? 26 : 46); /* Gnom sitzt: Schild knapp über ihm, nicht im Ortsnamen */
     c.fillStyle = "rgba(20,8,10,.78)"; c.fillRect(o.x - w / 2, y0 - 7, w, 10); c.fillStyle = "#ffd27a"; c.fillText(s, o.x, y0); c.restore();
   }
-  const dp0 = Z.drawProjs;
-  Z.drawProjs = function (c) {
-    if (dp0) dp0.apply(this, arguments);
+  Z.dazu("drawProjs", function (c) {
     safe("bild", () => {
       const o = parse(Z.level); if (!o) return;
       const t = (Z.gfx && Z.gfx.time) || 0, cam = Z.cam;
       if (cam && (o.x < cam.x - 200 || o.x > cam.x + cam.w + 200) && !(o.k === "pilz" && o.st === "lauf")) return;
-      if (o.k === "gnom") { if (o.st !== "weg" || o.t < 3) drawGnom(c, o.x, o.y, t, o.st); label(c, o, L(["Sprechen", "Talk"])); }
+      if (o.k === "gnom") { if (o.st !== "weg" || o.t < 3) Z.draw.mitTusche(0.9, drawGnom, null, [c, o.x, o.y, t, o.st]); label(c, o, L(["Sprechen", "Talk"])); }
       else if (o.k === "pilz") {
-        drawPilz(c, o.x, o.y, t, o.st); label(c, o, L(["Zuhören", "Listen"]));
+        Z.draw.mitTusche(0.9, drawPilz, null, [c, o.x, o.y, t, o.st]); label(c, o, L(["Zuhören", "Listen"]));
         if (o.st === "lauf") { for (const q of o.sporen) if (!q.got) drawSpore(c, q, t);
           c.save(); c.font = "700 8px 'Alegreya Sans',sans-serif"; c.textAlign = "center"; c.fillStyle = "#d8f080"; c.fillText(Math.max(0, Math.ceil(o.left)) + " s", o.x, o.y - 32); c.restore(); }
       } else if (o.k === "spiegel") { drawSpiegel(c, o.x, o.y, t, o.st); label(c, o, L(["Berühren", "Touch"])); }
       if (Z.addLight && o.k !== "pilz") Z.addLight(o.x, o.y - 16, 50, o.k === "spiegel" ? "#a060c0" : "#ffcf8a", 0.3);
     });
-  };
+  });
   /* Schatten: Ezekiels Gestalt dunkel nachzeichnen (statt des Söldners) */
   const de0 = Z.drawEnemy;
   Z.drawEnemy = function (c, e, time) {
@@ -349,9 +343,7 @@
   /* Schatten-Verhalten nach Ezekiels Waffe (dezent): Fernwaffe → schießt mit Vorwarnung aus der Distanz, Schild → blockt
      Treffer von vorn ab (−40 %), solange er nicht selbst angreift. Nahkampf: Söldner-Verhalten wie gehabt. */
   const schattenArt = e => { const d = Z.WEAPONS[e.w38w]; return d ? d.kind : "melee"; };
-  const ue1 = Z.updateEnemies;
-  Z.updateEnemies = function (dt) {
-    const r = ue1.apply(this, arguments);
+  Z.dazu("updateEnemies", function (dt) {
     safe("schattenKI", () => {
       if (gast()) return;
       for (const e of Z.enemies) {
@@ -370,8 +362,7 @@
         }
       }
     });
-    return r;
-  };
+  });
   /* Schattenblock als Außenschicht von Z.hitEnemy (W48 Ordnung: Z.haken, haken.js). Früher hüllte der Takt Z.hitEnemy neu
      ein, wenn ein späteres Modul (Lager, Bossphasen …) darübergelegt hatte; zwei Schichten wirkten dann doppelt (W40).
      Z.haken hält die Schicht außen und lässt sie je Aufruf genau einmal wirken. Der Schutz je Schatten (_w38blk) bleibt:

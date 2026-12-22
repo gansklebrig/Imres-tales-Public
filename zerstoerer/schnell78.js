@@ -16,25 +16,9 @@
      Abweichung höchstens 2 % Größe, unsichtbar. Nur auf der Hauptleinwand; gedreht/gespiegelt wie bisher. */
 
   /* ---------- Schalter in „Grafik & Leistung“ ---------- */
-  function menue() {
-    const ui = Z.ui; if (!ui || typeof ui.graphics !== "function") return setTimeout(menue, 60);
-    const g0 = ui.graphics;
-    ui.graphics = function () {
-      const r = g0.apply(this, arguments);
-      try {
-        const m = document.getElementById("modal"); if (!m || m.querySelector("[data-w78]")) return r;
-        const cap = m.querySelector("[data-cap]"), lab = cap && cap.closest("label"); if (!lab) return r;
-        const el = document.createElement("label"); el.className = "schalter";
-        el.innerHTML = '<input type="checkbox" data-w78="1"' + (an() ? " checked" : "") + "> " +
-          L(["Schneller zeichnen (gleiches Bild)", "Faster drawing (same picture)"]);
-        el.title = L(["Zwischenspeicher und Abkürzungen beim Malen – das Bild bleibt gleich, schwache Geräte laufen flüssiger.", "Caches and shortcuts while drawing – the picture stays the same, weak devices run smoother."]);
-        lab.insertAdjacentElement("afterend", el);
-        el.querySelector("input").onchange = e => { Z.settings.schnell78 = !!e.target.checked; Z.saveSettings && Z.saveSettings(); };
-      } catch (e) { console.error("schnell78", e); }
-      return r;
-    };
-  }
-  menue();
+  Z.menue.haken({ wo: "graphics", k: "w78", s: "schnell78", unter: ['[data-cap]'],
+    text: ["Schneller zeichnen (gleiches Bild)", "Faster drawing (same picture)"],
+    info: ["Zwischenspeicher und Abkürzungen beim Malen – das Bild bleibt gleich, schwache Geräte laufen flüssiger.", "Caches and shortcuts while drawing – the picture stays the same, weak devices run smoother."] });
 
   /* ---------- 1. Deckende Ebenen-Streifen als undurchsichtige Leinwand ----------
      bild.js legt Ferne, Mittelgrund und Bilderbuchseite in Bildschirmgröße als Streifen ab. Deckt ein Streifen

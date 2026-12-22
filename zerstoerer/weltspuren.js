@@ -29,11 +29,11 @@
   const on = () => !OFF && qlv() >= 1;
   const rich = () => qlv() >= 2;
   const tile = (x, y) => (Z.level ? Z.level.get(x, y) : 1);
-  const solidV = v => v === 1 || v === 7 || v === 12;
+  const solidV = Z.U.festT;
   const sol = (x, y) => solidV(tile(x, y));
   const platV = v => v === 2 || v === 8 || v === 10;
   const solAt = (x, y) => sol(Math.floor(x / T), Math.floor(y / T));
-  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const clamp = Z.U.clamp;
   const sgn = v => (v > 0 ? 1 : v < 0 ? -1 : 0);
   const rnd = () => Math.random();
   const isOpen = (tx, ty) => (Z.gfx && Z.gfx.isOpen ? Z.gfx.isOpen(tx, ty) : false);
@@ -84,19 +84,7 @@
     decals = []; prints = []; stuck = []; loose = []; mice = []; dustQ = []; scuffs = new Map(); prevProjs = []; hitCd = new WeakMap();
   }
 
-  function setup(lv) {
-    reset(); lvRef = lv; if (!lv) return;
-    const B = Z.biome || {}; BIO = lv.biome || ""; TOP = (B.tile && B.tile.top) || ""; OUT = !!(B.out || lv.out);
-    const topCol = (B.tile && B.tile.topCol && B.tile.topCol[0] === "#") ? B.tile.topCol : "#4f6b34";
-    pal = {
-      g0: shadeHex(topCol, -0.45), g1: shadeHex(topCol, -0.15), g2: shadeHex(topCol, 0.1),
-      dust: Z.dustCol || "#8a7a70", bg: B.bg || "", refl: reflCol(B)
-    };
-    const R = Z.Rng(((lv.seed || 7) * 31 + 4099) >>> 0);
-    const W = lv.W, H = lv.H;
-    const doorNear = (x, y, r) => (lv.doors || []).some(d => Math.abs(d.x - x) <= r && Math.abs(d.y - y) <= r);
-    const decorAt = (x, y, r) => (lv.decor || []).some(d => Math.abs(d.x - x) <= r && Math.abs(d.y - y) <= r);
-    const floorOK = (x, y) => sol(x, y) && tile(x, y) !== 7 && tile(x, y - 1) === 0;
+  function pfuetzenLegen(R, W, H, doorNear, floorOK) {
     /* --- Pfützen zuerst (Gras soll nicht durch Kellerpfützen wachsen) --- */
     const wetBiome = TOP === "drip" || TOP === "slime" || BIO === "see" || BIO === "verlies" || BIO === "keller";
     const rainable = OUT;
@@ -119,6 +107,8 @@
         x = x2 + 1;
       }
     }
+  }
+  function grasSaeen(R, W, H, floorOK) {
     /* --- Gras --- */
     const grassy = TOP === "moss" || TOP === "algae";
     if (grassy || OUT) {
@@ -137,6 +127,8 @@
       }
       tufts.sort((a, b) => a.x - b.x);
     }
+  }
+  function laubStreuen(B, R, W, H, doorNear, floorOK) {
     /* --- Laub --- */
     const leafy = (B.weather || []).includes("leaves") || BIO === "torhof" || BIO === "wehrgang" || BIO === "lager";
     if (leafy) for (let y = 2; y < H; y++) for (let x = 1; x < W - 1; x++) {
@@ -145,6 +137,8 @@
       for (let i = 0; i < n; i++) lv2.push({ dx: (R() - 0.5) * 12, dy: -R() * 1.4, r: R() * PI, s: 1.3 + R() * 1, c: ["#8a5a2a", "#6a4a20", "#9a6a2a", "#7a3a1a", "#a07a30"][(R() * 5) | 0] });
       piles.push({ x: x * T + 8, y: y * T, l: lv2, a: 1, gone: 0 });
     }
+  }
+  function webenSpannen(lv, R, W, H, doorNear, decorAt) {
     /* --- Spinnweben in Ecken --- */
     if (!lv.hub) {
       const dens = { keller: 0.4, verlies: 0.45, schlund: 0.5, glocken: 0.4, hallen: 0.22, passage: 0.3, schmiede: 0.12, glut: 0.08, see: 0.15, hafen: 0.2 }[BIO] || 0.14;
@@ -166,6 +160,24 @@
       }
     }
     decorSync(lv, true);
+  }
+  function setup(lv) {
+    reset(); lvRef = lv; if (!lv) return;
+    const B = Z.biome || {}; BIO = lv.biome || ""; TOP = (B.tile && B.tile.top) || ""; OUT = !!(B.out || lv.out);
+    const topCol = (B.tile && B.tile.topCol && B.tile.topCol[0] === "#") ? B.tile.topCol : "#4f6b34";
+    pal = {
+      g0: shadeHex(topCol, -0.45), g1: shadeHex(topCol, -0.15), g2: shadeHex(topCol, 0.1),
+      dust: Z.dustCol || "#8a7a70", bg: B.bg || "", refl: reflCol(B)
+    };
+    const R = Z.Rng(((lv.seed || 7) * 31 + 4099) >>> 0);
+    const W = lv.W, H = lv.H;
+    const doorNear = (x, y, r) => (lv.doors || []).some(d => Math.abs(d.x - x) <= r && Math.abs(d.y - y) <= r);
+    const decorAt = (x, y, r) => (lv.decor || []).some(d => Math.abs(d.x - x) <= r && Math.abs(d.y - y) <= r);
+    const floorOK = (x, y) => sol(x, y) && tile(x, y) !== 7 && tile(x, y - 1) === 0;
+    pfuetzenLegen(R, W, H, doorNear, floorOK);
+    grasSaeen(R, W, H, floorOK);
+    laubStreuen(B, R, W, H, doorNear, floorOK);
+    webenSpannen(lv, R, W, H, doorNear, decorAt);
     /* --- Mäuse --- */
     if (["keller", "verlies", "hallen", "glocken", "hafen", "passage"].includes(BIO)) {
       const n = rich() ? 4 : 2;
@@ -522,13 +534,7 @@
     for (const e of Z.enemies) if (!e.dead && e.x > cam.x - 120 && e.x < cam.x + cam.w + 120 && e.y > cam.y - 120 && e.y < cam.y + cam.h + 120) BOD.push(e);
     return BOD;
   }
-  function tick(dt) {
-    const lv = Z.level; if (!lv || lv !== lvRef) return;
-    if (!on()) { restoreSwings(); return; }
-    const P = Z.player, cam = Z.cam, t = (Z.gfx && Z.gfx.time) || 0;
-    decorSync(lv, false);
-    const bs = bodies();
-    const wx = Z.windX || 0;
+  function grasTick(dt, P, cam, bs) {
     /* --- Gras --- */
     const x0 = cam.x - 30, x1 = cam.x + cam.w + 30;
     for (let i = lowerTuft(x0), n = tufts.length; i < n; i++) {
@@ -552,12 +558,16 @@
       g.vb += (tgt - g.b) * k * dt; g.vb *= Math.exp(-damp * dt); g.b += g.vb * dt;
       if (g.rustle > 0) g.rustle -= dt;
     }
+  }
+  function laubTick(dt, P, bs) {
     /* --- Laubhaufen --- */
     for (const p of piles) {
       if (p.a < 1) { p.gone += dt; if (p.gone > 30 && !inView(p.x, p.y, 0)) p.a = 1; else if (p.gone > 30) p.a = Math.min(1, p.a + dt * 0.1); }
       if (p.a < 0.5 || !inView(p.x, p.y, 20)) continue;
       for (const b of bs) { const feet = b.y + b.h; if (Math.abs(feet - p.y) > 4 || Math.abs(b.x + b.w / 2 - p.x) > b.w / 2 + 6) continue; const roll = b === P && P.rollT > 0; if (roll || Math.abs(b.vx) > 120) scatter(p, b.vx, roll ? 0.9 : 0.5); }
     }
+  }
+  function pfuetzenTick(dt, P, bs) {
     /* --- Pfützen --- */
     const W0 = Z.wetter && Z.wetter(), mood = W0 && W0.mood, rain = mood === "regen" || mood === "gewitter" ? 1 : mood === "niesel" ? 0.45 : 0;
     for (const q of puddles) {
@@ -583,6 +593,8 @@
         }
       }
     }
+  }
+  function webenTick(dt, t, bs, wx) {
     /* --- Spinnweben --- */
     for (const w of webs) {
       const vis = inView(w.x, w.y, 40); if (!vis) continue;
@@ -596,6 +608,8 @@
         if (u + v < 0.85 && sp > 30) tear(w, b.vx, b.vy); else if (sp > 10) w.jv += sgn(b.vx || 1) * dt * 40;
       }
     }
+  }
+  function flammenTick(dt, P, bs) {
     /* --- Flammen --- */
     for (const f of flames) {
       if (f.dd.kind !== f.k) { f.l = 0; f.v = 0; continue; }
@@ -610,6 +624,8 @@
       f.v += ((tg - f.l) * 70 - f.v * 7) * dt; f.l = clamp(f.l + f.v * dt, -1, 1);
       if (Math.abs(f.l) > 0.55 && rich() && rnd() < dt * 14) FX.p({ x: f.x, y: f.y - 5 * f.s, vx: f.l * 70 + (rnd() - 0.5) * 20, vy: -20 - rnd() * 20, life: 0.4 + rnd() * 0.3, size: 1, col: "rgb(" + f.col + ")", kind: "spark", add: true });
     }
+  }
+  function schwingenTick(dt, bs) {
     /* --- Ketten und Banner --- */
     for (const w of swings) {
       const d = w.d, px = d.x * T + 8, py = d.y * T + 16;
@@ -624,22 +640,22 @@
       if (act && !w.hid) { w.hid = true; d.kind = "_ws_" + w.kind; }
       else if (!act && w.hid) { w.a = 0; w.va = 0; w.hid = false; d.kind = w.kind; }
     }
+  }
+  function rankenTick(dt, P, bs) {
     /* --- Ranken, Rohre, Glocken --- */
     for (const v of vines) { if (v.cd > 0) v.cd -= dt; if (!inView(v.x, v.y, 30)) continue; for (const b of bs) if ((Math.abs(b.vx) > 50 || Math.abs(b.vy) > 80) && b.x < v.x + 8 && b.x + b.w > v.x - 8 && b.y < v.y + 22 && b.y + b.h > v.y - 16) leafFall(v, 1 + ((rnd() * 2) | 0)); }
     for (const p of pipes) { if (p.cd > 0) { p.cd -= dt; continue; } if (P && rich() && Math.abs(P.x + P.w / 2 - p.x) < 14 && P.y + P.h > p.y - 20 && P.y < p.y + 40 && Math.abs(P.vx) > 60 && inView(p.x, p.y, 0)) { p.cd = 5 + rnd() * 4; steam(p.x, p.y - 22 + rnd() * 8, sgn(P.vx)); } }
     for (const b of bells) if (b.cd > 0) b.cd -= dt;
+  }
+  function staubTick(dt) {
     /* --- Staub-Warteschlange --- */
     for (let i = dustQ.length - 1; i >= 0; i--) {
       const q = dustQ[i]; q.t -= dt; if (q.t > 0) continue; dustQ.splice(i, 1);
       FX.p({ x: q.x, y: q.y, vx: (q.edge || 0) * (4 + rnd() * 8) + (rnd() - 0.5) * 6, vy: 4 + rnd() * 18, g: 300 + rnd() * 120, life: 0.9 + rnd() * 0.7, size: 0.6 + rnd() * 0.9, col: pal.dust, kind: rnd() < 0.18 ? "shard" : "dot", drag: 0.985 });
       if (rnd() < 0.15) FX.p({ x: q.x, y: q.y + 2, vx: (rnd() - 0.5) * 6, vy: 6, g: 12, life: 1.3, size: 2.2, col: pal.dust, kind: "smoke", a: 0.35, drag: 0.97 });
     }
-    /* --- Mäuse --- */
-    for (const m of mice) mouseTick(m, dt);
-    /* --- Körper: Landungen, Wandprall, Schleifspuren, Fußspuren --- */
-    for (const b of bs) bodyTick(b, dt);
-    /* --- Geschosse: Einschläge erkennen --- */
-    projTick();
+  }
+  function loseDingeTick(dt, P, bs) {
     /* --- Steckende und lose Dinge --- */
     for (const s of stuck) {
       s.t += dt; s.wob *= Math.exp(-dt * 7);
@@ -648,6 +664,8 @@
       const mx = s.x - Math.cos(s.rot) * s.len * 0.6, my = s.y - Math.sin(s.rot) * s.len * 0.6;
       for (const b of bs) if ((Math.abs(b.vx) > 70 || (b === P && P.rollT > 0)) && mx > b.x - 1 && mx < b.x + b.w + 1 && my > b.y && my < b.y + b.h) { knock(s, b.vx * 0.4); break; }
     }
+  }
+  function spurenAltern(dt, bs) {
     /* W25 Leistung: abgelaufene Einträge an Ort und Stelle entfernen (vorher je Teilschritt fünf neue Arrays + Map-Iterator) */
     pruneLife(stuck);
     for (const o of loose) looseTick(o, dt, bs);
@@ -658,15 +676,37 @@
     pruneLife(prints);
     if (scuffs.size) scuffs.forEach(dropDone);
     if (scuffList.length) { for (const s of scuffList) s.t += dt; pruneLife(scuffList); }
+  }
+  function tick(dt) {
+    const lv = Z.level; if (!lv || lv !== lvRef) return;
+    if (!on()) { restoreSwings(); return; }
+    const P = Z.player, cam = Z.cam, t = (Z.gfx && Z.gfx.time) || 0;
+    decorSync(lv, false);
+    const bs = bodies();
+    const wx = Z.windX || 0;
+    grasTick(dt, P, cam, bs);
+    laubTick(dt, P, bs);
+    pfuetzenTick(dt, P, bs);
+    webenTick(dt, t, bs, wx);
+    flammenTick(dt, P, bs);
+    schwingenTick(dt, bs);
+    rankenTick(dt, P, bs);
+    staubTick(dt);
+    /* --- Mäuse --- */
+    for (const m of mice) mouseTick(m, dt);
+    /* --- Körper: Landungen, Wandprall, Schleifspuren, Fußspuren --- */
+    for (const b of bs) bodyTick(b, dt);
+    /* --- Geschosse: Einschläge erkennen --- */
+    projTick();
+    loseDingeTick(dt, P, bs);
+    spurenAltern(dt, bs);
     /* --- Luftteilchen verwirbeln, Glühwürmchen weichen aus --- */
     stir(dt, P);
   }
 
   /* Landungen, Wandprall, Schleifspuren, Fußspuren je Körper */
   let scuffList = [];
-  function bodyTick(b, dt) {
-    const P = Z.player, isP = b === P, def = b.def || {};
-    const heavy = isP || def.heavy || def.boss || b.elite || (b.w || 0) >= 22;
+  function spurLandung(b, isP, def, heavy) {
     /* Landung */
     if (b.justLanded && !b._wsLanded) {
       const v = b.landV || b._wsVy || 0, fx = b.x + b.w / 2, fy = b.y + b.h;
@@ -680,6 +720,8 @@
     }
     b._wsLanded = b.justLanded; b._wsVy = b.vy;
     if (isP) b._wsPlunge = !!b.plunge;
+  }
+  function spurWandprall(b, dt, P, isP, def) {
     /* Wandprall */
     b._wsWcd = (b._wsWcd || 0) - dt;
     if (b.hitWall && b._wsWcd <= 0) {
@@ -690,26 +732,8 @@
         if (w) { const big = vh > 380 || b.wallSlam > 0 || def.boss; decal(big ? "riss" : "kratzer", w.x, wy, { dir, s: big ? clamp(vh / 400, 0.7, 1.4) : 1 }); impact(w.x, wy, big ? 0.8 : 0.4); }
       }
     }
-    /* Schleifspuren: Rollen, Bremsen, Rückstoß, Sturmläufe */
-    const fx = b.x + b.w / 2, fy = b.y + b.h;
-    let skid = 0;
-    if (b.onGround && !b.onPlat && !def.fly) {
-      const sp = Math.abs(b.vx);
-      if (isP && P.rollT > 0 && sp > 60) skid = 0.6;
-      else if (isP && sp > 90 && sgn(b.vx) !== b.face && !P.rollT) skid = 0.8;
-      else if (isP && P.hurtT > 0 && sp > 150) skid = 1;
-      else if (!isP && sp > 230) skid = def.boss || def.heavy ? 1 : 0.7;
-      else if (!isP && sp > 140 && b.kb > 0) skid = 0.7;
-    }
-    let cur = scuffs.get(b);
-    if (skid && sol(Math.floor(fx / T), Math.floor((fy + 1) / T))) {
-      const sy = Math.floor((fy + 1) / T) * T;
-      if (!cur || cur.done || Math.abs(cur.y - sy) > 1 || Math.abs(cur.x1 - fx) > 10) {
-        if (cur) cur.done = true;
-        cur = { x0: fx, x1: fx, y: sy, t: 0, life: 14 + skid * 10, a: 0.35 + skid * 0.3, done: false, seed: rnd() * 9, w: clamp((b.w || 12) / 12, 0.8, 2) };
-        scuffList.push(cur); scuffs.set(b, cur); if (scuffList.length > 40) scuffList.shift();
-      } else { cur.x1 = fx; cur.t = 0; }
-    } else if (cur) cur.done = true;
+  }
+  function spurFuesse(b, dt, P, isP, def, heavy, fx, fy) {
     /* Fußspuren */
     if (b.onGround && !def.fly && Math.abs(b.vx) > 25 && !(isP && P.rollT > 0)) {
       b._wsStep = (b._wsStep || 0) + Math.abs(b.vx) * dt;
@@ -730,6 +754,33 @@
         }
       }
     }
+  }
+  function bodyTick(b, dt) {
+    const P = Z.player, isP = b === P, def = b.def || {};
+    const heavy = isP || def.heavy || def.boss || b.elite || (b.w || 0) >= 22;
+    spurLandung(b, isP, def, heavy);
+    spurWandprall(b, dt, P, isP, def);
+    /* Schleifspuren: Rollen, Bremsen, Rückstoß, Sturmläufe */
+    const fx = b.x + b.w / 2, fy = b.y + b.h;
+    let skid = 0;
+    if (b.onGround && !b.onPlat && !def.fly) {
+      const sp = Math.abs(b.vx);
+      if (isP && P.rollT > 0 && sp > 60) skid = 0.6;
+      else if (isP && sp > 90 && sgn(b.vx) !== b.face && !P.rollT) skid = 0.8;
+      else if (isP && P.hurtT > 0 && sp > 150) skid = 1;
+      else if (!isP && sp > 230) skid = def.boss || def.heavy ? 1 : 0.7;
+      else if (!isP && sp > 140 && b.kb > 0) skid = 0.7;
+    }
+    let cur = scuffs.get(b);
+    if (skid && sol(Math.floor(fx / T), Math.floor((fy + 1) / T))) {
+      const sy = Math.floor((fy + 1) / T) * T;
+      if (!cur || cur.done || Math.abs(cur.y - sy) > 1 || Math.abs(cur.x1 - fx) > 10) {
+        if (cur) cur.done = true;
+        cur = { x0: fx, x1: fx, y: sy, t: 0, life: 14 + skid * 10, a: 0.35 + skid * 0.3, done: false, seed: rnd() * 9, w: clamp((b.w || 12) / 12, 0.8, 2) };
+        scuffList.push(cur); scuffs.set(b, cur); if (scuffList.length > 40) scuffList.shift();
+      } else { cur.x1 = fx; cur.t = 0; }
+    } else if (cur) cur.done = true;
+    spurFuesse(b, dt, P, isP, def, heavy, fx, fy);
   }
   function looseTick(o, dt, bs) {
     o.t += dt;
@@ -844,8 +895,7 @@
     c.globalAlpha = 1;
   }
   const GB = [[], [], [], []]; /* wiederverwendete Puffer für die Grashalme */
-  function drawFront(c, t) {
-    const cam = Z.cam, wx = Z.windX || 0;
+  function pfuetzenMalen(c, t) {
     /* Pfützen */
     for (const q of puddles) {
       const w = q.perm ? q.w : q.w * Math.min(1, q.fill * 1.25); if (w < 3 || !inView(q.cx, q.y, 30)) continue;
@@ -864,6 +914,8 @@
       }
     }
     c.globalAlpha = 1;
+  }
+  function grasMalen(c, t, cam, wx) {
     /* Gras */
     if (tufts.length) {
       const PS = GB; PS[0].length = 0; PS[1].length = 0; PS[2].length = 0; const fls = GB[3]; fls.length = 0;
@@ -887,13 +939,8 @@
       }
       for (let i = 0; i < fls.length; i += 3) { c.fillStyle = fls[i + 2]; c.fillRect(fls[i] - 0.8, fls[i + 1] - 0.8, 1.6, 1.6); c.fillStyle = "rgba(255,240,200,.7)"; c.fillRect(fls[i] - 0.3, fls[i + 1] - 0.3, 0.6, 0.6); }
     }
-    /* Laub */
-    for (const p of piles) {
-      if (p.a <= 0.02 || !inView(p.x, p.y, 16)) continue;
-      c.globalAlpha = p.a;
-      for (const l of p.l) E(c, p.x + l.dx, p.y - 0.4 + l.dy * 0.5, l.s, l.s * 0.42, l.c, l.r);
-    }
-    c.globalAlpha = 1;
+  }
+  function webenMalen(c) {
     /* Spinnweben */
     for (const w of webs) {
       if (!inView(w.x, w.y, 30)) continue;
@@ -912,6 +959,8 @@
         c.stroke(); c.globalAlpha = 1;
       }
     }
+  }
+  function maeuseMalen(c) {
     /* Mäuse */
     for (const m of mice) {
       if (m.st === "gone" || !inView(m.x, m.y, 10)) continue;
@@ -925,6 +974,8 @@
       c.restore();
     }
     c.globalAlpha = 1;
+  }
+  function loseDingeMalen(c) {
     /* Lose Dinge */
     for (const o of loose) {
       if (!inView(o.x, o.y, 20)) continue;
@@ -933,6 +984,21 @@
       else { c.globalAlpha = fo; E(c, o.x, o.y, o.r, o.r * 0.8, o.c, o.rot); c.fillStyle = "rgba(255,240,220,.25)"; c.fillRect(o.x - o.r * 0.6, o.y - o.r * 0.7, o.r * 0.7, 0.35); }
     }
     c.globalAlpha = 1;
+  }
+  function drawFront(c, t) {
+    const cam = Z.cam, wx = Z.windX || 0;
+    pfuetzenMalen(c, t);
+    grasMalen(c, t, cam, wx);
+    /* Laub */
+    for (const p of piles) {
+      if (p.a <= 0.02 || !inView(p.x, p.y, 16)) continue;
+      c.globalAlpha = p.a;
+      for (const l of p.l) E(c, p.x + l.dx, p.y - 0.4 + l.dy * 0.5, l.s, l.s * 0.42, l.c, l.r);
+    }
+    c.globalAlpha = 1;
+    webenMalen(c);
+    maeuseMalen(c);
+    loseDingeMalen(c);
   }
   /* Pfeil/Bolzen/Messer/Nadel/Feder: Spitze bei (x,y), Schaft nach hinten */
   function drawStuck(c, x, y, rot, s, a, whole) {
@@ -1041,12 +1107,10 @@
   }
 
   /* ======================= Hooks ======================= */
-  const load0 = Z.loadArea;
-  Z.loadArea = function () { const r = load0.apply(this, arguments); try { setup(Z.level); } catch (err) { console.error(err); } return r; };
+  Z.dazu("loadArea", function () { try { setup(Z.level); } catch (err) { console.error(err); } });
   (Z.rueckHooks = Z.rueckHooks || []).push({ id: "weltspuren", load: (s, lv) => setup(lv) }); /* W14 Rückweg-Gnade (rueckweg.js): Gebietszustand merken/einsetzen */
 
-  const tick0 = Z.ebenenTick;
-  Z.ebenenTick = function (dt) { if (tick0) tick0(dt); try { tick(dt); } catch (err) { console.error(err); } };
+  Z.dazu("ebenenTick", function (dt) { try { tick(dt); } catch (err) { console.error(err); } });
 
   const dwp0 = Z.drawWorldProps;
   Z.drawWorldProps = function (c, t) {
@@ -1055,20 +1119,14 @@
     if (dwp0) dwp0.apply(this, arguments);
     if (ok) { try { c.save(); drawFront(c, t); c.restore(); } catch (err) { console.error(err); c.restore(); } }
   };
-  const al0 = Z.drawAfterLight;
-  Z.drawAfterLight = function (c, cam, W, H, t) {
-    if (al0) al0.apply(this, arguments);
+  Z.dazu("drawAfterLight", function (c, cam, W, H, t) {
     if (Z.level === lvRef && on()) { try { drawGlow(c, t); } catch (err) { console.error(err); } }
-  };
+  });
 
   /* Treffer */
-  const hit0 = Z.hitEnemy;
-  Z.hitEnemy = function (e, dmg, o) {
-    const n = hit0.apply(this, arguments);
-    try {
-      if (n > 0 && e && on() && !(o && (o.dot || o.fx))) {
-        const heavy = o && (o.heavy || o.crit || o.src === "wall"), ex = e.x + e.w / 2, ey = e.y + e.h * 0.5, P = Z.player;
-        const dir = (o && o.dir) || (P ? (ex > P.x + P.w / 2 ? 1 : -1) : 1);
+  Z.treffer("weltspuren", { nach(n, { e, o }, P) {
+      if (on() && !o.dot && !o.fx) {
+        const heavy = o.heavy || o.crit || o.src === "wall", ex = e.x + e.w / 2, ey = e.y + e.h * 0.5, dir = Z.trefferort(e, o, P)[2];
         impact(ex, ey, heavy ? 0.6 : 0.25, { dir, noDust: !heavy });
         if (heavy && (hitCd.get(e) || 0) < performance.now()) {
           hitCd.set(e, performance.now() + 500);
@@ -1077,24 +1135,13 @@
           else if (e.onGround && o.src !== "ranged" && (e.def && (e.def.heavy || e.def.boss))) decal("chip", ex + dir * 4, e.y + e.h + 1, {});
         }
       }
-    } catch (err) { console.error(err); }
-    return n;
-  };
-  const kill0 = Z.killEnemy;
-  Z.killEnemy = function (e, o) {
-    const was = e && e.dead; const r = kill0.apply(this, arguments);
-    try { if (e && !was && e.dead && on()) { const big = e.def && (e.def.boss || e.def.heavy); impact(e.x + e.w / 2, e.y + e.h, big ? 1 : 0.35, { noDust: !big }); if (big && e.onGround) crater(e.x + e.w / 2, e.y + e.h, e.def.boss ? 1.3 : 0.8, 2); } } catch (err) { console.error(err); }
-    return r;
-  };
-  const hurt0 = Z.hurtPlayer;
-  Z.hurtPlayer = function (dmg, o) {
-    const P = Z.player, before = P ? P.hp : 0; const r = hurt0.apply(this, arguments);
-    try { if (P && P.hp < before && on()) impact(P.x + P.w / 2, P.y + P.h * 0.5, clamp((before - P.hp) / 30, 0.25, 0.8), { noDust: true }); } catch (err) { console.error(err); }
-    return r;
-  };
-  const exp0 = Z.explode;
-  Z.explode = function (x, y, r, dmg, owner, eff) {
-    const res = exp0.apply(this, arguments);
+  } });
+  Z.tod("weltspuren", { nach(r, { e }) {
+    if (!on()) return; const big = e.def && (e.def.boss || e.def.heavy), x = e.x + e.w / 2, y = e.y + e.h;
+    impact(x, y, big ? 1 : 0.35, { noDust: !big }); if (big && e.onGround) crater(x, y, e.def.boss ? 1.3 : 0.8, 2);
+  } });
+  Z.wunde("weltspuren", { nach(r, { verlust }, P) { if (on()) impact(P.x + P.w / 2, P.y + P.h * 0.5, clamp(verlust / 30, 0.25, 0.8), { noDust: true }); } });
+  Z.dazu("explode", function (x, y, r, dmg, owner, eff) {
     try {
       if (on() && Z.level === lvRef) {
         const s = clamp((r || 40) / 40, 0.6, 1.6);
@@ -1107,8 +1154,7 @@
         if (!wall && (fy == null || fy - y > 20) && !isOpen(tx, ty) && !skyAt(tx, ty) && !sol(tx, ty)) decal("brandw", x, y, { s: s, fresh: 1 });
       }
     } catch (err) { console.error(err); }
-    return res;
-  };
+  });
   const haz0 = Z.spawnHazard;
   Z.spawnHazard = function (o) {
     const h = haz0.apply(this, arguments);

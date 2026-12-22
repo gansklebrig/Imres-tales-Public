@@ -134,8 +134,8 @@
       else Z.loadArea(cfg.area);
       Z.ui && Z.ui.modalOpen && Z.ui.close();
       Z.godMode = true; Z.runeAll = !!cfg.runes; inp.device = cfg.touch ? "touch" : "keys";
-      if (Z.settings) { Z.settings.einstieg64 = false; Z.settings.bewegung90 = cfg.w90off ? false : true; }
-      const net0 = Z.bewegung90 ? Z.bewegung90.stand().netz : 0;
+      if (Z.settings) { Z.settings.einstieg64 = false; Z.bewegungsnetz.an.netz = cfg.w90off ? false : true; }
+      const net0 = Z.bewegungsnetz ? Z.bewegungsnetz.stand().netz : 0;
       const lv = Z.level, P = Z.player;
       clearIn();
       /* Waffen */
@@ -197,14 +197,14 @@
         }
         /* Rückstoß (Treffer) zufällig: gegen Wände geschleudert */
         if (cfg.knock && r2() < 0.004 && !P.dead) { try { const savedG = Z.godMode; Z.godMode = false; P.iframe = 0; Z.hurtPlayer(1, { x: P.x + P.w / 2 + (r2() < 0.5 ? -10 : 10), kb: 1 }); Z.godMode = savedG; P.hp = P.hpMax; } catch (e) { once("hurtErr", { e: String(e) }); } }
-        const ledge0 = P.ledge; const nz0 = Z.bewegung90 ? Z.bewegung90.stand().netz : 0;
+        const ledge0 = P.ledge; const nz0 = Z.bewegungsnetz ? Z.bewegungsnetz.stand().netz : 0;
         __z.step(1); inp.endFrame(); vnow += 1000 / 120;
         if (Q) { const K = Z.koop; for (const a of ACT) K.pressed[a] = false; }
         out.steps++;
         ring.push([out.steps, cur, Object.keys(step[1]).filter(a => step[1][a]).join("+"), +P.x.toFixed(2), +P.y.toFixed(2), +(+P.vx).toFixed(1), +(+P.vy).toFixed(1), P.onGround ? 1 : 0, P.h, P.rollT > 0 ? 1 : 0, P.ledge ? 1 : 0, P.climbing ? 1 : 0, P.act ? P.act.type + ":" + P.act.phase : ""]); if (ring.length > 24) ring.shift();
         if (cfg.trace && out.steps >= cfg.trace[0] && out.steps <= cfg.trace[1]) { (out.tr = out.tr || []).push([out.steps, cur, JSON.stringify(step[1]), snap(P), P.ledge ? [P.ledge.x0, P.ledge.y0, P.ledge.x1, P.ledge.y1, +P.ledge.t.toFixed(3)] : null, overlapSolid(P)]); }
         if (Z.level !== lv) { out.areaChange = Z.level && Z.level.id; break; }
-        if (Z.bewegung90 && Z.bewegung90.stand().netz > nz0) once("netzSchritt", { letzt: Z.bewegung90.stand().letzt, ring: !!P.ringHang, capV: P.capV, gMul: P.gMul, grap: !!P.grapple, shadow: !!P.shadowForm, mist: !!P._mist, sprint: !!P.sprintGround, plunge: !!P.plunge, wall: P.wallSide || P.wallT || null, keys: Object.keys(P).filter(k => /wall|cling|slide|hang|ring|glide|updraft|kralle/i.test(k)).map(k => k + "=" + JSON.stringify(P[k]).slice(0, 40)) });
+        if (Z.bewegungsnetz && Z.bewegungsnetz.stand().netz > nz0) once("netzSchritt", { letzt: Z.bewegungsnetz.stand().letzt, ring: !!P.ringHang, capV: P.capV, gMul: P.gMul, grap: !!P.grapple, shadow: !!P.shadowForm, mist: !!P._mist, sprint: !!P.sprintGround, plunge: !!P.plunge, wall: P.wallSide || P.wallT || null, keys: Object.keys(P).filter(k => /wall|cling|slide|hang|ring|glide|updraft|kralle/i.test(k)).map(k => k + "=" + JSON.stringify(P[k]).slice(0, 40)) });
         /* ---- Invarianten Spieler ---- */
         if (!fin(P.x) || !fin(P.y) || !fin(P.vx) || !fin(P.vy)) { add("nan"); break; }
         const inS = !P.dead && !P._mist && !P.shadowForm ? overlapSolid(P, 0.55) : null;
@@ -265,7 +265,7 @@
         }
       }
       out.end = snap(Z.player);
-      if (Z.bewegung90) { const sn = Z.bewegung90.stand(); if (sn.netz > net0) out.finds.push({ t: "netz", n: sn.netz - net0, letzt: sn.letzt }); }
+      if (Z.bewegungsnetz) { const sn = Z.bewegungsnetz.stand(); if (sn.netz > net0) out.finds.push({ t: "netz", n: sn.netz - net0, letzt: sn.letzt }); }
     } catch (e) { out.finds.push({ t: "exception", e: String(e && e.stack || e).slice(0, 600) }); }
     finally { det = false; Z.runeAll = false; inp.device = "keys"; clearIn(); if (Z.koop && Z.koop.held) for (const a of ACT) { Z.koop.held[a] = false; Z.koop.pressed[a] = false; } }
     return out;

@@ -7,38 +7,26 @@
   const S = () => (Z.stats = Z.stats || {});
   const inc = (k, n) => { const s = S(); s[k] = (s[k] || 0) + (n == null ? 1 : n); };
 
-  const hit0 = Z.hitEnemy;
-  Z.hitEnemy = function (e, dmg, o) {
-    o = o || {};
-    const n = hit0(e, dmg, o) || 0;
-    if (n > 0 && !o.dot) {
-      const s = S(); inc("hits"); if (o.crit) inc("crits");
-      if (n > (s.maxHit || 0)) { s.maxHit = n; s.maxHitBy = o.it ? o.it.id : o.src || ""; }
-      const k = o.it ? o.it.id : o.src === "melee" ? "faeuste" : "";
-      if (k) { s.dmgBy = s.dmgBy || {}; s.dmgBy[k] = (s.dmgBy[k] || 0) + n; }
-    } else if (n > 0) inc("dotDmg", n);
-    return n;
-  };
-  const kill0 = Z.killEnemy;
-  Z.killEnemy = function (e, o) {
-    const r = kill0.apply(this, arguments);
-    /* erst zählen, wenn der Gegner wirklich liegt (Skelette setzen sich sonst wieder zusammen und würden doppelt bzw. gar nicht gezählt) */
-    const was = e && e.dead && !e.deadCounted; if (was) e.deadCounted = true;
-    if (was && !e.dummy) {
-      const s = S(); o = o || {};
-      if (e.elite) inc("elites"); if (e.def && e.def.boss) inc("bosses");
-      if (o.src === "trap") inc("trapKills"); if (o.src === "fall") inc("fallKills");
-      const k = o.it ? o.it.id : o.src === "melee" ? "faeuste" : o.src === "skill" ? "_skill" : "";
-      if (k) { s.killsBy = s.killsBy || {}; s.killsBy[k] = (s.killsBy[k] || 0) + 1; }
-      /* Serie: Kills mit höchstens 2 s Abstand */
-      const now = Z.run ? Z.run.time : 0;
-      s.streak = now - (s.lastKill || -9) < 2 ? (s.streak || 1) + 1 : 1; s.lastKill = now;
-      if (s.streak > (s.bestStreak || 0)) s.bestStreak = s.streak;
-    }
-    return r;
-  };
-  const hurt0 = Z.hurtPlayer;
-  Z.hurtPlayer = function (dmg, o) { const P = Z.player, before = P ? P.hp : 0; const r = hurt0.apply(this, arguments); if (r && P && P.hp < before) { inc("hitsTaken"); if (o && o.trap) inc("trapHits"); if (before - P.hp > (S().worstHit || 0)) S().worstHit = Math.round(before - P.hp); } return r; };
+  Z.treffer("bilanz", { nach(n, { o }) {
+    if (o.dot) return inc("dotDmg", n);
+    const s = S(); inc("hits"); if (o.crit) inc("crits");
+    if (n > (s.maxHit || 0)) { s.maxHit = n; s.maxHitBy = o.it ? o.it.id : o.src || ""; }
+    const k = o.it ? o.it.id : o.src === "melee" ? "faeuste" : "";
+    if (k) { s.dmgBy = s.dmgBy || {}; s.dmgBy[k] = (s.dmgBy[k] || 0) + n; }
+  } });
+  Z.tod("bilanz", { nach(r, { e, o }) {
+    if (e.deadCounted) return; e.deadCounted = true; if (e.dummy) return;
+    const s = S();
+    if (e.elite) inc("elites"); if (e.def && e.def.boss) inc("bosses");
+    if (o.src === "trap") inc("trapKills"); if (o.src === "fall") inc("fallKills");
+    const k = o.it ? o.it.id : o.src === "melee" ? "faeuste" : o.src === "skill" ? "_skill" : "";
+    if (k) { s.killsBy = s.killsBy || {}; s.killsBy[k] = (s.killsBy[k] || 0) + 1; }
+    /* Serie: Kills mit höchstens 2 s Abstand */
+    const now = Z.run ? Z.run.time : 0;
+    s.streak = now - (s.lastKill || -9) < 2 ? (s.streak || 1) + 1 : 1; s.lastKill = now;
+    if (s.streak > (s.bestStreak || 0)) s.bestStreak = s.streak;
+  } });
+  Z.wunde("bilanz", { nach(r, { o, verlust }) { if (!r) return; inc("hitsTaken"); if (o.trap) inc("trapHits"); if (verlust > (S().worstHit || 0)) S().worstHit = Math.round(verlust); } });
 
   /* je Schritt: Rollen, Sprünge, Strecke, Luftzeit, Tränke, Fähigkeiten */
   let last = null;
@@ -56,7 +44,7 @@
   };
 
   /* ---------- Bilanz als HTML ---------- */
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
   const name = id => id === "_skill" ? L(["Fähigkeiten", "Skills"]) : id === "trap" ? L(["Fallen", "Traps"]) : (Z.WEAPONS[id] || Z.SKILLS[id]) ? L((Z.WEAPONS[id] || Z.SKILLS[id]).n) : id;
   const top = o => { let b = null, v = 0; for (const k in o || {}) if (o[k] > v) { v = o[k]; b = k; } return b ? [b, v] : null; };
   const fmtT = s => { s = Math.round(s || 0); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
@@ -100,7 +88,7 @@
      Belohnungen: glut, rolle, gold, segen, splitter, heil. Farben: Gold, Rot, Violett, Grün – kein Blau. */
   const R = () => Z.R();
   const st = k => (S()[k] || 0);
-  const tierN = () => (Z.run ? Z.run.tier || 0 : 0);
+  const tierN = Z.U.rang;
   const slots = () => { const P = Z.player; return P ? ["a1", "a2"].map(k => P.slots[k]).filter(Boolean) : []; };
   const defs = () => slots().map(it => Z.itemDef(it)).filter(Boolean);
   const has = f => defs().some(f);
@@ -348,16 +336,11 @@
     const arena = !!C.lv.arena;
     return '<div class="hfp"><h3>✦ ' + L(["Herausforderungen hier", "Challenges here"]) + "</h3>" + C.list.map(x => { C.need = x.need; const pr = x.h.art === "zaehl" ? " (" + Math.min(progOf(x), x.need) + "/" + x.need + ")" : ""; return '<div class="' + (x.state === "ok" ? "ok" : x.state === "weg" ? "weg" : "") + '"><i>' + x.h.ico + "</i><span><b>" + esc(L(x.h.n)) + "</b> – " + esc(textOf(x, arena)) + pr + "</span><em>" + esc(rwTxt(x.rw)) + "</em></div>"; }).join("") + "</div>";
   }
-  (function late() {
-    if (!Z.ui || !Z.ui.pause || !Z.ui.actions || !Z.ui.actions.abAchP) return setTimeout(late, 60);
-    const pause0 = Z.ui.pause;
-    Z.ui.pause = function () { const r = pause0.apply(this, arguments); const h = pauseHTML(); const tip = document.querySelector("#modal .pausenmenue .tipp"); if (h && tip) tip.insertAdjacentHTML("afterend", h); return r; };
-  })();
+  Z.fenster("pause", "herausforderungen", { nach(r, { m }) { const h = pauseHTML(), tip = m.querySelector(".pausenmenue .tipp"); if (h && tip) tip.insertAdjacentHTML("afterend", h); } });
   /* Auszahlung nach dem Gebietswechsel (Durchgang) */
   Z.chPayLater = function (list) { for (const x of list) pay(x, false); };
   /* ---------- Ereignisse sammeln ---------- */
-  const hitC = Z.hitEnemy;
-  Z.hitEnemy = function (e, dmg, o) {
+  Z.zuvor("hitEnemy", function (e, dmg, o) {
     o = o || {}; const P = Z.player;
     if (C && P && e && !e.dead && !o.dot) {
       const it = o.it, d = it && Z.itemDef(it);
@@ -369,24 +352,17 @@
       if (e.sleep) C.sleepHits++;
       if (o.src === "melee" && P.act) { const a = P.act; a._hf = a._hf || new Set(); a._hf.add(e); if (a._hf.size > C.bestSweep) C.bestSweep = a._hf.size; }
     }
-    return hitC.apply(this, arguments);
-  };
-  const killC = Z.killEnemy;
-  Z.killEnemy = function (e, o) {
-    const was = e && !e.dead, burning = e && e.st && e.st.burn > 0;
-    const r = killC.apply(this, arguments);
-    if (C && was && e.dead && !e.dummy && !(e.def && e.def.boss)) {
-      o = o || {}; const P = Z.player;
-      C.kills++;
-      if ((Z.run.time - C.t0) <= 30) C.earlyKills++;
-      if (P && !P.onGround && !P.climbing) C.airKills++;
-      if (burning) C.burnKills++;
-      if (e.elite) C.eliteKills++;
-      if (P && P.st && P.st.adrenalin > 0) C.adrenKills++;
-      if (o.src === "skill") C.skillKills++;
-      if (P && o.it) { if (o.it === P.slots.a1) C.handKills.a1++; else if (o.it === P.slots.a2) C.handKills.a2++; }
-    }
-    return r;
-  };
+  });
+  Z.tod("herausforderung", { nach(r, { e, o, brannte }, P) {
+    if (!C || e.dummy || (e.def && e.def.boss)) return;
+    C.kills++;
+    if ((Z.run.time - C.t0) <= 30) C.earlyKills++;
+    if (P && !P.onGround && !P.climbing) C.airKills++;
+    if (brannte) C.burnKills++;
+    if (e.elite) C.eliteKills++;
+    if (P && P.st && P.st.adrenalin > 0) C.adrenKills++;
+    if (o.src === "skill") C.skillKills++;
+    if (P && o.it) { if (o.it === P.slots.a1) C.handKills.a1++; else if (o.it === P.slots.a2) C.handKills.a2++; }
+  } });
   Z.chChest = () => { if (C) C.chests++; };
 })();

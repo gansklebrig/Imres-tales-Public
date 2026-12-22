@@ -23,10 +23,10 @@
   const Z = window.Z; if (!Z || Z.vielfalt61) return;
   const T = Z.TILE, FX = Z.fx, A = Z.audio, L = v => Z.L(v), inp = Z.input, TAU = Math.PI * 2;
   const D = Z.draw || {}, limb = D.limb, circ = D.circ, poly = D.poly, ell = D.ell, glow = D.glow;
-  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const lo = () => !!(Z.gq && (Z.gq.level === 0 || Z.gq.lean));
+  const esc = Z.U.esc;
+  const lo = Z.U.schlank;
   const off = () => !!(Z.gfx && Z.gfx.off && Z.gfx.off.v61);
-  const gast = () => { const s = Z.online && Z.online.S; return !!(s && s.role === "guest" && s.playing); };
+  const gast = Z.U.gast;
   const errN = {};
   const safe = (tag, fn) => { try { return fn(); } catch (e) { if (!errN[tag]) { errN[tag] = 1; console.error("W61 Vielfalt", tag, e); } } };
   const M = () => { const m = Z.meta.v61 = (Z.meta.v61 && typeof Z.meta.v61 === "object") ? Z.meta.v61 : {}; if (!m.seen || typeof m.seen !== "object") m.seen = {}; m.n = m.n | 0; return m; };
@@ -128,7 +128,7 @@
     if (Z.run) Z.run.v61n = (Z.run.v61n | 0) + 1;
   }
   if (Z.haken) Z.haken.nach("loadArea", "v61setup", () => safe("setup", () => setup(Z.level)));
-  else { const la0 = Z.loadArea; Z.loadArea = function () { const r = la0.apply(this, arguments); safe("setup", () => setup(Z.level)); return r; }; }
+  else { Z.dazu("loadArea", function () { safe("setup", () => setup(Z.level)); }); }
 
   function erlebt(k) {
     const m = M(); if (!m.seen[k]) { m.seen[k] = 1; }
@@ -441,7 +441,7 @@
     if (zeigO) {
       if (o.k === "rex") { drawRexHier(c, o, t); schild(c, o, L(["Rex rufen", "Call Rex"])); }
       else if (o.k === "lied") { drawLied(c, o, t); schild(c, o, L(["Lied wünschen", "Request a song"])); }
-      else if (o.k === "buppido") { drawGoetze(c, o, t); schild(c, o, L(["Gabe ansehen", "Inspect gift"])); }
+      else if (o.k === "buppido") { Z.draw.mitTusche(0.9, drawGoetze, null, [c, o, t]); schild(c, o, L(["Gabe ansehen", "Inspect gift"])); }
       else if (o.k === "duergar") drawWarn(c, o, t);
       if (Z.addLight && !lo() && (o.k === "lied" || o.k === "buppido")) Z.addLight(o.x, o.y - 16, 54, o.k === "lied" ? "#ffcf8a" : "#e0703a", 0.3);
     }
@@ -459,30 +459,17 @@
   if (Z.haken) Z.haken.nach("drawProjs", "v61bild", function (r, a) { try { draw(a[0]); } catch (e) { if (!errN.bild) { errN.bild = 1; console.error("W61 Vielfalt", "bild", e); } } });
 
   /* ---------- Pausenmenü: Omen des Laufs, Lied im Gebiet, Sammelstand ---------- */
-  function pauseWire() {
-    if (!Z.ui || typeof Z.ui.pause !== "function") return setTimeout(pauseWire, 150);
-    if (Z.ui.pause._v61) return;
-    const p0 = Z.ui.pause;
-    Z.ui.pause = function () {
-      const r = p0.apply(this, arguments);
-      safe("pause", () => {
-        const box = document.querySelector("#modal .knoepfe.senk") || document.querySelector("#modal .knoepfe");
-        if (!box || document.querySelector("#modal .v61-pause") || !Z.run) return;
-        const om = Z.run.v61omen, o = parse(Z.level), lied = o && o.k === "lied" && o.lied && LIEDER[o.lied];
-        if (!om && !lied) return;
-        let s = "";
-        if (om && OMEN[om]) s += "<b>☾ " + esc(L(OMEN[om].n)) + "</b> – " + esc(L(NAME[om])) + " " + esc(L(["kommt in diesem Lauf öfter.", "appears more often this run."]));
-        if (lied) s += (s ? "<br>" : "") + "<b>♪ " + esc(L(LIEDER[o.lied].n)) + "</b> – " + esc(L(LIEDER[o.lied].d));
-        const n = ARTEN.filter(k => M().seen[k]).length;
-        s += "<br><small>" + esc(L(["Begegnungen der Tiefe erlebt: ", "Encounters of the deep seen: "])) + n + "/" + ARTEN.length + "</small>";
-        const p = document.createElement("p"); p.className = "w38-pause v61-pause"; p.innerHTML = s; box.parentNode.insertBefore(p, box);
-      });
-      return r;
-    };
-    Z.ui.pause._v61 = true;
-    for (const k in p0) if (!(k in Z.ui.pause)) Z.ui.pause[k] = p0[k]; /* Merker älterer Hüllen (z. B. _w38) behalten */
-  }
-  if (document.readyState === "complete") setTimeout(pauseWire, 0); else window.addEventListener("load", () => setTimeout(pauseWire, 50));
+  Z.fenster("pause", "omen", { nach(r, { m }) {
+    if (!Z.run) return;
+    const om = Z.run.v61omen, o = parse(Z.level), lied = o && o.k === "lied" && o.lied && LIEDER[o.lied];
+    if (!om && !lied) return;
+    let s = "";
+    if (om && OMEN[om]) s += "<b>☾ " + esc(L(OMEN[om].n)) + "</b> – " + esc(L(NAME[om])) + " " + esc(L(["kommt in diesem Lauf öfter.", "appears more often this run."]));
+    if (lied) s += (s ? "<br>" : "") + "<b>♪ " + esc(L(LIEDER[o.lied].n)) + "</b> – " + esc(L(LIEDER[o.lied].d));
+    const n = ARTEN.filter(k => M().seen[k]).length;
+    s += "<br><small>" + esc(L(["Begegnungen der Tiefe erlebt: ", "Encounters of the deep seen: "])) + n + "/" + ARTEN.length + "</small>";
+    Z.fenster.zeile(m, "v61-pause", s);
+  } });
 
   /* ---------- Erfolg ---------- */
   if (Array.isArray(Z.ACH) && !Z.ACH.some(a => a.id === "v61tiefe")) {

@@ -17,7 +17,7 @@
   "use strict";
   const Z = window.Z; if (!Z || Z.koop68 || !Z.koop) return;
   const K = Z.koop, inp = Z.input, L = v => Z.L(v);
-  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
 
   /* ---------- Spieler 2 löst W61-Begegnungen aus (wie W38) ---------- */
   function verdrahten() {
@@ -35,7 +35,7 @@
   verdrahten();
 
   /* ---------- Zustand ---------- */
-  const online = () => { const S = Z.online && Z.online.S; return !!(S && (S.playing || S.role)); };
+  const online = Z.U.online;
   const lokal = () => !!(K.p2 && K.src && K.src.kind !== "net" && !K.choose && !online());
   const eingeschaltet = () => !Z.settings || Z.settings.einstieg64 !== false;
   function ST() {

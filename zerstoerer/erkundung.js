@@ -14,15 +14,14 @@
   "use strict";
   const Z = window.Z, U = Z.U, T = Z.TILE, CW = Z.CW, CH = Z.CH, FX = Z.fx, A = Z.audio, L = v => Z.L(v);
   const TAU = Math.PI * 2;
-  const ui = () => Z.ui || {};
   /* Hinweise: über die gemeinsame Meldungs-Warteschlange (ui.js); mit Ort als kurze Zeile in der Welt */
   const toast = (h, ms, at, o) => { if (Z.ui && Z.ui.notify) Z.ui.notify(h, Object.assign({ dauer: ms }, at ? { ort: "welt", x: at.x, y: at.y } : {}, o || {})); else if (Z.toast) Z.toast(h, ms); };
   const Pat = () => { const P = Z.player; return P ? { x: P.x + P.w / 2, y: P.y - 6 } : null; };
-  const later = (fn, ms) => (Z.bossLater ? Z.bossLater(fn, ms) : window.setTimeout(fn, ms));
+  const later = Z.U.spaeter;
   let S = null; /* Zustand des aktuellen Gebiets */
 
   /* ======================= Belohnung ausschütten ======================= */
-  const tierNow = () => (Z.run ? Z.run.tier || 0 : 0);
+  const tierNow = Z.U.rang;
   function give(kind, x, y, q) {
     /* q: Güte 0 … 3 (Tiefe des Zweigs) */
     q = q || 0;
@@ -66,22 +65,14 @@
     toast("✦ <b>" + L(["Geheimnis", "Secret"]) + " " + n + "/" + tot + "</b>" + (what ? "<small>" + what + "</small>" : ""), 2600, Pat(), { prio: 1, art: "gold" });
   }
 
-  /* ======================= Aufbau je Gebiet ======================= */
-  function setup(lv) {
-    S = null;
-    if (!lv || lv.hub || lv.arena || lv.passage || !lv.cells || !lv.feats) return;
-    const R = Z.Rng(((lv.seed || 5) * 7919 + 101) >>> 0);
-    S = { lv, t: 0, found: new Set(), total: lv.secretsTotal || 0, rewards: [], keys: [], locks: [], levers: [], shrines: [], mouths: [], trial: null, exitTip: false, lockTip: 0, cellsIn: new Set() };
-    const secretCells = new Set((lv.secretsList || []).filter(s => s.k === "secret").map(s => s.cell));
-    S.secretCells = secretCells;
-    S.hints = geheimHinweise(lv, R); /* W13 R10: leise Hinweise auf Geheimkammern */
-    /* W13 R4 Sonderräume (welt.js specials): Kranplattformen */
-    S.kraene = (lv.specials || []).filter(o => o.k === "kran").map(o => ({ x: o.x, w: o.w, y0: o.yTop, y1: o.yBot, y: o.yBot, dir: -1, sp: 54, pause: 1.2, dy: 0 }));
+  function faesserLegen(lv, R) {
     /* W13 R7: rollende Fässer, Kronleuchter zum Schwingen, Gezeiten */
     S.rollers = (lv.rollers || []).map(r => ({ x: (r.x + 0.5) * T, y: (r.y + 1) * T, dir: r.dir, cx: +r.cell.split(",")[0], cy: +r.cell.split(",")[1], t: 1.5 + R() * 1.5, warn: false, barrels: [] }));
     S.swings = (lv.swings || []).map(o => { let ay = o.y; while (ay > 0 && lv.get(o.x, ay - 1) !== 1) ay--; const L0 = U.clamp((o.y - ay) * T + 3 * T, 48, 96); return { ax: (o.x + 0.5) * T, ay: ay * T, L: L0, th: 0, om: 0, cool: 0, t: R() * 9 }; });
     S.tides = (lv.tides || []).map(td => ({ td, ph: R() * 15, lvl: 0 }));
     S.specials = lv.specials || [];
+  }
+  function fundstueckeLegen(lv, R) {
     /* Fundstücke */
     for (const r of lv.rewards || []) S.rewards.push({ kind: r.kind, x: r.x * T + 8, y: (r.y + 1) * T, q: r.tier || 0, cell: r.cell, vault: !!r.vault, open: false, t: R() * 9, secret: !!r.secret });
     for (const f of lv.feats) {
@@ -111,6 +102,20 @@
       else if (f.t === "anvil") { if (Z.placeAnvilTile) Z.placeAnvilTile(f.x, f.y); }
       else if (f.t === "mouth") S.mouths.push({ x: px, y: f.y * T + 4, v: f.v || 1, up: f.up || 0, t: R() * 9 });
     }
+  }
+  /* ======================= Aufbau je Gebiet ======================= */
+  function setup(lv) {
+    S = null;
+    if (!lv || lv.hub || lv.arena || lv.passage || !lv.cells || !lv.feats) return;
+    const R = Z.Rng(((lv.seed || 5) * 7919 + 101) >>> 0);
+    S = { lv, t: 0, found: new Set(), total: lv.secretsTotal || 0, rewards: [], keys: [], locks: [], levers: [], shrines: [], mouths: [], trial: null, exitTip: false, lockTip: 0, cellsIn: new Set() };
+    const secretCells = new Set((lv.secretsList || []).filter(s => s.k === "secret").map(s => s.cell));
+    S.secretCells = secretCells;
+    S.hints = geheimHinweise(lv, R); /* W13 R10: leise Hinweise auf Geheimkammern */
+    /* W13 R4 Sonderräume (welt.js specials): Kranplattformen */
+    S.kraene = (lv.specials || []).filter(o => o.k === "kran").map(o => ({ x: o.x, w: o.w, y0: o.yTop, y1: o.yBot, y: o.yBot, dir: -1, sp: 54, pause: 1.2, dy: 0 }));
+    faesserLegen(lv, R);
+    fundstueckeLegen(lv, R);
     /* Ausgänge von Anfang an auf der Karte (klein: sobald sie im Kartenausschnitt liegen) */
     if (Z.explored) for (const d of lv.doors) if (d.kind === "exit") for (let y = d.y - 2; y <= d.y + 1; y++) for (let x = d.x - 2; x <= d.x + 2; x++) if (x >= 0 && y >= 0 && x < lv.W && y < lv.H) Z.explored[y * lv.W + x] = 1;
   }
@@ -178,7 +183,7 @@
   }
 
   /* ======================= Prüfungskammer ======================= */
-  const solid = v => v === 1 || v === 7 || v === 12;
+  const solid = Z.U.festT;
   function sealTrial(o) {
     const lv = Z.level, { ox, oy } = o;
     for (let y = oy; y < oy + CH; y++) for (const x of [ox, ox + CW - 1]) { const v = lv.get(x, y); if (!solid(v) && v !== 9) { o.sealed.push([x, y, v]); lv.set(x, y, 1); } }
@@ -412,7 +417,7 @@
         const frei = !kampf && !(P._flutT != null && pt - P._flutT < 8 && pt >= P._flutT);
         P.x = b[0] * T + 8 - P.w / 2; P.y = (b[1] + 1) * T - P.h; P.vx = P.vy = 0; P._swing = null; Z.achEv && Z.achEv("flutNass");
         if (frei) { P._flutT = pt; P.iframe = Math.max(P.iframe || 0, 0.3); }
-        else if (!(P._hzRT != null && pt - P._hzRT >= 0 && pt - P._hzRT < 1)) { P._hzRT = pt; const if0 = P.iframe || 0; Z.hurtPlayer(Math.round(P.hpMax * 0.08), { x: P.x, unblockable: true, hazard: true, force: true, kb: (Z.settings && Z.settings.bewegung117 === false) ? undefined : 0 }); P.iframe = if0; /* kein Treffer-Schutz geschenkt. W117: ohne Rückstoß – sonst warf der Treffer Ezekiel nach dem Zurücksetzen 170 px/s seitlich mit Hüpfer vom sicheren Platz (zurück ins Wasser) */ }
+        else if (!(P._hzRT != null && pt - P._hzRT >= 0 && pt - P._hzRT < 1)) { P._hzRT = pt; const if0 = P.iframe || 0; Z.hurtPlayer(Math.round(P.hpMax * 0.08), { x: P.x, unblockable: true, hazard: true, force: true, kb: 0 }); P.iframe = if0; /* kein Treffer-Schutz geschenkt. Ohne Rückstoß – sonst warf der Treffer Ezekiel nach dem Zurücksetzen 170 px/s seitlich mit Hüpfer vom sicheren Platz (zurück ins Wasser) */ }
         const now = S.t; if (!o.tip || now - o.tip > 20) { o.tip = now; toast(L(["Die Flut steigt – warte auf die Ebbe.", "The tide is rising – wait for low water."]), 2400, { x: P.x + P.w / 2, y: P.y - 10 }, { prio: 1 }); }
       }
     }
@@ -570,9 +575,7 @@
   }
   /* hohler Klang: Treffer auf feste Wand nahe einem unentdeckten Riss */
   let hohlT = 0;
-  const hpH0 = Z.hitProps;
-  Z.hitProps = function (r, dmg, act) {
-    const res = hpH0 ? hpH0.apply(this, arguments) : undefined;
+  Z.dazu("hitProps", function (r, dmg, act) {
     try {
       if (r && act && S && S.hints && S.hints.length && Z.level === S.lv && (S.t || 0) - hohlT > 0.4) {
         const x0 = Math.floor(r.x / T), x1 = Math.floor((r.x + r.w) / T), y0 = Math.floor(r.y / T), y1 = Math.floor((r.y + r.h) / T);
@@ -581,8 +584,7 @@
         if (hit) { hohlT = S.t || 0; const hx = hit[0] * T + 8, hy = hit[1] * T + 8; if (Z.geheimKlang) Z.geheimKlang("hohl", hx, hy); else A.play("crate", { vol: 0.35, rate: 0.55, x: hx }); FX.burst(hx, hy, 3, { col: [Z.tileCol || "#6a5a50", "#9a8a7a"], sp: 30, life: 0.5, size: 1.6, g: 400 }); }
       }
     } catch (err) { console.error(err); }
-    return res;
-  };
+  });
   /* Morsche Böden (lv.morsch): brechen unter einer schweren Landung (Sturz ≥ 4 Kacheln oder Sturzangriff) */
   function morschTick(P) {
     const lv = S.lv;
@@ -613,13 +615,11 @@
   }
 
   /* ======================= Ablauf ======================= */
-  const tick0 = Z.ebenenTick;
   /* W13 R3 Handheld: Anzeige- und Buchhaltungsteile (Ziel-Hinweis, Zeitzähler der Zeichnungen, Hebel-Schwung, Geheimkammer-
      und Ausgangs-Hinweis) einmal pro Bild mit gesammelter Zeit; Aufheben von Fundstücken/Schlüsseln und die Prüfung bleiben
      je Teilschritt (sonst könnte man bei schnellem Fall an einem Fundstück vorbeirutschen). */
   const erTakt0 = Z.bildTakt ? Z.bildTakt() : null, erTakt = dt => (!erTakt0 || Z.ebenenCull === false ? dt : erTakt0(dt)); /* Prüfschalter Z.ebenenCull=false: wie vorher */
-  Z.ebenenTick = function (dt) {
-    if (tick0) tick0(dt);
+  Z.dazu("ebenenTick", function (dt) {
     const P = Z.player; if (!S || !P || P.dead || Z.level !== S.lv) return;
     const px = P.x + P.w / 2, py = P.y + P.h;
     for (const r of S.rewards) if (!r.open && Math.abs(r.x - px) < 15 && Math.abs(r.y - py) < 22) openReward(r);
@@ -660,7 +660,7 @@
       toast("✦ <b>" + L(["Geheimnisse hier", "Secrets here"]) + ": " + n + "/" + S.total + "</b>" + (rest ? "<small>" + L(["Noch ", "Still "]) + rest + L([" Fundstücke abseits des Weges", " finds off the beaten path"]) + "</small>" : ""), 3400, { x: d.x * T + 8, y: d.y * T - 6 }, { prio: rest ? 1 : 0, art: "gold" });
       break;
     }
-  };
+  });
 
   /* ======================= Zeichnen ======================= */
   const COL = { gold: ["#ffd27a", "#c08a2a"], glut: ["#ff8a2a", "#ffd080"], waffe: ["#e8dcc8", "#ffd27a"], rolle: ["#f0e0b0", "#c04040"], heil: ["#ff5a5a", "#ffc0a0"], segen: ["#ffe9a0", "#ff9a5a"], runenstein: ["#ffb347", "#ff6a3a"], bewegung: ["#ff5a4e", "#ffd27a"] };
@@ -750,9 +750,7 @@
     c.fillStyle = "#3a2e26"; c.fillRect(x - 3.5, y - 3, 7, 1.5);
     if (m.up) { c.fillStyle = "rgba(255,210,122," + 0.5 * f + ")"; const ay = y + 9; c.beginPath(); c.moveTo(x - 3, ay + (m.up > 0 ? 3 : 0)); c.lineTo(x, ay + (m.up > 0 ? 0 : 3)); c.lineTo(x + 3, ay + (m.up > 0 ? 3 : 0)); c.fill(); }
   }
-  const dp0 = Z.drawParcours;
-  Z.drawParcours = function (c, t) {
-    if (dp0) dp0.apply(this, arguments);
+  Z.dazu("drawParcours", function (c, t) {
     if (!S || Z.level !== S.lv) return;
     const cam = Z.cam, vx0 = cam.x - 40, vx1 = cam.x + cam.w + 40, vy0 = cam.y - 60, vy1 = cam.y + cam.h + 60;
     const vis = (x, y) => x > vx0 && x < vx1 && y > vy0 && y < vy1;
@@ -771,11 +769,9 @@
     for (const s2 of S.swings || []) if (vis(s2.ax, s2.ay + s2.L)) drawSwing(c, s2, t);
     for (const o of S.tides || []) if (vis(o.td.xa * T, o.td.yw * T)) drawTide(c, o, t);
     if (S.hints && S.hints.length) drawHints(c, t, vis);
-  };
+  });
   /* Licht: Fundstücke, Schreine und Laternen leuchten durch die Dunkelheit (alle Grafikstufen) */
-  const le0 = Z.lightExtra;
-  Z.lightExtra = function (hole) {
-    if (le0) le0(hole);
+  Z.dazu("lightExtra", function (hole) {
     if (!S || Z.level !== S.lv) return;
     const cam = Z.cam, vis = (x, y) => x > cam.x - 80 && x < cam.x + cam.w + 80 && y > cam.y - 80 && y < cam.y + cam.h + 80;
     const tt = performance.now() / 1000;
@@ -784,7 +780,7 @@
     for (const k of S.keys) if (!k.got && vis(k.x, k.y)) hole(k.x, k.y - 14, 30, 0.55, "#ffd27a");
     for (const o of S.shrines) if (!o.used && vis(o.x, o.y)) hole(o.x, o.y - 16, 34, 0.5, o.kind === "segen" ? "#ffe0a0" : "#ff7a6a");
     if (S.trial && S.trial.state !== "done" && vis(S.trial.x, S.trial.y)) hole(S.trial.x, S.trial.y - 14, 34, 0.5, "#ff9a40");
-  };
+  });
 
   /* ======================= Wegweiser am Bildrand ======================= */
   /* Ein dezenter goldener Pfeil zeigt zum nächsten Ausgang, solange er nicht im Bild ist; mit Schlüssel in der Tasche
@@ -816,9 +812,7 @@
     c.fillStyle = col; c.beginPath(); c.moveTo(8, 0); c.lineTo(-5, -6); c.lineTo(-2, 0); c.lineTo(-5, 6); c.closePath(); c.fill();
     c.restore();
   }
-  const al0 = Z.drawAfterLight;
-  Z.drawAfterLight = function (c, cam, W2, H2, t) {
-    if (al0) al0.apply(this, arguments);
+  Z.dazu("drawAfterLight", function (c, cam, W2, H2, t) {
     if (!S || Z.level !== S.lv || (Z.settings && Z.settings.wegweiser === false)) return;
     const P = Z.player; if (!P || P.dead) return;
     const wa = zeigeWeg(); if (wa <= 0.01) return;
@@ -827,7 +821,7 @@
     for (const d of S.lv.doors) if (d.kind === "exit") { const dd = Math.hypot(d.x * T + 8 - px, (d.y + 0.5) * T - py); if (dd < bd) { bd = dd; best = d; } }
     if (best) arrow(c, cam, best.x * T + 8, (best.y + 0.5) * T, "#ffd27a", wa, t);
     if (hasKey()) for (const o of S.locks) if (!o.open) arrow(c, cam, o.x, (o.f.y0 + 1.5) * T, "#c88aff", wa, t);
-  };
+  });
 
   Z.erkundung = () => S;
 })();

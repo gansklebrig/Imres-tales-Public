@@ -7,7 +7,7 @@
    - Gegner-Ziele: die Z.updateEnemies-Hülle teilt Z.enemies in zwei Gruppen. Gruppe „Ziel Spieler 2“ läuft durch den
      Gegner-Kern (Z._ueKern, gegner.js) mit vorübergehend vertauschtem Z.player / Z.hurtPlayer – so greifen alle Angriffe,
      Griffe und Bossmuster unverändert, treffen aber Spieler 2.
-   - Kamera: Mitte zwischen beiden, sanfter Zoom (bis 0,78), Nachzügler wird nach kurzer Zeit herangezogen.
+   - Kamera: Mitte zwischen beiden, sanfter Zoom (bis 0,78, gegen Bosse 0,64), Nachzügler wird nach kurzer Zeit herangezogen.
    - Tod: Gefallene knien … liegen am Boden und werden vom anderen in einigen Sekunden aufgehoben; sonst kehren sie im
      nächsten Gebiet mit halbem Leben zurück. Der Lauf endet erst, wenn beide fallen.
    Speichern: Gold/Splitter/Tränke sind gemeinsam (Ezekiels Beutel → aktiver Spielstand Z.meta); Tasten/Figur global. */
@@ -16,7 +16,7 @@
   const Z = window.Z; if (!Z || Z.koop) return;
   const U = Z.U, T = Z.TILE, FX = Z.fx, A = Z.audio, W = Z.world, L = v => Z.L(v), inp = Z.input, D = Z.draw, C = Z.PC;
   const PI = Math.PI, TAU = PI * 2;
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
 
   /* ======================= EINSTELLUNGEN (global) ======================= */
   const ACT = ["left", "right", "up", "down", "jump", "roll", "a1", "a2", "s1", "s2", "use", "potion", "pause"];
@@ -333,17 +333,14 @@
   }
   /* Treffer von Ezekiel ziehen den Zorn auf ihn, Treffer von Spieler 2 auf Spieler 2 */
   let p2Hitting = 0;
-  const hit0 = Z.hitEnemy;
-  Z.hitEnemy = function (e, dmg, o) {
-    if (!K.p2) return hit0.apply(this, arguments);
-    const hp0 = e ? e.hp : 0, dead0 = e ? e.dead : true;
-    const r = hit0.apply(this, arguments);
-    try {
-      if (e && !(o && o.dot)) { e._kzAgg = 2.5; e._kzBy = p2Hitting ? 2 : 1; e._kzT = Math.min(e._kzT || 0, 0.05); }
-      if (p2Hitting && e && K.stats) { K.stats.dmg += Math.max(0, hp0 - Math.max(0, e.hp)); K.stats.hits++; if (!dead0 && (e.dead || e.hp <= 0)) K.stats.kills++; }
-    } catch (_) {}
-    return r;
-  };
+  Z.treffer("koop", {
+    vor(h) { h.koopHp = h.e.hp; },
+    immer(n, { e, o, koopHp }) {
+      if (!K.p2) return;
+      if (!o.dot) { e._kzAgg = 2.5; e._kzBy = p2Hitting ? 2 : 1; e._kzT = Math.min(e._kzT || 0, 0.05); }
+      if (p2Hitting && K.stats) { K.stats.dmg += Math.max(0, koopHp - Math.max(0, e.hp)); K.stats.hits++; if (e.dead || e.hp <= 0) K.stats.kills++; }
+    }
+  });
   const hitP2 = (e, dmg, o) => { p2Hitting++; try { return Z.hitEnemy(e, dmg, Object.assign({ src: "koop" }, o || {})); } finally { p2Hitting--; } };
 
   /* ======================= SCHADEN AN SPIELER 2 ======================= */
@@ -415,10 +412,8 @@
     const P = Z.player;
     if (P && P.koopDown) { P.koopDown = false; P.hp = 0; death0.call(Z, K.lastDeathO || {}); }
   }
-  const hurt0 = Z.hurtPlayer;
-  Z.hurtPlayer = function () { const P = Z.player; if (P && P.koopDown) return false; return hurt0.apply(this, arguments); };
-  const heal0 = Z.healPlayer;
-  Z.healPlayer = function () { const P = Z.player; if (P && P.koopDown) return; return heal0.apply(this, arguments); };
+  Z.wunde("koop", { vor(h, P) { if (P.koopDown) return false; } });
+  Z.heilung("koop", { vor(h, P) { if (P && P.koopDown) return false; } });
   const up0 = Z.updatePlayer;
   Z.updatePlayer = function (P, dt) {
     if (P && P.koopDown && P === Z.player) {
@@ -458,9 +453,10 @@
     }
     return best;
   }
-  function p2Move(P, dt) {
-    const I = K.held, Pr = K.pressed;
-    let h = (I.right ? 1 : 0) - (I.left ? 1 : 0);
+  /* Ein Schritt Bewegung, aufgeteilt wie bei Ezekiel (kampf.js, updatePlayer); „true“ heißt: der Schritt ist damit erledigt.
+     h = Laufrichtung, ctl = kann handeln (nicht betäubt oder eingesponnen), st = Zustände */
+  function p2Zeitgeber(P, dt) {
+    const Pr = K.pressed;
     P.time += dt; P.anim.t += dt;
     P.iframe = Math.max(0, P.iframe - dt); P.rollCd = Math.max(0, (P.rollCd || 0) - dt); if (P.dropT > 0) P.dropT = Math.max(0, P.dropT - dt);
     for (const k in P.cd) P.cd[k] = Math.max(0, P.cd[k] - dt);
@@ -468,16 +464,19 @@
     if (P.comboT > 0) { P.comboT -= dt; if (P.comboT <= 0) P.comboN = 0; }
     try { Z.statusTick(P, dt, true); } catch (_) {}
     if (Pr.jump) P.jumpBuf = 0.13; else P.jumpBuf = (P.jumpBuf || 0) - dt;
-    const st = P.st || {};
-    const ctl = !(st.stun > 0) && !(st.web > 0);
+  }
+  function p2Gepackt(P) {
+    const Pr = K.pressed;
     /* gepackt (Gegnergriff): rütteln befreit */
     if (P.grabbed) {
       const g = P.grabbed;
       if (g.dead || !g.act) P.grabbed = null;
-      else { for (const a of ["jump", "roll", "a1", "a2", "left", "right"]) if (Pr[a]) P.mash = (P.mash || 0) + 1; if (P.mash > 7) { P.grabbed = null; P.mash = 0; P.vy = -200; P.iframe = 0.6; if (Z.cancelEnemyAct) Z.cancelEnemyAct(g); } return; }
+      else { for (const a of ["jump", "roll", "a1", "a2", "left", "right"]) if (Pr[a]) P.mash = (P.mash || 0) + 1; if (P.mash > 7) { P.grabbed = null; P.mash = 0; P.vy = -200; P.iframe = 0.6; if (Z.cancelEnemyAct) Z.cancelEnemyAct(g); } return true; }
     }
-    if (P.hurtT > 0) { P.hurtT -= dt; P.vy = Math.min(P.vy + C.GRAV * dt, C.MAXFALL); P.vx *= Math.pow(0.05, dt); Z.moveBody(P, dt); return; }
-    if (!ctl) { P.vx *= Math.pow(0.01, dt); h = 0; }
+    return false;
+  }
+  function p2Trank(P, dt, ctl) {
+    const Pr = K.pressed;
     /* Trank aus dem gemeinsamen Beutel */
     if (P.drinkT > 0) { P.drinkT -= dt; if (P.drinkT <= 0) { const n = Math.round(P.hpMax * 0.55); P.hp = Math.min(P.hpMax, P.hp + n); FX.text(P.x + P.w / 2, P.y - 10, "+" + n, "#8fe08a"); FX.burst(P.x + P.w / 2, P.y + 8, 14, { col: ["#ff6a6a", "#ffb0a0"], sp: 50, up: 40, life: 0.7, size: 2, kind: "glow", add: true }); A.play("heal", { vol: 0.6 }); } }
     if (Pr.potion && ctl && P.drinkT <= 0) {
@@ -485,6 +484,9 @@
       if (Q && Q.potions > 0 && P.hp < P.hpMax) { Q.potions--; P.drinkT = 0.42; A.play("potion", { vol: 0.6 }); FX.text(P.x + P.w / 2, P.y - 6, L(["Trank (gemeinsam)", "Potion (shared)"]), "#ffb0a0"); }
       else if (Q && Q.potions <= 0) { FX.text(P.x + P.w / 2, P.y - 6, L(["Kein Trank mehr", "No potions left"]), "#a99a8b"); A.play("ui", { vol: 0.3 }); }
     }
+  }
+  function p2Leiter(P, dt, h, ctl) {
+    const I = K.held, Pr = K.pressed;
     /* Leiter */
     const cx = P.x + P.w / 2, tx = Math.floor(cx / T);
     const onLad = W.isLadder(tx, Math.floor((P.y + P.h - 2) / T)) || W.isLadder(tx, Math.floor((P.y + 4) / T));
@@ -501,25 +503,32 @@
       P.anim.climb = (P.anim.climb || 0) + Math.abs(v) * dt * 8; P.vx = 0; P.vy = v * C.CLIMB;
       if (!still && v < 0) { const top = Math.floor((P.y + P.h - 2) / T); P.y = top * T - P.h; P.climbing = false; P.onGround = true; P.vy = 0; }
       else if (!still) P.climbing = false;
-      else { const w117y = P.y; P.y = ny; if (v < 0 && Z.bewegung117) Z.bewegung117.leiterKopf(P, w117y, dt); /* W117: Kopf stößt an die Decke (Leiter unter Fels) – für Spieler 2 gab es nicht einmal das W90-Netz */ if (v > 0) { const fb = Math.floor((P.y + P.h) / T); if (W.solidT(W.tile(tx, fb))) { P.y = fb * T - P.h; P.climbing = false; P.onGround = true; P.vy = 0; } } }
+      else { const y0 = P.y; P.y = ny; if (v < 0) Z.bewegungsnetz.leiterKopf(P, y0, dt); /* Leiter unter Fels: Kopf stößt an */ if (v > 0) { const fb = Math.floor((P.y + P.h) / T); if (W.solidT(W.tile(tx, fb))) { P.y = fb * T - P.h; P.climbing = false; P.onGround = true; P.vy = 0; } } }
       if (h) P.face = h;
       if (P.climbing && P.jumpBuf > 0) { P.jumpBuf = 0; P.climbing = false; P.ladNo = 0.3; if (I.down) P.vy = 60; else { P.vy = -C.JUMP * (h ? 0.85 : 0.75); P.vx = h * C.RUN; A.play("jump", { vol: 0.3, rate: 1.1 }); } }
       if (P.climbing && (Pr.a1 || Pr.a2 || Pr.s1 || Pr.s2 || Pr.roll)) { P.climbing = false; P.ladNo = 0.3; }
-      if (P.climbing) return;
+      if (P.climbing) return true;
     }
+    return false;
+  }
+  function p2Rolle(P, dt, h, ctl) {
+    const Pr = K.pressed;
     /* Rolle / Fuchssprung */
     if (P.rollT > 0) {
       P.rollT -= dt; P.vx = P.rollDir * (P.ch === "E" ? 300 : 285);
       P.vy = Math.min(P.vy + C.GRAV * dt, C.MAXFALL); Z.moveBody(P, dt);
       if (P.rollT <= 0) { P.rollCd = 0.3; P.vx *= 0.5; }
-      return;
+      return true;
     }
     if (Pr.roll && ctl && P.rollCd <= 0 && !P.act && P.bear <= 0) {
       P.rollT = 0.3; P.rollDir = h || P.face; P.face = P.rollDir; P.iframe = Math.max(P.iframe, 0.26); P.act = null; P.chargeT = 0;
       A.play("roll", { vol: 0.4, rate: P.ch === "E" ? 1.25 : 1 });
       if (P.ch === "E") FX.burst(P.x + P.w / 2, P.y + 18, 8, { col: ["#e08a3a", "#ffd0a0"], sp: 60, life: 0.35, size: 2, kind: "spark", add: true });
-      return;
+      return true;
     }
+    return false;
+  }
+  function p2Laufen(P, dt, h, st) {
     /* Laufen */
     const charging = P.act && P.act.type === "bow";
     let max = C.RUN * (P.bear > 0 ? 0.88 : 1) * (st.slow > 0 ? 0.6 : 1) * (charging ? 0.42 : 1);
@@ -529,6 +538,9 @@
     const acc = P.onGround ? (h && Math.sign(h) !== Math.sign(P.vx) ? C.TURN_G : h ? C.ACC_G : C.DEC_G) : (h ? C.ACC_A : C.DEC_A);
     P.vx = U.approach(P.vx, want, acc * dt);
     if (h && !(P.act && P.act.lock) && !charging) P.face = h; else if (h && charging) P.face = h;
+  }
+  function p2Springen(P, dt, ctl, st) {
+    const I = K.held;
     /* Springen (Kojote, Puffer, Doppelsprung, Durchfallen) */
     if (P.onGround) { P.coyote = C.COYOTE; P.airJumps = 1; } else P.coyote = Math.max(0, (P.coyote || 0) - dt);
     if (P.jumpBuf > 0 && ctl && !(st.root > 0)) {
@@ -538,6 +550,9 @@
     }
     if (P.jumpHeld && !I.jump && P.vy < 0) { P.vy *= C.CUT + 0.05; P.jumpHeld = false; }
     if (P.vy >= 0) P.jumpHeld = false;
+  }
+  function p2Fallen(P, dt) {
+    const I = K.held;
     let g = C.GRAV * (P.vy > 0 ? C.FALL : 1);
     if (Math.abs(P.vy) < C.HANGV && I.jump && !P.onGround) g *= 0.55;
     P.vy = Math.min(P.vy + g * dt, C.MAXFALL);
@@ -548,6 +563,20 @@
     if (P.anim.land > 0) P.anim.land -= dt;
     P.anim.run += Math.abs(P.vx) * dt / 9;
     if (P.onGround && !P.onPlat) { P.safeT = (P.safeT || 0) + dt; if (P.safeT > 0.4) { P.lastSafe = { x: P.x, y: P.y }; P.safeT = 0; } }
+  }
+  function p2Move(P, dt) {
+    const I = K.held, st = P.st || {};
+    p2Zeitgeber(P, dt);
+    const ctl = !(st.stun > 0) && !(st.web > 0);
+    if (p2Gepackt(P)) return;
+    if (P.hurtT > 0) { P.hurtT -= dt; P.vy = Math.min(P.vy + C.GRAV * dt, C.MAXFALL); P.vx *= Math.pow(0.05, dt); Z.moveBody(P, dt); return; }
+    if (!ctl) P.vx *= Math.pow(0.01, dt);
+    const h = ctl ? (I.right ? 1 : 0) - (I.left ? 1 : 0) : 0;
+    p2Trank(P, dt, ctl);
+    if (p2Leiter(P, dt, h, ctl) || p2Rolle(P, dt, h, ctl)) return;
+    p2Laufen(P, dt, h, st);
+    p2Springen(P, dt, ctl, st);
+    p2Fallen(P, dt);
   }
 
   /* ======================= FÄHIGKEITEN ======================= */
@@ -1058,10 +1087,8 @@
     } catch (e) { console.error("koop", e); }
     return r;
   };
-  const nr0 = Z.newRun;
-  Z.newRun = function () { const r = nr0.apply(this, arguments); try { K.stats = null; if (K.p2) { K.stats = { dmg: 0, kills: 0, revives: 0, downs: 0, hits: 0, ch: K.p2.ch }; K.p2.waffe = null; if (Z.meta) { Z.meta.koop = Z.meta.koop || { joins: 0, revives: 0, runs: 0 }; Z.meta.koop.runs = (Z.meta.koop.runs | 0) + 1; } if (Z.run) Z.run.koop = K.p2.ch; } } catch (_) {} return r; };
-  const btc0 = Z.backToCamp;
-  if (btc0) Z.backToCamp = function () { const r = btc0.apply(this, arguments); return r; };
+  Z.dazu("newRun", function () { try { K.stats = null; if (K.p2) { K.stats = { dmg: 0, kills: 0, revives: 0, downs: 0, hits: 0, ch: K.p2.ch }; K.p2.waffe = null; if (Z.meta) { Z.meta.koop = Z.meta.koop || { joins: 0, revives: 0, runs: 0 }; Z.meta.koop.runs = (Z.meta.koop.runs | 0) + 1; } if (Z.run) Z.run.koop = K.p2.ch; } } catch (_) {} });
+  Z.dazu("backToCamp", function () {  });
 
   /* ======================= KAMERA ======================= */
   const cam = Z.cam, camUp0 = cam.update;
@@ -1077,7 +1104,12 @@
   cam.update = function (dt, p) {
     const Q = K.p2;
     if (!Q || p !== Z.player || !Z.level || !p) {
-      if (K.zoom !== 1 && K.baseS) { K.zoom = Math.min(1, K.zoom + dt * 0.8); applyZoom(K.zoom); if (K.zoom >= 1) { K.zoom = 1; applyZoom(1); K.baseS = 0; K.lastS = 0; } }
+      /* allein: nur im Kampf gegen einen Wächter ein Stück zurück, wenn er sonst aus dem Bild ragt (randblick.js) */
+      const S0 = K.baseS || Z.gfx.scale, cv = document.getElementById("cv"), z = cv && p && Z.bossZoom ? Z.bossZoom(dt, p, cv.width / S0, cv.height / S0) : 1;
+      if (K.zoom !== 1 || z < 1) {
+        K.zoom += (z - K.zoom) * (1 - Math.pow(0.2, dt)); if (z === 1 && K.zoom > 0.998) K.zoom = 1;
+        applyZoom(K.zoom); if (K.zoom === 1) { K.baseS = 0; K.lastS = 0; }
+      }
       return camUp0.apply(this, arguments);
     }
     /* Mitte beider (Gefallene ziehen die Kamera nur halb), Zoom so, dass beide ins Bild passen */
@@ -1087,7 +1119,7 @@
     const S0 = K.baseS || Z.gfx.scale, cv = document.getElementById("cv");
     const baseW = cv ? cv.width / S0 : cam.w, baseH = cv ? cv.height / S0 : cam.h;
     const needW = Math.abs(ax - bx) + 150, needH = Math.abs(ay - by) + 110;
-    const zT = U.clamp(Math.min(1, baseW / needW, baseH / needH), 0.78, 1);
+    const zT = U.clamp(Math.min(1, baseW / needW, baseH / needH), Z.level.arena || cam.lock ? 0.64 : 0.78, 1); /* gegen Bosse weiter: beide weichen oft in verschiedene Ecken aus */
     K.zoom += (zT - K.zoom) * (1 - Math.pow(0.12, dt));
     if (Math.abs(K.zoom - 1) < 0.002 && zT === 1) K.zoom = 1;
     applyZoom(K.zoom);
@@ -1096,7 +1128,7 @@
   };
 
   /* ======================= ZEICHNEN ======================= */
-  const lowGfx = () => !!(Z.gq && Z.gq.lean);
+  const lowGfx = Z.U.schlank;
   function legsHuman(c, P, t, col, colB, boot) {
     const run = P.onGround && Math.abs(P.vx) > 12, ph = P.anim.run;
     let a1 = 0, a2 = 0;
@@ -1262,7 +1294,7 @@
     c.save(); c.globalAlpha *= flick ? 0.45 : 1;
     D.ell(c, cx, fy + 0.4, P.bear > 0 ? 11 : 6, 1.3, "rgba(0,0,0,.25)");
     c.translate(cx, fy); c.scale(P.face || 1, 1);
-    drawBody(c, P, t, P.ch);
+    Z.draw.mitTusche(0.7, drawBody, null, [c, P, t, P.ch]);
     c.restore();
     }
     if (Z.addLight && !P.down) Z.addLight(cx, P.y + 10, P.ch === "E" ? 64 : 58, P.ch === "E" ? "#ffe0a0" : "#ffd8a0", 0.3);
@@ -1465,14 +1497,7 @@
 
   /* ======================= RÜCKBLICK / SPIELBERICHT ======================= */
   K.summary = () => K.stats ? { figur: K.stats.ch || (K.p2 && K.p2.ch), dmg: Math.round(K.stats.dmg), kills: K.stats.kills, revives: K.stats.revives, downs: K.stats.downs } : null;
-  if (Z.ui && Z.ui.deathScreen) {
-    const ds0 = Z.ui.deathScreen;
-    Z.ui.deathScreen = function () {
-      const r = ds0.apply(this, arguments);
-      try { addSummary(); } catch (_) {}
-      return r;
-    };
-  }
+  Z.fenster("deathScreen", "koop", { nach() { addSummary(); } });
   /* Lauf-Rückblick (rueckblick.js, W21): Abschnitt für Spieler 2 vor den Knöpfen einfügen – zeigt beide */
   if (Z.ui && Z.ui.open) {
     const open0 = Z.ui.open;

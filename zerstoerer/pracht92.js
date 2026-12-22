@@ -194,7 +194,7 @@
     const lv = Z.level; if (!lv || !lv.get) return null;
     if (RUNS && runsLv === lv && runsVer === ver) return RUNS;
     const get = lv.get, Wd = lv.W, Hd = lv.H, out = [];
-    const fest = v => v === 1 || v === 7, steg = v => v === 2 || v === 8 || v === 10 || v === 11;
+    const fest = Z.U.fest, steg = v => v === 2 || v === 8 || v === 10 || v === 11;
     for (let y = 1; y < Hd; y++) {
       let s = -1, art = 0;
       for (let x = 0; x <= Wd; x++) {
@@ -233,24 +233,10 @@
 
   /* ---------- Schalter in „Grafik & Leistung“ ---------- */
   function neuMalen() { if (G.chunks) G.chunks.clear(); }
-  function menue() {
-    const ui = Z.ui; if (!ui || !ui.graphics) return setTimeout(menue, 60);
-    const g0 = ui.graphics;
-    ui.graphics = function () {
-      const r = g0.apply(this, arguments);
-      try {
-        const m = document.getElementById("modal"); if (!m || m.querySelector("[data-pracht92]")) return r;
-        const ref = m.querySelector("[data-glanz75]"), lab = ref && ref.closest("label");
-        const html = '<label class="schalter" title="' + L(["Hintergrund gedämpft, Fels und Laufflächen mit Kantenlicht – auf allen Stufen, kostet nichts je Bild", "Muted background, rock and floors with rim light – all quality levels, free per frame"]) + '"><input type="checkbox" data-pracht92="1"' + (an() ? " checked" : "") + "> " +
-          L(["Klare Spielfläche (Fels hebt sich vom Hintergrund ab)", "Clear playfield (rock stands out from the background)"]) + "</label>";
-        if (lab) lab.insertAdjacentHTML("afterend", html); else { const e = m.querySelector(".einst"); if (e) e.insertAdjacentHTML("beforeend", html); }
-        const cb = m.querySelector("[data-pracht92]");
-        if (cb) cb.onchange = () => { Z.settings.pracht92 = !!cb.checked; Z.saveSettings && Z.saveSettings(); neuMalen(); };
-      } catch (e) { console.error("pracht92", e); }
-      return r;
-    };
-  }
-  menue();
+  Z.menue.haken({ wo: "graphics", k: "pracht92", s: "pracht92", unter: ['[data-glanz75]'],
+    text: ["Klare Spielfläche (Fels hebt sich vom Hintergrund ab)", "Clear playfield (rock stands out from the background)"],
+    info: ["Hintergrund gedämpft, Fels und Laufflächen mit Kantenlicht – auf allen Stufen, kostet nichts je Bild", "Muted background, rock and floors with rim light – all quality levels, free per frame"],
+    danach: neuMalen });
 
   /* ---------- Prüfhilfe: Luminanz-Abstand Laufkante/Fels ↔ Rückwand im aktuellen Bild ----------
      Für jede sichtbare Lauffläche mit zwei Reihen freier Rückwand darüber: mittlere Luma (0–255, Rec.709 auf sRGB-Werten)

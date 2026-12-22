@@ -8,8 +8,8 @@
    Farbregel: kein Blau. */
 (function () {
   "use strict";
-  const Z = window.Z, U = Z.U, T = Z.TILE, FX = Z.fx, A = Z.audio, L = v => Z.L(v);
-  const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+  const Z = window.Z, T = Z.TILE, FX = Z.fx, A = Z.audio, L = v => Z.L(v);
+  const esc = Z.U.esc;
   const MAXH = 5;
   const H = [
     null,
@@ -31,8 +31,7 @@
   function metaH() { const m = M(); const h = m.haerte || (m.haerte = { siege: {} }); h.max = Math.min(MAXH, m.skulls || 0); h.sel = m.skullSel || 0; h.siege = h.siege || {}; return h; }
 
   /* ---------- Lauf: Kennung für Rückblick/HUD ---------- */
-  const nr0 = Z.newRun;
-  Z.newRun = function () { const r = nr0.apply(this, arguments); try { if (Z.run) { const s = stufe(); Z.run.haerte = { stufe: s, name: s ? H[s].n : ["Härte 0", "Hardness 0"] }; } metaH(); } catch (e) { console.error("haerte", e); } return r; };
+  Z.dazu("newRun", function () { try { if (Z.run) { const s = stufe(); Z.run.haerte = { stufe: s, name: s ? H[s].n : ["Härte 0", "Hardness 0"] }; } metaH(); } catch (e) { console.error("haerte", e); } });
 
   /* ---------- H1: Elite + Gäste aus tieferen Gebieten / H3: Tempo / H4: Wächter-Verstärkung ---------- */
   function gastId(lv) {
@@ -41,36 +40,29 @@
     const foes = Z.BIOMES[Z.R.pick ? Z.R.pick(cand) : cand[0]].foes, ids = Object.keys(foes).filter(id => Z.ENEMIES[id] && !Z.ENEMIES[id].boss && !Z.ENEMIES[id].fly);
     if (!ids.length) return null; let sum = 0; for (const id of ids) sum += foes[id]; let r = Z.R() * sum; for (const id of ids) { r -= foes[id]; if (r <= 0) return id; } return ids[0];
   }
-  const sp0 = Z.spawnEnemy;
-  Z.spawnEnemy = function (id, x, y, o) {
-    o = o || {};
-    const lv = Z.level, def = Z.ENEMIES[id], plain = def && !def.boss && !/^mb_/.test(id) && !o.master && normalArea(lv) && !(Z.boss && !Z.bossDefeated);
-    if (plain && ab(1) && !o.elite) {
-      if (Z.R() < 0.12) { const g = gastId(lv); if (g) id = g; } /* Gast aus der nächsten Stufe (gleiche Anzahl Gegner) */
-      if (Z.R() < 0.08) o = Object.assign({}, o, { elite: true });
+  const erscheinen = Z.erscheinen("haerte", {
+    vor(h) {
+      const id = h.id, o = h.o, lv = Z.level, def = Z.ENEMIES[id], plain = def && !def.boss && !/^mb_/.test(id) && !o.master && normalArea(lv) && !(Z.boss && !Z.bossDefeated);
+      if (!plain || !ab(1) || o.elite) return;
+      if (Z.R() < 0.12) { const g = gastId(lv); if (g) h.id = g; } /* Gast aus der nächsten Stufe (gleiche Anzahl Gegner) */
+      if (Z.R() < 0.08) h.o = Object.assign({}, o, { elite: true });
+    },
+    nach(e) {
+      if (!ab(3)) return;
+      if (e.def.boss) e.tempoBonus = (e.tempoBonus || 1) * 1.08; /* kürzere Pausen, die Vorwarnungen bleiben (bossphasen) */
+      else if (e.def.atks && !e._hT) { e._hT = 1; e.def = Object.assign({}, e.def, { atks: e.def.atks.map(a => Object.assign({}, a, { pre: a.pre ? Math.max(Math.min(a.pre, 0.3), a.pre * 0.85) : a.pre, cd: a.cd ? a.cd * 0.85 : a.cd })) }); }
     }
-    const e = sp0.call(this, id, x, y, o);
-    try {
-      if (e && ab(3)) {
-        if (e.def.boss) e.tempoBonus = (e.tempoBonus || 1) * 1.08; /* kürzere Pausen, die Vorwarnungen bleiben (bossphasen) */
-        else if (e.def.atks && !e._hT) { e._hT = 1; e.def = Object.assign({}, e.def, { atks: e.def.atks.map(a => Object.assign({}, a, { pre: a.pre ? Math.max(Math.min(a.pre, 0.3), a.pre * 0.85) : a.pre, cd: a.cd ? a.cd * 0.85 : a.cd })) }); }
-      }
-    } catch (err) { console.error("haerte", err); }
-    return e;
-  };
-  const ue0 = Z.updateEnemies;
-  Z.updateEnemies = function (dt) {
-    const r = ue0.apply(this, arguments);
+  });
+  Z.dazu("updateEnemies", function (dt) {
     try {
       const b = Z.boss;
       if (b && b.warden && !b.dead && ab(4) && !b._hAdd && b.hp < b.hpMax * 0.5 && !b.trans) {
         b._hAdd = true; const lv = Z.level, foes = (Z.BIOMES[lv.biome] || {}).foes || {}, ids = Object.keys(foes).filter(i => Z.ENEMIES[i] && !Z.ENEMIES[i].boss);
-        for (const s of [-1, 1]) { const id = ids.length ? ids[(Z.R() * ids.length) | 0] : null; if (!id) break; const e = sp0(id, b.x + b.w / 2 + s * 90, b.y + b.h, { tier: (Z.run && Z.run.tier) || 0 }); if (e) { e.aware = true; e.master = b; e.spawnT = 0.6; FX.burst(e.x + e.w / 2, e.y + e.h / 2, 12, { col: ["#3a3030", "#b0303a"], sp: 70, life: 0.5, size: 3, kind: "smoke" }); } }
+        for (const s of [-1, 1]) { const id = ids.length ? ids[(Z.R() * ids.length) | 0] : null; if (!id) break; const e = erscheinen({ id, x: b.x + b.w / 2 + s * 90, y: b.y + b.h, o: { tier: (Z.run && Z.run.tier) || 0 } }); if (e) { e.aware = true; e.master = b; e.spawnT = 0.6; FX.burst(e.x + e.w / 2, e.y + e.h / 2, 12, { col: ["#3a3030", "#b0303a"], sp: 70, life: 0.5, size: 3, kind: "smoke" }); } }
         FX.text(b.x + b.w / 2, b.y - 16, L(["Der Wächter ruft Verstärkung!", "The warden calls for aid!"]), "#e05a3a", true);
       }
     } catch (err) { console.error("haerte", err); }
-    return r;
-  };
+  });
 
   /* ---------- H2: Dürre ---------- */
   if (Z.QUELLE && Z.QUELLE.chance) { const qc0 = Z.QUELLE.chance; Z.QUELLE.chance = lv => qc0(lv) * (ab(2) ? 0.5 : 1); }
@@ -93,29 +85,17 @@
   const inFluch = (x, y) => { const lv = Z.level; return !!(lv && lv._fluch && lv._fluch.size && lv._fluch.has(Math.floor(x / T / Z.CW) + "," + Math.floor(y / T / Z.CH))); };
   const pIn = () => { const P = Z.player; return P && inFluch(P.x + P.w / 2, P.y + P.h / 2); };
   Z.haerteInFluch = inFluch; /* W27 Koop: Fluchzonen gelten auch für Spieler 2 (koop.js) */
-  const la0 = Z.loadArea;
-  Z.loadArea = function () { const r = la0.apply(this, arguments); try { fluchSetup(Z.level); } catch (e) { console.error("haerte", e); } return r; };
-  const hp0 = Z.hurtPlayer;
-  Z.hurtPlayer = function (d, o) { if (typeof d === "number" && d > 0 && pIn()) d *= 1.25; return hp0.call(this, d, o); };
-  const hl0 = Z.healPlayer;
-  if (hl0) Z.healPlayer = function (n) { if (typeof n === "number" && n > 0 && pIn()) n *= 0.5; return hl0.call(this, n); };
-  const up0 = Z.updatePickups;
-  Z.updatePickups = function (dt) {
-    const r = up0.apply(this, arguments);
+  Z.dazu("loadArea", function () { try { fluchSetup(Z.level); } catch (e) { console.error("haerte", e); } });
+  Z.wunde("fluchzone", { vor(h) { if (pIn()) h.dmg *= 1.25; } });
+  Z.heilung("fluchzone", { vor(h) { if (h.n > 0 && pIn()) h.n *= 0.5; } });
+  Z.dazu("updatePickups", function (dt) {
     try { const lv = Z.level; if (lv && lv._fluch && pIn() && !lv._fluchTip) { lv._fluchTip = true; Z.toast && Z.toast("☠ " + L(["Fluchzone: Treffer härter, Heilung halb – Kills geben mehr Splitter.", "Curse zone: hits harder, healing halved – kills give more shards."]), 3000); A.play("dark", { vol: 0.4 }); } } catch (_) {}
-    return r;
-  };
+  });
 
   /* ---------- Belohnungen ---------- */
   const ds0 = Z.dropShards;
   Z.dropShards = function (x, y, n) { const s = stufe(); if (s && typeof n === "number") n *= 1 + 0.1 * s; if (typeof n === "number" && inFluch(x, y)) n *= 1.5; return ds0.call(this, x, y, n); };
-  const ke0 = Z.killEnemy;
-  Z.killEnemy = function (e, o) {
-    const was = e && !e.dead;
-    const r = ke0.apply(this, arguments);
-    try { if (was && e.elite && ab(3) && Z.R() < 0.04 * stufe() && Z.spawnReward) Z.spawnReward("glut", e.x + e.w / 2, e.y + e.h / 2, { n: 1 }); } catch (_) {}
-    return r;
-  };
+  Z.tod("haerte", { nach(r, { e }) { if (e.elite && ab(3) && Z.R() < 0.04 * stufe() && Z.spawnReward) Z.spawnReward("glut", e.x + e.w / 2, e.y + e.h / 2, { n: 1 }); } });
   /* Sieg auf Härte n merken (alle drei Enden zählen; Barmherzigkeit zählt nicht) */
   function onEnding() {
     const run = Z.run; if (!run || run._hEnd || run.gnade || Z.player && Z.player.dead) return; run._hEnd = true;
@@ -125,8 +105,7 @@
     if (!m.capes[CAPE[s][0]]) { m.capes[CAPE[s][0]] = 1; Z.ui.notify && Z.ui.notify("☠ <b>" + esc(L(H[s].n)) + "</b><br><small>" + L(["Neuer Umhang: ", "New cape: "]) + esc(L(CAPE[s][1])) + "</small>", { prio: 1, art: "sieg", dauer: 3600 }); }
     Z.saveMeta();
   }
-  function hookEnding() { if (!Z.ui || !Z.ui.ending || Z.ui._hEnd) return false; const e0 = Z.ui.ending; Z.ui.ending = function () { try { onEnding(); } catch (err) { console.error("haerte", err); } return e0.apply(this, arguments); }; Z.ui._hEnd = true; return true; }
-  if (!hookEnding()) window.addEventListener("load", hookEnding);
+  Z.fenster("ending", "haerte", { vor: onEnding });
 
   /* Umhänge und Erfolge je Härte */
   if (Z.CAPES) for (const n in CAPE) Z.CAPES[CAPE[n][0]] = { n: CAPE[n][1], c: CAPE[n][2] };
@@ -185,9 +164,7 @@
   if (!installAltar()) window.addEventListener("load", installAltar);
 
   /* Fluchzonen sichtbar machen: dunkles Violett über den Räumen, aufsteigende Funken */
-  const al0 = Z.drawAfterLight;
-  Z.drawAfterLight = function (c, cam, W2, H2, t) {
-    if (al0) al0.apply(this, arguments);
+  Z.dazu("drawAfterLight", function (c, cam, W2, H2, t) {
     try {
       const lv = Z.level; if (!lv || !lv._fluch || !lv._fluch.size) return;
       for (const k of lv._fluch) {
@@ -196,7 +173,7 @@
         if (Math.random() < 0.25) FX.p({ x: x0 + Math.random() * w, y: y0 + h - 4 - Math.random() * h * 0.6, vx: 0, vy: -18, life: 1.2, size: 1.4, col: "#b05ac0", kind: "glow", add: true });
       }
     } catch (e) { /* still */ }
-  };
+  });
 
   Z.haerte = { stufe, def: n => H[n] || null, wahl, meta: metaH, MAX: MAXH, _fluch: () => Z.level && Z.level._fluch ? [...Z.level._fluch] : [] };
 })();

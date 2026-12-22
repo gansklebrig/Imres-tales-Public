@@ -13,11 +13,11 @@
 (function () {
   "use strict";
   const Z = window.Z, A = Z.audio, L = v => Z.L(v);
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
   const M = () => Z.meta;
   const S = () => Z.stats || {};
   const ui = () => Z.ui || {};
-  const lo = () => !!(Z.gq && Z.gq.level === 0);
+  const lo = Z.U.schlank;
   const MAX_AKT = 3;
 
   /* ======================= BEWOHNER, DIE AUFTRÄGE VERGEBEN ======================= */
@@ -335,7 +335,6 @@
     o: ["Für Holm. Er hat immer gesagt, man muss etwas einsetzen, damit es zählt. Ein Ende – mit mindestens einem Pakt.", "For Holm. He always said you have to stake something for it to count. An ending – with at least one pact."],
     d: ["Holm hätte gebetet. Ich zünde eine Kerze an. Für dich.", "Holm would have prayed. I'll light a candle. For you."], r: RW(90, lore("Holm und Tavik", "Holm and Tavik", "Holm hat jeden Abend gebetet, auch als keiner mehr zuhörte. Tavik hat jeden Abend gelacht, auch als es nichts zu lachen gab. Ich weiß nicht, wer von beiden recht hatte. Ich glaube, man braucht beides.", "Holm prayed every evening, even when no one was listening any more. Tavik laughed every evening, even when there was nothing to laugh about. I don't know which of them was right. I think you need both.")) });
   const QI = {}; for (const x of Q) QI[x.id] = x;
-  Z.AUFTR = Q;
 
   /* ======================= KETTEN ======================= */
   const CHAINS = {
@@ -347,7 +346,6 @@
     rudel: { g: "wendel", n: ["Das Rudel", "The Pack"], ach: "q_rudel", titel: ["Rudelführer", "Pack Leader"], cape: "rudel" }
   };
   for (const k in CHAINS) CHAINS[k].len = Q.filter(x => x.ch && x.ch[0] === k).length;
-  Z.AUFTR_CHAINS = CHAINS;
   /* Umhänge der Ketten (kein Blau) */
   if (Z.CAPES) Object.assign(Z.CAPES, {
     jaeger: { n: ["Waldläufer", "Ranger"], c: ["#4a5a2a", "#1e2410"] }, garten: { n: ["Echos Garten", "Echo's Garden"], c: ["#7a9a3a", "#c8902a"] },
@@ -738,24 +736,15 @@
     u.open._auftr = true;
   }
   /* Pausemenü: aktive Aufträge rechts, Knöpfe für Übersicht und HUD */
-  function hookPause() {
-    const u = ui(); if (!u.pause || u.pause._auftr) return;
-    const p0 = u.pause;
-    u.pause = function () {
-      const r = p0.apply(this, arguments);
-      try {
-        const info = document.querySelector("#modal .pausenmenue .p-info"), k = document.querySelector("#modal .pausenmenue .knoepfe");
-        if (info && !info.querySelector(".au-pause")) {
-          const s = ST(), d = document.createElement("div"); d.className = "au-pause";
-          d.innerHTML = "<h3>📜 " + L(["Aufträge", "Tasks"]) + " <small>" + s.akt.length + "/" + MAX_AKT + "</small></h3>" + (s.akt.length ? s.akt.map(a => { const x = QI[a.id]; return '<div class="au-pz"><span style="color:' + GIVER[x.g].col + '">' + esc(GIVER[x.g].n) + "</span> " + esc(L(x.t)) + bar(prog(a), x.n) + "<small>" + fmtN(prog(a)) + " / " + fmtN(x.n) + (a.ok ? " ✓ " + L(["abholen", "collect"]) : x.run ? " · " + L(["in einem Lauf", "in one run"]) : "") + "</small></div>"; }).join("") : '<p class="au-klein">' + L(["Keine – im Lager warten Bewohner mit Aufträgen.", "None – residents at camp have tasks for you."]) + "</p>");
-          info.appendChild(d);
-        }
-        if (k && !k.querySelector('[data-act="aufListe"]')) { const b = document.createElement("button"); b.dataset.act = "aufListe"; b.textContent = "📜 " + L(["Aufträge", "Tasks"]); k.insertBefore(b, k.children[3] || null); }
-      } catch (err) { console.error(err); }
-      return r;
-    };
-    u.pause._auftr = true;
-  }
+  Z.fenster("pause", "auftraege", { nach(r, { m }) {
+    const info = m.querySelector(".pausenmenue .p-info");
+    if (info && !info.querySelector(".au-pause")) {
+      const s = ST(), d = document.createElement("div"); d.className = "au-pause";
+      d.innerHTML = "<h3>📜 " + L(["Aufträge", "Tasks"]) + " <small>" + s.akt.length + "/" + MAX_AKT + "</small></h3>" + (s.akt.length ? s.akt.map(a => { const x = QI[a.id]; return '<div class="au-pz"><span style="color:' + GIVER[x.g].col + '">' + esc(GIVER[x.g].n) + "</span> " + esc(L(x.t)) + bar(prog(a), x.n) + "<small>" + fmtN(prog(a)) + " / " + fmtN(x.n) + (a.ok ? " ✓ " + L(["abholen", "collect"]) : x.run ? " · " + L(["in einem Lauf", "in one run"]) : "") + "</small></div>"; }).join("") : '<p class="au-klein">' + L(["Keine – im Lager warten Bewohner mit Aufträgen.", "None – residents at camp have tasks for you."]) + "</p>");
+      info.appendChild(d);
+    }
+    Z.fenster.knopf(m, "aufListe", "📜 " + L(["Aufträge", "Tasks"]), 3);
+  } });
 
   /* W39 Bedienung: 💬/📖-Knöpfe in der Auftragsliste mit Klartext für Vorleser (aria-label) */
   /* ======================= HUD ======================= */
@@ -804,23 +793,15 @@
   /* ======================= EINHÄNGEN ======================= */
   function late() {
     if (!Z.ui || !Z.ui.actions || !Z.ui.npc || !Z.ui.pause) return setTimeout(late, 60);
-    addAch(); wire(); hookNPC(); hookOpen(); hookPause();
+    addAch(); wire(); hookNPC(); hookOpen();
     /* Kills: äußerste Hülle (alle Spieler) */
-    const k0 = Z.killEnemy;
-    if (k0) Z.killEnemy = function (e, o) {
-      const was = e && e.dead; const r = k0.apply(this, arguments);
-      try { if (e && e.dead && !was && !e._aufK && !e.dummy && Z.run) { e._aufK = 1; const oo = o || {}; if (!oo.self) ev("kill", 1, killTags(e, oo)); } } catch (err) { console.error(err); }
-      return r;
-    };
+    Z.tod("auftraege", { nach(r, { e, o }) { if (!e._aufK && !e.dummy && Z.run) { e._aufK = 1; if (!o.self) ev("kill", 1, killTags(e, o)); } } });
     /* Treffer auf den Boss: Waffe oder Fähigkeit? */
-    const h0 = Z.hitEnemy;
-    if (h0) Z.hitEnemy = function (e, dmg, o) {
+    Z.zuvor("hitEnemy", function (e, dmg, o) {
       try { if (fight && e === fight.e && o && (o.src === "melee" || o.src === "ranged" || o.src === "parry" || o.src === "thorns")) fight.weapon = true; } catch (_) {}
-      return h0.apply(this, arguments);
-    };
+    });
     /* Geschoss pariert */
-    const sh0 = Z.shieldHook;
-    Z.shieldHook = function (evn, P, o, dmg) { try { if (evn === "parry" && o && o.proj) ev("parryProj", 1); } catch (_) {} return sh0 ? sh0.apply(this, arguments) : undefined; };
+    Z.zuvor("shieldHook", function (evn, P, o, dmg) { try { if (evn === "parry" && o && o.proj) ev("parryProj", 1); } catch (_) {} });
     /* Gebiet verlassen / Lager betreten */
     const la0 = Z.loadArea;
     Z.loadArea = function (id, opts) {
@@ -831,14 +812,10 @@
       return r;
     };
     /* pro Schritt */
-    const lt0 = Z.lagerTick;
-    Z.lagerTick = function (dt) {
-      const r = lt0 ? lt0.apply(this, arguments) : undefined;
+    Z.dazu("lagerTick", function (dt) {
       try { track(dt); glutTick(); hudTick(dt); if (saveT > 0 && (saveT -= dt) <= 0) { saveT = 0; save(); } if (Z.level && Z.level.hub) wrapInteracts(); } catch (err) { console.error(err); }
-      return r;
-    };
-    const wp0 = Z.drawWorldProps;
-    Z.drawWorldProps = function (c, t) { const r = wp0 ? wp0.apply(this, arguments) : undefined; try { drawMarks(c, t); } catch (err) { if (!drawErr) { drawErr = 1; console.error(err); } } return r; };
+    });
+    Z.dazu("drawWorldProps", function (c, t) { try { drawMarks(c, t); } catch (err) { if (!drawErr) { drawErr = 1; console.error(err); } } });
     if (Z.slots && Z.slots.onSwap) Z.slots.onSwap(() => { stRef = null; newsReset(); for (const k in base) delete base[k]; area = null; fight = null; hudDirty = true; hudKey = "-"; glutRun = null; });
     if (Z.level && Z.level.hub) wrapInteracts();
   }
@@ -861,7 +838,7 @@
     ".mbox.auftr .au-zeile{display:flex;gap:8px;align-items:center;margin:4px 0}.mbox.auftr .au-zeile .au-auftrag{flex:1}",
     ".mbox.auftr .au-wer{min-width:70px;font-weight:800;color:var(--c);text-shadow:0 1px 0 #000}",
     ".mbox.auftr .au-geber{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:5px}.mbox.auftr .au-g{border:1px solid #3b2e28;border-left:4px solid var(--c);border-radius:6px;padding:4px 8px;background:linear-gradient(#2a1a1e,#1a1014)}",
-    ".mbox.auftr .au-g b{display:block}.mbox.auftr .au-g small{color:var(--mute,#ab9c8c)}.mbox.auftr .au-mini{padding:1px 5px;margin:2px 2px 0 0;min-height:0;font-size:12px}",
+    ".mbox.auftr .au-g b{display:block}.mbox.auftr .au-g small{color:var(--mute,#ab9c8c)}.mbox.auftr .au-mini{padding:1px 5px;margin:2px 2px 0 0;min-height:0;font-size:12px;background:rgba(58,38,30,.6);color:#e8d8b8;border:1px solid rgba(196,140,70,.35);border-radius:3px}.mbox.auftr .au-mini:hover{background:rgba(96,58,36,.7)}",
     ".pausenmenue .au-pause{margin-top:8px;border-top:1px solid #3b2e28;padding-top:6px}.pausenmenue .au-pause h3{margin:0 0 4px;font-size:var(--fs-s,14px)}",
     ".pausenmenue .au-pz{font-size:var(--fs-xs,12px);margin:3px 0}.pausenmenue .au-pz .lg-fort{height:5px;margin:2px 0;background:#1a1014;border:1px solid #33241f;border-radius:3px;overflow:hidden}.pausenmenue .au-pz .lg-fort i{display:block;height:100%;background:linear-gradient(90deg,#7a1418,#e5b454)}",
     ".pausenmenue .au-pz small{color:var(--mute,#ab9c8c)}",

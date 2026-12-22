@@ -128,12 +128,9 @@
     return true;
   }
   let letzter = null;
-  const la0 = Z.loadArea;
-  Z.loadArea = function (id) {
-    const r = la0.apply(this, arguments);
+  Z.dazu("loadArea", function (id) {
     try { plan = null; wink = null; uebung.st = null; if (Z.level && Z.level.hub) { const w = waehlen(); if (w) plan = { w, t: 6.8 }; } } catch (e) { console.error("lerntipps", e); }
-    return r;
-  };
+  });
 
   /* ---------- Übung an der Trainingspuppe ---------- */
   const uebung = { st: null, t: 0, ok: 0, cd: 1.5, sym: 0 };
@@ -189,14 +186,11 @@
     c.restore();
   }
   {
-    const al0 = Z.drawAfterLight;
-    Z.drawAfterLight = function (c, cam) { if (al0) al0.apply(this, arguments); try { if (Z.level && Z.level.hub) { uebDraw(c, cam); winkDraw(c, cam, (Z.gfx && Z.gfx.time) || 0); } } catch (e) { console.error(e); } };
+    Z.dazu("drawAfterLight", function (c, cam) { try { if (Z.level && Z.level.hub) { uebDraw(c, cam); winkDraw(c, cam, (Z.gfx && Z.gfx.time) || 0); } } catch (e) { console.error(e); } });
   }
 
   /* ---------- pro Schritt (nur im Lager) ---------- */
-  const lt0 = Z.lagerTick;
-  Z.lagerTick = function (dt) {
-    if (lt0) lt0.apply(this, arguments);
+  Z.dazu("lagerTick", function (dt) {
     try {
       const lv = Z.level; if (!lv || !lv.hub) return;
       if (plan) { if (ruhig()) plan.t -= dt; if (plan.t <= 0) { const w = plan.w; plan = null; if (an()) winken(w); } }
@@ -207,7 +201,7 @@
       }
       uebTick(dt);
     } catch (e) { console.error("lerntipps", e); }
-  };
+  });
 
   Z.lerntipps = {
     TIPPS, analyse, waehlen, meta: TM, letzter: () => letzter, uebung: () => ({ art: TM().uebung || null, st: uebung.st, ok: uebung.ok, t: uebung.t }),

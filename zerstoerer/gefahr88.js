@@ -8,7 +8,8 @@
        Flugrichtung mit glühender Spitze; dunkle Brocken (Stein, Bombe) bekommen einen hellen Rand.
      – Vorwarnungen (Bodenmarken der Gegner, Boss-Telegraphe, Fallen kurz vor dem Auslösen): scharfe Bodenklammer ⌐¬ mit dunkler
        Unterlage, Rotorange → Weiß, je näher der Einschlag desto heller und schneller pulsierend; hohe Säulen mit Seitenkanten.
-     – Wirkende Bodenflächen (Feuer, Lava, Gift, Atem): gestrichelte Oberkante mit dunkler Unterlage zeigt die genaue Breite.
+     – Wirkende Bodenflächen: gestrichelte Oberkante mit dunkler Unterlage zeigt die genaue Breite (Feuer, Lava und Odem
+       leuchten selbst – dort nur in Stufe „stark“ und mit Farbsehhilfe).
      – Gegner holen aus: Waffen-Aufblitzen (Stern) am Trefferbereich, wächst während des Ausholens, wird kurz vor dem Schlag weiß.
      – Dauernde Klingen (Pendel, Säge): dunkle Kontur + roter Rand um die Klinge.
    Einstellung: Einstellungen → „Gefahren hervorheben“: aus / an (Standard) / stark (Barrierefreiheit: dickere Konturen,
@@ -25,7 +26,7 @@
   /* „Bewegung reduzieren“: einmal abfragen und Änderungen mithören (matchMedia je Aufruf wäre zu teuer) */
   let ruhigMQ = null; try { ruhigMQ = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : null; } catch (_) {}
   const reduziert = () => !!(ruhigMQ && ruhigMQ.matches);
-  const lean = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini));
+  const lean = Z.U.schlank;
   const TAU = Math.PI * 2;
   /* Farben der Gefahrensprache */
   let DUNKEL = "#1a0805", ROT = "#ff4a1e", ORANGE = "#ff8a2a", WEISS = "#fff4e2"; // W103: veränderlich – farbe103.js stellt sie je „Farbsehschwäche“ um
@@ -40,6 +41,10 @@
   /* große Wellen sind schon flächig und hell – nur eine dünne dunkle Kante */
   const WELLE = { e_schall: 1, e_welle: 1 };
 
+  /* Gemalte Geschosse und Flammen (gefahrenbild.js) sprechen für sich – dann stehen sie selbst über dem Licht statt Zeichen.
+     Zeichen kommen dazu mit „stark“, „Gefahren-Formen“ oder einer Farbsehhilfe. */
+  const gemaltGenug = () => stufe() === 1 && !!Z.gefahrMalen && !(Z.farbe103 && (Z.farbe103.formen() || Z.farbe103.wahl()));
+  const LEUCHTET = { fire: 1, lava: 1, column: 1, strike: 1, breath: 1 }; /* brennt von selbst: gehört nicht unter die Dunkelheit */
   let K = null; /* Werte der aktuellen Stufe */
   function werte(s, lo) {
     const stark = s === 2;
@@ -181,6 +186,15 @@
     c.globalAlpha = 1; c.fillStyle = WEISS; c.beginPath(); c.arc(x, y, Math.max(0.9, r * 0.35), 0, TAU); c.fill();
     pulsRing(c, x, y, R, t);
   }
+  /* Stufe „an“: das gemalte Geschoss selbst (gefahrenbild.js) noch einmal über dem Licht, dahinter der dunkle Hof –
+     Ringe und Kerne braucht nur, was kein eigenes Bild hat, und die Stufe „stark“ */
+  function gemalt(c, p, r, t) {
+    if (!K.bild || !Z.geschossMalen) return false;
+    const sp = Math.hypot(p.vx || 0, p.vy || 0) || 1, len = STRICH[p.kind];
+    if (WELLE[p.kind]) { /* breit und hell genug */ } else if (len) hofStrich(c, p.x - p.vx / sp * len, p.y - p.vy / sp * len, p.x + p.vx / sp * 3, p.y + p.vy / sp * 3); else hof(c, p.x, p.y, Math.max(r + 2.2, K.rmin) + 3.2);
+    c.globalAlpha = 1; c.save(); c.translate(p.x, p.y); let ok = false; try { ok = Z.geschossMalen(c, p, t); } finally { c.restore(); }
+    return ok;
+  }
   function geschosse(c, cam, t) {
     let n = 0;
     B96.an = bildAn(); // W96
@@ -188,7 +202,8 @@
       if (p.owner !== "e" || p.dead || n >= 80) continue;
       if (!sicht(cam, p.x, p.y, 30)) continue;
       const k = p.k || {}; if (k.trap) continue;
-      geschoss(c, p.x, p.y, p.vx || 0, p.vy || 0, p.kind, k.r || p.r || 3, t); n++;
+      if (!gemalt(c, p, k.r || p.r || 3, t)) geschoss(c, p.x, p.y, p.vx || 0, p.vy || 0, p.kind, k.r || p.r || 3, t);
+      n++;
     }
     const F = Z.fallenTeile;
     if (F) {
@@ -199,9 +214,23 @@
     st.geschosse = n;
   }
 
+  function bossMarken(c, cam, t) {
+    /* Boss-Telegraphe (bossphasen.js) */
+    for (const b of Z.bossTeleList || []) {
+      const k = Math.max(0, Math.min(1, b.t / (b.dur || 0.8)));
+      if (b.k === "floor") { if (sicht(cam, b.x, b.y, b.w / 2 + 20)) klammer(c, b.x, b.y, b.w, k, t, 10); }
+      else if (b.k === "band") { const w = b.x1 - b.x0; klammer(c, b.x0 + w / 2, b.y, w, k, t, Math.min(b.h || 20, 30)); c.globalAlpha = 0.4 + 0.4 * k; c.strokeStyle = DUNKEL; c.lineWidth = K.dk; c.beginPath(); c.moveTo(b.x0, b.y - b.h); c.lineTo(b.x1, b.y - b.h); c.stroke(); c.strokeStyle = k > 0.8 ? WEISS : ROT; c.lineWidth = K.hk; c.beginPath(); c.moveTo(b.x0, b.y - b.h); c.lineTo(b.x1, b.y - b.h); c.stroke(); }
+      else if (b.k === "ring") { c.globalAlpha = Math.max(K.aMin || 0, 0.5 + 0.4 * k); /* W103 */ c.strokeStyle = DUNKEL; c.lineWidth = K.dk + 0.6; c.beginPath(); c.arc(b.x, b.y, b.r, 0, TAU); c.stroke(); c.strokeStyle = k > 0.8 ? WEISS : ROT; c.lineWidth = K.hk + 0.3; c.beginPath(); c.arc(b.x, b.y, b.r, 0, TAU); c.stroke(); st.marken++; }
+    }
+  }
   /* ---------- Bodeneffekte und Vorwarnungen ---------- */
   function bodeneffekte(c, cam, t) {
     for (const h of Z.hazards || []) {
+      if (K.bild && LEUCHTET[h.kind] && h.t >= (h.warn || 0)) {
+        if (h.owner !== "p") st.flaechen++;
+        if (sicht(cam, h.x, h.y, (h.w || 0) + 60) || h.kind === "strike" || h.kind === "column") { const at = h.t - (h.warn || 0); c.save(); try { Z.gefahrMalen(c, h, at, Z.U.clamp((h.life - at) / 0.4, 0, 1), t); } finally { c.restore(); } }
+        continue;
+      }
       if (h.owner === "p") continue;
       if (!sicht(cam, h.x, h.y, (h.w || 0) / 2 + 40) && !(h.kind === "strike" || h.kind === "column")) continue;
       const w = h.w || 0;
@@ -221,13 +250,7 @@
         default: break;
       }
     }
-    /* Boss-Telegraphe (bossphasen.js) */
-    for (const b of Z.bossTeleList || []) {
-      const k = Math.max(0, Math.min(1, b.t / (b.dur || 0.8)));
-      if (b.k === "floor") { if (sicht(cam, b.x, b.y, b.w / 2 + 20)) klammer(c, b.x, b.y, b.w, k, t, 10); }
-      else if (b.k === "band") { const w = b.x1 - b.x0; klammer(c, b.x0 + w / 2, b.y, w, k, t, Math.min(b.h || 20, 30)); c.globalAlpha = 0.4 + 0.4 * k; c.strokeStyle = DUNKEL; c.lineWidth = K.dk; c.beginPath(); c.moveTo(b.x0, b.y - b.h); c.lineTo(b.x1, b.y - b.h); c.stroke(); c.strokeStyle = k > 0.8 ? WEISS : ROT; c.lineWidth = K.hk; c.beginPath(); c.moveTo(b.x0, b.y - b.h); c.lineTo(b.x1, b.y - b.h); c.stroke(); }
-      else if (b.k === "ring") { c.globalAlpha = Math.max(K.aMin || 0, 0.5 + 0.4 * k); /* W103 */ c.strokeStyle = DUNKEL; c.lineWidth = K.dk + 0.6; c.beginPath(); c.arc(b.x, b.y, b.r, 0, TAU); c.stroke(); c.strokeStyle = k > 0.8 ? WEISS : ROT; c.lineWidth = K.hk + 0.3; c.beginPath(); c.arc(b.x, b.y, b.r, 0, TAU); c.stroke(); st.marken++; }
-    }
+    bossMarken(c, cam, t);
   }
 
   /* ---------- Bodenlauf (Blitzlauf, Riss, Demogorgons Welle): das Warnband (bossphasen floorSweep) endet, BEVOR die Welle
@@ -333,6 +356,7 @@
     // W103: Farben und Formen-Kanal aus farbe103.js (Farbsehschwäche: andere Palette, dickere Kontur, dunklerer Hof)
     const F103 = Z.farbe103 ? Z.farbe103.farben() : null;
     if (F103) { DUNKEL = F103.dunkel; ROT = F103.rot; ORANGE = F103.orange; WEISS = F103.weiss; K.f103 = F103; K.form = Z.farbe103.formen(); K.dk += F103.dk; K.hof = Math.min(0.7, K.hof + F103.hof); K.aMin = F103.aMin; }
+    K.bild = gemaltGenug();
     const ox = Math.round((-cam.x + (FX.shakeX || 0)) * S) / S, oy = Math.round((-cam.y + (FX.shakeY || 0)) * S) / S;
     c.save();
     try {
@@ -357,30 +381,12 @@
   if (document.readyState === "complete") setTimeout(anbringen, 0); else addEventListener("load", () => setTimeout(anbringen, 0));
 
   /* ---------- Einstellungen: „Gefahren hervorheben“ ---------- */
-  const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
-  function menue() {
-    const ui = Z.ui; if (!ui || typeof ui.settings !== "function") return setTimeout(menue, 60);
-    const s0 = ui.settings;
-    ui.settings = function () {
-      const r = s0.apply(this, arguments);
-      try {
-        const box = document.querySelector("#modal .einst"); if (!box || box.querySelector(".w88-gefahr")) return r;
-        const v = stufe(), opt = (n, txt) => '<option value="' + n + '"' + (v === n ? " selected" : "") + ">" + esc(L(txt)) + "</option>";
-        const html = '<div class="w88-gefahr"><label class="w88-zeile"><span>' + esc(L(["Gefahren hervorheben", "Highlight hazards"])) + "</span> " +
-          '<select data-w88="1">' + opt(0, ["aus", "off"]) + opt(1, ["an", "on"]) + opt(2, ["stark (dicke Konturen, pulsierend)", "strong (thick outlines, pulsing)"]) + "</select></label>" +
-          '<small class="w88-info">' + esc(L(["Feindliche Geschosse, Bodenmarken, Fallen und Ausholen über allen Effekten: dunkler Rand, rotoranger Saum.", "Enemy projectiles, ground markers, traps and wind-ups above all effects: dark edge, red-orange rim."])) + "</small></div>";
-        const vor = box.querySelector(".w77-wucht");
-        if (vor) vor.insertAdjacentHTML("afterend", html); else box.insertAdjacentHTML("beforeend", html);
-        const sel = box.querySelector("[data-w88]");
-        if (sel) sel.onchange = () => { const n = +sel.value; Z.settings.gefahr88 = n === 0 || n === 2 ? n : 1; Z.saveSettings && Z.saveSettings(); };
-      } catch (err) { console.error("W88", err); }
-      return r;
-    };
-  }
-  menue();
-  try { const css = document.createElement("style"); css.textContent = ".w88-gefahr{display:flex;flex-direction:column;gap:.15em;margin:.35em 0;padding:.35em .5em;border-left:2px solid #ff5a2a;background:rgba(90,30,15,.18)} .w88-gefahr .w88-zeile{display:flex;align-items:center;gap:.5em;flex-wrap:wrap} .w88-gefahr .w88-zeile span{color:#f0a070} .w88-gefahr .w88-info{opacity:.75;font-size:.82em}"; document.head.appendChild(css); } catch (_) {}
+  const esc = Z.U.esc;
+  Z.menue.gruppe({ cls: "w88-gefahr", unter: [".w77-wucht"], info: ["Feindliche Geschosse, Bodenmarken, Fallen und Ausholen über allen Effekten: dunkler Rand, rotoranger Saum.", "Enemy projectiles, ground markers, traps and wind-ups above all effects: dark edge, red-orange rim."],
+    zeilen: [{ k: "w88", text: ["Gefahren hervorheben", "Highlight hazards"], lies: stufe, setze: v => { Z.settings.gefahr88 = v; },
+      werte: [[0, ["aus", "off"]], [1, ["an", "on"]], [2, ["stark (dicke Konturen, pulsierend)", "strong (thick outlines, pulsing)"]]] }] });
 
-  Z.gefahr88 = {
+  Z.gefahr88 = { malt: h => !!LEUCHTET[h.kind] && gemaltGenug(),
     stufe,
     bildchen: () => B96.m.size, // W96
     /* W110: Prüfhilfe – n verschiedene Ausholsterne als Bildchen anlegen (Größe × Drehstufe), Ergebnis: Anzahl im Speicher */

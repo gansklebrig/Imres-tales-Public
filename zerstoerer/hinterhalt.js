@@ -27,7 +27,7 @@
   Z.loadArea = function () { if (amb && amb.state === "fight") unseal(true); const r = load0.apply(this, arguments); try { if (Z.formSquads) Z.formSquads(Z.level); /* W10: Trupps mit Rollen */ } catch (e) { console.error(e); } try { setup(Z.level); } catch (e) { console.error(e); } return r; };
   (Z.rueckHooks = Z.rueckHooks || []).push({ id: "hinterhalt", save: () => amb, load: s => { amb = s; } }); /* W14 Rückweg-Gnade (rueckweg.js): Gebietszustand merken/einsetzen */
 
-  const solid = v => v === 1 || v === 7 || v === 12;
+  const solid = Z.U.festT;
   function seal() {
     const lv = Z.level, P = Z.player, { ox, oy } = amb;
     const border = [];
@@ -46,7 +46,7 @@
     amb.sealed = []; Z.dirtyTiles && Z.dirtyTiles();
   }
   /* Spielzeit-Planer (pausiert mit dem Spiel, wird beim Gebietswechsel geleert) */
-  const later = (fn, ms) => (Z.bossLater ? Z.bossLater(fn, ms) : window.setTimeout(fn, ms));
+  const later = Z.U.spaeter;
   function spawnWave() {
     if (!amb || amb.state !== "fight" || !Z.run || amb.wave >= amb.waves) return;
     amb.pending = false;
@@ -66,10 +66,8 @@
     }
     amb.wave++;
   }
-  const tick0 = Z.ebenenTick;
   const takt = Z.bildTakt ? Z.bildTakt() : (d => d);
-  Z.ebenenTick = function (dt) {
-    if (tick0) tick0(dt);
+  Z.dazu("ebenenTick", function (dt) {
     /* Buchhaltung des Hinterhalts (Auslösen, Wellen, Siegel): auf Handheld einmal pro Bild mit aufgesparter Zeit */
     dt = takt(dt); if (!dt) return;
     const P = Z.player; if (!amb || !P || P.dead) return;
@@ -104,11 +102,9 @@
       }
       if (amb.t > 60 && amb.state === "fight") { amb.state = "done"; unseal(); Z.music && Z.music.set && Z.music.set(Z.level.biome); }
     }
-  };
+  });
   /* Runenbarrieren zeichnen */
-  const dp0 = Z.drawParcours;
-  Z.drawParcours = function (c, t) {
-    if (dp0) dp0.apply(this, arguments);
+  Z.dazu("drawParcours", function (c, t) {
     if (!amb || !amb.sealed.length) return;
     c.save(); c.globalCompositeOperation = "lighter";
     for (const [x, y] of amb.sealed) {
@@ -118,6 +114,6 @@
       if (Math.random() < 0.04) FX.p({ x: px + Math.random() * T, y: py + Math.random() * T, vx: 0, vy: -20, life: 0.6, size: 1.5, col: "#ff6a5a", kind: "glow", add: true });
     }
     c.restore();
-  };
+  });
   Z.ambush = () => amb;
 })();

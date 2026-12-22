@@ -74,7 +74,7 @@
       Z.ui && Z.ui.modalOpen && Z.ui.close();
       Z.godMode = !cfg.hits; Z.runeAll = !!cfg.runes; inp.device = "keys";
       if (Z.gq) Z.gq.lean = !!cfg.lean;
-      if (Z.settings) { Z.settings.einstieg64 = false; Z.settings.bewegung90 = cfg.w90off ? false : true; if (cfg.b98 != null) Z.settings.bewegung98 = cfg.b98; }
+      if (Z.settings) { Z.settings.einstieg64 = false; Z.bewegungsnetz.an.netz = cfg.w90off ? false : true; if (cfg.b98 != null) Z.bewegungsnetz.an.griff = cfg.b98; }
       let lv = Z.level; const P = Z.player;
       clearIn();
       const WK = Object.keys(Z.WEAPONS).filter(k => k !== "faeuste" && !Z.WEAPONS[k].legendaryOnly);

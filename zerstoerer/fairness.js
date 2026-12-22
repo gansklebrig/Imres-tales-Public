@@ -86,7 +86,8 @@
   function nameAngriff(e) {
     if (!e) return "";
     if (e.act && e.act.a && e.act.a.name) return L(e.act.a.name);
-    if (e.mv && e.mv.id) { const s = String(e.mv.id); return s.charAt(0).toUpperCase() + s.slice(1); }
+    const mv = e.mv && e.mv.id, d = mv && Z.BOSSDEF && Z.BOSSDEF[e.id]; const m = d && d.moves && d.moves[mv]; if (m && (m.name || m.nm)) return L(m.name || m.nm);
+    if (mv) { const s = String(mv); return s.charAt(0).toUpperCase() + s.slice(1); }
     return "";
   }
   function nahe(x, y) {
@@ -202,16 +203,7 @@
     const ref = box.querySelector(".unter") || box.querySelector("h2");
     if (ref && ref.parentNode) ref.parentNode.insertBefore(p, ref.nextSibling); else box.insertBefore(p, box.firstChild);
   }
-  function wireTod() {
-    if (!Z.ui || typeof Z.ui.deathScreen !== "function") return setTimeout(wireTod, 60);
-    const ds0 = Z.ui.deathScreen;
-    Z.ui.deathScreen = function (o) {
-      const r = ds0.apply(this, arguments);
-      if (!(o && o.abort)) try { zeile(); setTimeout(zeile, 0); } catch (err) { /* nur Anzeige */ }
-      return r;
-    };
-  }
-  if (document.readyState === "complete") setTimeout(wireTod, 0); else window.addEventListener("load", () => setTimeout(wireTod, 0));
+  Z.fenster("deathScreen", "fairness", { nach(r, h) { if (!(h.a && h.a.abort)) { zeile(); setTimeout(zeile, 0); } } });
   H.vor("newRun", "w52fair", function () { F.letzter = null; });
   H.pruefen();
 })();

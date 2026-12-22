@@ -60,6 +60,17 @@ with sync_playwright() as pw:
             lauf_starten(pg)
             T.check("… und bleibt beim Gebietswechsel zurück", pg.evaluate("document.getElementById('touch').hidden && !Z.ui.touchOn"))
         pg.context.close()
+    # hochkant auf der untersten Ebene: früher stieß die Kamera an den Kartenrand, Ezekiel und der Wächter kämpften hinter den Touch-Knöpfen
+    pg = T.seite(b, "tu", 412, 860, **MOB)
+    pg.goto(URL); pg.wait_for_function("window.Z && Z.ui && window.__z && Z.schliff113", timeout=30000)
+    ins_lager(pg); lauf_starten(pg)
+    pg.evaluate("() => { __z.god(true); Z.run.seed = 99; Z.loadArea('verlies'); }"); pg.wait_for_timeout(700)
+    pg.evaluate("""() => { Z.ui.modalOpen && Z.ui.close(); const lv = Z.level, P = Z.player, T = Z.TILE; for (const e of Z.enemies) e.x += 9000;
+      for (let y = lv.H - 2; y > 0; y--) for (let x = 3; x < lv.W - 3; x++) if (lv.reach[y * lv.W + x] && Z.standable(lv, x, y, 2) && lv.get(x, y + 1) === 1) { P.x = x * T; P.y = (y + 1) * T - P.h - 1; P.vx = P.vy = 0; return; } }""")
+    pg.wait_for_timeout(2500)
+    u = pg.evaluate("() => { const P = Z.player, c = Z.cam, f = (P.y + P.h - c.y) / c.h * innerHeight, o = [...document.querySelectorAll('#touch .tb')].filter(e => e.offsetParent && !/pause|map/.test(e.id)).map(e => e.getBoundingClientRect()).filter(r => r.width > 0 && r.top > innerHeight * 0.4).map(r => r.top); return { fuss: Math.round(f), knopf: Math.round(Math.min(...o)), an: !document.getElementById('touch').hidden }; }")
+    T.check("hochkant, unterste Ebene: Ezekiel steht über den Touch-Knöpfen", u["an"] and 200 < u["fuss"] < u["knopf"], u)
+    pg.context.close()
     for (kurz, ex, init) in [("pc", {}, None), ("hy", {"has_touch": True}, HYBRID)]:
         pg = T.seite(b, kurz, 1280, 800, init=init, **ex)
         pg.goto(URL); pg.wait_for_function("window.Z && Z.ui && window.__z && Z.schliff113", timeout=30000)
@@ -127,7 +138,7 @@ with sync_playwright() as pw:
     T.check("zurück auf Deutsch", "Glasstab" in pg.evaluate("document.getElementById('bossname').textContent"))
     # Gebietstitel hinter Kampfzahlen
     pg.evaluate("() => __z.area('glut')"); warte(pg, "Z.level && Z.level.id === 'glut'", 9000); pg.wait_for_timeout(500)
-    pg.evaluate("() => { for (let i = 0; i < 4 && Z.ui.modalOpen; i++) { Z.ui.onClose = null; Z.ui.close(); } }")
+    pg.evaluate("() => { for (let i = 0; i < 4 && Z.ui.modalOpen; i++) { Z.ui.onClose = null; Z.ui.close(); } Z.enemies.length = 0; Z.projs.length = 0; }")  # keine zufälligen Kampfzahlen im Titel
     warte(pg, "document.getElementById('banner').classList.contains('an')", 3000)
     pg.evaluate("() => { Z.settings.lang = 'en'; }"); pg.wait_for_timeout(500)
     bt = pg.evaluate("() => [document.getElementById('banner').textContent, Z.BIOMES.glut.name[1], Z.BIOMES.glut.name[0]]")

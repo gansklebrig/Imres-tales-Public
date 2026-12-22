@@ -4,9 +4,9 @@
    Jedes Gebiet hat seine eigenen Szenen. Die Figuren sind leicht abgedunkelt und kleiner: sie gehören zur Kulisse, nicht zum Kampf. */
 (function () {
   "use strict";
-  const Z = window.Z, U = Z.U, T = Z.TILE, W = Z.world, L = v => Z.L(v);
+  const Z = window.Z, T = Z.TILE, W = Z.world;
   const { limb, circ, poly, ell, glow } = Z.draw;
-  const R = () => Math.random(), pick = a => a[(Math.random() * a.length) | 0];
+  const R = () => Math.random(), pick = Z.U.wahl;
 
   /* ======================= FIGUREN (Ursprung = Füße, Blick nach rechts) ======================= */
   const S = {
@@ -104,7 +104,7 @@
     if (!fl.length) return null;
     const f = pick(fl.filter(farFromP));
     const len = (f.x1 - f.x0 + 1) * T, y = (f.y + 1) * T;
-    if (kind === "fall") { const toEnd = f.endVoid || !f.startVoid; if (!f.endVoid && !f.startVoid) return null; const dir = f.endVoid ? 1 : -1; const xs = dir > 0 ? f.x0 * T + 6 : (f.x1 + 1) * T - 6; return { k: "fall", spr: spec[1], txt: spec[2], x: xs, y, dir, edge: dir > 0 ? (f.x1 + 1) * T : f.x0 * T, sp: 26 + R() * 14, t: 0, dur: 14, st: "walk" }; }
+    if (kind === "fall") { if (!f.endVoid && !f.startVoid) return null; const dir = f.endVoid ? 1 : -1; const xs = dir > 0 ? f.x0 * T + 6 : (f.x1 + 1) * T - 6; return { k: "fall", spr: spec[1], txt: spec[2], x: xs, y, dir, edge: dir > 0 ? (f.x1 + 1) * T : f.x0 * T, sp: 26 + R() * 14, t: 0, dur: 14, st: "walk" }; }
     const dir = R() < 0.5 ? 1 : -1, xs = dir > 0 ? f.x0 * T + 4 : (f.x1 + 1) * T - 4, xe = dir > 0 ? (f.x1 + 1) * T - 4 : f.x0 * T + 4;
     const base = { spr: spec[1], x: xs, y, dir, xs, xe, t: 0 };
     switch (kind) {
@@ -122,61 +122,70 @@
   const tx = v => (Array.isArray(v) ? v[Z.settings.lang === "en" ? 1 : 0] : v);
   function fig(c, spr, x, y, dir, t, moving, o) { c.save(); c.translate(x, y); c.scale(dir * 0.82, 0.82); (S[spr] || S.maus)(c, t, moving ? 1 : 0, o); c.restore(); }
 
+  const FERNLEBEN = {
+    walk(c, e, t, k, dt) {
+      let mv = true;
+      if (e.stop > 0 && Math.abs(e.x - (e.xs + (e.xe - e.xs) * e.stop)) < 2 && !e.stopped) { e.stopped = 1.6; }
+      if (e.stopped > 0) { e.stopped -= dt; mv = false; bubble(c, e.x, e.y - 16, tx(e.txt || "?"), Math.min(1, e.stopped)); if (e.stopped <= 0) e.stopped = -1; }
+      if (mv) e.x += e.dir * e.sp * dt;
+      if ((e.dir > 0 && e.x > e.xe) || (e.dir < 0 && e.x < e.xe)) e.t = e.dur;
+      fig(c, e.spr, e.x, e.y, e.dir, t, mv, null);
+    },
+    chase(c, e, t, k, dt) {
+      e.x += e.dir * e.sp * dt; const x2 = e.x - e.dir * (18 + Math.sin(t * 3) * 4);
+      fig(c, e.spr, e.x, e.y, e.dir, t * 1.6, true); fig(c, e.spr2, x2, e.y, e.dir, t * 1.3, true);
+      if (k < 1.4) bubble(c, e.x, e.y - 12, e.txt[0], 1);
+      if (k > 0.8 && k < 2) bubble(c, x2, e.y - 16, e.txt[1], 1);
+      if ((e.dir > 0 && x2 > e.xe) || (e.dir < 0 && x2 < e.xe)) e.t = e.dur;
+    },
+    fall(c, e, t, k, dt) {
+      if (e.st === "walk") { e.x += e.dir * e.sp * dt; if ((e.dir > 0 && e.x >= e.edge - 1) || (e.dir < 0 && e.x <= e.edge + 1)) { e.st = "wobble"; e.w = 0; } fig(c, e.spr, e.x, e.y, e.dir, t, true); }
+      else if (e.st === "wobble") { e.w += dt; c.save(); c.translate(e.x, e.y); c.rotate(Math.sin(e.w * 22) * 0.35 * e.dir); c.translate(-e.x, -e.y); fig(c, e.spr, e.x, e.y, e.dir, t * 3, true); c.restore(); bubble(c, e.x, e.y - 18, "!?", 1); if (e.w > 0.7) { e.st = "drop"; e.vy = -60; e.fy = e.y; e.rot = 0; } }
+      else { e.vy += 500 * dt; e.fy += e.vy * dt; e.x += e.dir * 20 * dt; e.rot += dt * 8 * e.dir; c.save(); c.translate(e.x, e.fy - 6); c.rotate(e.rot); c.translate(-e.x, -e.fy + 6); fig(c, e.spr, e.x, e.fy, e.dir, t * 4, true); c.restore(); bubble(c, e.x, e.fy - 22, tx(e.txt), Math.max(0, 1 - (e.fy - e.y) / 90)); if (e.fy - e.y > 120) e.t = e.dur; }
+    },
+    spider(c, e, t, k) {
+      const p = k < 1.5 ? k / 1.5 : k > e.dur - 1.5 ? (e.dur - k) / 1.5 : 1, y = e.y0 + e.len * p + Math.sin(t * 2) * 1.5; c.strokeStyle = "rgba(230,228,240,.5)"; c.lineWidth = 0.4; c.beginPath(); c.moveTo(e.x, e.y0); c.lineTo(e.x, y); c.stroke(); c.save(); c.translate(e.x, y); S.spinne(c, t, 1); c.restore(); if (k > 2.5 && k < 4) bubble(c, e.x, y - 6, "♥", 1);
+    },
+    fly(c, e, t, k, dt) {
+      e.x += e.dir * e.sp * dt; for (let i = 0; i < e.n; i++) { const yy = e.y + Math.sin(t * 2 + i * 2) * 8 + i * 6, xx = e.x - e.dir * i * 14; c.save(); c.translate(xx, yy); c.scale(e.dir * 0.85, 0.85); (S[e.spr] || S.vogel)(c, t + i, 1); c.restore(); } const cam = Z.cam; if (e.x < cam.x - 60 || e.x > cam.x + cam.w + 60) e.t = e.dur;
+    },
+    fish(c, e, t, k) {
+      const p = k / e.dur, x = e.x + (p - 0.5) * 24, y = e.y - Math.sin(p * Math.PI) * 26; c.save(); c.translate(x, y); c.rotate(-Math.cos(p * Math.PI) * 1.2); if (e.lava) S.salamander(c, t, 0); else S.fisch(c, t); c.restore(); if (k < 0.1 || (k > e.dur - 0.12)) Z.fx.burst(x, e.y, 3, { col: e.lava ? ["#ffb040", "#ff6a1a"] : ["#c0e0d0", "#e8f4f0"], sp: 40, ang: -Math.PI / 2, spread: 1.4, life: 0.4, size: 1.2, g: 300 });
+    },
+    hop(c, e, t, k, dt) {
+      const ph = (k * 1.6) % 1; e.x += e.dir * (ph < 0.5 ? 34 : 0) * dt; const y = e.y - (ph < 0.5 ? Math.sin(ph * 2 * Math.PI) * 9 : 0); fig(c, "frosch", e.x, y, e.dir, t, false); if ((e.dir > 0 && e.x > e.xe) || (e.dir < 0 && e.x < e.xe)) e.t = e.dur;
+    },
+    sleep(c, e, t, k) {
+      fig(c, e.spr, e.x, e.y, e.dir, 0, false); const z = (k * 0.8) % 1; c.save(); c.globalAlpha = 1 - z; c.font = "700 " + (5 + z * 4) + "px serif"; c.fillStyle = "#e8e0d0"; c.fillText("z", e.x + 4 + z * 6, e.y - 12 - z * 10); c.restore();
+    },
+    dance(c, e, t, k) {
+      for (let i = 0; i < 3; i++) { const x = e.x + (i - 1) * 12, y = e.y - Math.abs(Math.sin(t * 5 + i)) * 4; fig(c, e.spr, x, y, i % 2 ? -1 : 1, t * 2 + i, true); } if (Math.random() < 0.3) Z.fx.p({ x: e.x + (R() - 0.5) * 30, y: e.y - 8, vx: (R() - 0.5) * 10, vy: -16, life: 1, size: 1.4, col: e.spr === "salamander" ? "#ffb040" : "#d890ff", kind: "glow", add: true }); if (k > 1 && k < 3) bubble(c, e.x, e.y - 18, "♪ ♫", 1);
+    },
+    skull(c, e, t, k, dt) {
+      if (e.st === "walk") { e.x += e.dir * e.sp * dt; fig(c, "skelett", e.x, e.y, e.dir, t, true); if (k > 2.2) { e.st = "roll"; e.hx = e.x; e.hy = e.y - 10; e.hvy = -40; e.rot = 0; Z.audio.play("hitBone", { vol: 0.15 }); } }
+      else { e.hvy += 400 * dt; e.hy = Math.min(e.y, e.hy + e.hvy * dt); if (e.hy >= e.y) e.hvy = 0; e.hx += e.dir * 34 * dt; e.rot += dt * 10 * e.dir; e.x += e.dir * 30 * dt; fig(c, "skelett", e.x, e.y, e.dir, t * 1.8, true, { headless: true }); c.save(); c.translate(e.hx, e.hy); c.rotate(e.rot); S.kopf(c); c.restore(); bubble(c, e.x, e.y - 14, Z.settings.lang === "en" ? "Wait up!" : "Warte!", k < 4.5 ? 1 : 0); if ((e.dir > 0 && e.x > e.xe) || (e.dir < 0 && e.x < e.xe)) e.t = e.dur; }
+    },
+    carry(c, e, t, k, dt) {
+      if (e.st === "walk") { e.x += e.dir * e.sp * dt; const wob = Math.sin(t * 6) * 0.08 * Math.min(1, k / 2); fig(c, e.spr, e.x, e.y, e.dir, t, true); c.save(); c.translate(e.x, e.y - 11); c.rotate(wob * 3); for (let i = 0; i < 4; i++) { c.save(); c.translate(Math.sin(t * 3 + i) * i * 0.5, -i * 5); S.kiste(c); c.restore(); } c.restore(); if (k > 3) { e.st = "drop"; e.cr = [0, 1, 2, 3].map(i => ({ x: e.x, y: e.y - 11 - i * 5, vx: (R() - 0.3) * 50 * e.dir, vy: -40 - R() * 40, r: 0 })); Z.audio.play("rock", { vol: 0.12 }); } }
+      else { fig(c, e.spr, e.x, e.y, e.dir, 0, false); for (const b of e.cr) { b.vy += 500 * dt; b.y = Math.min(e.y, b.y + b.vy * dt); if (b.y >= e.y) { b.vx *= 0.8; b.vy = 0; } b.x += b.vx * dt; b.r += b.vx * dt * 0.1; c.save(); c.translate(b.x, b.y); c.rotate(b.r); S.kiste(c); c.restore(); } bubble(c, e.x, e.y - 18, Z.settings.lang === "en" ? "Oh no…" : "Ach nö …", k < 6 ? 1 : 0); }
+    },
+    peek(c, e, t, k) {
+      const p = k < 0.6 ? k / 0.6 : k > e.dur - 0.6 ? (e.dur - k) / 0.6 : 1; c.save(); c.beginPath(); c.rect(e.x - 10, e.y - 14, 20, 14); c.clip(); fig(c, e.spr, e.x, e.y + 10 * (1 - p) + 2, 1, t, false); c.restore(); if (k > 1.5 && k < 3) bubble(c, e.x, e.y - 14, "?", 1);
+    }
+  };
   /* ======================= Zeichnen + Fortschreiten ======================= */
   function stepDraw(c, dt, t) {
     const e = ev; e.t += dt; const k = e.t;
     c.save(); c.globalAlpha = 0.9; c.filter = "none";
-    switch (e.k) {
-      case "walk": {
-        let mv = true;
-        if (e.stop > 0 && Math.abs(e.x - (e.xs + (e.xe - e.xs) * e.stop)) < 2 && !e.stopped) { e.stopped = 1.6; }
-        if (e.stopped > 0) { e.stopped -= dt; mv = false; bubble(c, e.x, e.y - 16, tx(e.txt || "?"), Math.min(1, e.stopped)); if (e.stopped <= 0) e.stopped = -1; }
-        if (mv) e.x += e.dir * e.sp * dt;
-        if ((e.dir > 0 && e.x > e.xe) || (e.dir < 0 && e.x < e.xe)) e.t = e.dur;
-        fig(c, e.spr, e.x, e.y, e.dir, t, mv, null); break;
-      }
-      case "chase": {
-        e.x += e.dir * e.sp * dt; const x2 = e.x - e.dir * (18 + Math.sin(t * 3) * 4);
-        fig(c, e.spr, e.x, e.y, e.dir, t * 1.6, true); fig(c, e.spr2, x2, e.y, e.dir, t * 1.3, true);
-        if (k < 1.4) bubble(c, e.x, e.y - 12, e.txt[0], 1);
-        if (k > 0.8 && k < 2) bubble(c, x2, e.y - 16, e.txt[1], 1);
-        if ((e.dir > 0 && x2 > e.xe) || (e.dir < 0 && x2 < e.xe)) e.t = e.dur; break;
-      }
-      case "fall": {
-        if (e.st === "walk") { e.x += e.dir * e.sp * dt; if ((e.dir > 0 && e.x >= e.edge - 1) || (e.dir < 0 && e.x <= e.edge + 1)) { e.st = "wobble"; e.w = 0; } fig(c, e.spr, e.x, e.y, e.dir, t, true); }
-        else if (e.st === "wobble") { e.w += dt; c.save(); c.translate(e.x, e.y); c.rotate(Math.sin(e.w * 22) * 0.35 * e.dir); c.translate(-e.x, -e.y); fig(c, e.spr, e.x, e.y, e.dir, t * 3, true); c.restore(); bubble(c, e.x, e.y - 18, "!?", 1); if (e.w > 0.7) { e.st = "drop"; e.vy = -60; e.fy = e.y; e.rot = 0; } }
-        else { e.vy += 500 * dt; e.fy += e.vy * dt; e.x += e.dir * 20 * dt; e.rot += dt * 8 * e.dir; c.save(); c.translate(e.x, e.fy - 6); c.rotate(e.rot); c.translate(-e.x, -e.fy + 6); fig(c, e.spr, e.x, e.fy, e.dir, t * 4, true); c.restore(); bubble(c, e.x, e.fy - 22, tx(e.txt), Math.max(0, 1 - (e.fy - e.y) / 90)); if (e.fy - e.y > 120) e.t = e.dur; }
-        break;
-      }
-      case "spider": { const p = k < 1.5 ? k / 1.5 : k > e.dur - 1.5 ? (e.dur - k) / 1.5 : 1, y = e.y0 + e.len * p + Math.sin(t * 2) * 1.5; c.strokeStyle = "rgba(230,228,240,.5)"; c.lineWidth = 0.4; c.beginPath(); c.moveTo(e.x, e.y0); c.lineTo(e.x, y); c.stroke(); c.save(); c.translate(e.x, y); S.spinne(c, t, 1); c.restore(); if (k > 2.5 && k < 4) bubble(c, e.x, y - 6, "♥", 1); break; }
-      case "fly": { e.x += e.dir * e.sp * dt; for (let i = 0; i < e.n; i++) { const yy = e.y + Math.sin(t * 2 + i * 2) * 8 + i * 6, xx = e.x - e.dir * i * 14; c.save(); c.translate(xx, yy); c.scale(e.dir * 0.85, 0.85); (S[e.spr] || S.vogel)(c, t + i, 1); c.restore(); } const cam = Z.cam; if (e.x < cam.x - 60 || e.x > cam.x + cam.w + 60) e.t = e.dur; break; }
-      case "fish": { const p = k / e.dur, x = e.x + (p - 0.5) * 24, y = e.y - Math.sin(p * Math.PI) * 26; c.save(); c.translate(x, y); c.rotate(-Math.cos(p * Math.PI) * 1.2); if (e.lava) S.salamander(c, t, 0); else S.fisch(c, t); c.restore(); if (k < 0.1 || (k > e.dur - 0.12)) Z.fx.burst(x, e.y, 3, { col: e.lava ? ["#ffb040", "#ff6a1a"] : ["#c0e0d0", "#e8f4f0"], sp: 40, ang: -Math.PI / 2, spread: 1.4, life: 0.4, size: 1.2, g: 300 }); break; }
-      case "hop": { const ph = (k * 1.6) % 1; e.x += e.dir * (ph < 0.5 ? 34 : 0) * dt; const y = e.y - (ph < 0.5 ? Math.sin(ph * 2 * Math.PI) * 9 : 0); fig(c, "frosch", e.x, y, e.dir, t, false); if ((e.dir > 0 && e.x > e.xe) || (e.dir < 0 && e.x < e.xe)) e.t = e.dur; break; }
-      case "sleep": { fig(c, e.spr, e.x, e.y, e.dir, 0, false); const z = (k * 0.8) % 1; c.save(); c.globalAlpha = 1 - z; c.font = "700 " + (5 + z * 4) + "px serif"; c.fillStyle = "#e8e0d0"; c.fillText("z", e.x + 4 + z * 6, e.y - 12 - z * 10); c.restore(); break; }
-      case "dance": { for (let i = 0; i < 3; i++) { const x = e.x + (i - 1) * 12, y = e.y - Math.abs(Math.sin(t * 5 + i)) * 4; fig(c, e.spr, x, y, i % 2 ? -1 : 1, t * 2 + i, true); } if (Math.random() < 0.3) Z.fx.p({ x: e.x + (R() - 0.5) * 30, y: e.y - 8, vx: (R() - 0.5) * 10, vy: -16, life: 1, size: 1.4, col: e.spr === "salamander" ? "#ffb040" : "#d890ff", kind: "glow", add: true }); if (k > 1 && k < 3) bubble(c, e.x, e.y - 18, "♪ ♫", 1); break; }
-      case "skull": {
-        if (e.st === "walk") { e.x += e.dir * e.sp * dt; fig(c, "skelett", e.x, e.y, e.dir, t, true); if (k > 2.2) { e.st = "roll"; e.hx = e.x; e.hy = e.y - 10; e.hvy = -40; e.rot = 0; Z.audio.play("hitBone", { vol: 0.15 }); } }
-        else { e.hvy += 400 * dt; e.hy = Math.min(e.y, e.hy + e.hvy * dt); if (e.hy >= e.y) e.hvy = 0; e.hx += e.dir * 34 * dt; e.rot += dt * 10 * e.dir; e.x += e.dir * 30 * dt; fig(c, "skelett", e.x, e.y, e.dir, t * 1.8, true, { headless: true }); c.save(); c.translate(e.hx, e.hy); c.rotate(e.rot); S.kopf(c); c.restore(); bubble(c, e.x, e.y - 14, Z.settings.lang === "en" ? "Wait up!" : "Warte!", k < 4.5 ? 1 : 0); if ((e.dir > 0 && e.x > e.xe) || (e.dir < 0 && e.x < e.xe)) e.t = e.dur; }
-        break;
-      }
-      case "carry": {
-        if (e.st === "walk") { e.x += e.dir * e.sp * dt; const wob = Math.sin(t * 6) * 0.08 * Math.min(1, k / 2); fig(c, e.spr, e.x, e.y, e.dir, t, true); c.save(); c.translate(e.x, e.y - 11); c.rotate(wob * 3); for (let i = 0; i < 4; i++) { c.save(); c.translate(Math.sin(t * 3 + i) * i * 0.5, -i * 5); S.kiste(c); c.restore(); } c.restore(); if (k > 3) { e.st = "drop"; e.cr = [0, 1, 2, 3].map(i => ({ x: e.x, y: e.y - 11 - i * 5, vx: (R() - 0.3) * 50 * e.dir, vy: -40 - R() * 40, r: 0 })); Z.audio.play("rock", { vol: 0.12 }); } }
-        else { fig(c, e.spr, e.x, e.y, e.dir, 0, false); for (const b of e.cr) { b.vy += 500 * dt; b.y = Math.min(e.y, b.y + b.vy * dt); if (b.y >= e.y) { b.vx *= 0.8; b.vy = 0; } b.x += b.vx * dt; b.r += b.vx * dt * 0.1; c.save(); c.translate(b.x, b.y); c.rotate(b.r); S.kiste(c); c.restore(); } bubble(c, e.x, e.y - 18, Z.settings.lang === "en" ? "Oh no…" : "Ach nö …", k < 6 ? 1 : 0); }
-        break;
-      }
-      case "peek": { const p = k < 0.6 ? k / 0.6 : k > e.dur - 0.6 ? (e.dur - k) / 0.6 : 1; c.save(); c.beginPath(); c.rect(e.x - 10, e.y - 14, 20, 14); c.clip(); fig(c, e.spr, e.x, e.y + 10 * (1 - p) + 2, 1, t, false); c.restore(); if (k > 1.5 && k < 3) bubble(c, e.x, e.y - 14, "?", 1); break; }
-    }
+    if (FERNLEBEN[e.k]) FERNLEBEN[e.k](c, e, t, k, dt);
     c.restore();
     if (e.t >= e.dur) ev = null;
   }
-  const mid0 = Z.drawMidLife;
-  Z.drawMidLife = function (c, cam, t) {
-    if (mid0) mid0(c, cam, t);
+  Z.dazu("drawMidLife", function (c, cam, t) {
     const dt = Math.min(0.05, Math.max(0, t - last)); last = t;
     if (!Z.level || Z.paused || (Z.gq && Z.gq.level === 0)) return;
     if (Z.boss && !Z.bossDefeated) { ev = null; return; }
     if (!ev) { wait -= dt; if (wait <= 0) { ev = begin(cam); wait = ev ? 9 + R() * 12 : 2; } return; }
     try { stepDraw(c, dt, t); } catch (err) { ev = null; }
-  };
-  Z.bgEvent = () => ev; Z.bgForce = () => { wait = 0; ev = null; };
+  });
 })();

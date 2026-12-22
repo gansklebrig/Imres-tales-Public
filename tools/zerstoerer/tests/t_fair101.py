@@ -23,7 +23,7 @@ RAF = """(() => { const raf = window.requestAnimationFrame.bind(window); window.
 
 # Tür-Überblendung in echter Zeit: Bolzen im Flug (30/45 px, von links/rechts), danach Bolzen 1 s nach der Ankunft
 BLENDE = """async (an) => { const T = Z.TILE, res = [];
-  Z.settings.fair101 = an; Z.settings.einstieg64 = false;
+  Z.blende.an.schutz = an; Z.settings.einstieg64 = false;
   const hk = (log, P) => Z.haken.nach('hurtPlayer', 't101', (r) => { if (r) log.push({ an: !!(document.getElementById('fade') || {}).classList && document.getElementById('fade').classList.contains('an'), lv: Z.level && Z.level.id, hp: P.hp }); });
   for (let rep = 0; rep < 4; rep++) {
     Z.newRun(); Z.run.seed = 900 + rep; Z.run.route = []; Z.loadArea('torhof'); Z.ui.modalOpen && Z.ui.close(); Z.paused = false; Z.godMode = false;
@@ -36,14 +36,14 @@ BLENDE = """async (an) => { const T = Z.TILE, res = [];
     await new Promise(r => setTimeout(r, 520)); /* 0,38 s Abblende + Ankunft */
     P = Z.player; const ank = Z.level.id; Z.enemies.length = 0;
     const inBlende = log.length;
-    for (let i = 0; i < 40 && Z.fair101.stand().schutz; i++) await new Promise(r => setTimeout(r, 25));
+    for (let i = 0; i < 40 && Z.blende.stand().schutz; i++) await new Promise(r => setTimeout(r, 25));
     P.iframe = 0; P.hp = P.hpMax;
     Z.spawnProj('e_bolzen', P.x + P.w / 2 - 30, P.y + 14, 1, { dmg: 10 }); /* Bild steht: trifft wieder */
     await new Promise(r => setTimeout(r, 300));
     Z.haken.nach('hurtPlayer', 't101', () => {});
     res.push({ rep, inBlende, danach: log.length - inBlende, ank, log });
   }
-  Z.godMode = true; Z.settings.fair101 = true; return { res, stand: Z.fair101.stand() }; }"""
+  Z.godMode = true; Z.blende.an.schutz = true; return { res, stand: Z.blende.stand() }; }"""
 
 with sync_playwright() as pw:
     b = browser_starten(pw)
@@ -51,7 +51,7 @@ with sync_playwright() as pw:
     zum_lager(pg); lauf_starten(pg)
     pg.evaluate("() => { Z.ui.modalOpen && Z.ui.close(); __z.god(true); __z.area('torhof'); }"); pg.wait_for_timeout(400)
     pg.evaluate(LESE("fuzz90.js")); pg.evaluate(LESE("gezielt98.js")); pg.evaluate(LESE("gezielt101.js")); pg.evaluate(LESE("fuzz101.js"))
-    T.check("Modul geladen, Haken außen", pg.evaluate("!!Z.fair101 && Z.haken.liste().some(h => h.name === 'hurtPlayer' && h.schichten.indexOf('w101-blende') >= 0) && Z.haken.liste().some(h => h.name === 'moveBody' && h.schichten.indexOf('w101-planke') >= 0)"))
+    T.check("Modul geladen, Haken außen", pg.evaluate("!!Z.blende && Z.haken.liste().some(h => h.name === 'hurtPlayer' && h.schichten.indexOf('blende') >= 0)"))
 
     # ---------- 1) Überblendung (echte Zeit) ----------
     r = pg.evaluate(BLENDE, True)
@@ -64,10 +64,8 @@ with sync_playwright() as pw:
     pg.evaluate("() => { __z.area('torhof'); Z.ui.modalOpen && Z.ui.close(); Z.paused = false; }")
 
     # ---------- 2) Planke / Leiter-Spitze ----------
-    pg.evaluate("Z.settings.fair101 = true"); r = pg.evaluate("__g101.planke()")
+    r = pg.evaluate("__g101.planke()")
     T.check("Planke und Leiter-Spitze, Füße 0–0,95 px tief, Schub/Angriff/Rolle/Sprung/Treffer: nie hindurch (%d Fälle)" % r["faelle"], r["faelle"] >= 60 and r["durch"] == 0, r)
-    pg.evaluate("Z.settings.fair101 = false"); r0 = pg.evaluate("__g101.planke()"); pg.evaluate("Z.settings.fair101 = true")
-    T.check("Gegenprobe Schalter aus: fällt durch (alter Fehler)", r0["durch"] >= 3, r0)
     r = pg.evaluate("__g101.leiter()")
     T.check("Leiter hoch bis oben (3/4/6 Kacheln): Füße exakt auf der Spitze, nie hindurch", r["faelle"] >= 18 and r["durch"] == 0 and r["maxVersatz"] <= 0.01, r)
 
@@ -99,7 +97,7 @@ with sync_playwright() as pw:
         g += [f["t"] for f in r["finds"] if f["t"] in ("inPause", "nachWechsel")]
     T.check("Gegenprobe Schalter aus: Fuzzer findet Schaden in der Blende/kurz nach dem Wechsel", len(g) >= 2, g)
 
-    pg.evaluate("Z.settings.fair101 = true; window.__manual = false; __pump(performance.now())")
+    pg.evaluate("Z.blende.an.schutz = true; window.__manual = false; __pump(performance.now())")
     T.keine_seitenfehler()
     b.close()
 T.ende()

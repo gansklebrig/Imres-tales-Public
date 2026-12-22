@@ -31,9 +31,8 @@
   const PI = Math.PI, L = a => (Z.settings && Z.settings.lang === "en" ? a[1] : a[0]);
   if (Z.settings && typeof Z.settings.schwung91 !== "boolean") Z.settings.schwung91 = true;
   const an = () => !Z.settings || Z.settings.schwung91 !== false;
-  const mq = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : null;
-  const ruhig = () => !!(mq && mq.matches) || !!(Z.settings && Z.settings.shake === 0);
-  const low = () => !!(Z.gq && (Z.gq.lean || Z.gq.level === 0));
+  const ruhig = Z.U.ruhig;
+  const low = Z.U.schlank;
   const stat = { gefaehrte: 0, leerlauf: 0, aufheben: 0, lied: 0, gleiten: 0, tanz: 0, ausschau: 0, boss: 0, f: 0, ms: 0, n: 0 };
 
   /* ---------- Zeichenhilfen ---------- */
@@ -256,16 +255,10 @@
 
   /* ---------- Haltungen: Gefährten und Waffe-Aufheben-Schwung (über Z.w91pose aus figuren.js) ---------- */
   const PZ = new WeakMap(), TMP = {};
-  const cl = (v, a, b) => (v < a ? a : v > b ? b : v), lp = (a, b, k) => a + (b - a) * k;
-  const eo = k => 1 - (1 - k) * (1 - k), eio = k => (k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k));
+  const cl = Z.U.clamp, lp = Z.U.lerp;
+  const eo = Z.U.easeOut, eio = Z.U.easeInOut;
   const FL = 0.55; /* Dauer des Aufheben-Schwungs */
-  Z.w91pose = function (T, P, time, S, WI, setH) {
-    if (!an() || !P || typeof time !== "number") return;
-    let s = PZ.get(P);
-    const sl = P.slots || {};
-    if (!s) { s = { lt: time, a1: sl.a1, a2: sl.a2, lv: Z.level, fl: 9, d: null, still: 0, glint: 0 }; PZ.set(P, s); }
-    const dt = cl(time - s.lt, 0, 0.1); s.lt = time;
-    const frei = !P.dead && !P.act && !(P.rollT > 0) && !P.climbing && !P.ledge && !P.grabbed && !(P.drinkT > 0);
+  function waffeZeigen(T, P, WI, setH, s, sl, dt, frei) {
     /* neue Waffe in der Hand → kurzer Schwung über dem Kopf */
     if (Z.level !== s.lv || P.dead || !Z.level) { s.lv = Z.level; s.a1 = sl.a1; s.a2 = sl.a2; }
     else for (const k of ["a1", "a2"]) {
@@ -294,8 +287,8 @@
         s.fl += dt;
       }
     }
-    /* Gefährten-Haltungen (nur während eine Gefährten-Haut gezeichnet wird) */
-    const H = Z.w91haut; if (!H) return;
+  }
+  function spottPose(T, P, time, WI, setH, s, dt, frei, H) {
     /* Barradins Spottlied: Laute nach vorn, kräftig anschlagen (0,75 s Bild, der Spielzug selbst bleibt kurz) */
     if (H.id === "B") {
       const a = P.act;
@@ -336,6 +329,18 @@
         stat.ausschau++;
       }
     }
+  }
+  Z.w91pose = function (T, P, time, S, WI, setH) {
+    if (!an() || !P || typeof time !== "number") return;
+    let s = PZ.get(P);
+    const sl = P.slots || {};
+    if (!s) { s = { lt: time, a1: sl.a1, a2: sl.a2, lv: Z.level, fl: 9, d: null, still: 0, glint: 0 }; PZ.set(P, s); }
+    const dt = cl(time - s.lt, 0, 0.1); s.lt = time;
+    const frei = !P.dead && !P.act && !(P.rollT > 0) && !P.climbing && !P.ledge && !P.grabbed && !(P.drinkT > 0);
+    waffeZeigen(T, P, WI, setH, s, sl, dt, frei);
+    /* Gefährten-Haltungen (nur während eine Gefährten-Haut gezeichnet wird) */
+    const H = Z.w91haut; if (!H) return;
+    spottPose(T, P, time, WI, setH, s, dt, frei, H);
   };
 
   /* ---------- Boss-Zerbersten: drei Glutstöße aus dem Körper, danach Glutregen ---------- */
@@ -392,25 +397,9 @@
   }
 
   /* ---------- Schalter in „Grafik & Leistung“ ---------- */
-  function menue() {
-    const ui = Z.ui; if (!ui || typeof ui.graphics !== "function") return setTimeout(menue, 60);
-    const g0 = ui.graphics;
-    ui.graphics = function () {
-      const r = g0.apply(this, arguments);
-      try {
-        const m = document.getElementById("modal"); if (!m || m.querySelector("[data-w91]")) return r;
-        const ref = m.querySelector("[data-w80]") || m.querySelector("[data-cap]"), lab = ref && ref.closest("label"); if (!lab) return r;
-        const el = document.createElement("label"); el.className = "schalter";
-        el.innerHTML = '<input type="checkbox" data-w91="1"' + (an() ? " checked" : "") + "> " + L(["Gefährten voll animiert, Aufheben- und Boss-Momente", "Fully animated companions, pickup and boss moments"]);
-        el.title = L(["Barradin, Friedrich und Echo laufen, springen und schlagen mit eigener Bewegung statt als Lager-Figur; eigene Gesten (Spottlied, Gleiten, Ausschau); neue Waffen werden kurz geschwungen, besiegte Bosse zerbersten in Glut. Ändert nur das Bild.",
-          "Barradin, Friedrich and Echo run, jump and strike with their own motion instead of as camp figures; own gestures (mocking song, gliding, lookout); new weapons get a short flourish, defeated bosses burst into embers. Only changes the picture."]);
-        lab.insertAdjacentElement("afterend", el);
-        el.querySelector("input").onchange = ev => { Z.settings.schwung91 = !!ev.target.checked; Z.saveSettings && Z.saveSettings(); };
-      } catch (err) { console.error("W91", err); }
-      return r;
-    };
-  }
-  menue();
+  Z.menue.haken({ wo: "graphics", k: "w91", s: "schwung91", unter: ['[data-w80]', '[data-cap]'],
+    text: ["Gefährten voll animiert, Aufheben- und Boss-Momente", "Fully animated companions, pickup and boss moments"],
+    info: ["Barradin, Friedrich und Echo laufen, springen und schlagen mit eigener Bewegung statt als Lager-Figur; eigene Gesten (Spottlied, Gleiten, Ausschau); neue Waffen werden kurz geschwungen, besiegte Bosse zerbersten in Glut. Ändert nur das Bild.", "Barradin, Friedrich and Echo run, jump and strike with their own motion instead of as camp figures; own gestures (mocking song, gliding, lookout); new weapons get a short flourish, defeated bosses burst into embers. Only changes the picture."] });
 
   Z.schwung91 = {
     stand: () => Object.assign({ an: an(), ruhig: ruhig(), msJe: stat.n ? +(stat.ms / stat.n).toFixed(3) : 0 }, stat),

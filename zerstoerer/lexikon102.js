@@ -33,14 +33,14 @@
   "use strict";
   const Z = window.Z; if (!Z || Z.lexikon102) return;
   const L = v => Z.L(v), T = Z.TILE || 16;
-  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
   if (Z.settings) {
     if (typeof Z.settings.lex102 !== "boolean") Z.settings.lex102 = true;
     if (["auto", "immer", "aus"].indexOf(Z.settings.lex102ziel) < 0) Z.settings.lex102ziel = "auto";
   }
   const weltAn = () => !Z.settings || Z.settings.lex102 !== false;
   const runs = () => (Z.meta && +Z.meta.runs) || 0;
-  const online = () => { const S = Z.online && Z.online.S; return !!(S && (S.playing || S.role)); };
+  const online = Z.U.online;
 
   /* ---------- Tasten fürs aktuelle Gerät (wie klar89) ---------- */
   function geraet() {
@@ -120,7 +120,7 @@
   /* =====================================================================
      BILDER (einmal gemalt, als Bildadresse zwischengespeichert)
      ===================================================================== */
-  const GOLD = "#e8b860", GLUT = "#ff9a3a", ROT = "#c8402a", ASCHE = "#3a2a22", DUNKEL = "#1a100c", HELL = "#f4e6c8", VIOL = "#b070e8";
+  const GOLD = "#e8b860", GLUT = "#ff9a3a", ROT = "#c8402a", ASCHE = "#3a2a22", DUNKEL = "#1a100c", VIOL = "#b070e8";
   function kreis(c, x, y, r, f) { c.beginPath(); c.arc(x, y, r, 0, 6.283); if (f) { c.fillStyle = f; c.fill(); } }
   function schein(c, x, y, r, col) { const g = c.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, col); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 6.283); c.fill(); }
   function flamme(c, x, y, s) {
@@ -410,17 +410,20 @@
     }
     /* Neu im Lexikon */
     if (ZL.neuT > 0) {
+      if (ZL.neu.lang !== Z.settings.lang) neuZeile(); /* Sprache mitten im Lauf umgestellt */
       if (Z.takt104 && !Z.takt104.frage("neu", "neu")) { if (!ZL.ln.classList.contains("t104weg")) ZL.ln.classList.add("t104weg"); } // W104: ein Lern-Hinweis steht – unsichtbar warten, die Zeit steht // W106: nur bei Änderung
       else { if (ZL.ln.classList.contains("t104weg")) ZL.ln.classList.remove("t104weg"); ZL.neuT -= dt; if (ZL.neuT <= 0) ZL.ln.classList.remove("an"); }
     }
     else if (ZL.neuQ.length && !(ui && ui.modalOpen) && Z.level && !(Z.takt104 && !Z.takt104.frage("neu", "neu"))) { // W104: erst, wenn kein Lern-Hinweis steht
-      const id = ZL.neuQ.shift(), e = EID[id];
-      const erst = !ST().hinweis;
-      ZL.ln.innerHTML = "📖 " + esc(L(["Neu: ", "New: "])) + "<b>" + esc(L(e.kurz || e.n)) + "</b>" + (erst ? " · " + esc(L(["Pause → „Was ist das?“", "Pause → “What's that?”"])) : "");
+      ZL.neu = { id: ZL.neuQ.shift(), erst: !ST().hinweis }; const erst = ZL.neu.erst; neuZeile();
       ST().hinweis = 1;
       ZL.ln.hidden = false; void ZL.ln.offsetWidth; ZL.ln.classList.add("an"); ZL.neuT = erst ? 4.5 : 2.6;
     } else if (!ZL.ln.hidden && !ZL.ln.classList.contains("an")) { ZL.t += dt; if (ZL.t > 0.4) { ZL.ln.hidden = true; ZL.t = 0; } }
     { const h = (!txt && ZL.ln.hidden) || !!(ui && ui.modalOpen); if (el.hidden !== h) el.hidden = h; } // W106: nur bei Änderung schreiben
+  }
+  function neuZeile() {
+    const e = EID[ZL.neu.id]; ZL.neu.lang = Z.settings.lang;
+    ZL.ln.innerHTML = "📖 " + esc(L(["Neu: ", "New: "])) + "<b>" + esc(L(e.kurz || e.n)) + "</b>" + (ZL.neu.erst ? " · " + esc(L(["Pause → „Was ist das?“", "Pause → “What's that?”"])) : "");
   }
   function meldeNeu(id) {
     if (!weltAn() || online() || id === "lager") return;
@@ -600,36 +603,23 @@
     if (nach && nach.nextSibling) k.insertBefore(b, nach.nextSibling); else k.appendChild(b);
   }
   function menue() {
-    const ui = Z.ui; if (!ui || !ui.pause || !ui.actions || !ui.komfort) return setTimeout(menue, 60);
+    const ui = Z.ui; if (!ui || !ui.pause || !ui.actions) return setTimeout(menue, 60);
     stil();
-    const p0 = ui.pause;
-    ui.pause = function () { const r = p0.apply(this, arguments); try { pauseKnopf(); } catch (e) { console.error("lexikon102", e); } return r; };
     ui.actions.lx102auf = () => { Z.ui.close(); oeffnen(); };
     ui.actions.lx102 = arg => zeigen(arg);
     ui.actions.lx102zurueck = () => { Z.ui.close(); if (Z.level) Z.ui.pause(); };
-    const k0 = ui.komfort;
-    ui.komfort = function () {
-      const r = k0.apply(this, arguments);
-      try {
-        const box = document.querySelector("#modal .komfort"); if (!box || box.querySelector('[data-k="lex102"]')) return r;
-        const seg = (act, cur, v, n) => '<button class="k-seg' + (cur === v ? " an" : "") + '" role="radio" aria-checked="' + (cur === v) + '" data-act="' + act + '" data-arg="' + v + '">' + esc(L(n)) + "</button>";
-        const w = String(weltAn()), zm = (Z.settings && Z.settings.lex102ziel) || "auto";
-        const zeilen = '<div class="k-zeile" data-k="lex102"><div class="k-text"><b>' + esc(L(["Die Welt erklärt sich", "The world explains itself"])) + "</b><small>" +
-          esc(L(["Erklärschilder im Lager und im Torhof (Waffenständer, Tiefer hinein, Waffen der Gefallenen) und kurz „📖 Neu: …“.", "Explanation signs in camp and gate yard (weapon rack, deeper in, weapons of the fallen) and a brief “📖 New: …”."])) +
-          '</small></div><div class="k-wahl" role="radiogroup">' + seg("lx102set", w, "true", ["an", "on"]) + seg("lx102set", w, "false", ["aus", "off"]) + "</div></div>" +
-          '<div class="k-zeile" data-k="lex102ziel"><div class="k-text"><b>' + esc(L(["Zielzeile", "Goal line"])) + "</b><small>" +
-          esc(L(["Oben links, was gerade zu tun ist („Finde einen Ausgang“). Automatisch: bis du drei Gebiete geschafft hast.", "Top left, what to do right now (“Find an exit”). Automatic: until you've cleared three areas."])) +
-          '</small></div><div class="k-wahl" role="radiogroup">' + seg("lx102ziel", zm, "auto", ["auto", "auto"]) + seg("lx102ziel", zm, "immer", ["immer", "always"]) + seg("lx102ziel", zm, "aus", ["aus", "off"]) + "</div></div>";
-        const vor = box.querySelector('[data-k="klar89"]') || box.querySelector('[data-k="einstieg64"]') || box.querySelector('[data-k="lerntipps"]');
-        if (vor) vor.insertAdjacentHTML("afterend", zeilen); else { const a = box.querySelector(".k-schnell"); if (a) a.insertAdjacentHTML("beforebegin", zeilen); else box.insertAdjacentHTML("beforeend", zeilen); }
-      } catch (e) { console.error("lexikon102", e); }
-      return r;
-    };
-    const wahl = btn => { const w = btn && btn.closest(".k-wahl"); if (w) w.querySelectorAll(".k-seg").forEach(x => { const an = x === btn; x.classList.toggle("an", an); x.setAttribute("aria-checked", an); }); };
-    ui.actions.lx102set = (arg, btn) => { Z.settings.lex102 = String(arg) === "true"; Z.saveSettings && Z.saveSettings(); wahl(btn); try { Z.schilder && Z.schilder.neu(); } catch (_) {} if (!Z.settings.lex102) ZL.neuQ.length = 0; };
-    ui.actions.lx102ziel = (arg, btn) => { Z.settings.lex102ziel = ["auto", "immer", "aus"].indexOf(arg) >= 0 ? arg : "auto"; Z.saveSettings && Z.saveSettings(); wahl(btn); ZL.sig = "-"; };
   }
   menue();
+  Z.fenster("pause", "lexikon", { nach: pauseKnopf });
+  Z.menue.wahl({ k: "lex102", act: "lx102set", s: "lex102", unter: ['[data-k="klar89"]', '[data-k="einstieg64"]', '[data-k="lerntipps"]'],
+    text: ["Die Welt erklärt sich", "The world explains itself"],
+    info: ["Erklärschilder im Lager und im Torhof (Waffenständer, Tiefer hinein, Waffen der Gefallenen) und kurz „📖 Neu: …“.", "Explanation signs in camp and gate yard (weapon rack, deeper in, weapons of the fallen) and a brief “📖 New: …”."],
+    danach: v => { try { Z.schilder && Z.schilder.neu(); } catch (_) {} if (!v) ZL.neuQ.length = 0; } });
+  Z.menue.wahl({ k: "lex102ziel", act: "lx102ziel", unter: ['[data-k="lex102"]'],
+    text: ["Zielzeile", "Goal line"],
+    info: ["Oben links, was gerade zu tun ist („Finde einen Ausgang“). Automatisch: bis du drei Gebiete geschafft hast.", "Top left, what to do right now (“Find an exit”). Automatic: until you've cleared three areas."],
+    werte: [["auto", ["auto", "auto"]], ["immer", ["immer", "always"]], ["aus", ["aus", "off"]]],
+    lies: () => Z.settings.lex102ziel || "auto", setze: v => { Z.settings.lex102ziel = v; }, danach: () => { ZL.sig = "-"; } });
 
   /* =====================================================================
      TAKT

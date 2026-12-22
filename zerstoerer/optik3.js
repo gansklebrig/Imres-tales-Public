@@ -122,20 +122,16 @@
   }
 
   /* ======================= Takt ======================= */
-  const tk0 = Z.ebenenTick;
-  Z.ebenenTick = function (dt) {
-    if (tk0) tk0.apply(this, arguments);
+  Z.dazu("ebenenTick", function (dt) {
     try { watch(); atem(Math.min(0.05, dt || 0)); } catch (e) { if (!errN++) console.error("W38 Optik", e); }
-  };
+  });
   let errN = 0;
 
   /* ======================= ZEICHNEN ======================= */
   /* Ringe auf der Oberfläche (Weltkoordinaten, vor den Figuren) */
-  const dp0 = Z.drawParcours;
-  Z.drawParcours = function (c, t) {
-    if (dp0) dp0.apply(this, arguments);
+  Z.dazu("drawParcours", function (c, t) {
     try { drawRings(c, t); } catch (e) { if (!errN++) console.error("W38 Optik", e); }
-  };
+  });
   let ringT = 0;
   function drawRings(c, t) {
     const now = (G().time || t || 0), dt = Math.min(0.05, Math.max(0, now - ringT)); ringT = now;
@@ -161,11 +157,9 @@
     c.restore();
   }
   /* Hitzeflimmern über Lava (nach dem Licht, damit die Schlieren nicht abgedunkelt werden) */
-  const al0 = Z.drawAfterLight;
-  Z.drawAfterLight = function (c, cam, Wd, Hd, t) {
-    if (al0) al0.apply(this, arguments);
+  Z.dazu("drawAfterLight", function (c, cam, Wd, Hd, t) {
     try { hitze(c, cam, t); glutluft(c, cam, Wd, Hd, t); } catch (e) { if (!errN++) console.error("W38 Optik", e); }
-  };
+  });
   /* W38 Optik (späte Gebiete): GLUTLUFT – Glutgassen wirkten wie ein brauner Kerker; jetzt treiben glimmende Funken durch die
      Luft (Glut 28, Runenschmiede 12 goldene Essenfunken), dazu ein warmer Hitzeschleier vom unteren Bildrand. Ohne Partikel-
      Anlage: Lage je Funke aus Index + Zeit berechnet (stabil, keine Speicherlast). Stufe 0: aus; Stufe 1: halbe Zahl, kein Schleier. */

@@ -19,7 +19,7 @@
   "use strict";
   const Z = window.Z; if (!Z || Z.fluss62) return;
   const L = a => (Z.settings && Z.settings.lang === "en" ? a[1] : a[0]);
-  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
   const jetzt = () => performance.now();
   const ST = { neu: 0, letzte: null, blockiert: null };
 

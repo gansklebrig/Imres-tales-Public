@@ -32,7 +32,7 @@
   function rgba(h, a) { const v = hex(h); return "rgba(" + v[0] + "," + v[1] + "," + v[2] + "," + (a < 0 ? 0 : a > 1 ? 1 : a).toFixed(3) + ")"; }
   /* kein Blau: Blauanteil höchstens leicht über Rot (Lila bleibt erlaubt) */
   function nb(h) { const v = hex(h); const m = Math.max(v[0] * 1.2, v[1]); return v[2] > m ? toHex(v[0], v[1], m) : h; }
-  const hsh = i => { let h = Math.imul((i | 0) ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+  const hsh = Z.U.streu;
   const frac = v => v - Math.floor(v);
   const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -59,7 +59,6 @@
     morgen: { n: ["Morgengrauen", "Dawn"], sky: ["#24182e", "#8e4c6c", "#f4b89c"], k: 0.55, light: "#ffcab8", win: "#ffc4b0", lit: 0.15, stars: 0.18, mist: 0.75, glow: "#ffd0b8", glow2: "#ff8a8a", band: "#6a3a58", bandLit: "#ffc0a8", amb: "#ffa8a0", grade: "#5a3050" },
     blut: { n: ["Blutmond", "Blood Moon"], sky: ["#0c0306", "#3c0a12", "#7c1c1a"], k: 0.7, light: "#ff6a50", win: "#ff5a40", lit: 0.32, stars: 0.3, mist: 0.3, glow: "#ff5a3a", glow2: "#8a1010", band: "#1a0608", bandLit: "#ff6a4a", amb: "#c83020", grade: "#3a0608" }
   };
-  Z.ZEITEN = HOURS;
 
   /* ======================= ZUSTAND JE LAUF ======================= */
   let camp = null, force = null;
@@ -95,8 +94,7 @@
   const active = () => qLevel() > 0;
   function kindNow() {
     const B = Z.biome, lv = Z.level; if (!B) return "";
-    const ak = lv && lv.arena && Z.ARENAS && Z.ARENAS[lv.arena] ? Z.ARENAS[lv.arena].kind : null;
-    return ak === "hoard" ? "hoardbg" : ak === "lab" ? "labbg" : ak === "lakeboss" ? "lake" : ak === "towertop" ? "storm" : ak === "pier" ? "harbour" : ak === "tower" ? "ramparts" : B.bg;
+    return Z.kulisse(B, lv);
   }
   /* öffentlicher Zustand: Stunde, Mond, Farben (null auf Stufe 0) */
   function state() {
@@ -112,7 +110,6 @@
     };
   }
   Z.zeit = state;
-  Z.zeitName = () => { const s = state(); return s ? Z.L(s.name) : ""; };
 
   /* ======================= HIMMELSFARBEN TÖNEN ======================= */
   function applyTint(B) {
@@ -177,18 +174,7 @@
     return { cv, W: W / s, pad };
   }
 
-  /* Sterne + Milchstraße + Mond + Sonne + Wolkenbänder, in Ebenenkoordinaten (LW × H), nahtlos */
-  function paintSky(c, H, st) {
-    const z = st.z, Hh = HOURS[z.k], R = Z.Rng((z.seed ^ 0x2b1d) >>> 0), B = Z.biome, s3 = B.sky;
-    const hor = H * 0.6; /* Horizontlinie hinter den Bergen */
-    const storm = st.storm;
-    sky = { H, twinkle: [], moon: null, bands: [], hor, k: z.k };
-    /* 1) reicherer Verlauf als die drei Gebietsfarben */
-    const g = c.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, shade(s3[0], -0.25)); g.addColorStop(0.22, s3[0]); g.addColorStop(0.45, mix(s3[0], s3[1], 0.75)); g.addColorStop(0.56, s3[1]);
-    g.addColorStop(0.64, mix(s3[1], s3[2], 0.85)); g.addColorStop(0.78, mix(s3[2], s3[1], 0.4)); g.addColorStop(1, shade(s3[1], -0.3));
-    c.fillStyle = g; c.fillRect(0, 0, LW, H);
-    const wrap = (x, w, fn) => { fn(x); if (x - w < 0) fn(x + LW); if (x + w > LW) fn(x - LW); };
+  function himmelSonne(c, H, z, Hh, R, hor, storm, wrap) {
     /* 2) Sonnenglut hinter dem Horizont (Abend/Morgen): goldenes Gegenlicht mit Strahlenfächer */
     if (z.k === "abend" || z.k === "morgen") {
       const sx = z.sx, sy = hor + 6, warm = Hh.glow, warm2 = Hh.glow2, dim = storm ? 0.45 : 1;
@@ -211,11 +197,15 @@
       c.globalAlpha = 1; c.fillStyle = hb; c.fillRect(0, hor - 40, LW, 60);
       c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
     }
+  }
+  function himmelNachtglanz(c, z, Hh, hor) {
     /* Nachtleuchten am Horizont (silbrig-violett), Blutmond: rote Glut */
     if (z.k === "nacht" || z.k === "blut") {
       const hb = c.createLinearGradient(0, hor - 70, 0, hor + 10); hb.addColorStop(0, rgba(Hh.glow2, 0)); hb.addColorStop(0.8, rgba(Hh.glow2, z.k === "blut" ? 0.4 : 0.28)); hb.addColorStop(1, rgba(Hh.glow2, 0));
       c.fillStyle = hb; c.fillRect(0, hor - 70, LW, 80);
     }
+  }
+  function himmelSterne(c, st, z, Hh, R, hor, storm) {
     /* 3) Sterne */
     const nS = storm ? 0 : Math.round(300 * Hh.stars * (z.k === "nacht" ? 1.15 - 0.45 * st.moonBright : 1));
     const top = hor - 8;
@@ -230,6 +220,8 @@
       if (sz >= 1.4 && a > 0.4) { c.fillStyle = rgba(col, a * 0.35); c.fillRect(x - 2.4, y - 0.2, 4.8, 0.4); c.fillRect(x - 0.2, y - 2.4, 0.4, 4.8); }
       if (sz >= 1 && a > 0.35 && sky.twinkle.length < 70) sky.twinkle.push({ x, y, s: sz, col, a, ph: R() * TAU, f: 0.8 + R() * 2.2 });
     }
+  }
+  function himmelMilchstrasse(c, st, z, R, s3, hor, storm, wrap) {
     /* Milchstraße: diagonales Band aus Sternstaub, Glanz und dunklen Staubbahnen (nur in klaren Nächten) */
     if (!storm && z.k === "nacht" && st.moonBright < 0.8) {
       const mwA = 1 - st.moonBright * 0.7;
@@ -256,6 +248,8 @@
       }
       c.lineCap = "butt";
     }
+  }
+  function himmelMorgenstern(c, z, hor, storm) {
     /* Morgenstern / Abendstern */
     if ((z.k === "morgen" || z.k === "abend") && !storm) {
       const vx = ((z.sx + (z.k === "abend" ? 70 : -70)) % LW + LW) % LW, vy = hor * 0.42;
@@ -263,6 +257,8 @@
       c.fillStyle = "#fffaf0"; c.fillRect(vx - 0.8, vy - 0.8, 1.6, 1.6); c.fillStyle = "rgba(255,248,235,.45)"; c.fillRect(vx - 4, vy - 0.25, 8, 0.5); c.fillRect(vx - 0.25, vy - 4, 0.5, 8);
       sky.twinkle.push({ x: vx, y: vy, s: 1.6, col: "#fffaf0", a: 1, ph: 0, f: 1.4 });
     }
+  }
+  function himmelMond(c, H, st, z, Hh, storm, wrap) {
     /* 4) Mond */
     const showMoon = z.p > 0.015 || z.k === "blut";
     if (showMoon) {
@@ -285,6 +281,8 @@
         c.globalAlpha = 1;
       }
     }
+  }
+  function himmelWolken(c, H, st, z, Hh, R, s3, storm, wrap) {
     /* 5) lange Wolkenbänder: dunkle Leiber, von unten (Sonne) bzw. vom Mond her angeleuchtet */
     const nb2 = storm ? 18 : z.k === "nacht" ? 5 : z.k === "blut" ? 8 : 13;
     for (let i = 0; i < nb2; i++) {
@@ -309,8 +307,31 @@
       });
       if (sky.bands.length < 4 && !storm) sky.bands.push({ y, w, h, body, litC, litK, sp: 1.5 + R() * 3, x0: R() * LW });
     }
+  }
+  function himmelBlutmond(c, z, wrap) {
     /* Blutmond: ein dunkles Wolkenband zieht über die Scheibe */
     if (z.k === "blut" && sky.moon) { const m = sky.moon; wrap(m.x, 60, xx => { for (let k = 0; k < 4; k++) { c.fillStyle = rgba("#1a0406", 0.6); c.beginPath(); c.ellipse(xx - 30 + k * 22, m.y + m.r * 0.45 + (k & 1) * 2, 26, 2.6, 0, 0, TAU); c.fill(); c.fillStyle = rgba("#ff6a40", 0.35); c.beginPath(); c.ellipse(xx - 30 + k * 22, m.y + m.r * 0.45 + (k & 1) * 2 - 2, 20, 0.7, 0, 0, TAU); c.fill(); } }); }
+  }
+  /* Sterne + Milchstraße + Mond + Sonne + Wolkenbänder, in Ebenenkoordinaten (LW × H), nahtlos */
+  function paintSky(c, H, st) {
+    const z = st.z, Hh = HOURS[z.k], R = Z.Rng((z.seed ^ 0x2b1d) >>> 0), B = Z.biome, s3 = B.sky;
+    const hor = H * 0.6; /* Horizontlinie hinter den Bergen */
+    const storm = st.storm;
+    sky = { H, twinkle: [], moon: null, bands: [], hor, k: z.k };
+    /* 1) reicherer Verlauf als die drei Gebietsfarben */
+    const g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, shade(s3[0], -0.25)); g.addColorStop(0.22, s3[0]); g.addColorStop(0.45, mix(s3[0], s3[1], 0.75)); g.addColorStop(0.56, s3[1]);
+    g.addColorStop(0.64, mix(s3[1], s3[2], 0.85)); g.addColorStop(0.78, mix(s3[2], s3[1], 0.4)); g.addColorStop(1, shade(s3[1], -0.3));
+    c.fillStyle = g; c.fillRect(0, 0, LW, H);
+    const wrap = (x, w, fn) => { fn(x); if (x - w < 0) fn(x + LW); if (x + w > LW) fn(x - LW); };
+    himmelSonne(c, H, z, Hh, R, hor, storm, wrap);
+    himmelNachtglanz(c, z, Hh, hor);
+    himmelSterne(c, st, z, Hh, R, hor, storm);
+    himmelMilchstrasse(c, st, z, R, s3, hor, storm, wrap);
+    himmelMorgenstern(c, z, hor, storm);
+    himmelMond(c, H, st, z, Hh, storm, wrap);
+    himmelWolken(c, H, st, z, Hh, R, s3, storm, wrap);
+    himmelBlutmond(c, z, wrap);
   }
 
   /* Horizontlinie aus dem Vergleich vor/nach dem Malen der Silhouetten (verkleinert – billig) */
@@ -336,11 +357,9 @@
     sky.twinkle = sky.twinkle.filter(s => s.y < out[Math.floor(((s.x % LW) + LW) % LW / SMALL)] - 1);
     if (sky.moon) { const m = sky.moon; sky.moon.vis = m.y + m.r < out[Math.floor(m.x / SMALL) % w]; }
   }
-  Z.zeitSkyline = () => sky;
 
   /* ======================= WEICHZEICHNEN (einmal je Bau) ======================= */
   const canFilter = (() => { try { const t = document.createElement("canvas").getContext("2d"); if (!("filter" in t)) return false; t.filter = "blur(2px)"; return t.filter === "blur(2px)"; } catch (e) { return false; } })();
-  Z.zeitCanFilter = canFilter;
   /* Weichzeichnen mit nahtloser Wiederholung in x; px in Leinwandpixeln. Ohne ctx.filter: verkleinern + vergrößern */
   function blurCopy(cv, px, wrapX) {
     const w = cv.width, h = cv.height, out = document.createElement("canvas"); out.width = w; out.height = h; const o = out.getContext("2d");
@@ -686,15 +705,12 @@
     if (s.k === "blut") return en ? "A blood moon rises" : "Der Blutmond steigt auf";
     return (en ? "Clear night · " : "Klare Nacht · ") + ph;
   }
-  Z.zeitPhase = () => { const s = state(); return s ? Z.L(PHASE(s.p)) : ""; };
   let toastWrapped = false;
   function wrapToast() {
     if (toastWrapped || !Z.toast) return; toastWrapped = true;
-    const t0 = Z.toast;
-    Z.toast = function (html) { if (typeof html === "string" && /Klare Mondnacht|Clear moonlit night/.test(html)) { const n = clearName(); if (n) html = html.replace(/Klare Mondnacht|Clear moonlit night/, n); } return t0.apply(this, arguments); };
+    Z.zuvor("toast", function (html) { if (typeof html === "string" && /Klare Mondnacht|Clear moonlit night/.test(html)) { const n = clearName(); if (n) html = html.replace(/Klare Mondnacht|Clear moonlit night/, n); } });
   }
-  const la0 = Z.loadArea;
-  if (la0) Z.loadArea = function () { wrapToast(); return la0.apply(this, arguments); };
+  Z.zuvor("loadArea", function () { wrapToast(); });
 
   /* ======================= PRÜFHILFEN ======================= */
   /* Z.zeitSet("nacht", 0.3) – Stunde (und Mondphase) erzwingen; Z.zeitSet() – wieder zufällig */
@@ -703,10 +719,6 @@
     else { const base = roll((Math.random() * 4294967296) >>> 0, 0, 0, k); if (p != null) base.p = p; Object.assign(base, extra || {}); force = base; }
     if (Z.level && Z.biome) { G.buildLayers(); if (Z.bilderbuchBuild) Z.bilderbuchBuild(); }
     return force;
-  };
-  Z.zeitDump = function (sc) {
-    const L = G.layers; if (!L) return null; sc = sc || 1; const cv = document.createElement("canvas"); cv.width = LW * sc; cv.height = L.H * sc; const c = cv.getContext("2d");
-    c.drawImage(L.far.cv, 0, 0, cv.width, cv.height); return cv.toDataURL("image/jpeg", 0.9);
   };
 })();
 
@@ -828,8 +840,7 @@
       c.fillStyle = o.pulled ? "#7fd36a" : "#2e3a2a"; c.fillRect(x + 6.1, y - 15, 2.4, 2.4);
     }
   }
-  const dp0 = Z.drawParcours;
-  Z.drawParcours = function (c, t) { if (dp0) dp0.apply(this, arguments); try { unter(c, t); } catch (e) { console.error(e); } };
+  Z.dazu("drawParcours", function (c, t) { try { unter(c, t); } catch (e) { console.error(e); } });
 
   /* Auflage – nach erkundung.js (eingehängt in effekte.js) */
   function gitter(c, x, y, w, h, S) {

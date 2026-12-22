@@ -55,6 +55,7 @@ RUHIG = """([offen89, offen64]) => { const P = Z.player; __z.god(true);
 WAFFE = """() => { const P = Z.player, fy = P.y + P.h, cx = P.x + P.w / 2; let dx = 90;
   for (const c of [90, -90, 70, -70, 110, -110, 50, -50]) { let g = null; try { g = Z.groundY(cx + c, fy - 2); } catch (_) {} if (g != null && Math.abs(g - fy) < 2) { dx = c; break; } }
   const it = Z.makeItem('kurzschwert', 0, 1); it.cursed = 0; delete it.curseN; window.__w = Z.spawnPickup('item', cx + dx, fy - 2, { it, vx: 0, vy: 0 }); }"""
+LAGE = "[Z.takt104.stand(), { tot: Z.player.dead, pause: !!Z.paused, fenster: !!Z.ui.modalOpen, wahl: !!Z.ui.choiceActive, verdeckt: !!Z.ui.verdeckt, k89: Z.klar89.stand(), ort: Z.level.id, m: Z.ui.modalOpen ? document.querySelector('#modal,.modal,.mbox').textContent.slice(0, 160) : '' }]"
 SICHT = "(s) => { const el = document.querySelector(s); if (!el) return 0; const cs = getComputedStyle(el); return el.classList.contains('an') && cs.visibility !== 'hidden' ? +cs.opacity : 0; }"
 
 
@@ -101,11 +102,13 @@ with sync_playwright() as pw:
     # ---------- 2) Reihenfolge, nichts verfällt, Vordrängeln ----------
     pg.evaluate("clearInterval(__zlI)")
     pg.evaluate("() => { Z.ui.clearNotes(); }")
-    pg.evaluate(RUHIG, [["ziel"], ["aufheben", "angriff", "rolle"]])
-    warte(pg, "!Z.takt104.stand().halter", 4000)
-    pg.wait_for_timeout(300)
-    pg.evaluate(WAFFE)
-    T.check("Waffe in Reichweite: „Aufheben“ steht, Barradins Ziel-Pop-up wartet", warte(pg, "Z.takt104.stand().halter === 'e64:aufheben' && Z.einstieg64.sichtbar() && !Z.klar89.stand().cur && Z.takt104.stand().wuensche.indexOf('k89:ziel') >= 0", 6000), pg.evaluate("Z.takt104.stand()"))
+    # erst Ruhe schaffen (nichts offen, Lexikon-Einträge „📖 Neu: …“ still bekannt), dann „Ziel“ öffnen und SOFORT die Waffe hinlegen –
+    # sonst zeigt sich das Ziel-Pop-up je nach Zufallsgebiet schon in der Wartezeit
+    pg.evaluate(RUHIG, [[], ["aufheben", "angriff", "rolle"]])
+    pg.evaluate("() => { const f = Z.meta.lex102.f; for (const e of Z.lexikon102.eintraege()) f[e.id] = 1; }")
+    warte(pg, "Z.takt104.stand().wuensche.indexOf('neu:neu') < 0 && !Z.takt104.stand().halter", 20000)
+    pg.evaluate("() => { (" + RUHIG + ")([['ziel'], ['aufheben', 'angriff', 'rolle']]); (" + WAFFE + ")(); }")  # in einem Zug, kein Bild dazwischen
+    T.check("Waffe in Reichweite: „Aufheben“ steht, Barradins Ziel-Pop-up wartet", warte(pg, "Z.takt104.stand().halter === 'e64:aufheben' && Z.einstieg64.sichtbar() && !Z.klar89.stand().cur && Z.takt104.stand().wuensche.indexOf('k89:ziel') >= 0", 6000), pg.evaluate(LAGE))
     zz = pg.evaluate("(" + ZAEHL + ")()")
     T.check("solange: kein zweiter Lern-Hinweis sichtbar", zz["lern"] <= 1, zz)
     # Meldung (Rex) während des Hinweises: wartet; Warnung/Antwort (Rang 3): sofort
@@ -114,13 +117,13 @@ with sync_playwright() as pw:
     m = pg.evaluate("[...document.querySelectorAll('#meldungen > .meldung')].map(e => e.textContent)")
     T.check("beiläufige Meldung wartet, Antwort (Rang 3) kommt sofort", not any("Fackel" in t for t in m) and any("Verriegelt" in t for t in m), m)
     pg.evaluate("() => { const P = Z.player; P.slots.a2 = null; P.slots.a1 = null; Z.einstieg64.abhaken('aufheben'); const i = Z.pickups.indexOf(window.__w); if (i >= 0) Z.pickups.splice(i, 1); __z.give('kampfstab'); Z.meta.e64.d.angriff = 1; }")
-    T.check("danach (nach kurzer Ruhe) kommt Barradins Ziel-Pop-up", warte(pg, "Z.klar89.stand().cur === 'ziel'", 5000), pg.evaluate("Z.takt104.stand()"))
+    T.check("danach (nach kurzer Ruhe) kommt Barradins Ziel-Pop-up", warte(pg, "Z.klar89.stand().cur === 'ziel'", 5000), pg.evaluate(LAGE))
     pg.wait_for_timeout(600)
     # Gegner nah → „Angreifen“ drängelt vor
     pg.evaluate("() => { delete Z.meta.e64.d.angriff; const P = Z.player; window.__g = Z.spawnEnemy('goblin', P.x + 90, P.y + P.h - 20); if (__g) { __g.aware = true; __g.def = Object.assign({}, __g.def, { atks: [], spd: 0 }); __g.spd = 0; window.__gx = __g.x; window.__gI = setInterval(() => { if (__g.x < __gx + 1000) { __g.x = __gx; __g.vx = 0; } }, 16); } }")
     T.check("Gegner nah: „Angreifen“ drängelt vor, Pop-up wartet unsichtbar", warte(pg, "Z.takt104.stand().halter === 'e64:angriff' && Z.einstieg64.sichtbar() && Z.klar89.stand().cur === 'ziel' && document.getElementById('k89').classList.contains('t104weg')", 4000), pg.evaluate("[Z.takt104.stand(), Z.einstieg64.stand().cur, document.getElementById('k89').className]"))
     pg.evaluate("() => { clearInterval(window.__gI); Z.einstieg64.abhaken('angriff'); if (window.__g) { __g.x += 5000; __g.aware = false; } }")
-    T.check("Gefahr vorbei: das Pop-up kommt zurück", warte(pg, "Z.klar89.stand().cur === 'ziel' && !document.getElementById('k89').classList.contains('t104weg') && Z.takt104.stand().halter === 'k89:ziel'", 5000), pg.evaluate("Z.takt104.stand()"))
+    T.check("Gefahr vorbei: das Pop-up kommt zurück", warte(pg, "Z.klar89.stand().cur === 'ziel' && !document.getElementById('k89').classList.contains('t104weg') && Z.takt104.stand().halter === 'k89:ziel'", 5000), pg.evaluate(LAGE))
     # sichtbare Zeit des Pop-ups messen
     sicht = 0
     for _ in range(60):
@@ -129,16 +132,16 @@ with sync_playwright() as pw:
         sicht += 1 if pg.evaluate(SICHT, "#k89") > 0.5 else 0
         pg.wait_for_timeout(100)
     T.check("Pop-up insgesamt lange genug zu sehen (nicht ungesehen verfallen)", sicht >= 15, sicht)
-    T.check("und die wartende Meldung (nichts verfallen)", warte(pg, "[...document.querySelectorAll('#meldungen > .meldung')].some(e => /Fackel/.test(e.textContent))", 12000), pg.evaluate("Z.takt104.stand()"))
+    T.check("und die wartende Meldung (nichts verfallen)", warte(pg, "[...document.querySelectorAll('#meldungen > .meldung')].some(e => /Fackel/.test(e.textContent))", 12000), pg.evaluate(LAGE))
     # „Neu“ wartet hinter einem Lern-Hinweis
     pg.evaluate(RUHIG, [[], ["aufheben"]]); pg.wait_for_timeout(1400)
     pg.evaluate(WAFFE)
     warte(pg, "Z.takt104.stand().halter === 'e64:aufheben'", 4000)
     pg.evaluate("() => { delete Z.meta.lex102.f.truhe; Z.lexikon102.frei('truhe'); }")
     pg.wait_for_timeout(1500)
-    T.check("„📖 Neu“ wartet, solange ein Lern-Hinweis steht", pg.evaluate(SICHT, "#lx102ziel .ln") < 0.1 and pg.evaluate("Z.einstieg64.sichtbar()"), pg.evaluate("Z.takt104.stand()"))
+    T.check("„📖 Neu“ wartet, solange ein Lern-Hinweis steht", pg.evaluate(SICHT, "#lx102ziel .ln") < 0.1 and pg.evaluate("Z.einstieg64.sichtbar()"), pg.evaluate(LAGE))
     pg.evaluate("() => { Z.einstieg64.abhaken('aufheben'); const i = Z.pickups.indexOf(window.__w); if (i >= 0) Z.pickups.splice(i, 1); }")
-    T.check("… und kommt danach", warte(pg, "/Neu: ?Truhen/.test(document.querySelector('#lx102ziel .ln').textContent) && document.querySelector('#lx102ziel .ln').classList.contains('an') && !document.querySelector('#lx102ziel .ln').classList.contains('t104weg')", 15000), pg.evaluate("Z.takt104.stand()"))
+    T.check("… und kommt danach", warte(pg, "/Neu: ?Truhen/.test(document.querySelector('#lx102ziel .ln').textContent) && document.querySelector('#lx102ziel .ln').classList.contains('an') && !document.querySelector('#lx102ziel .ln').classList.contains('t104weg')", 15000), pg.evaluate(LAGE))
     # Komfort-Schalter
     pg.evaluate("() => { Z.ui.modalOpen && Z.ui.close(); Z.ui.komfort(); }"); pg.wait_for_timeout(300)
     T.check("Komfort: Zeile „Hinweise nacheinander“ (an/aus)", pg.evaluate("!!document.querySelector('#modal [data-k=takt104]') && document.querySelectorAll('#modal [data-k=takt104] .k-seg').length === 2 && /nacheinander/.test(document.querySelector('#modal [data-k=takt104]').textContent)"))

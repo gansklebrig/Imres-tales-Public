@@ -22,10 +22,10 @@
   const DR = Z.draw || {}, limb = DR.limb, circ = DR.circ, poly = DR.poly, ell = DR.ell, glow = DR.glow;
   const K = Z.bossKit, BP = Z.bossPhase || null;
   const lo = () => !!((Z.lowGfx && Z.lowGfx()) || (Z.gq && (Z.gq.level === 0 || Z.gq.lean)));
-  const gast = () => { const s = Z.online && Z.online.S; return !!(s && s.role === "guest" && s.playing); };
+  const gast = Z.U.gast;
   const errN = {};
   const safe = (tag, fn) => { try { return fn(); } catch (e) { if (!errN[tag]) { errN[tag] = 1; console.error("W49 Kapitel", tag, e); } } };
-  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
   const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const inStollen = () => { const lv = Z.level; return !!(lv && !lv.hub && !lv.passage && (lv.biome === "stollen" || lv.id === "stollen")); };
   /* Farben (kein Blau): Erz grün-türkis und violett, Pilze violett/bernstein, Geist bleich-grün */
@@ -53,7 +53,7 @@
   /* ======================= FIGUREN ======================= */
   const SH = Z.SHAPES;
   if (SH && limb) {
-    SH.w49alch = function (c, e, d, k, t, mv, ph) {
+    const alchemist = function (c, e, d, k, t, mv, ph) {
       const bob = mv ? Math.abs(Math.sin(ph)) : Math.sin(t * 2) * 0.3, act = e.act;
       const thr = act && act.a && act.a.k === "lob" ? (act.phase === "pre" ? Math.min(1, act.t / (act.a.pre || 0.5)) : act.phase === "act" ? 1 : 0) : 0;
       const st = mv ? Math.sin(ph) * 2.2 : 0, ty = -bob;
@@ -80,48 +80,12 @@
         if (!lo()) glow(c, hx + 0.6, hy - 1.8, 5, fc === "#ff8a3a" ? "rgba(255,138,58,.5)" : "rgba(106,224,168,.5)");
       }
     };
-    /* Buppido: kleiner, krummer Derro – bleich-graue Haut, wildes weißes Haar, Glubschaugen, breites Grinsen, zwei Dolche */
-    SH.w49buppido = function (c, e, d, k, t, mv, ph) {
-      const gig = e.w49gig > 0 ? e.w49gig : 0, mvx = e.mv, pre = mvx && mvx.stage === "pre";
-      const bob = mv ? Math.abs(Math.sin(ph * 1.2)) * 1.4 : Math.sin(t * 3) * 0.4;
-      c.save(); if (gig) c.rotate(Math.sin(t * 38) * 0.05);
-      const st = mv ? Math.sin(ph * 1.2) * 2.6 : 0, ty = -bob, cr = pre ? 1.2 : 0;
-      limb(c, -1.8, -8 + cr, -2.4 - st, -0.5, 2.4, k("#3a2626")); limb(c, 1.8, -8 + cr, 2.4 + st, -0.5, 2.4, k("#4a3030"));
-      ell(c, -2.4 - st + 0.8, -0.4, 2, 0.9, k(d.skin)); ell(c, 2.4 + st + 0.8, -0.4, 2, 0.9, k(d.skin));
-      /* zerlumptes Gewand mit Fransen */
-      poly(c, [-5, -7 + ty + cr, 5.4, -7 + ty + cr, 4.6, -16 + ty + cr, -4.4, -16 + ty + cr], k(d.c));
-      for (let i = 0; i < 5; i++) poly(c, [-5 + i * 2.1, -7 + ty + cr, -3.9 + i * 2.1, -4.4 + ty + cr + (i % 2), -2.9 + i * 2.1, -7 + ty + cr], k("#4a2020"));
-      limb(c, -4.6, -10 + ty + cr, 5, -10.4 + ty + cr, 0.9, k("#2a1a14"));
-      /* Knochenkette */
-      for (let i = 0; i < 4; i++) circ(c, -2.4 + i * 1.7, -14.6 + ty + cr + Math.abs(i - 1.5) * 0.6, 0.6, k("#e8e0cc"));
-      /* Kopf (groß, vorgebeugt) */
-      c.save(); c.translate(1.4, -19.4 + ty + cr); c.rotate(0.12 + (pre ? 0.15 : 0));
-      ell(c, 0, 0, 4.4, 4, k(d.skin));
-      for (let i = 0; i < 7; i++) { const a = -Math.PI * 0.95 + i * 0.32, l = 3.4 + hash(i, 3) * 2.4 + Math.sin(t * 6 + i) * 0.4; limb(c, Math.cos(a) * 3.6, Math.sin(a) * 3.4, Math.cos(a) * (3.6 + l), Math.sin(a) * (3.4 + l), 1.1, k("#ece6dc")); }
-      ell(c, 1.6, -0.8, 1.5, 1.6, k("#f4e8a0")); ell(c, -1.2, -0.6, 1.2, 1.3, k("#f4e8a0"));
-      circ(c, 2, -0.6, 0.6, k("#2a1a10")); circ(c, -0.9, -0.4, 0.5, k("#2a1a10"));
-      if (!lo()) { glow(c, 1.6, -0.8, 3, "rgba(255,230,140,.35)"); }
-      const gr = gig ? 0.6 + Math.abs(Math.sin(t * 30)) * 0.5 : 0.4;
-      poly(c, [-1.8, 1.8, 3.8, 1.4, 3, 2.4 + gr, -1, 2.6 + gr], k("#3a1414"));
-      for (let i = 0; i < 4; i++) poly(c, [-1.2 + i * 1.2, 1.8, -0.6 + i * 1.2, 2.6, 0 + i * 1.2, 1.7], k("#f0eadc"));
-      poly(c, [-4.2, -0.6, -6, -2.2, -4.4, 1.2], k(d.skin));
-      c.restore();
-      /* Arme mit Dolchen */
-      const sw = mvx && mvx.stage === "act" ? Math.sin(t * 24) * 0.9 : pre ? -1.4 : Math.sin(t * 2.4) * 0.2;
-      const sx = 2, sy = -14 + ty + cr;
-      for (const side of [-1, 1]) {
-        const a = (side > 0 ? 0.5 : 1.1) + sw * side, hx = sx + (side < 0 ? -3 : 0) + Math.cos(a) * 6, hy = sy + Math.sin(a) * 6;
-        limb(c, sx + (side < 0 ? -3 : 0), sy, hx, hy, 1.8, k(side > 0 ? d.skin : "#a89aa4"));
-        c.save(); c.translate(hx, hy); c.rotate(a - 1.9);
-        limb(c, 0, 0, 0, -1.6, 1.4, k("#3a2a1a")); poly(c, [-0.9, -1.6, 0.9, -1.6, 0, -7.2], k("#d8d4cc"));
-        c.restore();
-      }
-      c.restore();
-    };
+    SH.w49alch = function () { return DR.mitTusche(1, alchemist, this, arguments); }; SH.w49alch._w85 = [alchemist];
+
   }
 
   /* ======================= WÄCHTER: BUPPIDO ======================= */
-  const B = Z.BOSSDEF, cxOf = K.cxOf, feet = K.feet, dmg = K.dmg, box = K.box, melee = K.melee;
+  const B = Z.BOSSDEF, cxOf = K.cxOf, dmg = K.dmg, box = K.box, melee = K.melee;
   const say = (de, en) => Z.bossSay && Z.bossSay(L([de, en]));
   const giggle = (e, big) => { e.w49gig = big ? 1.2 : 0.6; if (FX.text) FX.text(cxOf(e), e.y - 10, L(R() < 0.5 ? ["Hihihi!", "Hee-hee-hee!"] : ["Hihi …", "Hee-hee…"]), "#e8d8f0"); };
   const later = (sec, fn) => (Z.bossLater ? Z.bossLater(fn, sec * 1000) : setTimeout(fn, sec * 1000));
@@ -164,8 +128,8 @@
     if (!lo()) FX.burst(x, groundAt(x, a.floor - 40) - 4, 10, { col: ["#d8d0bc", "#6af0b0"], sp: 60, life: 0.5, size: 2, kind: "smoke" });
   }
   B.buppido = Object.assign({ boss: true, poise: 99, heavy: true, sight: 999, atks: [], update: K.brain }, {
-    n: ["Buppido", "Buppido"], title: ["Der kichernde Mörder von Gracklstugh", "The Giggling Murderer of Gracklstugh"], shape: "w49buppido",
-    c: "#5a2a2a", t: "#d8d4cc", skin: "#b8a8b4", w: 12, h: 24, size: 1.15, hp: 34, dmg: 1.2, spd: 95, idleT: 0.5,
+    n: ["Buppido", "Buppido"], title: ["Der kichernde Mörder von Gracklstugh", "The Giggling Murderer of Gracklstugh"], shape: "buppido",
+    c: "#5a2a2a", t: "#d8d4cc", skin: "#b8a8b4", w: 17, h: 34, size: 1, hp: 34, dmg: 1.2, spd: 95, idleT: 0.5,
     intro: ["Zwischen den Leichenbergen kichert jemand. „Hihi … Besuch! Wollt ihr meinen Altar sehen?“", "Someone giggles between the mountains of dead. \"Hee-hee… visitors! Would you like to see my altar?\""],
     outro: ["Buppido erstarrt mitten im Kichern – Barradins Zauber hält ihn fest wie eine Statue. Hinter dem Altar flüstert ein Geist: „Bringt mich heim … nach Blingdenstone.“", "Buppido freezes mid-giggle – Barradin's spell holds him like a statue. Behind the altar a ghost whispers: \"Take me home… to Blingdenstone.\""],
     kunde: ["Er hat die Helden freundlich durch Gracklstugh geführt. Darunter hat er gesammelt: Tote, Arme, Ringe. Er kichert, wenn er zusticht.", "He kindly guided the heroes through Gracklstugh. Beneath it, he collected: the dead, arms, rings. He giggles when he stabs."],
@@ -176,7 +140,7 @@
       stich: { name: ["Huschen und Zustechen", "Scurry and Stab"], pre: 0.4, dur: 0.38, post: 0.6, sfx: "stab", range: [0, 150],
         start: (e) => { FX.text(cxOf(e), e.y - 12, L(["Er huscht los!", "He scurries!"]), "#ffd27a"); },
         act: (e, P, m) => { m.dir = e.face; },
-        tick: (e, P, dt, m) => { e.vx = m.dir * 400; if (!m.hit) m.hit = melee(e, box(e, -4, -22, 28, 22), 1.05); if (e.hitWall) e.vx = 0; },
+        tick: (e, P, dt, m) => { e.vx = m.dir * 400; if (!m.hit) m.hit = melee(e, box(e, -4, -32, 38, 32), 1.05); if (e.hitWall) e.vx = 0; },
         end: (e) => { e.vx *= 0.2; if (R() < 0.6) giggle(e); } },
       falle: { name: ["Bärenfallen", "Bear Traps"], pre: 0.5, dur: 0.25, post: 0.45, sfx: "chain", w: 0.8,
         cond: () => traps.filter(o => o.t < o.life && !(o.snap > 0.5)).length < 4,
@@ -187,14 +151,14 @@
         tick: (e, P, dt, m) => {
           e.vx = 0;
           if (m.t > 0.5 && !m.tp) { m.tp = true; const a = arenaB(); const nx = U.clamp(P.x + P.w / 2 - P.face * 30, a.x0 + 12, a.x1 - 12); e.x = nx - e.w / 2; e.y = P.y + P.h - e.h - 2; if (Z.unstick) Z.unstick(e); e.face = P.x + P.w / 2 > cxOf(e) ? 1 : -1; e.hidden = 0; FX.text(P.x + P.w / 2, P.y - 16, L(["Hinter dir!", "Behind you!"]), "#ff8a5a", true); }
-          if (m.t > 0.82 && !m.hit) { m.hit = true; melee(e, box(e, -6, -22, 30, 22), 1.15); }
+          if (m.t > 0.82 && !m.hit) { m.hit = true; melee(e, box(e, -6, -32, 40, 32), 1.15); }
         } },
       altar: { name: ["Wollt ihr meinen Altar sehen?", "Would You Like to See My Altar?"], pre: 0.8, dur: 0.3, post: 0.6, sfx: "monster", w: 0.7,
         cond: e => Z.enemies.filter(o => o.master === e && !o.dead).length < 3,
         act: (e, P) => { say("Meine Freunde wollen ihn auch sehen! Steht auf, steht auf!", "My friends want to see it too! Get up, get up!"); const n = Math.min(e.rage ? 3 : 2, 4 - Z.enemies.filter(o => o.master === e && !o.dead).length); for (let i = 0; i < n; i++) riseSkel(e, P.x + P.w / 2 + (i % 2 ? 1 : -1) * (60 + i * 30)); giggle(e, true); } },
       wirbel: { name: ["Messerwirbel", "Knife Whirl"], pre: 0.6, dur: 1.2, post: 0.75, sfx: "slash", range: [0, 200],
         start: (e) => FX.text(cxOf(e), e.y - 12, L(["Drei Stiche – rollen!", "Three stabs – roll!"]), "#ffd27a", true),
-        tick: (e, P, dt, m) => { const k = Math.floor(m.t / 0.4); if (k !== m.k) { m.k = k; m.hit = false; e.face = P.x + P.w / 2 > cxOf(e) ? 1 : -1; m.dir = e.face; } const ph = m.t - k * 0.4; e.vx = ph < 0.22 ? m.dir * 380 : 0; if (ph < 0.22 && !m.hit) m.hit = melee(e, box(e, -4, -22, 28, 22), 0.85); } }
+        tick: (e, P, dt, m) => { const k = Math.floor(m.t / 0.4); if (k !== m.k) { m.k = k; m.hit = false; e.face = P.x + P.w / 2 > cxOf(e) ? 1 : -1; m.dir = e.face; } const ph = m.t - k * 0.4; e.vx = ph < 0.22 ? m.dir * 380 : 0; if (ph < 0.22 && !m.hit) m.hit = melee(e, box(e, -4, -32, 38, 32), 0.85); } }
     },
     phases: [
       { at: 1, name: ["Der freundliche Führer", "The Friendly Guide"], moves: ["dolchwurf", "stich", "falle"] },
@@ -294,12 +258,7 @@
     }
   }
   /* Leichenskelette schlafen als Knochenhaufen, bis jemand nahe kommt */
-  const se0 = Z.spawnEnemy;
-  Z.spawnEnemy = function (id, x, y, o) {
-    const e = se0.apply(this, arguments);
-    safe("spawn", () => { if (e && e.def && e.def.w49rise && !(o && o.noRise) && inStollen() && !gast()) { e.w49dorm = true; e.pile = 999; e.st.stun = 999; e.spawnT = 0; } });
-    return e;
-  };
+  Z.erscheinen("stollen", { nach(e, h) { if (e.def.w49rise && !h.o.noRise && inStollen() && !gast()) { e.w49dorm = true; e.pile = 999; e.st.stun = 999; e.spawnT = 0; } } });
   function wake(e, quiet) {
     e.w49dorm = false; e.pile = 1.1; e.st.stun = 1.1; e.aware = true;
     if (!lo()) FX.burst(e.x + e.w / 2, e.y + e.h - 3, 8, { col: ["#d8d0bc", "#8a7a6a"], sp: 50, life: 0.4, size: 1.6, kind: "dot" });
@@ -309,7 +268,7 @@
 
   /* ======================= SCHRUMPFEN UND WACHSEN ======================= */
   const PC = Z.PC;
-  const bodyFree = (x, y, w, h) => { for (let ty = Math.floor(y / T); ty <= Math.floor((y + h - 0.5) / T); ty++) for (let tx = Math.floor((x + 0.5) / T); tx <= Math.floor((x + w - 0.5) / T); tx++) if (W.solidT(W.tile(tx, ty))) return false; return true; };
+  const bodyFree = (x, y, w, h) => !Z.world.imFels(x, y, w, h, 0.5);
   function setSmall(P, on) {
     if (!PC) return;
     if (on) { if (P.h > HS) { P.y += P.h - HS; P.h = HS; } P.crouch = false; return true; }
@@ -340,21 +299,11 @@
       P.w49sz = null; A.play("magic", { vol: 0.35, rate: 1 });
     }
   }
-  const hit0 = Z.hitEnemy;
-  if (hit0) Z.hitEnemy = function (e, d, o) {
-    const P = Z.player, z = P && P.w49sz;
-    if (z && typeof d === "number" && d > 0 && !(o && o.dot) && e && !(e.def && e.def.dummy)) d *= z.k === "klein" ? 0.65 : 1.5;
-    return hit0.call(this, e, d, o);
-  };
-  const hurt0 = Z.hurtPlayer;
-  if (hurt0) Z.hurtPlayer = function (d, o) {
-    const P = Z.player, z = P && P.w49sz;
-    if (z && typeof d === "number" && d > 0 && !(o && o.force)) {
-      d *= z.k === "klein" ? 0.6 : 1.15;
-      if (z.k === "gross") o = Object.assign({}, o || {}, { kb: 0, kbUp: 0 });
-    }
-    return hurt0.call(this, d, o);
-  };
+  Z.treffer("groessenpilz", { vor(h, P) { const z = P && P.w49sz; if (z && !h.o.dot && !h.e.def.dummy) h.dmg *= z.k === "klein" ? 0.65 : 1.5; } });
+  Z.wunde("groessenpilz", { vor(h, P) {
+    const z = P.w49sz; if (!z || h.o.force) return;
+    h.dmg *= z.k === "klein" ? 0.6 : 1.15; if (z.k === "gross") h.o = Object.assign({}, h.o, { kb: 0, kbUp: 0 });
+  } });
   const dp0 = Z.drawPlayer;
   if (dp0) Z.drawPlayer = function (c, P, time) {
     const z = P && P === Z.player && P.w49sz;
@@ -497,9 +446,7 @@
     const m = z.k === "klein" ? KLEIN : GROSS, cx = P.x + P.w / 2, top = P.y - (z.k === "klein" ? 6 : 14);
     c.save(); c.strokeStyle = m.col; c.lineWidth = 1.4; c.globalAlpha = 0.85; c.beginPath(); c.arc(cx, top, 3.2, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0, z.t / z.max)); c.stroke(); c.restore();
   }
-  const wp0 = Z.drawWorldProps;
-  Z.drawWorldProps = function (c, t) {
-    const r = wp0 ? wp0.apply(this, arguments) : undefined;
+  Z.dazu("drawWorldProps", function (c, t) {
     safe("draw", () => {
       if (!S || S.lv !== Z.level) { if (Z.player && Z.player.w49sz) drawSizeRing(c, Z.player, t); return; }
       const low = lo();
@@ -513,8 +460,7 @@
       c.restore();
       if (Z.player) drawSizeRing(c, Z.player, t);
     });
-    return r;
-  };
+  });
 
   /* ======================= FUNDBUCH: Kunde ======================= */
   function wireCodex() {

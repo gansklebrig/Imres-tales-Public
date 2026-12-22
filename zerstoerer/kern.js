@@ -6,7 +6,9 @@
   const Z = (window.Z = window.Z || {});
   Z.TILE = 16;
 
-  /* ---------------- Hilfen ---------------- */
+  /* ---------------- Hilfen ----------------
+     Gemeinsames Handwerkszeug aller Module (Z.U) – hier ergänzen statt in jedem Modul nachzubauen. */
+  const mq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null, OS = () => Z.online && Z.online.S;
   const U = (Z.U = {
     clamp: (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp: (a, b, t) => a + (b - a) * t,
@@ -18,7 +20,24 @@
     overlap: (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y,
     angDiff: (a, b) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; },
     fmt: n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, Z.settings && Z.settings.lang === "en" ? "," : "."), /* W26 Erstspieler: im EN-Modus 1,000 statt 1.000 */
-    esc: s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c])
+    easeInOut: t => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t)),
+    esc: s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]),
+    wahl: l => l[(Math.random() * l.length) | 0],
+    spaeter: (fn, ms) => (Z.bossLater ? Z.bossLater(fn, ms) : window.setTimeout(fn, ms)), /* Spielzeit: steht in der Pause still */
+    /* fester Zufall aus Koordinaten oder Nummer (Deko, die bei jedem Zeichnen gleich aussehen muss) */
+    streu: i => { let h = Math.imul((i | 0) ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return (h >>> 0) / 4294967296; },
+    streu2: (x, y) => { let h = (x * 374761393 + y * 668265263) ^ 0x5bd1e995; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; },
+    streuS: (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); },
+    /* Körper und Kacheln */
+    mx: e => e.x + e.w / 2, my: e => e.y + e.h / 2, lebt: e => e && !e.dead && !(e.intro > 0),
+    fest: v => v === 1 || v === 7, festT: v => v === 1 || v === 7 || v === 12, trittfest: v => v === 1 || v === 7 || v === 2 || v === 8, /* Wand, auch Tor, auch Plattform und Treppe */
+    /* Grafikstufe: 0 Handheld, 1 Mittel, 2 Hoch, 3 Ultra; eigene Einstellung zählt wie Hoch (ohne Ebenen wie Mittel) */
+    stufe: () => { const q = Z.gq; return !q || !Number.isFinite(q.level) ? 2 : q.lean ? 0 : q.level < 0 ? (q.layers === false ? 1 : 2) : q.level; },
+    schlank: () => !!(Z.gq && Z.gq.lean), malt: () => U.stufe() >= 1, reich: () => U.stufe() >= 2,
+    /* Spieler und Umgebung */
+    rang: () => (Z.run ? Z.run.tier || 0 : 0),
+    gast: () => { const s = OS(); return !!(s && s.role === "guest" && s.playing); }, online: () => { const s = OS(); return !!(s && (s.playing || s.role)); },
+    wenigBewegung: () => !!(mq && mq.matches), ruhig: () => !!(mq && mq.matches) || !!(Z.settings && Z.settings.shake === 0)
   });
   /* Saatbasierter Zufall (mulberry32), damit Welten reproduzierbar sind */
   Z.Rng = function (seed) {
@@ -729,6 +748,11 @@
     c.globalAlpha = 1;
   };
 
+  /* Bosskampf läuft und die Türen sind zu: Türschilder, „Betreten“, Raumnamen und Inschriften schweigen so lange */
+  Z.bosskampf = () => !!(Z.boss && !Z.boss.dead && !Z.bossDefeated && Z.run && !Z.run.doorsOpen);
+  /* … und der Todesaugenblick danach gehört dem Boss: Tipps und Inschriften warten vier Sekunden */
+  Z.bossruhe = () => Z.bosskampf() || !!(Z.run && Z.bossDefeated && Z.boss && Z.run.time - Z.boss.siegT < 4);
+
   /* ---------------- Kamera ---------------- */
   const cam = (Z.cam = { x: 0, y: 0, w: 480, h: 270, tx: 0, ty: 0, look: 0, lookY: 0, bounds: null, lock: null });
   cam.snap = (x, y) => { cam.x = x - cam.w / 2; cam.y = y - cam.h / 2; cam.clamp(); };
@@ -749,7 +773,11 @@
     let wantY = fall > 0 && !p.onGround && !p.climbing ? -10 + 62 * fall : p.lookDown ? 60 : p.lookUp ? -50 : -10;
     cam.lookY = U.approach(cam.lookY, wantY, dt * (fall > 0 ? 220 : 120));
     let tx = p.x + p.w / 2 + cam.look - cam.w / 2, ty = p.y + (p.stepOff || 0) + p.h / 2 + cam.lookY - cam.h / 2; /* stepOff: Treppenstufen weich (kampf.js) */
-    if (cam.lock) { tx = U.lerp(tx, cam.lock.x - cam.w / 2, cam.lock.k); ty = U.lerp(ty, cam.lock.y - cam.h / 2, cam.lock.k); }
+    if (cam.lock) {
+      tx = U.lerp(tx, cam.lock.x - cam.w / 2, cam.lock.k); ty = U.lerp(ty, cam.lock.y - cam.h / 2, cam.lock.k);
+      /* an einen Raum gebunden (Wächter), Ezekiel aber hinausgelaufen oder durch ein Loch gefallen: er bleibt im Bild */
+      if (cam.lock.raum) { tx = U.clamp(tx, p.x + p.w + 70 - cam.w, p.x - 70); ty = U.clamp(ty, p.y + p.h + 44 - cam.h, p.y - 56); }
+    }
     const kx = 1 - Math.pow(0.0009, dt), ky = 1 - Math.pow(p.onGround || p.climbing ? 0.0006 : 0.004, dt);
     cam.x += (tx - cam.x) * kx; cam.y += (ty - cam.y) * ky;
     cam.clamp();

@@ -35,6 +35,32 @@ with sync_playwright() as p:
     T.check("gleiche id ersetzt die Schicht", r["drei"] == 106 and r["n3"] == 1, (r["drei"], r["n3"]))
     T.check("nach() sieht das Ergebnis", r["nach"] == r["vier"] == 106, (r["nach"], r["vier"]))
     T.check("verschachtelter Aufruf durchläuft die Schichten erneut", r["fuenf"] == 106 + (11 * 2 + 100) and r["n5"] == 2, (r["fuenf"], r["n5"]))
+    k = pg.evaluate("""() => { const f = [], o = {}; Z.__kette = function (x) { f.push('basis' + x); return x * 2; };
+      const alt = Z.__kette; Z.dazu('__kette', x => { f.push('A' + x); return 99; }); Z.zuvor('__kette', () => { f.push('v1'); }); Z.dazu('__kette', () => { f.push('B'); }); Z.zuvor('__kette', () => { f.push('v2'); });
+      o.wert = Z.__kette(3); o.folge = f.join(' '); o.tiefe = Z.kette('__kette'); f.length = 0;
+      const gemerkt = Z.__kette; Z.dazu('__kette', () => { throw new Error('kaputt'); }); Z.dazu('__kette', () => { f.push('C'); });
+      try { Z.__kette(1); } catch (e) { o.fehler = e.message; } o.folge2 = f.join(' '); f.length = 0; gemerkt(5); o.gemerkt = f.join(' ');
+      Z.dazu('__neu', () => { f.push('neu'); }); f.length = 0; Z.__neu(); o.neu = f.join(' '); delete Z.__kette; delete Z.__neu; return o; }""")
+    T.check("dazu/zuvor: Reihenfolge wie verschachtelte Hüllen, Ergebnis bleibt", k["wert"] == 6 and k["folge"] == "v2 v1 basis3 A3 B" and len(k["tiefe"]) == 1, k)
+    T.check("dazu: ein kaputter Schritt reißt keinen anderen mit, der Fehler kommt an", k["fehler"] == "kaputt" and k["folge2"] == "v2 v1 basis1 A1 B C", k)
+    T.check("gemerkte Fassung bekommt spätere Schritte nicht; fehlende Grundfunktion ist erlaubt", k["gemerkt"] == "v2 v1 basis5 A5 B" and k["neu"] == "neu", k)
+    # Vorgänge mit Schritten (Z.vorgang): Treffer, Tod, Wunde
+    v = pg.evaluate("""() => { const f = [], o = {}, V = Z.vorgang('Probe', h => { f.push('kern' + h.dmg + (h.o.x || '')); if (h.dmg < 0) throw new Error('kaputt'); return h.dmg; }, r => r > 0);
+      V('A', { vor(h) { f.push('vA'); h.dmg += 1; h.o = Object.assign({}, h.o, { x: 'a' }); }, nach(r, h) { f.push('nA' + r + h.o.x); }, immer(r, h) { f.push('iA'); } });
+      const ohneB = V('B', { vor(h) { f.push('vB'); if (h.stopp) return false; h.dmg *= 2; h.merk = 7; }, nach(r, h) { f.push('nB' + h.merk + (h.o.x || '-') + h.dmg); } });
+      V('C', { nach() { f.push('nC'); }, immer() { f.push('iC'); } });
+      o.wert = V.los({ dmg: 3, o: {} }); o.folge = f.join(' '); f.length = 0;
+      o.ab = V.los({ dmg: 3, o: {}, stopp: true }); o.folgeAb = f.join(' '); f.length = 0;
+      o.null = V.los({ dmg: -0.5, o: {} }); o.folge0 = f.join(' '); f.length = 0;
+      try { V.los({ dmg: -5, o: {} }); } catch (e) { o.fehler = e.message; } o.folgeF = f.join(' '); f.length = 0;
+      o.innen = ohneB({ dmg: 3, o: {} }); o.folgeI = f.join(' '); o.liste = V.liste();
+      o.echt = [Z.treffer.liste().length, Z.tod.liste().length, Z.wunde.liste().length]; return o; }""")
+    T.check("Vorgang: vor von außen nach innen, nach andersherum, eigene Angaben je Schritt", v["wert"] == 7 and v["folge"] == "vB vA kern7a nA7a iA nB7-6 nC iC", v)
+    T.check("Vorgang: vor() mit false bricht ab, nur immer() der äußeren Schritte läuft", v["ab"] is None and v["folgeAb"] == "vB iC", v["folgeAb"])
+    T.check("Vorgang: ohne Wirkung kein nach(), aber immer()", v["null"] == 0 and v["folge0"] == "vB vA kern0a iA iC", v["folge0"])
+    T.check("Vorgang: Fehler im Kern kommt an, aufgeräumt wird trotzdem", v["fehler"] == "kaputt" and v["folgeF"] == "vB vA kern-9a iA iC", v["folgeF"])
+    T.check("Vorgang: Folgetreffer nur durch die früheren Schritte", v["innen"] == 4 and v["folgeI"] == "vA kern4a nA4a iA", v["folgeI"])
+    T.check("Treffer, Tod und Wunde laufen über Schrittlisten", v["echt"][0] >= 20 and v["echt"][1] >= 15 and v["echt"][2] >= 12, v["echt"])
     lauf_starten(pg)
     s = pg.evaluate("""() => { __z.god(true); Z.paused = true; const P = Z.player; Z.enemies.length = 0;
       const sh = Object.keys(Z.WEAPONS).find(k => Z.WEAPONS[k].kind === 'shield');

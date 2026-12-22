@@ -75,60 +75,47 @@
   }
 
   /* ---------- Treffer ---------- */
-  const hit0 = Z.hitEnemy;
-  Z.hitEnemy = function (e, dmg, o) {
-    const n = hit0.apply(this, arguments);
-    if (n > 0 && e && !(o && (o.dot || o.fx))) {
-      const P = Z.player, heavy = o && (o.heavy || o.crit);
-      const ex = e.x + e.w / 2, ey = e.y + e.h * 0.45;
-      const dir = (o && o.dir) || (P ? (ex > P.x + P.w / 2 ? 1 : -1) : 1);
-      const hx = ex - dir * e.w * 0.35;
+  Z.treffer("funken", { nach(n, { e, o }, P) {
+    if (!o.dot && !o.fx) {
+      const heavy = o.heavy || o.crit, [hx, ey, dir] = Z.trefferort(e, o, P, 0.35);
       const mat = matOf(e);
-      const fcol = o && o.crit ? "#ffd27a" : mat === "metal" ? "#fffbe8" : mat === "flesh" ? "#ffe0c0" : "#fff4e0";
+      const fcol = o.crit ? "#ffd27a" : mat === "metal" ? "#fffbe8" : mat === "flesh" ? "#ffe0c0" : "#fff4e0";
       fx.push({ k: "flare", x: hx, y: ey, t: 0, life: heavy ? 0.14 : 0.09, r: heavy ? 16 : 10, col: fcol, rot: Math.random() });
       fx.push({ k: "streak", x: hx, y: ey, dir, t: 0, life: 0.16, n: heavy ? 5 : 3, seed: Math.random() * 9, col: mat === "metal" ? "#ffe8b0" : (e.def && e.def.blood) || "#ffcf9a" });
       matBurst(e, hx, ey, dir, heavy);
       /* der Treffer leuchtet kurz in die Umgebung (Farblicht ab Stufe 1) */
       if (rich() && Z.lightFlash) Z.lightFlash(hx, ey, heavy ? 72 : 46, MATL[mat] || "#ffd8a0", heavy ? 0.7 : 0.42, heavy ? 0.24 : 0.16);
-      if (o && o.crit) {
+      if (o.crit) {
         /* Standbild-Ring: hält während des Trefferstopps still, dann platzt er auf */
         const hold = Math.max(0.06, Math.min(0.14, FX.hitstop || 0));
         fx.push({ k: "crit", x: hx, y: ey, t: 0, hold, life: hold + 0.3, r: 30 + Math.min(20, e.w * 0.6), rot: Math.random() * TAU });
       }
       e.squash = heavy ? 0.32 : 0.2; e.squashDir = dir;
     }
-    return n;
-  };
+  } });
 
   /* ---------- Tode ---------- */
-  const kill0 = Z.killEnemy;
-  Z.killEnemy = function (e, o) {
-    const was = e && e.dead;
-    const r = kill0.apply(this, arguments);
-    if (e && !was && e.dead) {
-      const P = Z.player;
-      if (rich()) ghosts.push({ e, t: 0, life: 0.55, x: e.x, y: e.y });
-      const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
-      const n = e.def && e.def.boss ? 12 : e.elite ? 6 : 3;
-      for (let i = 0; i < n; i++) {
-        const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
-        souls.push({ x: cx, y: cy, vx: Math.cos(a) * (90 + Math.random() * 90), vy: Math.sin(a) * (90 + Math.random() * 90), t: 0, delay: i * 0.05, col: e.elite ? "#ffd0e4" : "#f08cb8" /* W38 Frei: rosé wie die Seelensplitter statt Geschoss-Orange */, sw: (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.6), tr: [] });
-      }
-      fx.push({ k: "pop", x: cx, y: cy, t: 0, life: 0.35, r: 10 + e.w * 0.8 });
-      /* Zerbrechen passend zum Material */
-      deathBurst(e, cx, cy);
-      { const m = matOf(e); if (m !== "spirit" && m !== "ember") cloud(cx, e.y + e.h, Math.max(14, e.w * 1.6), m === "stone" ? "#8a8278" : m === "bone" ? "#b8ae98" : hexOf(Z.dustCol), e.def && e.def.boss ? 1.6 : 0.9); }
-      if (rich() && Z.lightFlash) Z.lightFlash(cx, cy, 60 + e.w, e.elite ? "#ffd27a" : "#ff9a6a", 0.5, 0.3);
-      if (!(o && o.self) && P) {
-        chain.n = chain.t > 0 ? chain.n + 1 : 1; chain.t = 2.2;
-        const names = [null, null, ["Doppelt!", "Double!"], ["Dreifach!", "Triple!"], ["Vierfach!", "Quadra!"], ["Gemetzel!", "Carnage!"], ["Zerstörer!", "Destroyer!"]];
-        const nm = names[Math.min(chain.n, names.length - 1)];
-        if (nm) { banner = { txt: L(nm), n: chain.n, t: 0 }; A.play(chain.n >= 5 ? "roar" : "crit", { vol: 0.25 + Math.min(0.3, chain.n * 0.05), rate: 0.9 + chain.n * 0.05 }); if (chain.n >= 4) FX.slowmo(0.45, 0.18); }
-      }
-      if (e.def && (e.def.heavy || e.elite)) { fx.push({ k: "dust", x: cx, y: e.y + e.h, t: 0, life: 0.5, w: e.w * 2.4 }); FX.addShake(4); }
+  Z.tod("funken", { nach(r, { e, o }, P) {
+    if (rich()) ghosts.push({ e, t: 0, life: 0.55, x: e.x, y: e.y });
+    const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
+    const n = e.def && e.def.boss ? 12 : e.elite ? 6 : 3;
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+      souls.push({ x: cx, y: cy, vx: Math.cos(a) * (90 + Math.random() * 90), vy: Math.sin(a) * (90 + Math.random() * 90), t: 0, delay: i * 0.05, col: e.elite ? "#ffd0e4" : "#f08cb8" /* W38 Frei: rosé wie die Seelensplitter statt Geschoss-Orange */, sw: (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.6), tr: [] });
     }
-    return r;
-  };
+    fx.push({ k: "pop", x: cx, y: cy, t: 0, life: 0.35, r: 10 + e.w * 0.8 });
+    /* Zerbrechen passend zum Material */
+    deathBurst(e, cx, cy);
+    { const m = matOf(e); if (m !== "spirit" && m !== "ember") cloud(cx, e.y + e.h, Math.max(14, e.w * 1.6), m === "stone" ? "#8a8278" : m === "bone" ? "#b8ae98" : hexOf(Z.dustCol), e.def && e.def.boss ? 1.6 : 0.9); }
+    if (rich() && Z.lightFlash) Z.lightFlash(cx, cy, 60 + e.w, e.elite ? "#ffd27a" : "#ff9a6a", 0.5, 0.3);
+    if (!o.self && P) {
+      chain.n = chain.t > 0 ? chain.n + 1 : 1; chain.t = 2.2;
+      const names = [null, null, ["Doppelt!", "Double!"], ["Dreifach!", "Triple!"], ["Vierfach!", "Quadra!"], ["Gemetzel!", "Carnage!"], ["Zerstörer!", "Destroyer!"]];
+      const nm = names[Math.min(chain.n, names.length - 1)];
+      if (nm) { banner = { txt: L(nm), n: chain.n, t: 0 }; A.play(chain.n >= 5 ? "roar" : "crit", { vol: 0.25 + Math.min(0.3, chain.n * 0.05), rate: 0.9 + chain.n * 0.05 }); if (chain.n >= 4) FX.slowmo(0.45, 0.18); }
+    }
+    if (e.def && (e.def.heavy || e.elite)) { fx.push({ k: "dust", x: cx, y: e.y + e.h, t: 0, life: 0.5, w: e.w * 2.4 }); FX.addShake(4); }
+  } });
   function deathBurst(e, cx, cy) {
     const m = matOf(e), s = Math.max(1, Math.min(3, (e.w + e.h) / 30)) * (low() ? 0.5 : 1), fy = e.y + e.h;
     const R = n => Math.max(1, Math.round(n * s));
@@ -143,26 +130,17 @@
   }
 
   /* ---------- Schmerz ---------- */
-  const hurt0 = Z.hurtPlayer;
-  Z.hurtPlayer = function (dmg, o) {
-    const P = Z.player, before = P ? P.hp : 0;
-    const r = hurt0.apply(this, arguments);
-    if (P && P.hp < before) { hurtT = 0.45; chain.t = Math.min(chain.t, 0.4); }
-    return r;
-  };
+  Z.wunde("funken", { nach() { hurtT = 0.45; chain.t = Math.min(chain.t, 0.4); } });
 
   /* ---------- Parade: Glanzblitz, Zeitlupe, Zeitlinien ---------- */
-  const sh0 = Z.shieldHook;
-  Z.shieldHook = function (ev, P, o, dmg) {
-    const r = sh0 ? sh0.apply(this, arguments) : undefined;
+  Z.dazu("shieldHook", function (ev, P, o, dmg) {
     if (ev === "parry" && P) {
       const x = P.x + P.w / 2 + P.face * 8, y = P.y + 12;
       fx.push({ k: "glint", x, y, t: 0, life: 0.45, rot: 0.2 });
       lines = { t: 0, life: 0.55, x, y, strong: true, seed: Math.random() * 10 };
       if (!(FX.slow > 0 && FX.slow < 0.5)) FX.slowmo(0.4, 0.22);
     }
-    return r;
-  };
+  });
 
   /* ---------- Bewegung: Staub und Schlieren ---------- */
   let prev = { ground: true, vy: 0, air: 1, rollT: 0, stepT: 0, dodged: false };
@@ -236,8 +214,7 @@
 
   /* ---------- Weltraum-Zeichnen (nach dem Spieler) ---------- */
   function star(c, r, w) { c.beginPath(); c.moveTo(-r, 0); c.lineTo(0, w); c.lineTo(r, 0); c.lineTo(0, -w); c.closePath(); c.fill(); c.beginPath(); c.moveTo(0, -r); c.lineTo(w, 0); c.lineTo(0, r); c.lineTo(-w, 0); c.closePath(); c.fill(); }
-  function drawWorld(c, t) {
-    c.save();
+  function silhouettenMalen(c, t) {
     /* Zerfallende Silhouetten */
     for (const g of ghosts) {
       const u = g.t / g.life, e = g.e;
@@ -308,6 +285,8 @@
         c.save(); c.globalAlpha = (1 - u) * 0.35; c.strokeStyle = "#ffe8d0"; c.lineWidth = 1; c.beginPath(); c.moveTo(f.x, f.y); c.lineTo(f.x - (Z.player ? Math.sign(Z.player.vx) : 1) * 10, f.y); c.stroke(); c.restore();
       }
     }
+  }
+  function angriffeMalen(c) {
     /* Angriffe lesbar machen: Aufblitzen kurz vor dem Schlag, Hiebspur während des Schlags */
     const cam = Z.cam;
     for (const e of Z.enemies) {
@@ -326,6 +305,8 @@
         c.restore();
       }
     }
+  }
+  function seelenMalen(c) {
     /* Seelenfunken: Schweif (verjüngter Linienzug) und leuchtender Kopf */
     c.globalCompositeOperation = "lighter"; c.lineCap = "round"; c.lineJoin = "round";
     for (const s of souls) {
@@ -350,6 +331,12 @@
       c.fillStyle = "#fff4e0"; c.beginPath(); c.arc(s.x, s.y, 1.1, 0, TAU); c.fill();
     }
     c.restore();
+  }
+  function drawWorld(c, t) {
+    c.save();
+    silhouettenMalen(c, t);
+    angriffeMalen(c);
+    seelenMalen(c);
   }
 
   /* ---------- Bildschirm ---------- */
@@ -398,19 +385,15 @@
       c.restore();
     }
   }
-  const dp0 = Z.drawProjs;
-  Z.drawProjs = function (c) {
-    if (dp0) dp0.apply(this, arguments);
+  Z.dazu("drawProjs", function (c) {
     const now = performance.now(), raw = Math.min(0.05, (now - (lastNow || now)) / 1000); lastNow = now;
     const dt = Z.paused || (Z.ui && Z.ui.modalOpen) ? 0 : raw * (FX.slow > 0 ? FX.slow : 1);
     step(dt);
     drawWorld(c, Z.gfx.time || 0);
-  };
-  const al0 = Z.drawAfterLight;
-  Z.drawAfterLight = function (c, cam, W, H, t) {
-    if (al0) al0.apply(this, arguments);
+  });
+  Z.dazu("drawAfterLight", function (c, cam, W, H, t) {
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0); drawScreen(c, W, H); c.restore();
-  };
+  });
   /* Seelenfunken leuchten in ihre Umgebung (Farblicht ab Stufe 1) */
   if (Z.gfx && Z.gfx.lightGather) Z.gfx.lightGather.push(function (add) { if (!rich()) return; let n = 0; for (const s of souls) { if (s.t < s.delay || n++ > 10) continue; add(s.x, s.y, 34, s.col, 0.4, 0); } });
   /* Explosionen (große, kurze, warme Ringe): Glutfunken, die aufsteigen und verglimmen, und eine Rauchwolke mit Volumen */
@@ -427,8 +410,7 @@
     }
     return res;
   };
-  const load0 = Z.loadArea;
-  Z.loadArea = function () { fx = []; ghosts = []; souls = []; chain = { n: 0, t: 0 }; banner = null; lines = null; return load0.apply(this, arguments); };
+  Z.zuvor("loadArea", function () { fx = []; ghosts = []; souls = []; chain = { n: 0, t: 0 }; banner = null; lines = null; });
   (Z.rueckHooks = Z.rueckHooks || []).push({ id: "effekte", load: () => { fx = []; ghosts = []; souls = []; chain = { n: 0, t: 0 }; banner = null; lines = null; } }); /* W14 Rückweg-Gnade (rueckweg.js): Gebietszustand merken/einsetzen */
   Z._kettenBanner = () => banner; /* R43: Text-Verwalter hängt „Gold ×…“ an das Kettenband */
 })();
@@ -457,23 +439,20 @@
     if ((wd && BLUNT[wd.icon]) || (o && o.heavy && !wd)) return "wucht";
     return "klinge";
   }
-  const hit0 = Z.hitEnemy;
-  Z.hitEnemy = function (e, dmg, o) {
-    const n = hit0.apply(this, arguments);
+  Z.treffer("waffenspur", { nach(n, { e, o }, P) {
     const L = lvl();
-    if (L >= 1 && n > 0 && e && !(o && (o.dot || o.fx))) {
-      const P = Z.player, ex = e.x + e.w / 2, ey = e.y + e.h * 0.45, dir = (o && o.dir) || (P ? (ex > P.x + P.w / 2 ? 1 : -1) : 1), hx = ex - dir * e.w * 0.3;
+    if (L >= 1 && !o.dot && !o.fx) {
+      const [hx, ey, dir] = Z.trefferort(e, o, P, 0.3);
       const k = kindOf(e, o), q = L >= 2 ? 1 : 0.6;
       if (k === "klinge") { W.push({ k: "schnitt", x: hx, y: ey, dir, t: 0, life: 0.16, r: 12 + e.h * 0.25, a0: Math.random() * 0.6 - 0.3 }); FX.burst(hx, ey, Math.round(5 * q), { col: ["#fffbe8", "#ffe0a0"], sp: 260, ang: dir > 0 ? -0.15 : Math.PI + 0.15, spread: 0.9, life: 0.18, size: 1.1, kind: "spark", add: true, drag: 0.9 }); }
       else if (k === "wucht") { W.push({ k: "druck", x: hx, y: ey, t: 0, life: 0.24, r: 16 + e.w * 0.6 }); FX.burst(hx, ey + 4, Math.round(5 * q), { col: ["#7a7268", "#948a7e", "#5a524a"], sp: 120, ang: -Math.PI / 2, spread: 2.8, life: 0.5, size: 2.2, kind: "shard", g: 600, drag: 0.95 }); FX.addShake(2); }
       else if (k === "feuer") { W.push({ k: "glutstoss", x: hx, y: ey, dir, t: 0, life: 0.3, r: 14 }); FX.burst(hx, ey, Math.round(9 * q), { col: ["#ffd27a", "#ff8a2a", "#ff5a1a"], sp: 130, ang: -Math.PI / 2 + dir * 0.4, spread: 1.8, life: 0.55, size: 1.6, kind: "glow", g: -80, add: true }); }
       else { W.push({ k: "reif", x: hx, y: ey, t: 0, life: 0.45, r: 14 + e.w * 0.4, seed: Math.random() * 9 }); FX.burst(hx, ey, Math.round(8 * q), { col: ["#ffffff", "#e8f4ee", "#d0e8dc"], sp: 140, life: 0.45, size: 1.4, kind: "shard", g: 400, drag: 0.94 }); }
       /* Feuer- und Frosttreffer werfen kurzes Licht (Runde 12) */
-      if (Z.lightFlash) { if (k === "feuer") Z.lightFlash(hx, ey, 70, "#ff9a40", 0.65, 0.28); else if (k === "frost") Z.lightFlash(hx, ey, 60, "#e8f4ee", 0.5, 0.3); else if (o && o.crit) Z.lightFlash(hx, ey, 64, "#ffd27a", 0.55, 0.2); }
-      if (o && o.crit) W.push({ k: "krit", x: hx, y: ey, t: 0, life: 0.34, r: 26 + Math.min(18, e.w * 0.5), rot: Math.random() * 0.8 });
+      if (Z.lightFlash) { if (k === "feuer") Z.lightFlash(hx, ey, 70, "#ff9a40", 0.65, 0.28); else if (k === "frost") Z.lightFlash(hx, ey, 60, "#e8f4ee", 0.5, 0.3); else if (o.crit) Z.lightFlash(hx, ey, 64, "#ffd27a", 0.55, 0.2); }
+      if (o.crit) W.push({ k: "krit", x: hx, y: ey, t: 0, life: 0.34, r: 26 + Math.min(18, e.w * 0.5), rot: Math.random() * 0.8 });
     }
-    return n;
-  };
+  } });
   /* ---------- Boss-Tod ---------- */
   const seen = new WeakSet();
   function bossWatch() {
@@ -481,7 +460,10 @@
     for (const b of Z.enemies || []) {
       if (!b.def || !b.def.boss || seen.has(b) || !(b.dead || b.hp <= 0)) continue; seen.add(b);
       const bg = (Z.biome && Z.biome.bg) || "", art = bg === "lake" || bg === "harbour" ? "wasser" : (bg === "forge" || bg === "embercity" || bg === "spires") ? "glut" : "asche";
-      W.push({ k: "bosstod", x: b.x + b.w / 2, y: b.y + b.h / 2, w: b.w, h: b.h, bx: b.x, by: b.y, t: 0, life: 2.6, art, rot: Math.random() * TAU, em: 0 });
+const g = Z.bossGestalt && Z.bossGestalt.nach(b), gr = g ? g.gr || 1 : 1, bw = g ? (g.breite || b.w) * gr * 0.7 : b.w, bh = g ? (g.hoehe || b.h) * gr : b.h, fy = b.y + b.h, cx = b.x + b.w / 2;
+      /* Risse: Stellen am Körper, an denen nacheinander Licht herausbricht */
+      const risse = []; for (let i = 0; i < 6; i++) risse.push({ t: 0.18 + i * 0.2 + Math.random() * 0.06, x: cx + (Math.random() - 0.5) * bw * 0.8, y: fy - bh * (0.2 + 0.6 * Math.random()), a: Math.random() * TAU, auf: false });
+      W.push({ k: "bosstod", b, x: cx, y: fy - bh * 0.42, w: bw, h: bh, bx: cx - bw / 2, by: fy - bh * 0.85, fy, t: 0, life: 2.8, art, rot: Math.random() * TAU, em: 0, risse, fall: false });
       if (Z.lightFlash) Z.lightFlash(b.x + b.w / 2, b.y + b.h / 2, 260, art === "wasser" ? "#c8f0d8" : "#ffe0a0", 1, 0.9);
     }
   }
@@ -493,6 +475,31 @@
       else if (f.art === "glut") FX.p({ x, y, vx: (Math.random() - 0.5) * 40, vy: -40 - Math.random() * 60, life: 1.1, size: 1.4 + Math.random(), col: ["#ffd27a", "#ff8a2a", "#ff5a1a"][(Math.random() * 3) | 0], kind: "glow", g: -30, add: true });
       else FX.p({ x, y, vx: (Math.random() - 0.5) * 30, vy: -10 - Math.random() * 30, life: 0.9, size: 1.4, col: Math.random() < 0.5 ? "#c8f0d8" : "#8ac0a0", kind: "drop", g: 420, collide: true });
     }
+  }
+  const TODLICHT = { wasser: "190,240,205", glut: "255,178,84", asche: "255,226,160" };
+  function bosstodMalen(c, f, L) {
+    const col = TODLICHT[f.art], rgba = a => "rgba(" + col + "," + a.toFixed(3) + ")", b = f.b, fade = f.t < 1.5 ? 1 : Math.max(0, 1 - (f.t - 1.5) / 1.1), auf = Math.min(1, f.t / 0.35);
+    if (b && b.y != null) { const fy = b.y + b.h; f.y += fy - f.fy; f.by += fy - f.fy; for (const r of f.risse) r.y += fy - f.fy; f.fy = fy; } /* stürzt er noch, wandert das Licht mit */
+    for (const r of f.risse) if (!r.auf && f.t >= r.t) {
+      r.auf = true; FX.addShake(5); FX.ring(r.x, r.y, 34, "rgba(" + col + ",.9)", 0.35, 3); if (Z.lightFlash) Z.lightFlash(r.x, r.y, 120, "rgb(" + col + ")", 0.8, 0.3);
+      FX.burst(r.x, r.y, L >= 2 ? 16 : 8, { col: ["#fffbe8", "rgb(" + col + ")", "#ff8a3a"], sp: 210, life: 0.7, size: 2, kind: "spark", add: true, g: 260 }); if (Z.audio) Z.audio.play("hitHeavy", { vol: 0.4, rate: 0.7 + Math.random() * 0.3, x: r.x });
+    }
+    if (!f.fall && f.t > 1.35) { f.fall = true; FX.addShake(11); if (Z.audio) Z.audio.play("quake", { vol: 0.6, rate: 0.8 }); if (Z.umwelt) { Z.umwelt.staub(f.x, f.fy - 60, 8, f.w * 1.4); Z.umwelt.stoss(f.x, f.fy - 40, 320, 3); }
+      for (const v of [-1, 1]) FX.burst(f.x + v * f.w * 0.3, f.fy - 3, L >= 2 ? 16 : 8, { col: [Z.dustCol || "#8a7a70", "#c8b8a0", "#5a4a40"], sp: 190, ang: v > 0 ? -0.25 : Math.PI + 0.25, spread: 0.7, life: 0.9, size: 6, kind: "smoke", g: -14, drag: 0.93 }); }
+    c.globalCompositeOperation = "lighter";
+    /* Lichtbruch: viele schmale Strahlen, zum Rand hin verlöschend (ein Verlauf, ein Pfad je Lage) */
+    if (L >= 2) for (let lage = 0; lage < 2; lage++) {
+      const R = (lage ? 210 : 330) * auf, g = c.createRadialGradient(f.x, f.y, 6, f.x, f.y, R || 1), n = lage ? 17 : 9; g.addColorStop(0, rgba(0.5 * fade)); g.addColorStop(0.35, rgba(0.2 * fade)); g.addColorStop(1, rgba(0)); c.fillStyle = g; c.beginPath();
+      for (let k = 0; k < n; k++) { const h = Math.abs(Math.sin(k * 12.9 + lage * 7) * 43758.5) % 1, an = f.rot + f.t * (lage ? -0.22 : 0.3) + (k + h * 0.7) / n * TAU, wd = (lage ? 0.018 : 0.05) * (0.5 + h) * (0.8 + 0.2 * Math.sin(f.t * 17 + k * 3)); c.moveTo(f.x, f.y); c.lineTo(f.x + Math.cos(an - wd) * R, f.y + Math.sin(an - wd) * R); c.lineTo(f.x + Math.cos(an + wd) * R, f.y + Math.sin(an + wd) * R); c.closePath(); }
+      c.fill();
+    }
+    const RR = 50 + f.w * 0.55, g = c.createRadialGradient(f.x, f.y, 0, f.x, f.y, RR); g.addColorStop(0, "rgba(255,248,226," + (0.75 * fade * (1 - 0.4 * auf)).toFixed(3) + ")"); g.addColorStop(0.4, rgba(0.28 * fade)); g.addColorStop(1, rgba(0)); c.fillStyle = g; c.fillRect(f.x - RR, f.y - RR, RR * 2, RR * 2);
+    /* gezackte Risse, die aufreißen und verglimmen */
+    c.lineJoin = "round"; c.lineCap = "round";
+    for (const r of f.risse) { const v = f.t - r.t; if (v < 0 || v > 0.9) continue; const a = (1 - v / 0.9) * fade, len = f.h * 0.22 * Math.min(1, v / 0.12); let x = r.x - Math.cos(r.a) * len, y = r.y - Math.sin(r.a) * len; c.beginPath(); c.moveTo(x, y);
+      for (let k = 1; k <= 6; k++) { const q = (k % 2 ? 1 : -1) * len * 0.13; x += Math.cos(r.a) * len / 3; y += Math.sin(r.a) * len / 3; c.lineTo(x - Math.sin(r.a) * q, y + Math.cos(r.a) * q); }
+      c.strokeStyle = rgba(0.5 * a); c.lineWidth = 7 * a + 1; c.stroke(); c.strokeStyle = "rgba(255,252,238," + a.toFixed(3) + ")"; c.lineWidth = 2 * a + 0.4; c.stroke(); }
+    if (f.t < 0.7) { const q = f.t / 0.7; c.strokeStyle = "rgba(255,240,210," + (0.7 * (1 - q)).toFixed(3) + ")"; c.lineWidth = 5 * (1 - q) + 0.5; c.beginPath(); c.arc(f.x, f.y, 20 + (1 - (1 - q) * (1 - q)) * 240, 0, TAU); c.stroke(); }
   }
   /* ---------- Ezekiel: Landen, Wand, Rolle ---------- */
   const DUST = { castle: ["#5a7a3a", "#8a6a3a", "leaf"], ramparts: ["#6a6a5a", "#8a7a5a", "dust"], camp: ["#5a7a3a", "#a08a50", "leaf"], storm: ["#4a6a3a", "#6a5a40", "leaf"], cellar: ["#a08a60", "#7a6a50", "dust"], halls: ["#8a6a5a", "#b8908a", "dust"], dungeon: ["#c8c0a8", "#6a6a50", "bone"], harbour: ["#c8b890", "#8a8070", "dust"], belltower: ["#e8e0d0", "#8a7a6a", "feather"], chasm: ["#8a7a90", "#c8b8d0", "dust"], lake: ["#5a7a5a", "#8aa080", "dust"], forge: ["#4a4040", "#ff8a3a", "ash"], embercity: ["#3a3030", "#ff7a2a", "ash"], spires: ["#4a4040", "#8a7a6a", "ash"] };
@@ -525,9 +532,7 @@
   }
   /* ---------- Zeichnen ---------- */
   let lastT = 0;
-  const al0 = Z.drawAfterLight;
-  Z.drawAfterLight = function (c, cam, Wd, Hd, t) {
-    if (al0) al0.apply(this, arguments);
+  Z.dazu("drawAfterLight", function (c, cam, Wd, Hd, t) {
     const dt = Math.min(0.05, Math.max(0, t - lastT)); lastT = t;
     try { bossWatch(); playerFx(dt); } catch (e) { console.error(e); }
     if (!W.length && !pv.trail.length) return;
@@ -544,16 +549,11 @@
       else if (f.k === "krit") { c.globalCompositeOperation = "lighter"; const R = f.r * (0.6 + u * 0.7), rot = f.rot + u * 0.6; c.fillStyle = "rgba(255,214,110," + (0.95 * a).toFixed(2) + ")"; c.beginPath(); for (let k = 0; k < 8; k++) { const an = rot + k / 8 * TAU, rr = k % 2 ? R * 0.18 : R; c.lineTo(f.x + Math.cos(an) * rr, f.y + Math.sin(an) * rr); } c.closePath(); c.fill(); c.fillStyle = "rgba(255,255,240," + a.toFixed(2) + ")"; c.beginPath(); for (let k = 0; k < 8; k++) { const an = rot + Math.PI / 8 + k / 8 * TAU, rr = k % 2 ? R * 0.1 : R * 0.5; c.lineTo(f.x + Math.cos(an) * rr, f.y + Math.sin(an) * rr); } c.closePath(); c.fill(); c.strokeStyle = "rgba(255,230,160," + (0.6 * a).toFixed(2) + ")"; c.lineWidth = 1.2; c.beginPath(); c.arc(f.x, f.y, R * 1.1, 0, TAU); c.stroke(); }
       else if (f.k === "welle") { c.globalCompositeOperation = "source-over"; c.strokeStyle = "rgba(220,240,228," + (0.6 * a).toFixed(2) + ")"; c.lineWidth = 0.8; c.beginPath(); c.ellipse(f.x, f.y, f.r * (0.3 + u), 1.6 * (0.5 + u), 0, 0, TAU); c.stroke(); }
       else if (f.k === "bosstod") {
-        bossEmit(f, dt);
-        c.globalCompositeOperation = "lighter";
-        const ph = Math.min(1, f.t / 0.5), fade = f.t < 1.6 ? 1 : 1 - (f.t - 1.6) / 1;
-        if (L >= 2) { /* Lichtbruch: rotierende Strahlen */ const col = f.art === "wasser" ? "200,240,216" : "255,226,160"; for (let k = 0; k < 12; k++) { const an = f.rot + f.t * 0.4 + k / 12 * TAU, len = (120 + (k % 3) * 60) * ph, wd = 0.06 + (k % 2) * 0.04; c.fillStyle = "rgba(" + col + "," + (0.15 * fade).toFixed(3) + ")"; c.beginPath(); c.moveTo(f.x, f.y); c.lineTo(f.x + Math.cos(an - wd) * len, f.y + Math.sin(an - wd) * len); c.lineTo(f.x + Math.cos(an + wd) * len, f.y + Math.sin(an + wd) * len); c.fill(); } }
-        const g = c.createRadialGradient(f.x, f.y, 0, f.x, f.y, 60 + f.w); g.addColorStop(0, "rgba(255,240,210," + (0.5 * fade).toFixed(3) + ")"); g.addColorStop(1, "rgba(255,240,210,0)"); c.fillStyle = g; c.fillRect(f.x - 80 - f.w, f.y - 80 - f.w, 160 + f.w * 2, 160 + f.w * 2);
-        if (f.t < 0.8) { c.strokeStyle = "rgba(255,240,210," + (0.7 * (1 - f.t / 0.8)).toFixed(3) + ")"; c.lineWidth = 3; c.beginPath(); c.arc(f.x, f.y, 20 + f.t * 260, 0, TAU); c.stroke(); }
+        bossEmit(f, dt); bosstodMalen(c, f, L);
       }
     }
     c.restore();
-  };
+  });
   /* Dynamisches Licht (Runde 12, Stufe 2, Budget je Bild): Geschosse ohne eigenes Licht leuchten schwach in ihrer
      Farbe, leuchtende Partikel (Zauber, Runen, Glut) werfen kleine Lichtflecken */
   if (G && G.lightGather) G.lightGather.push(function (add, cam) {
@@ -563,16 +563,15 @@
     n = 0; const PS = FX.parts;
     for (let i = PS.length - 1; i >= 0 && n < 10; i--) { const q = PS[i]; if (!q.add || q.kind !== "glow" || q.size < 1.4 || typeof q.col !== "string" || q.col[0] !== "#") continue; if (q.x < cam.x || q.x > cam.x + cam.w || q.y < cam.y || q.y > cam.y + cam.h) continue; add(q.x, q.y, 18 + q.size * 6, q.col, 0.28 * (1 - q.t / q.life), 0); n++; i -= 3; }
   });
-  const load0 = Z.loadArea;
-  Z.loadArea = function () { W.length = 0; pv.trail.length = 0; return load0.apply(this, arguments); };
+  Z.zuvor("loadArea", function () { W.length = 0; pv.trail.length = 0; });
   (Z.rueckHooks = Z.rueckHooks || []).push({ id: "effekte2", load: () => { W.length = 0; pv.trail.length = 0; } }); /* W14 Rückweg-Gnade (rueckweg.js): Gebietszustand merken/einsetzen */
 })();
 
 /* W11 R15: Auflage für Gittertore, Falltüren und Hebel (Code in tageszeit.js) – hier eingehängt, weil effekte.js nach
    erkundung.js geladen wird und so über dessen schlichten Toren zeichnet */
 (function () {
-  const Z = window.Z, d0 = Z.drawParcours;
-  Z.drawParcours = function (c, t) { if (d0) d0.apply(this, arguments); if (Z.toreAuf) Z.toreAuf(c, t); };
+  const Z = window.Z;
+  Z.dazu("drawParcours", function (c, t) { if (Z.toreAuf) Z.toreAuf(c, t); });
 })();
 
 /* Ezekiel – The Destroyer · Lebendige Welt und Bossauftritte (W11 Runde 16)
@@ -583,18 +582,14 @@
       Tische (Küche, Vorrats-/Gesindestube, Weinkeller, Wärterstube, Bankettsaal, Anrichte), Bücher fallen aus Regalen
       (Bibliothek), Zugluft aus Schächten drückt Kerzenflammen flach (d.gust → bild.js flame), Ketten im Zellenblock
       knarren von selbst.
-   3) Bossauftritt (während e.intro, also nicht länger als bisher): Kamerafahrt zum Boss, Licht flackert, Staub fällt,
-      Lampen schaukeln, je Bossgestalt eine Eigenheit (Chasme: Fliegenschwarm/Summen, Vrock: Federn, Riese: Stampfen,
-      Wächter: Runenfunken, Wraith: Kältenebel und fast erlöschendes Licht, Druidin: Sporen, Drachen: Glut und
-      Goldglanz, Bugbear: Brüllwelle, Kuo-toa: Tropfen, Glasstab: Glassplitter). Jede neue Taste beendet die
-      Kamerafahrt. Namensbanner bleibt das bestehende (ui.js/uebergang.js). Lean: nur etwas Staub, keine Kamera/Flackern.
-   Schalter: Z.gfx.off.umwelt, Z.gfx.off.szenen, Z.gfx.off.auftritt. */
+   (Bossauftritte: uebergang.js und bossgestalt.js.)
+   Schalter: Z.gfx.off.umwelt, Z.gfx.off.szenen. */
 (function () {
   const Z = window.Z, G = Z.gfx, FX = Z.fx, T = 16, TAU = Math.PI * 2;
   if (!G || !FX) return;
   const off = k => !!(G.off && G.off[k]);
   const qL = () => (Z.gq && Number.isFinite(Z.gq.level) && Z.gq.level >= 0 ? Z.gq.level : 2);
-  const lean = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini));
+  const lean = Z.U.schlank;
   const rnd = Math.random;
   const solidT = (x, y) => { const v = Z.level.get(x, y); return v === 1 || v === 7; };
   const standT = (x, y) => { const v = Z.level.get(x, y); return v === 1 || v === 7 || v === 2 || v === 8; };
@@ -610,7 +605,6 @@
       if (i === 0 && !lean()) FX.p({ x: xx, y: cy + 3, vx: 0, vy: 10, life: 1.1, size: 4 + rnd() * 3, col, kind: "smoke", a: 0.45 });
     }
   }
-  Z.deckenStaub = dust;
 
   /* ---------- Schaukeln hängender Dinge ---------- */
   const SWK = { chain: 1, banner: 0.55, lantern: 1, chandelier: 0.7, cage: 0.8 };
@@ -623,7 +617,7 @@
       d._va = (d._va || 0) + (dx >= 0 ? 1 : -1) * s * k * (1 - r / R) * (0.75 + rnd() * 0.5); d._a = d._a || 0; act.add(d);
     }
   }
-  Z.umweltStoss = impulse;
+  Z.umwelt = { staub: dust, stoss: impulse }; /* schwere Schritte der Bosse (bossgestalt.js) */
   function swingTick(dt) {
     for (const d of act) {
       d._va += (-d._a * 28 - d._va * 1.5) * dt; d._a = Math.max(-0.9, Math.min(0.9, d._a + d._va * dt)); d.swing = d._a;
@@ -634,9 +628,7 @@
   /* ---------- Kampf → Umgebung ---------- */
   let hcd = 0, scd = 0;
   const CELLS = /zellen|folter|gebein|waerter/;
-  const h0 = Z.hitEnemy;
-  if (h0) Z.hitEnemy = function (e, dmg, o) {
-    const r = h0.apply(this, arguments);
+  Z.dazu("hitEnemy", function (e, dmg, o) {
     try {
       if (e && Z.level && !off("umwelt") && hcd <= 0) {
         hcd = 0.14; const x = e.x + e.w / 2, y = e.y + 2, big = !!(o && (o.crit || o.heavy)) || dmg >= 30;
@@ -646,14 +638,10 @@
         if (cells && Z.ausstattungImpuls) Z.ausstattungImpuls(x, y, big ? 0.7 : 0.4, 0);
       }
     } catch (err) { console.error(err); }
-    return r;
-  };
-  const ex0 = Z.explode;
-  if (ex0) Z.explode = function (x, y, r) {
-    const res = ex0.apply(this, arguments);
+  });
+  Z.dazu("explode", function (x, y, r) {
     try { if (Z.level && !off("umwelt")) { const R = r || 40; dust(x, y, 9, R * 2.2); impulse(x, y, R * 3 + 90, 2.0); } } catch (err) { console.error(err); }
-    return res;
-  };
+  });
 
   /* ---------- Szenen in Räumen mit Funktion ---------- */
   const TABLE = { kuechentisch: [-14, 22], wachtisch: [-18, 24], esstisch: [-20, 32], tisch: [-14, 22] };
@@ -730,69 +718,20 @@
     }
   }
 
-  /* ---------- Bossauftritt ---------- */
-  const seenB = new WeakSet(); let BI = null;
-  function startIntro(e) {
-    const lo = lean(), cx = e.x + e.w / 2, cy = e.y + e.h / 2;
-    BI = { e, t: 0, dur: Math.min(1.8, e.intro || 1.8), lock0: Z.cam.lock, cam: false, h0: Object.assign({}, Z.input && Z.input.held), shape: (e.def && e.def.shape) || "", id: e.id || (e.def && e.def.id) || "", lo, steps: 0 };
-    if (!lo && !off("auftritt")) { const P = Z.player, mx = P ? (cx * 0.7 + (P.x + P.w / 2) * 0.3) : cx, my = P ? (cy * 0.7 + (P.y + P.h / 2) * 0.3) : cy; Z.cam.lock = { x: mx, y: my - 10, k: 0.75 }; BI.cam = true; }
-    const cam = Z.cam;
-    for (let i = 0; i < (lo ? 2 : 7); i++) dust(cam.x + rnd() * cam.w, cy, lo ? 1 : 3, 20);
-    impulse(cx, cy, 420, 0.7); if (Z.ausstattungImpuls) Z.ausstattungImpuls(cx, cy, 0.5, 0);
-  }
-  function endCam() { if (BI && BI.cam) { if (Z.cam.lock && BI.lock0 !== Z.cam.lock) Z.cam.lock = BI.lock0; BI.cam = false; } }
-  function quirk(B, dt) {
-    const e = B.e, x = e.x + e.w / 2, y = e.y + e.h / 2, cam = Z.cam, t = B.t, sh = B.shape, p = r => rnd() < dt * r;
-    if (sh === "wasp") { if (t < 1.4) FX.addShake(1.2); if (p(30)) { const a = rnd() * TAU, r = 18 + rnd() * 26; FX.p({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 0.6, vx: -Math.sin(a) * 90, vy: Math.cos(a) * 50, life: 0.6, size: 1.3, col: "#1a1418", kind: "dot", drag: 0.96 }); } }
-    else if (sh === "vulture") { if (p(10)) FX.p({ x: cam.x + rnd() * cam.w, y: cam.y - 4, vx: 10 + rnd() * 10, vy: 20 + rnd() * 20, g: 8, drag: 0.99, life: 2.4, size: 3, col: rnd() < 0.5 ? "#3a3036" : "#5a4a4a", kind: "leaf" }); }
-    else if (sh === "giant") { const n = Math.floor(t / 0.4); if (n > B.steps && n <= 3) { B.steps = n; FX.addShake(6); for (let i = 0; i < 4; i++) dust(cam.x + rnd() * cam.w, y, 2, 20); impulse(x, y, 400, 0.6); } }
-    else if (sh === "golem") { if (p(26)) FX.p({ x: x + (rnd() - 0.5) * 80, y: e.y + e.h, vx: 0, vy: -40 - rnd() * 40, life: 0.9, size: 1.6, col: rnd() < 0.5 ? "#ffb060" : "#ffd890", kind: "spark", add: true }); }
-    else if (sh === "wraith") { if (p(14)) FX.p({ x: x + (rnd() - 0.5) * 90, y: e.y + e.h - 4, vx: (rnd() - 0.5) * 20, vy: -6, life: 1.6, size: 8 + rnd() * 6, col: "#a89ab0", kind: "smoke", a: 0.35 }); }
-    else if (sh === "druidin") { if (p(18)) FX.p({ x: x + (rnd() - 0.5) * 70, y: e.y + e.h, vx: (rnd() - 0.5) * 14, vy: -20 - rnd() * 20, life: 1.6, size: 1.5, col: "#9ad870", kind: "glow", add: true }); }
-    else if (sh === "dragon") { if (p(22)) FX.p({ x: cam.x + rnd() * cam.w, y: cam.y + rnd() * 20, vx: (rnd() - 0.5) * 20, vy: 30 + rnd() * 30, life: 1.6, size: 1.4, col: rnd() < 0.5 ? "#ff8a3a" : "#ffc060", kind: "ember", add: true });
-      if (p(8)) FX.p({ x: x + (rnd() - 0.5) * 120, y: e.y + e.h - 2, vx: 0, vy: -4, life: 0.5, size: 2, col: "#ffe08a", kind: "spark", add: true }); }
-    else if (sh === "bugbear") { if (!B.roar && t > 0.45) { B.roar = 1; FX.ring && FX.ring(x, y - 6, 70, "#e8d0a0", 0.5, 3); FX.addShake(4); impulse(x, y, 300, 1.0); for (let i = 0; i < 4; i++) dust(cam.x + rnd() * cam.w, y, 2, 20); } }
-    else if (sh === "kuotoa") { if (p(12)) { const xx = cam.x + rnd() * cam.w, cy = ceilAt(xx, y); if (cy != null) FX.p({ x: xx, y: cy + 1, vx: 0, vy: 30, g: 400, drag: 1, life: 1.5, size: 1.4, col: "#7a9a80", kind: "drop", collide: true }); } }
-    else if (sh === "human") { if (p(10)) FX.p({ x: x + (rnd() - 0.5) * 50, y: y + (rnd() - 0.5) * 40, vx: (rnd() - 0.5) * 30, vy: -10, g: 60, life: 0.8, size: 1.6, col: "#f0e8d8", kind: "shard", add: true }); }
-  }
-  function bossTick(dt) {
-    const b = Z.boss;
-    if (b && !seenB.has(b) && b.intro > 0 && !b.dg && !off("auftritt")) { seenB.add(b); startIntro(b); }
-    if (!BI) return;
-    const B = BI; B.t += dt;
-    if (B.cam) { const h = Z.input && Z.input.held; if (h) for (const k in h) if (h[k] && !B.h0[k]) { endCam(); break; } }
-    if (B.cam && B.t > B.dur * 0.8) endCam();
-    if (!B.lo && B.t < B.dur) quirk(B, dt);
-    if (B.t > B.dur + 0.3 || B.e.dead || Z.boss !== B.e) { endCam(); BI = null; }
-  }
-  /* Licht flackert: dunkle Schleier in unregelmäßigem Takt, nach dem Licht (Stufe 1+) */
-  function flickOver(c, cam) {
-    const B = BI; if (!B || B.lo || B.t > 1.3 || qL() < 1) return;
-    const t = B.t, cold = B.shape === "wraith", n = Math.sin(t * 31) * Math.sin(t * 17 + 1) + (Math.sin(t * 53) > 0.6 ? 0.8 : 0);
-    const a = Math.max(0, n) * (cold ? 0.42 : 0.24) * (1 - t / 1.3); if (a < 0.01) return;
-    c.fillStyle = cold ? "rgba(16,12,24," + a.toFixed(3) + ")" : "rgba(10,6,4," + a.toFixed(3) + ")"; c.fillRect(cam.x - 4, cam.y - 4, cam.w + 8, cam.h + 8);
-  }
-
   /* ---------- Einhängen ---------- */
   let last = 0;
   function tick() {
     const now = performance.now(), dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016); last = now;
-    if (Z.level !== lvRef) { lvRef = Z.level; act.clear(); SC.clear(); rats = []; books = []; gustOn = null; Z.zugWind = 0; if (BI) { endCam(); BI = null; } }
+    if (Z.level !== lvRef) { lvRef = Z.level; act.clear(); SC.clear(); rats = []; books = []; gustOn = null; Z.zugWind = 0; }
     if (Z.paused) return;
     hcd -= dt; scd -= dt;
     if (!off("umwelt") && FX.shake > 5 && scd <= 0 && Z.player) { scd = 0.7; const cam = Z.cam; for (let i = 0; i < 3; i++) dust(cam.x + rnd() * cam.w, Z.player.y, 2, 16); }
     swingTick(dt);
-    bossTick(dt);
     if (!off("szenen") && qL() >= 1 && !lean()) { scenes(dt); }
     sceneTick(dt);
   }
-  const dml0 = Z.drawMidLife;
-  Z.drawMidLife = function () { if (dml0) dml0.apply(this, arguments); try { tick(); } catch (e) { console.error(e); } };
-  const dp0 = Z.drawParcours;
-  Z.drawParcours = function (c, t) { if (dp0) dp0.apply(this, arguments); try { if (rats.length || books.length) drawScenes(c); } catch (e) { console.error(e); } };
-  const dal0 = Z.drawAfterLight;
-  Z.drawAfterLight = function (c, cam) { if (dal0) dal0.apply(this, arguments); try { flickOver(c, cam); } catch (e) { console.error(e); } };
-  Z.umweltDbg = () => ({ act: act.size, rats: rats.length, ratList: rats.map(r => [r.x0, r.x1, r.y, r.t, r.dur]), books: books.length, gust: !!gustOn, boss: BI && { t: BI.t, cam: BI.cam, shape: BI.shape } });
+  Z.dazu("drawMidLife", function () { try { tick(); } catch (e) { console.error(e); } });
+  Z.dazu("drawParcours", function (c, t) { try { if (rats.length || books.length) drawScenes(c); } catch (e) { console.error(e); } });
 })();
 
 /* Ezekiel – The Destroyer · Angriffsspuren je Waffe (W11 Runde 18, ab Stufe 1; lean: die schlichte Sichel aus kern.js)
@@ -808,7 +747,7 @@
 (function () {
   const Z = window.Z, FX = Z.fx, G = Z.gfx, TAU = Math.PI * 2;
   if (!FX || !FX.smear || !FX.drawSmears) return;
-  const lean = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini || Z.gq.level === 0));
+  const lean = Z.U.schlank;
   const off = () => !!(G.off && G.off.spuren);
   const BROAD = { zweihaender: 1, scythe: 1, axe: 1, dawn: 1, hellebarde: 1 };
   const THIN = { dagger: 1, knives: 1, rapier: 1, sickles: 1, sickle: 1, scimitar: 1, krallen: 1, claw: 1 };
@@ -895,7 +834,7 @@
 (function () {
   const Z = window.Z, FX = Z.fx, G = Z.gfx, TAU = Math.PI * 2;
   if (!Z.killEnemy) return;
-  const lean = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini || Z.gq.level === 0));
+  const lean = Z.U.schlank;
   const FAM = { skel: "knochen", blob: "schleim", cube: "schleim", slug: "schleim", bloat: "schleim", sac: "schleim", myconid: "schleim",
     wraith: "geist", wisp: "geist", bellghost: "geist", golem: "konstrukt", armor: "konstrukt", gargoyle: "konstrukt", mimic: "konstrukt", rustmonster: "konstrukt",
     spider: "insekt", stirge: "insekt", ettercap: "insekt", drider: "insekt", crab: "insekt", salamander: "feuer", mephit: "feuer", firebat: "feuer" };
@@ -929,12 +868,7 @@
       if (gy != null && e.w < 60) add({ k: "leiche", x: cx, y: gy, life: 4, col, col2, w: Math.max(8, e.w * 0.9), h: Math.max(3, Math.min(7, e.h * 0.22)), f, rest: 1 });
     }
   }
-  const k0 = Z.killEnemy;
-  Z.killEnemy = function (e, o) {
-    const was = e && e.dead, r = k0.apply(this, arguments);
-    try { if (e && !was && e.dead && !(e.def && e.def.boss) && !lean() && !(G.off && G.off.tod) && Z.level) death(e); } catch (err) { console.error(err); }
-    return r;
-  };
+  Z.tod("zerlegen", { nach(r, { e }) { if (!(e.def && e.def.boss) && !lean() && !(G.off && G.off.tod) && Z.level) death(e); } });
   function tick() {
     const now = performance.now() / 1000, dt = Math.min(0.05, lastT ? now - lastT : 0.016); lastT = now;
     if (Z.level !== lvRef) { lvRef = Z.level; D.length = 0; }
@@ -963,9 +897,7 @@
       c.restore();
     }
   }
-  const dp0 = Z.drawParcours;
-  Z.drawParcours = function (c, t) { if (dp0) dp0.apply(this, arguments); try { tick(); if (D.length) draw(c); } catch (e) { console.error(e); } };
-  Z.todDbg = () => D.map(o => o.k);
+  Z.dazu("drawParcours", function (c, t) { try { tick(); if (D.length) draw(c); } catch (e) { console.error(e); } });
 })();
 
 /* Ezekiel – The Destroyer · Sonderräume (W11 Runde 18): Kran, eingestürzte Brücke, Flutkammer
@@ -980,7 +912,7 @@
    Alle Stufen (spielrelevant), Zierde (Staub, Blasen, Glanz) erst ab Stufe 1. Schalter Z.gfx.off.sonder. */
 (function () {
   const Z = window.Z, FX = Z.fx, G = Z.gfx, T = 16, TAU = Math.PI * 2;
-  const lean = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini || Z.gq.level === 0));
+  const lean = Z.U.schlank;
   const R = (n, s) => { const v = Math.sin(n * 12.9898 + s * 78.233) * 43758.5453; return v - Math.floor(v); };
   const drain = new WeakMap();
   function chain(c, x0, y0, x1, y1, col) {
@@ -1060,9 +992,7 @@
   }
   /* Merker für erkundung.js: die schlichte Fassung darf entfallen (siehe Bericht: eine Zeile in drawKran/drawTruemmer) */
   Z.sonderPracht = () => !(G.off && G.off.sonder);
-  const dp0 = Z.drawParcours;
-  Z.drawParcours = function (c, t) {
-    if (dp0) dp0.apply(this, arguments);
+  Z.dazu("drawParcours", function (c, t) {
     const lv = Z.level; if (!lv || !lv.specials || !lv.specials.length || (G.off && G.off.sonder)) return;
     try {
       const cam = Z.cam, vis = (x, y, m) => x > cam.x - (m || 80) && x < cam.x + cam.w + (m || 80) && y > cam.y - 120 && y < cam.y + cam.h + 120;
@@ -1073,7 +1003,7 @@
         else if (o.k === "flut" && vis(o.x0 * T, o.top * T, 120)) flut(c, o, tt);
       }
     } catch (e) { console.error(e); }
-  };
+  });
 })();
 
 /* Ezekiel – The Destroyer · Zerstörbare Wände und morsche Böden (W11 Runde 19)
@@ -1087,7 +1017,7 @@
    Lean: nur die Bruchstücke (wenige), kein Rieseln/Durchbiegen. Schalter Z.gfx.off.bruch. */
 (function () {
   const Z = window.Z, FX = Z.fx, G = Z.gfx, T = 16, TAU = Math.PI * 2;
-  const lean = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini || Z.gq.level === 0));
+  const lean = Z.U.schlank;
   const off = () => !!(G.off && G.off.bruch);
   const solid = (x, y) => Z.world && Z.world.solidAt(x, y);
   let lvRef = null, wt = [], mState = new Map(), D = [], lastT = 0;
@@ -1157,13 +1087,10 @@
       c.restore();
     }
   }
-  const dp0 = Z.drawParcours;
-  Z.drawParcours = function (c, t) {
-    if (dp0) dp0.apply(this, arguments);
+  Z.dazu("drawParcours", function (c, t) {
     if (off()) return;
     try { tick(); if (Z.level && ((Z.level.morsch && Z.level.morsch.length) || D.length)) draw(c, performance.now() / 1000); } catch (e) { console.error(e); }
-  };
-  Z.bruchDbg = () => ({ wucht: wt.length, teile: D.length, morsch: (Z.level && Z.level.morsch || []).length });
+  });
 })();
 
 /* Ezekiel – The Destroyer · Bewegte Teile der Raumvorlagen (W11 Runde 22)
@@ -1190,16 +1117,14 @@
     c.beginPath(); c.arc(0, 0, 2.6, 0, TAU); c.fill(); c.fillStyle = "#c8a860"; c.fillRect(-0.7, -0.7, 1.4, 1.4);
     c.restore();
   }
-  const dp0 = Z.drawParcours;
-  Z.drawParcours = function (c, t) {
-    if (dp0) dp0.apply(this, arguments);
+  Z.dazu("drawParcours", function (c, t) {
     if (G.off && G.off.vorlagen) return;
     try {
       const cam = Z.cam, tt = performance.now() / 1000, vis = (x, y) => x > cam.x - 60 && x < cam.x + cam.w + 60 && y > cam.y - 60 && y < cam.y + cam.h + 60;
       for (const m of Z.parcoursMovers || []) if (vis(m.x, m.y) && BAND[tplAt(m.x + m.w / 2, m.y)]) belt(c, m, tt);
       for (const tr of Z.traps || []) if (tr.k === "saege" && vis(tr.x, tr.y) && tplAt(tr.x, tr.y) === "uhrwerk") gear(c, tr, tt);
     } catch (e) { console.error(e); }
-  };
+  });
 })();
 
 /* Ezekiel – The Destroyer · Rollende Fässer, Kronleuchter-Schwung, Gezeiten (W11 Runde 23; Daten/Logik erkundung.js)
@@ -1213,7 +1138,7 @@
    Lean: schlichter (keine Spur, weniger Kerzen). Schalter Z.gfx.off.r7. */
 (function () {
   const Z = window.Z, G = Z.gfx, T = 16, TAU = Math.PI * 2;
-  const lean = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini));
+  const lean = Z.U.schlank;
   const trail = new WeakMap();
   function barrels(c, ro, t) {
     const lo = lean(), sh = ro.warn ? Math.sin(t * 60) * 0.8 : 0, cx = ro.x - ro.dir * 6 + sh, cy = ro.y - 9;
@@ -1248,6 +1173,58 @@
       const f = 0.75 + 0.25 * Math.sin(t * 11 + dx); c.fillStyle = "rgba(255,190,90," + f.toFixed(2) + ")"; c.beginPath(); c.moveTo(dx - 1.3, 0); c.quadraticCurveTo(dx + lean2 * 0.5, -3, dx + lean2, -4.6 * f); c.quadraticCurveTo(dx + lean2 * 0.3 + 0.8, -2, dx + 1.3, 0); c.fill();
     }
     c.restore();
+  }
+  function strudelMalen(c, t, td, h, top, lo, fDr) {
+    /* Strudel über dem Ablauf beim Fallen */
+    /* W46 Optik: Der Strudel war kaum zu sehen (drei feine Bögen, 2–7 px). Jetzt: eingesenkte Mulde, die zur Mitte
+       dunkler wird, zwei einlaufende Spiralarme mit ruhiger Drehung, Schaumflocken auf dem Außenring und darunter ein
+       schwacher dunkler Trichter bis zum Becken­grund. Stufe 0/lean: ohne Verläufe und mit weniger Flocken. */
+    if (td.drain && fDr > 0.02 && h > 0.5) {
+      const dxp = td.drain[0] * T + 8, dyp = top + 0.6, sp = t * 3.2, sz = Math.min(1, 0.45 + h / 14), R = (6 + 7 * fDr) * sz, fl = 0.3;
+      if (!lo) {
+        /* Trichter unter dem Spiegel: zum Abfluss hin enger und dunkler */
+        const by = td.yw * T + 4, fg = c.createLinearGradient(0, dyp, 0, by); fg.addColorStop(0, "rgba(8,22,18,0)"); fg.addColorStop(1, "rgba(8,22,18," + (0.55 * fDr).toFixed(2) + ")");
+        c.fillStyle = fg; c.beginPath(); c.moveTo(dxp - R * 0.55, dyp + 1); c.quadraticCurveTo(dxp - 1.5, dyp + 3, dxp - 1.2, by); c.lineTo(dxp + 1.2, by); c.quadraticCurveTo(dxp + 1.5, dyp + 3, dxp + R * 0.55, dyp + 1); c.closePath(); c.fill();
+        /* Mulde: radialer Verlauf, flachgedrückt */
+        c.save(); c.translate(dxp, dyp + 0.4); c.scale(1, fl);
+        const mg = c.createRadialGradient(0, 0, 0, 0, 0, R); mg.addColorStop(0, "rgba(6,18,14," + (0.7 * fDr).toFixed(2) + ")"); mg.addColorStop(0.55, "rgba(16,38,30," + (0.35 * fDr).toFixed(2) + ")"); mg.addColorStop(1, "rgba(16,38,30,0)");
+        c.fillStyle = mg; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill(); c.restore();
+      } else { c.fillStyle = "rgba(10,26,20," + (0.4 * fDr).toFixed(2) + ")"; c.beginPath(); c.ellipse(dxp, dyp + 0.4, R * 0.7, R * 0.7 * fl, 0, 0, TAU); c.fill(); }
+      /* zwei Spiralarme, laufen nach innen ein und sinken dabei leicht ab */
+      for (let arm = 0; arm < 2; arm++) {
+        c.strokeStyle = "rgba(214,238,220," + ((arm ? 0.38 : 0.62) * fDr).toFixed(2) + ")"; c.lineWidth = arm ? 0.8 : 1.1; c.beginPath();
+        const n = lo ? 6 : 12;
+        for (let k = 0; k <= n; k++) { const u = k / n, an = sp + arm * Math.PI + u * 4.4, rr = R * (1 - u * 0.86), xx = dxp + Math.cos(an) * rr, yy = dyp + Math.sin(an) * rr * fl + u * 1.4; k ? c.lineTo(xx, yy) : c.moveTo(xx, yy); }
+        c.stroke();
+      }
+      /* Schaumflocken auf dem Außenring (drehen langsamer als die Arme) */
+      c.fillStyle = "rgba(232,246,236," + (0.7 * fDr).toFixed(2) + ")";
+      for (let k = 0, n = lo ? 3 : 7; k < n; k++) { const an = sp * 0.7 + k * TAU / n + Math.sin(k * 3.1) * 0.4, rr = R * (0.85 + 0.2 * Math.sin(k * 1.7 + t)); c.fillRect(dxp + Math.cos(an) * rr - 0.6, dyp + Math.sin(an) * rr * fl - 0.4, 1.3, 0.9); }
+      /* Auge */
+      c.fillStyle = "rgba(6,16,12," + (0.75 * fDr).toFixed(2) + ")"; c.beginPath(); c.ellipse(dxp, dyp + 1.3, 1.9, 0.8, 0, 0, TAU); c.fill();
+    }
+  }
+  function ueberlaufMalen(c, o, t, td, lo, fOv, rnd) {
+    /* Überlauf an den Kanten */
+    for (const ov of td.over || []) {
+      const dx = ov.dx, ry = (ov.y + 1) * T, xs = dx > 0 ? ov.x0 * T : (ov.x0 + 1) * T, xf = dx > 0 ? ov.x * T : (ov.x + 1) * T, yb = (ov.y1 + 1) * T;
+      if (o.wet > 0.02) { c.fillStyle = "rgba(20,40,32," + (0.35 * o.wet).toFixed(2) + ")"; c.beginPath(); c.ellipse(xf + dx * 4, yb - 0.5, 9, 1.6, 0, 0, TAU); c.fill(); }
+      if (fOv < 0.02) continue;
+      const a = (0.5 + 0.3 * fOv).toFixed(2), w = 1 + 2.6 * fOv;
+      /* Film über der Mauerkrone */
+      c.fillStyle = "rgba(120,180,150," + a + ")"; c.fillRect(Math.min(xs, xf), ry - 1.2 - fOv, Math.abs(xf - xs), 1.2 + fOv);
+      c.fillStyle = "rgba(220,242,228," + (0.5 * fOv).toFixed(2) + ")"; c.fillRect(Math.min(xs, xf), ry - 1.4 - fOv, Math.abs(xf - xs), 0.7);
+      /* Rinnsal an der Außenseite hinab (leichter Bogen von der Kante weg, dann senkrecht) */
+      c.strokeStyle = "rgba(120,180,150," + a + ")"; c.lineWidth = w; c.beginPath(); c.moveTo(xf - dx, ry - 1);
+      c.quadraticCurveTo(xf + dx * (1.5 + 2 * fOv), ry + 2, xf + dx * (1.5 + 2 * fOv), Math.min(yb, ry + 8));
+      for (let y = ry + 10; y < yb; y += 4) c.lineTo(xf + dx * (1.5 + 2 * fOv) + Math.sin(t * 14 + y * 0.5) * 0.5, y); c.lineTo(xf + dx * (1.5 + 2 * fOv), yb); c.stroke();
+      c.strokeStyle = "rgba(225,244,230," + (0.45 * fOv).toFixed(2) + ")"; c.lineWidth = 0.7; c.beginPath();
+      for (let y = ry + 2 + ((t * 60) % 6); y < yb - 1; y += 6) { c.moveTo(xf + dx * (1.5 + 2 * fOv), y); c.lineTo(xf + dx * (1.5 + 2 * fOv), y + 2.5); } c.stroke();
+      /* Aufprall: Schaum und Spritzer */
+      const bx = xf + dx * (1.5 + 2 * fOv);
+      c.fillStyle = "rgba(225,244,230," + (0.5 * fOv).toFixed(2) + ")"; c.beginPath(); c.ellipse(bx, yb - 0.6, 2.5 + 2.5 * fOv, 1.2, 0, 0, TAU); c.fill();
+      if (!lo && rnd() < 0.45 * fOv) Z.fx.p({ x: bx + (rnd() - 0.5) * 3, y: yb - 1, vx: (rnd() - 0.5) * 60, vy: -30 - rnd() * 50, g: 420, life: 0.35, size: 1.2, col: rnd() < 0.5 ? "#d8f0e0" : "#8ac0a8", kind: "dot" });
+    }
   }
   /* W43 Gezeiten: Das Wasser läuft. Zulauf: Bronzerohr mit Gitter in der Beckenwand knapp über der Ebbe-Linie – es gurgelt,
      dann schießt beim Steigen ein Strahl heraus (unter Wasser: aufwallender Quellring), bei Flut speist es schwächer weiter.
@@ -1289,54 +1266,8 @@
         }
       } else if (!lo && ph < 4.5 && rnd() < 0.012) Z.fx.p({ x: ex + dx, y: my + 2, vx: 0, vy: 10, g: 300, life: 0.5, size: 1.2, col: "#a8d0b8", kind: "drop" }); /* Tropfen bei Ebbe */
     }
-    /* Strudel über dem Ablauf beim Fallen */
-    /* W46 Optik: Der Strudel war kaum zu sehen (drei feine Bögen, 2–7 px). Jetzt: eingesenkte Mulde, die zur Mitte
-       dunkler wird, zwei einlaufende Spiralarme mit ruhiger Drehung, Schaumflocken auf dem Außenring und darunter ein
-       schwacher dunkler Trichter bis zum Becken­grund. Stufe 0/lean: ohne Verläufe und mit weniger Flocken. */
-    if (td.drain && fDr > 0.02 && h > 0.5) {
-      const dxp = td.drain[0] * T + 8, dyp = top + 0.6, sp = t * 3.2, sz = Math.min(1, 0.45 + h / 14), R = (6 + 7 * fDr) * sz, fl = 0.3;
-      if (!lo) {
-        /* Trichter unter dem Spiegel: zum Abfluss hin enger und dunkler */
-        const by = td.yw * T + 4, fg = c.createLinearGradient(0, dyp, 0, by); fg.addColorStop(0, "rgba(8,22,18,0)"); fg.addColorStop(1, "rgba(8,22,18," + (0.55 * fDr).toFixed(2) + ")");
-        c.fillStyle = fg; c.beginPath(); c.moveTo(dxp - R * 0.55, dyp + 1); c.quadraticCurveTo(dxp - 1.5, dyp + 3, dxp - 1.2, by); c.lineTo(dxp + 1.2, by); c.quadraticCurveTo(dxp + 1.5, dyp + 3, dxp + R * 0.55, dyp + 1); c.closePath(); c.fill();
-        /* Mulde: radialer Verlauf, flachgedrückt */
-        c.save(); c.translate(dxp, dyp + 0.4); c.scale(1, fl);
-        const mg = c.createRadialGradient(0, 0, 0, 0, 0, R); mg.addColorStop(0, "rgba(6,18,14," + (0.7 * fDr).toFixed(2) + ")"); mg.addColorStop(0.55, "rgba(16,38,30," + (0.35 * fDr).toFixed(2) + ")"); mg.addColorStop(1, "rgba(16,38,30,0)");
-        c.fillStyle = mg; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill(); c.restore();
-      } else { c.fillStyle = "rgba(10,26,20," + (0.4 * fDr).toFixed(2) + ")"; c.beginPath(); c.ellipse(dxp, dyp + 0.4, R * 0.7, R * 0.7 * fl, 0, 0, TAU); c.fill(); }
-      /* zwei Spiralarme, laufen nach innen ein und sinken dabei leicht ab */
-      for (let arm = 0; arm < 2; arm++) {
-        c.strokeStyle = "rgba(214,238,220," + ((arm ? 0.38 : 0.62) * fDr).toFixed(2) + ")"; c.lineWidth = arm ? 0.8 : 1.1; c.beginPath();
-        const n = lo ? 6 : 12;
-        for (let k = 0; k <= n; k++) { const u = k / n, an = sp + arm * Math.PI + u * 4.4, rr = R * (1 - u * 0.86), xx = dxp + Math.cos(an) * rr, yy = dyp + Math.sin(an) * rr * fl + u * 1.4; k ? c.lineTo(xx, yy) : c.moveTo(xx, yy); }
-        c.stroke();
-      }
-      /* Schaumflocken auf dem Außenring (drehen langsamer als die Arme) */
-      c.fillStyle = "rgba(232,246,236," + (0.7 * fDr).toFixed(2) + ")";
-      for (let k = 0, n = lo ? 3 : 7; k < n; k++) { const an = sp * 0.7 + k * TAU / n + Math.sin(k * 3.1) * 0.4, rr = R * (0.85 + 0.2 * Math.sin(k * 1.7 + t)); c.fillRect(dxp + Math.cos(an) * rr - 0.6, dyp + Math.sin(an) * rr * fl - 0.4, 1.3, 0.9); }
-      /* Auge */
-      c.fillStyle = "rgba(6,16,12," + (0.75 * fDr).toFixed(2) + ")"; c.beginPath(); c.ellipse(dxp, dyp + 1.3, 1.9, 0.8, 0, 0, TAU); c.fill();
-    }
-    /* Überlauf an den Kanten */
-    for (const ov of td.over || []) {
-      const dx = ov.dx, ry = (ov.y + 1) * T, xs = dx > 0 ? ov.x0 * T : (ov.x0 + 1) * T, xf = dx > 0 ? ov.x * T : (ov.x + 1) * T, yb = (ov.y1 + 1) * T;
-      if (o.wet > 0.02) { c.fillStyle = "rgba(20,40,32," + (0.35 * o.wet).toFixed(2) + ")"; c.beginPath(); c.ellipse(xf + dx * 4, yb - 0.5, 9, 1.6, 0, 0, TAU); c.fill(); }
-      if (fOv < 0.02) continue;
-      const a = (0.5 + 0.3 * fOv).toFixed(2), w = 1 + 2.6 * fOv;
-      /* Film über der Mauerkrone */
-      c.fillStyle = "rgba(120,180,150," + a + ")"; c.fillRect(Math.min(xs, xf), ry - 1.2 - fOv, Math.abs(xf - xs), 1.2 + fOv);
-      c.fillStyle = "rgba(220,242,228," + (0.5 * fOv).toFixed(2) + ")"; c.fillRect(Math.min(xs, xf), ry - 1.4 - fOv, Math.abs(xf - xs), 0.7);
-      /* Rinnsal an der Außenseite hinab (leichter Bogen von der Kante weg, dann senkrecht) */
-      c.strokeStyle = "rgba(120,180,150," + a + ")"; c.lineWidth = w; c.beginPath(); c.moveTo(xf - dx, ry - 1);
-      c.quadraticCurveTo(xf + dx * (1.5 + 2 * fOv), ry + 2, xf + dx * (1.5 + 2 * fOv), Math.min(yb, ry + 8));
-      for (let y = ry + 10; y < yb; y += 4) c.lineTo(xf + dx * (1.5 + 2 * fOv) + Math.sin(t * 14 + y * 0.5) * 0.5, y); c.lineTo(xf + dx * (1.5 + 2 * fOv), yb); c.stroke();
-      c.strokeStyle = "rgba(225,244,230," + (0.45 * fOv).toFixed(2) + ")"; c.lineWidth = 0.7; c.beginPath();
-      for (let y = ry + 2 + ((t * 60) % 6); y < yb - 1; y += 6) { c.moveTo(xf + dx * (1.5 + 2 * fOv), y); c.lineTo(xf + dx * (1.5 + 2 * fOv), y + 2.5); } c.stroke();
-      /* Aufprall: Schaum und Spritzer */
-      const bx = xf + dx * (1.5 + 2 * fOv);
-      c.fillStyle = "rgba(225,244,230," + (0.5 * fOv).toFixed(2) + ")"; c.beginPath(); c.ellipse(bx, yb - 0.6, 2.5 + 2.5 * fOv, 1.2, 0, 0, TAU); c.fill();
-      if (!lo && rnd() < 0.45 * fOv) Z.fx.p({ x: bx + (rnd() - 0.5) * 3, y: yb - 1, vx: (rnd() - 0.5) * 60, vy: -30 - rnd() * 50, g: 420, life: 0.35, size: 1.2, col: rnd() < 0.5 ? "#d8f0e0" : "#8ac0a8", kind: "dot" });
-    }
+    strudelMalen(c, t, td, h, top, lo, fDr);
+    ueberlaufMalen(c, o, t, td, lo, fOv, rnd);
   }
   function tides(c, o, t) {
     const lv = Z.level, cols = new Map(); let maxRow = 1e9;
@@ -1375,9 +1306,7 @@
     /* Gurgeln vor dem Steigen */
     if (o.ph > 4.5 && o.ph < 6 && !lean()) for (const [x, y, s2] of o.td.rows) if (s2 === 1 && Math.random() < 0.05) Z.fx.p({ x: x * T + Math.random() * T, y: (y + 1) * T, vx: 0, vy: -30, life: 0.8, size: 1.4, col: "#b8e0c8", kind: "bubble" });
   }
-  const dp0 = Z.drawParcours;
-  Z.drawParcours = function (c, t) {
-    if (dp0) dp0.apply(this, arguments);
+  Z.dazu("drawParcours", function (c, t) {
     if (G.off && G.off.r7) return;
     try {
       const S = Z.erkundung && Z.erkundung(); if (!S || S.lv !== Z.level) return;
@@ -1386,7 +1315,7 @@
       for (const s2 of S.swings || []) if (vis(s2.ax, s2.ay + s2.L)) swing(c, s2, tt);
       for (const o of S.tides || []) { const [cx, cy] = o.td.cell.split(",").map(Number); if (vis(cx * Z.CW * T + Z.CW * 8, cy * Z.CH * T + Z.CH * 8, 300)) tides(c, o, tt); }
     } catch (e) { console.error(e); }
-  };
+  });
 })();
 
 /* W11 R24: Schwebetexte stapeln statt überlappen (z. B. „Kette 3 …“ und „Kette 5 …“ kurz nacheinander):
@@ -1417,7 +1346,7 @@
 (function () {
   const Z = window.Z, G = Z.gfx, FX = Z.fx, TAU = Math.PI * 2;
   if (!G) return;
-  const lean = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini));
+  const lean = Z.U.schlank;
   const off = () => G.off && G.off.rennen;
   const ST = new WeakMap();
   const st = ev => { let s = ST.get(ev); if (!s) { s = { on: false, got: ev.rings.map(r => r.got), done: ev.done, win: false, broke: false, pulse: [], flash: 0 }; ST.set(ev, s); } return s; };
@@ -1478,9 +1407,7 @@
     if (!lo) { const tw = (Math.sin(t * 6 + k * 1.7) + 1) / 2; if (tw > 0.75) { const a = (tw - 0.75) * 4, sx = r.x - rx * 0.7, sy2 = ry - 5; c.fillStyle = "rgba(255,255,235," + a.toFixed(2) + ")"; c.beginPath(); c.moveTo(sx, sy2 - 4); c.lineTo(sx + 0.9, sy2); c.lineTo(sx, sy2 + 4); c.lineTo(sx - 0.9, sy2); c.closePath(); c.fill(); c.fillRect(sx - 3.5, sy2 - 0.45, 7, 0.9); } }
   }
   Z.rennenGemalt = true; /* abenteuer.js zeichnet dann nur noch die Beschriftung */
-  const dp0 = Z.drawParcours;
-  Z.drawParcours = function (c, t) {
-    if (dp0) dp0.apply(this, arguments);
+  Z.dazu("drawParcours", function (c, t) {
     if (off()) return;
     try {
       const tt = performance.now() / 1000, cam = Z.cam;
@@ -1496,13 +1423,11 @@
           if (!lean()) for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + u * 0.8, rr = 8 + u * 26; c.fillStyle = "rgba(255,240,190," + (1 - u).toFixed(2) + ")"; c.fillRect(p.x + Math.cos(a) * rr - 0.8, p.y + Math.sin(a) * rr - 0.8, 1.6, 1.6); } c.restore(); }
       }
     } catch (e) { console.error(e); }
-  };
+  });
   /* Licht: Ringe und Sanduhr leuchten */
   if (G.lightGather) G.lightGather.push(function (add) { if (off()) return; for (const ev of Z.abEvents || []) { if (ev.k !== "rennen" || !ev.rings) continue; if (!ev.done) add(ev.x, ev.y - 28, 46, "#ffc870", 0.4, 0); if (ev.on) for (const r of ev.rings) if (!r.got) add(r.x, r.y, 30, "#ffd27a", 0.45, 0); } });
   /* Countdown: Medaillon über Ezekiel, nach dem Licht (immer lesbar) */
-  const al0 = Z.drawAfterLight;
-  Z.drawAfterLight = function (c) {
-    if (al0) al0.apply(this, arguments);
+  Z.dazu("drawAfterLight", function (c) {
     if (off()) return;
     try {
       const P = Z.player; if (!P) return;
@@ -1521,7 +1446,7 @@
       for (let i = 0; i < n; i++) { c.fillStyle = i < g ? "#ffd27a" : "rgba(120,100,80,.8)"; c.beginPath(); c.arc(x + (i - (n - 1) / 2) * 5, y + R + 6, 1.6, 0, TAU); c.fill(); }
       c.restore();
     } catch (e) { console.error(e); }
-  };
+  });
 })();
 
 /* Ezekiel – The Destroyer · Hebelrätsel, gemalt (W11 Runde 30; Logik abenteuer.js, Haken Z.raetselGemalt)
@@ -1532,8 +1457,8 @@
    Die Reihenfolge-Beschriftung bleibt wie in der schlichten Fassung. Lean: ohne Leuchten/Funken. Schalter Z.gfx.off.raetsel. */
 (function () {
   const Z = window.Z, G = Z.gfx, TAU = Math.PI * 2; if (!G) return;
-  const lean = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini));
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const lean = Z.U.schlank;
+  const esc = Z.U.esc;
   const ST = new WeakMap();
   function shape(c, k, x, y, r) {
     c.beginPath();
@@ -1640,11 +1565,9 @@
    Kein Blau; auch lean (gehört zum Spiel), dort ohne Netz. Schalter Z.gfx.off.geheimhinweis. */
 (function () {
   const Z = window.Z, G = Z.gfx, T = 16; if (!G) return;
-  const lean = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini));
+  const lean = Z.U.schlank;
   const hh = (x, y, s) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
-  const dp0 = Z.drawParcours;
-  Z.drawParcours = function (c, t) {
-    if (dp0) dp0.apply(this, arguments);
+  Z.dazu("drawParcours", function (c, t) {
     if (G.off && G.off.geheimhinweis) return;
     try {
       if (!Z.geheimRisse) return;
@@ -1664,7 +1587,7 @@
         /* R34: kein Spinnennetz an der Rissfläche – dort zieht Luft (Wunsch Karten-Agent) */
       }
     } catch (e) { console.error(e); }
-  };
+  });
 })();
 
 /* Ezekiel – The Destroyer · Heilquelle, gemalt (W11 Runde 35; Logik abenteuer.js Block „HEILQUELLE“, Haken Z.quelleGemalt)
@@ -1680,10 +1603,10 @@
    Licht in der Lichtkarte (G.lightGather). Schalter Z.gfx.off.quelle. */
 (function () {
   const Z = window.Z, G = Z.gfx, TAU = Math.PI * 2; if (!G) return;
-  const lean = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini));
-  const lvl = () => (Z.gq ? Z.gq.level || 0 : 0);
+  const lean = Z.U.schlank;
+  const lvl = Z.U.stufe;
   const off = () => (G.off && G.off.quelle) || lean() || lvl() < 1;
-  const hh = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const hh = Z.U.streuS;
   const SW = 1.1; /* Dauer des Lichtschwalls / Absinkens */
   /* R39: Verläufe je Quelle einmal anlegen (Weltkoordinaten fest) statt jedes Bild – Mikromessung Stufe 2: 0,41 ms → s. STAND */
   const GC = new Map(); let gcLv = null;
@@ -1799,11 +1722,8 @@
       return true;
     } catch (e) { console.error(e); return false; }
   };
-  Z.quelleDbg = ev => ST.get(ev); /* Prüfhilfe (quelle.py): Zustand je Quelle */
   /* Lichtschwall nach dem Licht (sonst schluckt ihn die Dunkelheit) */
-  const al0 = Z.drawAfterLight;
-  Z.drawAfterLight = function (c) {
-    if (al0) al0.apply(this, arguments);
+  Z.dazu("drawAfterLight", function (c) {
     if (off()) return;
     try {
       const now = performance.now() / 1000;
@@ -1821,7 +1741,7 @@
         c.restore();
       }
     } catch (e) { console.error(e); }
-  };
+  });
   if (G.lightGather) G.lightGather.push(function (add, cam) {
     if (G.off && G.off.quelle) return;
     const now = performance.now() / 1000;
@@ -1841,10 +1761,10 @@
    Bündel rechts. Licht in der Lichtkarte (alle Stufen, ein Eintrag). Schalter Z.gfx.off.rast. Kein Blau. */
 (function () {
   const Z = window.Z, G = Z.gfx, TAU = Math.PI * 2, T = 16; if (!G) return;
-  const lean = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini));
-  const lvl = () => (Z.gq ? Z.gq.level || 0 : 0);
+  const lean = Z.U.schlank;
+  const lvl = Z.U.stufe;
   const off = () => (G.off && G.off.rast) || lean() || lvl() < 1;
-  const hh = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const hh = Z.U.streuS;
   const SP = new WeakMap(); /* Plätze für Deko je Rastplatz */
   function spots(r) {
     let s = SP.get(r); if (s) return s;
@@ -1925,8 +1845,8 @@
    Schalter Z.gfx.off.fund. Kein Blau. */
 (function () {
   const Z = window.Z, G = Z.gfx, TAU = Math.PI * 2, T = 16; if (!G) return;
-  const lean = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini));
-  const lvl = () => (Z.gq ? Z.gq.level || 0 : 0);
+  const lean = Z.U.schlank;
+  const lvl = Z.U.stufe;
   const off = () => (G.off && G.off.fund) || lean() || lvl() < 1;
   const SP = new WeakMap();
   function spots(ev) {
@@ -2019,8 +1939,8 @@
    Kein Blau (Bernstein/Rot). Schalter Z.gfx.off.sims. */
 (function () {
   const Z = window.Z, G = Z.gfx, TAU = Math.PI * 2, T = 16; if (!G) return;
-  const lean = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini));
-  const lvl = () => (Z.gq ? Z.gq.level || 0 : 0);
+  const lean = Z.U.schlank;
+  const lvl = Z.U.stufe;
   const off = () => (G.off && G.off.sims) || lean() || lvl() < 1;
   const INFO = new WeakMap();
   function info(e) {
@@ -2037,9 +1957,7 @@
   const list = () => { const out = [], cam = Z.cam; if (!cam || !Z.enemies) return out; for (const e of Z.enemies) { if (e.dead || e.hidden > 0 || !onScreen(e, cam, 0)) continue; const s = info(e); if (s.sims) out.push([e, s]); } return out; };
   const eye = e => [e.x + e.w / 2 + (e.face || 1) * e.w * 0.22, e.y + e.h * 0.22];
   /* hinter der Figur: Hof + Kantenschatten (vor den Gegnern gezeichnet) */
-  const dp0 = Z.drawParcours;
-  Z.drawParcours = function (c, t) {
-    if (dp0) dp0.apply(this, arguments);
+  Z.dazu("drawParcours", function (c, t) {
     if (off()) return;
     try {
       const now = performance.now() / 1000;
@@ -2051,11 +1969,9 @@
         const fy = e.y + e.h; c.fillStyle = "rgba(10,6,6,.45)"; c.fillRect(cx - 14, fy, 28, 2.2); c.fillStyle = "rgba(255,200,140,.28)"; c.fillRect(cx - 12, fy - 0.6, 24, 0.6);
       }
     } catch (err) { console.error(err); }
-  };
+  });
   /* nach dem Licht: Zielglanz, Visierlinie, Glimmen */
-  const al0 = Z.drawAfterLight;
-  Z.drawAfterLight = function (c) {
-    if (al0) al0.apply(this, arguments);
+  Z.dazu("drawAfterLight", function (c) {
     if (off()) return;
     try {
       const now = performance.now() / 1000, P = Z.player;
@@ -2073,12 +1989,11 @@
       }
       c.restore();
     } catch (err) { console.error(err); }
-  };
+  });
   if (G.lightGather) G.lightGather.push(function (add) {
     if (off()) return; let n = 0;
     for (const [e] of list()) { if (n++ > 4) break; add(e.x + e.w / 2, e.y + e.h * 0.5, 34, "#ffb070", 0.32, 0); }
   });
-  Z.simsDbg = dt => list().map(([e, s]) => { if (dt != null) s.seenT = performance.now() / 1000 - dt; return [e.def && e.def.n && e.def.n[0], Math.round(e.x), Math.round(e.y), s.seenT]; });
 })();
 
 /* Ezekiel – The Destroyer · Vorratsnischen hinter Nischen-Kisten (W11 Runde 37; Kisten mit p.nische aus abenteuer.js)
@@ -2089,10 +2004,10 @@
    Kerzenstummel (Licht). Höhe richtet sich nach freier Luft (2–3 Kacheln). Schalter Z.gfx.off.nische. Kein Blau. */
 (function () {
   const Z = window.Z, G = Z.gfx, TAU = Math.PI * 2, T = 16; if (!G) return;
-  const lean = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini));
-  const lvl = () => (Z.gq ? Z.gq.level || 0 : 0);
+  const lean = Z.U.schlank;
+  const lvl = Z.U.stufe;
   const off = () => (G.off && G.off.nische) || lean() || lvl() < 1;
-  const hh = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const hh = Z.U.streuS;
   let cache = null;
   function groups() {
     const lv = Z.level; if (cache && cache.lv === lv && cache.n === Z.propsLive.length) return cache.g;
@@ -2149,7 +2064,6 @@
     if (off() || lvl() < 2) return;
     for (const q of groups()) { if (!q.candle) continue; if (cam && (q.x1 < cam.x - 60 || q.x0 > cam.x + cam.w + 60)) continue; add(q.candle[0], q.candle[1], 26, "#ffb060", 0.35, 2); }
   });
-  Z.nischeDbg = () => groups();
 })();
 
 /* Ezekiel – The Destroyer · Befreiter Gefangener als Mitkämpfer, gemalt (W11 Runde 37; Logik abenteuer.js HELFER,
@@ -2163,8 +2077,8 @@
    Kein Blau. Schalter Z.gfx.off.helfer. */
 (function () {
   const Z = window.Z, G = Z.gfx, TAU = Math.PI * 2; if (!G) return;
-  const lean = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini));
-  const lvl = () => (Z.gq ? Z.gq.level || 0 : 0);
+  const lean = Z.U.schlank;
+  const lvl = Z.U.stufe;
   const off = () => (G.off && G.off.helfer) || lean() || lvl() < 1;
   const ST = new WeakMap(), puffs = []; let last = null;
   function puff(x, y) { for (let i = 0; i < 7; i++) puffs.push({ x: x + (Math.random() - 0.5) * 14, y: y - Math.random() * 18, r: 3 + Math.random() * 3, vx: (Math.random() - 0.5) * 20, vy: -10 - Math.random() * 14, t0: performance.now() / 1000, life: 0.55 + Math.random() * 0.3 }); }
@@ -2182,12 +2096,10 @@
     if (off()) return false;
     pend = [a, t, H]; return true;
   };
-  const bp0 = Z.drawBeforePlayer;
-  Z.drawBeforePlayer = function (c) {
-    if (bp0) bp0.apply(this, arguments);
+  Z.dazu("drawBeforePlayer", function (c) {
     const p = pend; pend = null; if (!p || off()) return;
     paint(c, p[0], p[1], p[2]);
-  };
+  });
   function paint(c, a, t, H) {
     try {
       const now = performance.now() / 1000, rich = lvl() >= 2;
@@ -2222,9 +2134,7 @@
     } catch (e) { console.error(e); }
   }
   /* Rauchwolken (auch wenn er gerade verschwunden ist) */
-  const dp0 = Z.drawParcours;
-  Z.drawParcours = function (c, t) {
-    if (dp0) dp0.apply(this, arguments);
+  Z.dazu("drawParcours", function (c, t) {
     if (!puffs.length) return;
     const now = performance.now() / 1000;
     for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i], u = (now - p.t0) / p.life; if (u >= 1) { puffs.splice(i, 1); continue; }
@@ -2232,7 +2142,7 @@
       c.fillStyle = "rgba(60,50,46," + (a * 0.6).toFixed(3) + ")"; c.beginPath(); c.arc(x + 0.8, y + 0.8, r, 0, TAU); c.fill();
       c.fillStyle = "rgba(170,158,140," + a.toFixed(3) + ")"; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
       c.fillStyle = "rgba(220,210,190," + (a * 0.5).toFixed(3) + ")"; c.beginPath(); c.arc(x - r * 0.3, y - r * 0.3, r * 0.45, 0, TAU); c.fill(); }
-  };
+  });
   if (G.lightGather) G.lightGather.push(function (add) {
     if (off() || lvl() < 2 || !last || performance.now() / 1000 - last.t > 0.25) return;
     add(last.x, last.y, 30, "#e0f0a0", 0.25, 0);
@@ -2248,9 +2158,9 @@
      Bewegungsschleier nach oben. Kein Blau. Schalter Z.gfx.off.brocken. */
 (function () {
   const Z = window.Z, G = Z.gfx, TAU = Math.PI * 2; if (!G) return;
-  const lean = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini));
-  const lvl = () => (Z.gq ? Z.gq.level || 0 : 0);
-  const hh = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const lean = Z.U.schlank;
+  const lvl = Z.U.stufe;
+  const hh = Z.U.streuS;
   function rock(c, x, y, rot, seed) {
     const pts = []; for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, r = 7 + hh(seed, i) * 3.5; pts.push([Math.cos(a) * r, Math.sin(a) * r * 0.85]); }
     c.save(); c.translate(x, y); c.rotate(rot);
@@ -2368,7 +2278,6 @@
     if (z === "spur") { const a = 0.18 + 0.14 * Math.sin((Z.time || performance.now() / 1000) * 2.4); g.fillStyle = "rgba(255,220,140," + a.toFixed(2) + ")"; g.beginPath(); g.arc(Math.round(x), Math.round(y), h + 1.5, 0, TAU); g.fill(); }
     g.drawImage(cv, px, py); return true;
   };
-  Z.mmZeichenDbg = (z, fs) => sprite(z, Math.round(fs * 0.62) + 1);
 })();
 
 /* Ezekiel – The Destroyer · Sichtnebel sanfter (W11 Runde 41; Haken Z.sichtNebelForm in ebenen.js fogImage)
@@ -2424,7 +2333,7 @@
   const Z = window.Z, FX = Z && Z.fx; if (!FX || !FX.text || !FX.drawSmears) return;
   const G = Z.gfx;
   const an = () => !(G && G.off && G.off.texte);
-  const lean = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini));
+  const lean = Z.U.schlank;
   const rich = () => !lean() && (!Z.gq || !(Z.gq.level <= 0));
   const ALARM = new Set(["!", "?!", "?", "Alarm!", "„Wer da?“", "\"Who's there?\"", "Quiek!", "Squeak!", "Klapper …", "Rattle…"]);
   const NUM = /^[+\-−]?\d+$/;
@@ -2503,8 +2412,8 @@
       if (e.dead || e.hidden > 0 || e.disguise) continue;
       const cx = e.x + e.w / 2; if (cx < cam.x - 60 || cx > cam.x + cam.w + 60 || e.y < cam.y - 60 || e.y > cam.y + cam.h + 40) continue;
       if (e.elite && !(e.def && e.def.boss)) { const hw = Math.max(16, e.w + 4) * 0.5 + 18; out.push({ x0: cx - hw, y0: e.y - 18, x1: cx + hw, y1: e.y - 8 }); }
-      const ac = e.act; if (ac && ac.a && ac.a.name && ac.phase !== "post") { const yy = e.y - (e.elite ? 22 : 14); out.push({ x0: cx - 26, y0: yy - 7, x1: cx + 26, y1: yy + 2 }); }
-      if (e.nmPlate) { const p = e.nmPlate, top = e.y - 31; out.push({ x0: cx - p.w / 2, y0: top, x1: cx + p.w / 2, y1: top + p.h + 4 }); }
+      const ac = e.act; if (ac && ac.a && ac.a.name && ac.phase !== "post") { const yy = Z.oben(e) - (e.elite ? 22 : 14); out.push({ x0: cx - 26, y0: yy - 7, x1: cx + 26, y1: yy + 2 }); }
+      if (e.nmPlate) { const p = e.nmPlate, top = Z.oben(e) - 31; out.push({ x0: cx - p.w / 2, y0: top, x1: cx + p.w / 2, y1: top + p.h + 4 }); }
     }
     return out;
   }
@@ -2583,12 +2492,10 @@
     dbgLast = vis.map(t => ({ txt: t.txt, c: t._c, pr: t._pr, a: +(t._a || 0).toFixed(2), x: Math.round((t._bx || t.x) + (t._ox || 0)), y: Math.round(t.y + (t._oy || 0)) }));
   }
   function reg() {
-    const al0 = Z.drawAfterLight;
-    Z.drawAfterLight = function (c, cam) {
-      if (al0) al0.apply(this, arguments);
+    Z.dazu("drawAfterLight", function (c, cam) {
       if (!an()) return;
       try { drawTexts(c, cam || Z.cam); } catch (e) { console.error(e); }
-    };
+    });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", reg); else setTimeout(reg, 0);
   Z.texte = { an, dbg: () => dbgLast, n: () => FX.texts.length };

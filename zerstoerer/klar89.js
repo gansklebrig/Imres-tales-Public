@@ -31,12 +31,12 @@
   "use strict";
   const Z = window.Z; if (!Z || Z.klar89 || !Z.input) return;
   const L = v => Z.L(v), inp = Z.input, T = Z.TILE || 16;
-  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const reduziert = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const esc = Z.U.esc;
+  const reduziert = Z.U.wenigBewegung;
   if (Z.settings && typeof Z.settings.klar89 !== "boolean") Z.settings.klar89 = true;
   const klarAn = () => !Z.settings || Z.settings.klar89 !== false;
   const popAn = () => !Z.settings || (Z.settings.hinweise || "alle") !== "keine";
-  const online = () => { const S = Z.online && Z.online.S; return !!(S && (S.playing || S.role)); };
+  const online = Z.U.online;
   const runs = () => (Z.meta && +Z.meta.runs) || 0;
 
   /* ---------- Spielstand (nur erweitern) ---------- */
@@ -121,7 +121,7 @@
   const schneidet = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
   /* ---------- Sperren ---------- */
-  function bossKampf() { return !!(Z.boss && !Z.bossDefeated) || document.body.classList.contains("bosskampf"); }
+  function bossKampf() { return !!(Z.boss && !Z.bossDefeated) || Z.bossruhe() || document.body.classList.contains("bosskampf"); }
   function gesperrt() {
     const ui = Z.ui, P = Z.player;
     return !P || P.dead || !Z.level || Z.paused || !!(ui && (ui.modalOpen || ui.choiceActive || ui.verdeckt));
@@ -316,10 +316,7 @@
     /* Touch: Barradins Chronik-Zeile (atmo56) nicht mitten über die Touch-Knöpfe, sondern über die Stick-Seite */
     "#touch:not([hidden])~#w56-chronik{left:max(10px,env(safe-area-inset-left,0px));right:auto;transform:translate(0,-6px);text-align:left;max-width:min(46vw,360px)}" +
     "#touch:not([hidden])~#w56-chronik.an{transform:translate(0,0)}" +
-    "#touch.spiegel:not([hidden])~#w56-chronik{left:auto;right:max(10px,env(safe-area-inset-right,0px));text-align:right}" +
-    ".e64-tod.k89{display:grid;grid-template-columns:auto 1fr;gap:3px 9px;align-items:baseline}" +
-    ".e64-tod.k89 .k89kopf{grid-column:1/3;font-weight:700;color:#ffd27a;margin-bottom:2px}" +
-    ".e64-tod.k89 .k89x{color:#ff8a6a;font-weight:800}.e64-tod.k89 .k89o{color:#ffd27a;font-weight:800}";
+    "#touch.spiegel:not([hidden])~#w56-chronik{left:auto;right:max(10px,env(safe-area-inset-right,0px));text-align:right}";
   function dom() {
     if (Q.el) return Q.el;
     const st = document.createElement("style"); st.id = "k89-stil"; st.textContent = CSS; document.head.appendChild(st);
@@ -547,26 +544,19 @@
   /* =====================================================================
      4) TODESFENSTER: Verloren / Bleibt
      ===================================================================== */
-  function todWrap() {
-    const ui = Z.ui; if (!ui || !ui.deathScreen) return setTimeout(todWrap, 80);
-    if (ui.deathScreen._k89) return;
-    const ds0 = ui.deathScreen;
-    const ds = function () {
-      const r = ds0.apply(this, arguments);
-      try {
-        const p = document.querySelector("#modal .e64-tod");
-        if (p && !p.classList.contains("k89")) {
-          p.classList.add("k89");
-          p.innerHTML = '<span class="k89kopf">' + esc(L(["Der Tod gehört dazu – jeder Lauf beginnt neu im Lager.", "Death is part of it – every run starts anew at camp."])) + "</span>" +
-            '<span class="k89x">✗ ' + esc(L(["Verloren", "Lost"])) + "</span><span>" + esc(L(["Gold, Waffen und Schriftrollen dieses Laufs, nicht abgelieferte Splitter", "this run's gold, weapons and scrolls, undelivered shards"])) + "</span>" +
-            '<span class="k89o">✓ ' + esc(L(["Bleibt", "Kept"])) + "</span><span>" + esc(L(["abgelieferte Seelensplitter ◆ (Nundro schärft damit deine Waffen), dein Fundbuch, wer ins Lager zurückgekehrt ist", "delivered soul shards ◆ (Nundro sharpens your weapons with them), your ledger, everyone who made it back to camp"])) + "</span>";
-        }
-      } catch (e) { console.error("klar89", e); }
-      return r;
-    };
-    ds._k89 = true; ui.deathScreen = ds;
-  }
-  setTimeout(() => setTimeout(todWrap, 120), 0); /* nach einstieg64 (dessen Hülle liegt dann innen) */
+  /* eigener Stil: das übrige Aussehen dieses Moduls kommt erst mit dem ersten Hinweis in die Seite */
+  { const st = document.createElement("style"); st.textContent =
+    ".e64-tod.k89{display:grid;grid-template-columns:auto 1fr;gap:3px 9px;align-items:baseline}" +
+    ".e64-tod.k89 .k89kopf{grid-column:1/3;font-weight:700;color:#ffd27a;margin-bottom:2px}" +
+    ".e64-tod.k89 .k89x{color:#ff8a6a;font-weight:800}.e64-tod.k89 .k89o{color:#ffd27a;font-weight:800}";
+    document.head.appendChild(st); }
+  Z.fenster("deathScreen", "klarer-tod", { nach(r, { m }) { /* nach einstieg64.js: gliedert dessen Absatz */
+    const p = m.querySelector(".e64-tod"); if (!p || p.classList.contains("k89")) return;
+    p.classList.add("k89");
+    p.innerHTML = '<span class="k89kopf">' + esc(L(["Der Tod gehört dazu – jeder Lauf beginnt neu im Lager.", "Death is part of it – every run starts anew at camp."])) + "</span>" +
+      '<span class="k89x">✗ ' + esc(L(["Verloren", "Lost"])) + "</span><span>" + esc(L(["Gold, Waffen und Schriftrollen dieses Laufs, nicht abgelieferte Splitter", "this run's gold, weapons and scrolls, undelivered shards"])) + "</span>" +
+      '<span class="k89o">✓ ' + esc(L(["Bleibt", "Kept"])) + "</span><span>" + esc(L(["abgelieferte Seelensplitter ◆ (Nundro schärft damit deine Waffen), dein Fundbuch, wer ins Lager zurückgekehrt ist", "delivered soul shards ◆ (Nundro sharpens your weapons with them), your ledger, everyone who made it back to camp"])) + "</span>";
+  } });
 
   /* =====================================================================
      EINSTELLUNGEN: „Klarere Hinweise“ (Komfort) · „Hinweise zurücksetzen“
@@ -579,46 +569,19 @@
     try { Z.saveMeta && Z.saveMeta(); } catch (_) {}
     if (Q.cur) weg(); Q.pause = 0.5;
   }
-  function menue() {
-    const ui = Z.ui; if (!ui || !ui.komfort || !ui.actions || !ui.settings) return setTimeout(menue, 60);
-    const k0 = ui.komfort;
-    ui.komfort = function () {
-      const r = k0.apply(this, arguments);
-      try {
-        const box = document.querySelector("#modal .komfort"); if (!box || box.querySelector('[data-k="klar89"]')) return r;
-        const on = klarAn(), seg = (v, n) => '<button class="k-seg' + (String(on) === v ? " an" : "") + '" role="radio" aria-checked="' + (String(on) === v) + '" data-act="k89set" data-arg="' + v + '">' + esc(L(n)) + "</button>";
-        const zeile = '<div class="k-zeile" data-k="klar89"><div class="k-text"><b>' + esc(L(["Klarere Hinweise", "Clearer hints"])) + "</b><small>" +
-          esc(L(["Liegende Waffen leuchten mit Tastensymbol, Weltschilder heller; am Handy erscheint das Schild in der Nähe groß.", "Weapons on the ground glow with a button icon, world signs are brighter; on phones the nearby sign appears large."])) +
-          '</small></div><div class="k-wahl" role="radiogroup">' + seg("true", ["an", "on"]) + seg("false", ["aus", "off"]) + "</div></div>";
-        const vor = box.querySelector('[data-k="einstieg64"]') || box.querySelector('[data-k="lerntipps"]');
-        if (vor) vor.insertAdjacentHTML("afterend", zeile); else { const a = box.querySelector(".k-schnell"); if (a) a.insertAdjacentHTML("beforebegin", zeile); else box.insertAdjacentHTML("beforeend", zeile); }
-      } catch (e) { console.error("klar89", e); }
-      return r;
-    };
-    ui.actions.k89set = (arg, btn) => {
-      Z.settings.klar89 = String(arg) === "true"; Z.saveSettings && Z.saveSettings();
-      const w = btn && btn.closest(".k-wahl");
-      if (w) w.querySelectorAll(".k-seg").forEach(x => { const an = x === btn; x.classList.toggle("an", an); x.setAttribute("aria-checked", an); });
-      if (!Z.settings.klar89) lupeAus();
-    };
-    const s0 = ui.settings;
-    ui.settings = function () {
-      const r = s0.apply(this, arguments);
-      try {
-        const sel = document.querySelector("#modal [data-hint]"), lab = sel && sel.closest("label");
-        if (lab && !document.querySelector('#modal [data-act="k89reset"]')) {
-          lab.insertAdjacentHTML("afterend", '<button class="steuerknopf" data-act="k89reset">' + esc(L(["Hinweise zurücksetzen", "Reset hints"])) + " <small>· " + esc(L(["alle Tipps und Lernschilder wieder zeigen", "show all tips and tutorial signs again"])) + "</small></button>");
-        }
-      } catch (e) { console.error("klar89", e); }
-      return r;
-    };
-    ui.actions.k89reset = (arg, btn) => {
-      zuruecksetzen();
-      if (btn) { btn.disabled = true; btn.innerHTML = "✓ " + esc(L(["Hinweise zurückgesetzt", "Hints reset"])); }
-      try { Z.audio && Z.audio.play && Z.audio.play("ui", { vol: 0.3 }); } catch (_) {}
-    };
-  }
-  menue();
+  Z.menue.wahl({ k: "klar89", act: "k89set", s: "klar89", unter: ['[data-k="einstieg64"]', '[data-k="lerntipps"]'],
+    text: ["Klarere Hinweise", "Clearer hints"],
+    info: ["Liegende Waffen leuchten mit Tastensymbol, Weltschilder heller; am Handy erscheint das Schild in der Nähe groß.", "Weapons on the ground glow with a button icon, world signs are brighter; on phones the nearby sign appears large."],
+    danach: v => { if (!v) lupeAus(); } });
+  Z.menue.einbau("settings", m => {
+    const lab = m.querySelector("[data-hint]").closest("label");
+    lab.insertAdjacentHTML("afterend", '<button class="steuerknopf" data-act="k89reset">' + esc(L(["Hinweise zurücksetzen", "Reset hints"])) + " <small>· " + esc(L(["alle Tipps und Lernschilder wieder zeigen", "show all tips and tutorial signs again"])) + "</small></button>");
+  });
+  Z.ui.actions.k89reset = (arg, btn) => {
+    zuruecksetzen();
+    if (btn) { btn.disabled = true; btn.innerHTML = "✓ " + esc(L(["Hinweise zurückgesetzt", "Hints reset"])); }
+    try { Z.audio && Z.audio.play && Z.audio.play("ui", { vol: 0.3 }); } catch (_) {}
+  };
 
   /* =====================================================================
      TAKT UND ZEICHNEN

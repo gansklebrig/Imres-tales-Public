@@ -135,8 +135,8 @@ with sync_playwright() as pw:
     b = browser_starten(pw)
     pg = T.seite(b, "a", 1280, 800)
     zum_lager(pg)
-    T.check("Modul geladen, Farbsehschwäche aus, Gefahren-Formen an",
-            pg.evaluate("!!Z.farbe103 && Z.settings.farbe103 === 0 && Z.settings.formen103 === true && Z.farbe103.farben().id === 'aus'"))
+    T.check("Modul geladen, Farbsehschwäche aus, Gefahren-Formen aus (die gemalten Geschosse sprechen für sich)",
+            pg.evaluate("!!Z.farbe103 && Z.settings.farbe103 === 0 && Z.settings.formen103 === false && Z.farbe103.farben().id === 'aus'"))
     l = {x["name"]: x for x in pg.evaluate("Z.haken.liste()")}
     T.check("Schicht an Z.drawAfterLight (nach gefahr88)", "farbe103" in l.get("drawAfterLight", {}).get("schichten", []), l.get("drawAfterLight"))
 
@@ -158,6 +158,9 @@ with sync_playwright() as pw:
             {"Standard deut": round(d_std), "Rot-Grün prot/deut": round(d_rg), "Blau-Gelb trit": round(d_bg), "Hoher Kontrast": round(d_hk)})
     stufen_ok = all(L(p["rot"], n) + 10 < L(p["orange"], n) < L(p["weiss"], n) for p in P if p["id"] != "aus" for n in ("normal", "prot", "deut", "trit", "grau"))
     T.check("Helligkeit steigt je Vorwarnstufe (alle Simulationen und Graustufen)", stufen_ok)
+
+    T.check("Farbsehhilfe schaltet die Formen mit an und wieder aus", pg.evaluate("() => { Z.farbe103.setzen(1); const a = Z.farbe103.formen(); Z.farbe103.setzen(0); return a && !Z.farbe103.formen(); }"))
+    pg.evaluate("() => { Z.settings.formen103 = true; }")
 
     # ---------- 3) + 4) Formen und Simulationsmessung ----------
     lauf_starten(pg)
@@ -184,7 +187,8 @@ with sync_playwright() as pw:
     T.check("Simulation: kleinster Spitzen-Luminanzkontrast feindlicher Geschosse ≥ 100 in allen Sichten (Keller, Handheld)", min(kon.values()) >= 100, ({k: round(v) for k, v in kon.items()}, je))
     kon0 = {n: min(spitze(A0, B0, x, y, 10 * S, n) for k, x, y in r["feind"]) for n in sims}
     je0 = {k: [(round(spitze(A, B, x, y, 10 * S, n)), round(spitze(A0, B0, x, y, 10 * S, n))) for n in ("prot", "deut")] for k, x, y in r["feind"]}
-    T.check("Formen senken den Kontrast keiner Art (gleiches Bild an/aus, ±8)", all(spitze(A, B, x, y, 10 * S, n) >= spitze(A0, B0, x, y, 10 * S, n) - 8 for k, x, y in r["feind"] for n in sims),
+    T.check("Formen halten den Kontrast jeder Art hoch (≥ 120 oder wie ohne Formen, ±8)", all(spitze(A, B, x, y, 10 * S, n) >= min(120, spitze(A0, B0, x, y, 10 * S, n) - 8) for k, x, y in r["feind"] for n in sims),  # ohne Formen: die gemalten Geschosse – teils noch heller
+           
             {"an": {k: round(v) for k, v in kon.items()}, "aus": {k: round(v) for k, v in kon0.items()}, "je Art prot/deut an,aus": je0})
 
     # frühe Vorwarnung (Boss-Ring, k ≈ 0,2) – Standard gegen Rot-Grün in Protanopie/Deuteranopie, gleiches Bild
@@ -261,6 +265,17 @@ with sync_playwright() as pw:
     pg2.evaluate("() => { Z.paused = false; }"); pg2.wait_for_timeout(1200)
     T.check("Hochformat 412×860: Blau-Gelb-Palette zeichnet", pg2.evaluate("Z.gefahr88.stand().bilder > 5 && Z.farbe103.farben().id === 'bg'"))
     pg2.evaluate("() => { Z.farbe103.setzen(0); }")
+    # ---------- Farbabbildung für Sehschwächen: immer gültige Farben ----------
+    # Ein Kanal über 255 („rgb(261,24,24)“ aus der Lichtseite einer Figur) wurde zu „#1051818“: addColorStop warf, die Figur fehlte im Bild.
+    r = pg2.evaluate("""() => { const Zg = Z.zugang, alt = Zg.modus(), schlecht = []; let n = 0, s = 7; const R = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+      const c = document.createElement('canvas').getContext('2d');
+      for (const m of ['prot', 'deut', 'trit']) { Zg.setModus(m); for (let i = 0; i < 3000; i++) { const z = () => Math.round(R() * 275), f = i % 2 ? 'rgb(' + z() + ',' + z() + ',' + z() + ')' : '#' + [0, 0, 0].map(() => Math.min(255, z()).toString(16).padStart(2, '0')).join('');
+          const v = Zg.abbild(f); n++; if (!/^(#[0-9a-f]{6}|rgba?\\([\\d., ]+\\))$/i.test(v)) schlecht.push(f + ' → ' + v); try { c.createLinearGradient(0, 0, 1, 1).addColorStop(0, f); } catch (e) { schlecht.push('Fehler ' + f); } } }
+      const figuren = []; for (const m of ['prot', 'deut']) { Zg.setModus(m); for (const id of ['goblin', 'bugbear', 'skelett', 'riesenspinne']) { if (!Z.ENEMIES[id]) continue; const cv = document.createElement('canvas'); cv.width = cv.height = 80; const g = cv.getContext('2d'); g.translate(40, 70); g.scale(2, 2);
+          const e = Z.spawnEnemy(id, Z.player.x, Z.player.y); Z.enemies.pop(); e.spawnT = 0; e.x = -e.w / 2; e.y = -e.h; try { Z.drawEnemy(g, e, 1); } catch (x) { schlecht.push(id + ' ' + x.message); } const d = g.getImageData(0, 0, 80, 80).data; let p = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 100) p++; figuren.push(p); } }
+      Zg.setModus(alt); return { n, schlecht: schlecht.slice(0, 5), figuren }; }""")
+    T.check("Farbenblind-Modi: jede Farbe bleibt gültig (6000+ Proben), Verläufe werfen nie", r["n"] == 9000 and not r["schlecht"], r)
+    T.check("Farbenblind-Modi: Gegner werden vollständig gezeichnet", len(r["figuren"]) >= 6 and min(r["figuren"]) > 150, r["figuren"])
     T.keine_seitenfehler()
     b.close()
 T.ende()

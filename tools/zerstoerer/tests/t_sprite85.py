@@ -113,7 +113,7 @@ with sync_playwright() as pw:
     s0 = pg.evaluate("Z.sprite85.stand()")
     pg.wait_for_timeout(4000)
     s1 = pg.evaluate("Z.sprite85.stand()")
-    pg.wait_for_timeout(3000)
+    warte(pg, "Z.sprite85.stand().hit > %d && Z.sprite85.stand().ok > %d" % (s1["hit"] + 50, s1["ok"]), 15000)  # unter Last laufen in festen 3 s zu wenige Bilder
     s2 = pg.evaluate("Z.sprite85.stand()")
     q1 = (s1["hit"] - s0["hit"]) / max(1, s1["hit"] - s0["hit"] + s1["miss"] - s0["miss"] + s1["fall"] - s0["fall"])
     q2 = (s2["hit"] - s1["hit"]) / max(1, s2["hit"] - s1["hit"] + s2["miss"] - s1["miss"] + s2["fall"] - s1["fall"])

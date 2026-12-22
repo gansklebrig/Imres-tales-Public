@@ -23,7 +23,6 @@
   "use strict";
   const Z = window.Z; if (!Z || Z.schliff113) return;
   const L = a => (Z.settings && Z.settings.lang === "en" ? a[1] : a[0]);
-  const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
   const an = () => !(Z.settings && Z.settings.schliff113 === false);
   const inp = Z.input, mm = q => { try { return !!(window.matchMedia && matchMedia(q).matches); } catch (_) { return false; } };
   const st = { vermutet: false, echt: false, zurueck: "", farbMig: "", namen: 0, weich: 0, sprache: 0 };
@@ -70,14 +69,10 @@
   const markSeg = (zeile, arg) => { if (!zeile) return; zeile.querySelectorAll(".k-seg").forEach(x => { const a = x.dataset.arg === arg; x.classList.toggle("an", a); x.setAttribute("aria-checked", a); }); };
   let koppeln = false;
   function farbMenue() {
-    const ui = Z.ui; if (!ui || !ui.komfort || !ui.actions || !ui.actions.f103set || !ui.actions.w31set) return setTimeout(farbMenue, 80);
-    const k0 = ui.komfort;
-    ui.komfort = function () {
-      const r = k0.apply(this, arguments);
-      try {
-        const box = document.querySelector("#modal .komfort"), z1 = box && box.querySelector('[data-k="farbe103"]'), z2 = box && box.querySelector('[data-k="farbsicht"]');
-        if (z1 && z2 && !z2.dataset.w113) {
-          z2.dataset.w113 = "1";
+    const ui = Z.ui;
+    Z.menue.einbau("komfort", box => {
+        const z1 = box.querySelector('[data-k="farbe103"]'), z2 = box.querySelector('[data-k="farbsicht"]');
+        {
           const h3 = z2.previousElementSibling, vs = z2.nextElementSibling && z2.nextElementSibling.classList.contains("w31-vorschau") ? z2.nextElementSibling : null;
           z1.parentNode.insertBefore(z2, z1.nextSibling);
           if (vs) z2.parentNode.insertBefore(vs, z2.nextSibling);
@@ -90,9 +85,7 @@
             "Hazard marker colours (projectiles, ground markers, wind-ups, traps): red-green (protanopia/deuteranopia), blue-yellow (tritanopia) or high contrast for difficult light. Sets 'Recolour the whole picture' below to match."]);
           z2.classList.add("w113-unter");
         }
-      } catch (e) { console.error("schliff113", e); }
-      return r;
-    };
+    });
     const f0 = ui.actions.f103set, w0 = ui.actions.w31set;
     ui.actions.f103set = function (arg) {
       const r = f0.apply(this, arguments);

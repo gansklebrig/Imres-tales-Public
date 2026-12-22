@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   const Z = window.Z, T = Z.TILE, A = Z.audio, FX = Z.fx, L = v => Z.L(v), TAU = Math.PI * 2, PI = Math.PI;
-  const rnd = (a, b) => a + Math.random() * (b - a), pick = l => l[(Math.random() * l.length) | 0], clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const rnd = (a, b) => a + Math.random() * (b - a), pick = Z.U.wahl, clamp = Z.U.clamp;
   const mixHex = (a, b, t) => { const A = parseInt(a.slice(1), 16), B2 = parseInt(b.slice(1), 16), m = (x, y) => Math.round(x + (y - x) * t); return "rgb(" + m(A >> 16, B2 >> 16) + "," + m((A >> 8) & 255, (B2 >> 8) & 255) + "," + m(A & 255, B2 & 255) + ")"; };
   const on = () => { const q = Z.gq; if (!q) return true; if (q.lean) return false; return q.level === -1 ? q.layers !== false : q.level >= 1; };
   const meta = () => (Z.meta.wunder = Z.meta.wunder || {});
@@ -33,7 +33,7 @@
   }
 
   /* ---------- Hilfen für die Welt ---------- */
-  const solidV = v => v === 1 || v === 7, standV = v => v === 1 || v === 7 || v === 2 || v === 8 || v === 10;
+  const solidV = Z.U.fest, standV = v => v === 1 || v === 7 || v === 2 || v === 8 || v === 10;
   function floorY(x, y0, max) { const lv = Z.level, tx = Math.floor(x / T); let ty = Math.floor(y0 / T); for (let k = 0; k < (max || 14); k++, ty++) { const v = lv.get(tx, ty), u = lv.get(tx, ty - 1); if (standV(v) && !solidV(u)) return ty * T; } return null; }
   /* Boden unter einer Figur (Füße bei y): steckt sie im Fels, bis zu vier Kacheln hinauf, sonst hinab */
   function groundNear(x, y) {
@@ -731,8 +731,7 @@
   const WEIGHT = [10, 4, 1.2];
   let cur = null, lvRef = null, next = 0, visit = { n: 0, used: {} }, stay = [];
   function setup(lv) { lvRef = lv; cur = null; stay = []; visit = { n: 0, used: {} }; next = rnd(14, 40); }
-  const load0 = Z.loadArea;
-  Z.loadArea = function () { const r = load0.apply(this, arguments); try { setup(Z.level); } catch (e) { console.error(e); } return r; };
+  Z.dazu("loadArea", function () { try { setup(Z.level); } catch (e) { console.error(e); } });
   (Z.rueckHooks = Z.rueckHooks || []).push({ id: "wunder", save: () => ({ cur, lvRef, next, visit, stay }), load: s => { ({ cur, lvRef, next, visit, stay } = s); } }); /* W14 Rückweg-Gnade (rueckweg.js): Gebietszustand merken/einsetzen */
   function begin(d, forced) {
     const k = ctx(), s = { def: d, t: 0, seen: 0, leave: false, forced };
@@ -755,9 +754,7 @@
     if (Z.ui && Z.ui.notify) Z.ui.notify((first ? L(["Neues Wunder: ", "New wonder: "]) : L(["Ein Wunder: ", "A wonder: "])) + "<b>" + L(d.n) + "</b>" + (first ? " <small>(" + n + "/" + DEFS.length + ")</small>" : ""), { prio: first ? 1 : 0, key: "wunder", icon: "✧", dauer: first ? 3600 : 2200 });
     if (first && A && A.ok) snd("uiOk", { vol: 0.25 });
   }
-  const tick0 = Z.ebenenTick;
-  Z.ebenenTick = function (dt) {
-    if (tick0) tick0(dt);
+  Z.dazu("ebenenTick", function (dt) {
     if (!Z.level || Z.level !== lvRef) return;
     if (!on()) { if (cur) finish(); return; }
     if (cur) {
@@ -773,28 +770,24 @@
     if (!calm()) { next = 6; return; }
     next = rnd(45, 95);
     if (Math.random() < 0.5) roll();
-  };
+  });
   /* ---------- Zeichnen ---------- */
   function draw(layer, c, args) {
     if (!on()) return;
     if (cur && cur.def[layer]) { c.save(); try { cur.def[layer].apply(null, [c, cur].concat(args)); } catch (e) { console.error("wunder", cur.def.id, e); cur = null; } c.restore(); }
   }
-  const back0 = Z.drawBackLife;
-  Z.drawBackLife = function (c, cam, t, B, oy, LH) { if (back0) back0.apply(this, arguments); if (Z.level === lvRef) draw("back", c, [t, cam, oy, LH]); };
-  const mid0 = Z.drawMidLife;
-  Z.drawMidLife = function (c, cam, t) {
-    if (mid0) mid0.apply(this, arguments);
+  Z.dazu("drawBackLife", function (c, cam, t, B, oy, LH) { if (Z.level === lvRef) draw("back", c, [t, cam, oy, LH]); });
+  Z.dazu("drawMidLife", function (c, cam, t) {
     if (Z.level !== lvRef || !on()) return;
     for (const o of stay) { if (o.kind === "nest" ? !inCam(o.x, o.y, 30) : !inCam(o.s.x, o.s.y, 40)) continue; c.save(); try { if (o.kind === "nest") drawNest(c, o, t); else if (o.kind === "web") drawWeb(c, o.s, t); else if (o.kind === "painting") drawPainting(c, o.s, t); } catch (e) { console.error(e); } c.restore(); }
     draw("mid", c, [t, cam]);
-  };
-  const al0 = Z.drawAfterLight;
-  Z.drawAfterLight = function (c, cam, W, H, t) { if (al0) al0.apply(this, arguments); if (Z.level === lvRef) draw("front", c, [t, cam]); };
+  });
+  Z.dazu("drawAfterLight", function (c, cam, W, H, t) { if (Z.level === lvRef) draw("front", c, [t, cam]); });
   /* Lichter der Wunder färben die Szene (Laterne der Pilzwesen, Irrlicht, Funkenvogel, Spiegel) */
   if (Z.gfx.lightGather) Z.gfx.lightGather.push(function (add, cam, t, lvl) { if (!cur || !cur.def.light || Z.level !== lvRef || !on()) return; try { cur.def.light(add, cur); } catch (_) {} });
 
   /* ---------- Fundbuch: Reiter „Wunder“ ---------- */
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
   const TIER = [["häufig", "common"], ["selten", "rare"], ["sehr selten", "very rare"]];
   function bookHTML() {
     const M = meta(), n = DEFS.filter(d => M[d.id]).length, tabs = L(Z.TX && Z.TX.tabsCodex || [[], []]);

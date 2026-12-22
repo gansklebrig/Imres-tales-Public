@@ -32,7 +32,7 @@
   const Z = window.Z; if (!Z || !Z.haken || Z.taktik66) return;
   const H = Z.haken, U = Z.U, FX = Z.fx, W = Z.world, T = Z.TILE || 16;
   const L = v => (Z.L ? Z.L(v) : v[0]);
-  const gast = () => { const s = Z.online && Z.online.S; return !!(s && s.role === "guest" && s.playing); };
+  const gast = Z.U.gast;
   const stat = { zuege: 0, wartend: 0, flanke: 0, flucht: 0, ruf: 0, sprung: 0, lauern: 0, gesperrt: 0 };
   const K = Z.taktik66 = Z.t66 = { an: true, stat: stat };
   K.nah = a => nah(a);
@@ -62,7 +62,7 @@
     else if (d.undead || /skelett|zombie|leich/.test(id)) v = "untot";
     return (e._v66 = v);
   }
-  const lebt = e => e && !e.dead && !(e.intro > 0);
+  const lebt = Z.U.lebt;
   /* Nahkampf-Angriff: mit Trefferbox oder eine Körper-Aktion (Sprung, Ausfall, Ansturm …); Fernkampf, Rufe, Zauber zählen nicht */
   const NICHT_NAH = { shoot: 1, lob: 1, volley: 1, beam: 1, mark: 1, web: 1, pull: 1, spray: 1, thread: 1, summon: 1, heal: 1, shield: 1, grow: 1, invis: 1,
     drum: 1, flare: 1, brace: 1, shell: 1, smoke: 1, spores: 1, toll: 1, gust: 1, teleport: 1, evade: 1, explode: 1 };

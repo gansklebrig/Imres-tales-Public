@@ -15,7 +15,6 @@
 (function () {
   "use strict";
   const Z = window.Z; if (!Z || Z.sprite85) return;
-  const TAU = Math.PI * 2;
   /* Gestalten mit schneller Eigenbewegung (ab ~12 rad/s außerhalb des Anlaufs) oder Sonderzeichnung bleiben direkt */
   const SKIP = Object.create(null);
   const FAST = new Map();
@@ -90,7 +89,7 @@
     /* Stufe und Pracht-Schalter gehören in den Schlüssel (Gestalten zeichnen je Stufe anders) */
     stufe: () => { const f = Z.gfx ? Z.gfx.frame : 0; if (f !== stF || Z.gq !== stQ) { stF = f; stQ = Z.gq; stS = Z.gq.level + "" + (Z.gfx && Z.gfx.lq ? Z.gfx.lq() : "") + (Z.gfx && Z.gfx.off && Z.gfx.off.gegnerpracht ? "p" : ""); } return stS; },
     ok(e, d, shape, Q, alpha) {
-      const r = !Z.sprite85.direkt && !(alpha < 0.999) && !Q.ph && !Q.mv && !(e.flash > 0) && !(Q.hurt > 0.4) && !(e.dead && !((e.deadT || 0) >= 0.6)) && !SKIP[shape] && !e.nmMini && !schnell(shape);
+      const r = !Z.sprite85.direkt && !(alpha < 0.999) && !Q.ph && !(e.flash > 0) && !(Q.hurt > 0.4) && !(e.dead && !((e.deadT || 0) >= 0.6)) && !SKIP[shape] && !e.nmMini && !schnell(shape);
       if (r) st.ok++; else st.direkt++;
       return r;
     },

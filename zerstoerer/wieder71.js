@@ -21,10 +21,10 @@
   "use strict";
   const Z = window.Z; if (!Z || Z.w71 || !Z.haken) return;
   const L = v => Z.L(v), A = Z.audio;
-  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
   const M = () => Z.meta || {};
   const W = (Z.w71 = { an: true, stat: { heil: 0, spawn: 0, diener: 0, wert: 0 } });
-  const gast = () => { const s = Z.online && Z.online.S; return !!(s && s.role === "guest" && s.playing); };
+  const gast = Z.U.gast;
   const rausch = () => !!(Z.run && Z.run.w21rausch) || !!(Z.bossrausch && Z.bossrausch.aktiv && Z.bossrausch.aktiv());
   const aus = () => !W.an || !!(Z.settings && Z.settings.w71 === false);
   const HELD = { Z: ["Ezekiel", "Ezekiel"], G: ["Friedrich", "Friedrich"], B: ["Barradin", "Barradin"], E: ["Echo", "Echo"] };
@@ -46,7 +46,6 @@
       } }
   };
   const IDS = Object.keys(SCHWUR);
-  const STUFEN = [1, 8, 16, 24];
 
   /* ---------- Speicher (nur neues Feld Z.meta.w71) ---------- */
   function MW() {
@@ -155,16 +154,8 @@
     return run.w71.neu;
   }
   W.werten = werten;
-  function wireEnde() {
-    const ui = Z.ui; if (!ui || !ui.ending || !ui.deathScreen) return setTimeout(wireEnde, 60);
-    if (ui.ending._w71) return;
-    const e0 = ui.ending;
-    ui.ending = function () { const r = e0.apply(this, arguments); try { werten("sieg"); } catch (x) { console.error("W71", x); } return r; };
-    ui.ending._w71 = true;
-    const d0 = ui.deathScreen;
-    ui.deathScreen = function (o) { try { werten(o && o.abort ? "abbruch" : "tod"); } catch (x) { console.error("W71", x); } return d0.apply(this, arguments); };
-  }
-  wireEnde();
+  Z.fenster("ending", "grimm", { nach() { werten("sieg"); } });
+  Z.fenster("deathScreen", "grimm", { vor(h) { werten(h.a && h.a.abort ? "abbruch" : "tod"); } });
 
   /* ---------- Erfolge ---------- */
   const maxBest = () => { const w = MW(); let b = 0; for (const h in HELD) b = Math.max(b, w.held[h].best); return b; };
@@ -286,31 +277,9 @@
   wireOpen();
 
   /* ---------- Schalter im Komfort-Menü ---------- */
-  function menue() {
-    const ui = Z.ui; if (!ui || !ui.komfort || !ui.actions) return setTimeout(menue, 60);
-    if (ui.komfort._w71) return;
-    const k0 = ui.komfort;
-    ui.komfort = function () {
-      const r = k0.apply(this, arguments);
-      try {
-        const box = document.querySelector("#modal .komfort"); if (!box || box.querySelector('[data-k="w71"]')) return r;
-        const on = !(Z.settings && Z.settings.w71 === false), seg = (v, n) => '<button class="k-seg' + (String(on) === v ? " an" : "") + '" role="radio" aria-checked="' + (String(on) === v) + '" data-act="w71set" data-arg="' + v + '">' + esc(L(n)) + "</button>";
-        const zeile = '<div class="k-zeile" data-k="w71"><div class="k-text"><b>' + esc(L(["Glutschwüre & Nächstes Ziel", "Ember Oaths & next goal"])) + "</b><small>" +
-          esc(L(["Stapelbare Schwüre im Startfenster (nach dem ersten Ende) und der Abschnitt „Glut / Nächstes Ziel“ im Lauf-Rückblick.", "Stackable oaths in the start window (after your first ending) and the “Heat / Next goal” section in the run recap."])) +
-          '</small></div><div class="k-wahl" role="radiogroup">' + seg("true", ["an", "on"]) + seg("false", ["aus", "off"]) + "</div></div>";
-        const e64 = box.querySelector('[data-k="einstieg64"]');
-        if (e64) e64.insertAdjacentHTML("afterend", zeile); else { const a = box.querySelector(".k-schnell"); if (a) a.insertAdjacentHTML("beforebegin", zeile); else box.insertAdjacentHTML("beforeend", zeile); }
-      } catch (e) { console.error("W71", e); }
-      return r;
-    };
-    ui.komfort._w71 = true;
-    ui.actions.w71set = (arg, btn) => {
-      Z.settings.w71 = String(arg) === "true"; Z.saveSettings && Z.saveSettings();
-      const w = btn && btn.closest(".k-wahl");
-      if (w) w.querySelectorAll(".k-seg").forEach(x => { const an = x === btn; x.classList.toggle("an", an); x.setAttribute("aria-checked", an); });
-    };
-  }
-  menue();
+  Z.menue.wahl({ k: "w71", act: "w71set", s: "w71", unter: ['[data-k="einstieg64"]'],
+    text: ["Glutschwüre & Nächstes Ziel", "Ember Oaths & next goal"],
+    info: ["Stapelbare Schwüre im Startfenster (nach dem ersten Ende) und der Abschnitt „Glut / Nächstes Ziel“ im Lauf-Rückblick.", "Stackable oaths in the start window (after your first ending) and the “Heat / Next goal” section in the run recap."] });
 
   if (Z.slots && Z.slots.onSwap) Z.slots.onSwap(() => { try { MW(); } catch (_) {} });
 

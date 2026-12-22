@@ -21,7 +21,7 @@
 (function () {
   "use strict";
   const Z = window.Z, L = v => Z.L(v), inp = Z.input;
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
   const S = () => Z.settings;
 
   /* ======================= Einstellungen prüfen ======================= */
@@ -39,8 +39,7 @@
   {
     const fk0 = Z.flashK;
     Z.flashK = function (kind) { if (Z.blitzArm()) return kind === "licht" ? 0.1 : 0; return fk0.apply(this, arguments); };
-    const hit0 = Z.hitEnemy;
-    Z.hitEnemy = function (e) { const r = hit0.apply(this, arguments); if (e && Z.blitzArm()) e.flash = 0; return r; };
+    Z.dazu("hitEnemy", function (e) { if (e && Z.blitzArm()) e.flash = 0; });
   }
 
   /* ======================= Farbpaletten-Abbildung ======================= */
@@ -65,7 +64,7 @@
   }
   function hsl2rgb(h, s, l) {
     const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-    return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
+    return [0, 8, 4].map(n => Math.max(0, Math.min(255, Math.round(f(n) * 255)))); /* ein Wert über 255 ergäbe „#1051818“ – Verläufe werfen dann einen Fehler, und die Figur fehlt */
   }
   const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
   /* die eigentliche Abbildung (HSL): nur gesättigte Farben der Problemgruppen, Erdtöne/Grau bleiben */
@@ -220,8 +219,7 @@
     }
   }
   {
-    const al0 = Z.drawAfterLight;
-    Z.drawAfterLight = function (c, cam, W, H, t) { if (al0) al0.apply(this, arguments); try { overlay(c, cam, t || (Z.gfx && Z.gfx.time) || 0); } catch (e) { if (!overlay.err) { overlay.err = 1; console.error(e); } } };
+    Z.dazu("drawAfterLight", function (c, cam, W, H, t) { try { overlay(c, cam, t || (Z.gfx && Z.gfx.time) || 0); } catch (e) { if (!overlay.err) { overlay.err = 1; console.error(e); } } });
   }
 
   /* ======================= Untertitel für wichtige Klänge ======================= */
@@ -362,11 +360,7 @@
   }
   function wireMenu() {
     const ui = Z.ui; if (!ui || !ui.komfort || !ui.actions) return setTimeout(wireMenu, 40);
-    const k0 = ui.komfort;
-    ui.komfort = function (focusKey) {
-      const r = k0.apply(this, arguments);
-      try {
-        const box = document.querySelector("#modal .komfort"); if (!box) return r;
+    Z.menue.einbau("komfort", (box, focusKey) => {
         const bl = box.querySelector('[data-k="blitze"]'); if (bl) bl.insertAdjacentHTML("afterend", rowsBlitz());
         const anker = box.querySelector(".k-schnell"), h = rowsNeu();
         if (anker) anker.insertAdjacentHTML("beforebegin", h); else box.insertAdjacentHTML("beforeend", h);
@@ -375,9 +369,7 @@
         rg.onchange = () => { Z.settings.uiSkala = +rg.value; Z.saveSettings(); ui.applyText(); rg.focus({ preventScroll: true }); };
         vorschau(box.querySelector(".w31-vorschau canvas"));
         if (focusKey && /^w31:/.test(focusKey)) setTimeout(() => { const el = box.querySelector('[data-k="' + focusKey.slice(4) + '"] .an, [data-k="' + focusKey.slice(4) + '"] input'); if (el) el.focus({ preventScroll: true }); }, 50);
-      } catch (e) { console.error("zugang", e); }
-      return r;
-    };
+    });
     ui.actions.w31set = (arg, btn) => {
       const [key, v] = String(arg).split("|"), o = OPT[key]; if (!o) return;
       const val = o === "bool" ? v === "true" : v;

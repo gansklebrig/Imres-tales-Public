@@ -37,10 +37,10 @@ GRIFF = """() => { const T = Z.TILE, W = Z.world, P = Z.player; Z.ui.modalOpen &
   const boden = (fy + 1) * T, a = d.arms[0], px = P.x + P.w / 2, ty0 = boden - 2;
   for (let i = 0; i < a.n; i++) { a.p[i * 2] = px; a.p[i * 2 + 1] = ty0; } a.mode = 'hold'; a.tx = px; a.ty = ty0; a.busy = true;
   d.held = { arm: a, t: 0, dur: 1.35, mash: 0, x0: px, y0: ty0, dir: px < d.bx ? -1 : 1, tx: px };
-  const n0 = Z.bewegung98.stand().griff; let maxIn = 0, n = 0, y0 = P.y, minY = P.y, haltT = 0;
+  const n0 = Z.bewegungsnetz.stand().griff; let maxIn = 0, n = 0, y0 = P.y, minY = P.y, haltT = 0;
   const tief = __w98.tief;
   for (let i = 0; i < 240; i++) { __z.step(1); Z.input.endFrame(); if (d.held) { n++; haltT = d.held.t; maxIn = Math.max(maxIn, tief(P)); minY = Math.min(minY, P.y); } }
-  return { boss: true, gehalten: n, maxIn: +maxIn.toFixed(2), gehoben: Math.round(y0 - minY), eingriffe: Z.bewegung98.stand().griff - n0, frei: !d.held, imFels: +tief(P).toFixed(2) }; }"""
+  return { boss: true, gehalten: n, maxIn: +maxIn.toFixed(2), gehoben: Math.round(y0 - minY), eingriffe: Z.bewegungsnetz.stand().griff - n0, frei: !d.held, imFels: +tief(P).toFixed(2) }; }"""
 
 S1 = """() => { const R = {}, w = __w98, P = Z.player, T = Z.TILE;
  __z.area('torhof'); Z.ui.modalOpen && Z.ui.close(); Z.paused = false;
@@ -77,13 +77,13 @@ with sync_playwright() as pw:
     pg.evaluate("() => { Z.ui.modalOpen && Z.ui.close(); __z.god(true); __z.area('torhof'); }"); pg.wait_for_timeout(400)
     pg.evaluate("Z.ui.modalOpen && Z.ui.close(); Z.paused = true; window.__manual = true"); pg.wait_for_timeout(200)
     pg.evaluate(GZ); pg.evaluate(FZ90); pg.evaluate(FZ98)
-    T.check("Modul geladen, Haken außen", pg.evaluate("!!Z.bewegung98 && Z.haken.liste().some(h => h.name === 'updatePlayer' && h.schichten.indexOf('w98-griff') >= 0)"))
+    T.check("Modul geladen, Haken außen", pg.evaluate("!!Z.bewegungsnetz && Z.haken.liste().some(h => h.name === 'updatePlayer' && h.schichten.indexOf('bewegungsnetz') >= 0)"))
     T.check("Bildschleife von Hand getaktet", pg.evaluate("__rq.length > 0"))
 
     # ---------- 1) Demogorgon-Griff ----------
-    pg.evaluate("Z.settings.bewegung98 = true"); r = pg.evaluate(GRIFF)
+    pg.evaluate("Z.bewegungsnetz.an.griff = true"); r = pg.evaluate(GRIFF)
     T.check("Demogorgon-Griff am Boden: nie im Fels, wird angehoben, endet", r.get("boss") and r["gehalten"] > 100 and r["maxIn"] <= 0.5 and r["gehoben"] > 60 and r["eingriffe"] >= 1 and r["frei"] and r["imFels"] <= 0.5, r)
-    pg.evaluate("Z.settings.bewegung98 = false"); r0 = pg.evaluate(GRIFF); pg.evaluate("Z.settings.bewegung98 = true")
+    pg.evaluate("Z.bewegungsnetz.an.griff = false"); r0 = pg.evaluate(GRIFF); pg.evaluate("Z.bewegungsnetz.an.griff = true")
     T.check("Gegenprobe Schalter aus: steckt im Boden (alter Fehler)", r0.get("boss") and r0["maxIn"] > 5, r0)
 
     # ---------- 2) gezielte Fälle in der Bildschleife ----------

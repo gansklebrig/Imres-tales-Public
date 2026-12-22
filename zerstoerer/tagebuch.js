@@ -6,7 +6,7 @@
 (function () {
   "use strict";
   const Z = window.Z, T = Z.TILE, CW = Z.CW, CH = Z.CH, L = v => Z.L(v), A = Z.audio, FX = Z.fx, inp = Z.input;
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
   const TAU = Math.PI * 2;
 
   /* ---------- Die Seiten ---------- */
@@ -70,8 +70,7 @@
       if (s) scouts.push({ x: s[0], y: s[1], wall: lv.get(s[0] - 1, s[1]) === 1 ? -1 : 1, freed: false, t: 0, name: R.pick(["Edda", "Fenwick", "Ilse", "Bram", "Oda", "Lorn"]) });
     }
   }
-  const load0 = Z.loadArea;
-  Z.loadArea = function () { const r = load0.apply(this, arguments); try { setup(Z.level); } catch (e) { console.error(e); } return r; };
+  Z.dazu("loadArea", function () { try { setup(Z.level); } catch (e) { console.error(e); } });
   (Z.rueckHooks = Z.rueckHooks || []).push({ id: "tagebuch", save: () => ({ page, signs, scouts, lvRef }), load: s => { ({ page, signs, scouts, lvRef } = s); } }); /* W14 Rückweg-Gnade (rueckweg.js): Gebietszustand merken/einsetzen */
 
   /* ---------- Lesen ---------- */
@@ -101,20 +100,14 @@
   };
   Z.ui.actions.tbSeite = i => { Z.ui.close(); Z.ui.open(pageHTML(+i, false).replace('data-act="close"', 'data-act="tbBuch"'), { cls: "schmal" }); };
   Z.ui.actions.tbBuch = () => { Z.ui.close(); Z.ui.open(bookHTML(), { cls: "schmal" }); };
-  const pause0 = Z.ui.pause;
-  Z.ui.pause = function () {
-    const r = pause0.apply(this, arguments);
-    const box = document.querySelector("#modal .pausenmenue .knoepfe"); /* nur ins echte Pausenmenü, nie in ein anderes offenes Fenster */
+  Z.fenster("pause", "tagebuch", { nach(r, { m }) {
     /* Sicherheitsnetz: wer feststeckt, kehrt zum Eingang des Gebiets zurück */
-    if (box && Z.run && Z.level && !Z.level.hub && !box.querySelector('[data-act="tbEingang"]')) { const b = document.createElement("button"); b.dataset.act = "tbEingang"; b.textContent = "⟲ " + L(["Festgesteckt? Zurück zum Eingang", "Stuck? Back to the entrance"]); const ab = box.querySelector('[data-act="abort"]'); box.insertBefore(b, ab || null); }
-    if (box && count() > 0 && !box.querySelector('[data-act="tbBuch"]')) { const b = document.createElement("button"); b.dataset.act = "tbBuch"; b.textContent = "📜 " + L(["Miras Tagebuch", "Mira's Diary"]) + " (" + count() + "/" + PAGES.length + ")"; box.insertBefore(b, box.children[1] || null); }
-    return r;
-  };
+    if (Z.run && Z.level && !Z.level.hub) Z.fenster.knopf(m, "tbEingang", "⟲ " + L(["Festgesteckt? Zurück zum Eingang", "Stuck? Back to the entrance"]), '[data-act="abort"]');
+    if (count() > 0) Z.fenster.knopf(m, "tbBuch", "📜 " + L(["Miras Tagebuch", "Mira's Diary"]) + " (" + count() + "/" + PAGES.length + ")", 1);
+  } });
 
   /* ---------- Spielablauf ---------- */
-  const tick0 = Z.ebenenTick;
-  Z.ebenenTick = function (dt) {
-    if (tick0) tick0(dt);
+  Z.dazu("ebenenTick", function (dt) {
     /* gelesene Spuren dauerhaft mitzählen (für den Erfolg „Spurenleser“) */
     if (Z.stats) { const n = Z.stats.spuren || 0; if (n > spurPrev) { Z.meta.spuren = (Z.meta.spuren || 0) + (n - spurPrev); } spurPrev = n; }
     const P = Z.player; if (!P || P.dead || Z.level !== lvRef) return;
@@ -144,7 +137,7 @@
         if (Z.stats) Z.stats.befreit = (Z.stats.befreit || 0) + 1; Z.meta.befreit = (Z.meta.befreit || 0) + 1; Z.saveMeta();
       }
     }
-  };
+  });
 
   /* ---------- Zeichnen ---------- */
   function drawPage(c, t) {
@@ -210,16 +203,14 @@
       c.globalAlpha = 1;
     }
   }
-  const dwp0 = Z.drawWorldProps;
-  Z.drawWorldProps = function (c, t) {
-    if (dwp0) dwp0.apply(this, arguments);
+  Z.dazu("drawWorldProps", function (c, t) {
     if (Z.level !== lvRef) return;
     /* Wegweiser nur im Bild zeichnen (große Karten, Text je Bild) */
     const cam = Z.cam;
     for (const s of signs) { const x = s.x * T + 8, y = (s.y + 1) * T; if (x < cam.x - 90 || x > cam.x + cam.w + 90 || y < cam.y - 10 || y > cam.y + cam.h + 50) continue; drawSign(c, s); }
     for (const s of scouts) drawScout(c, s, t);
     drawPage(c, t);
-  };
+  });
   /* ---------- Barradins Fundbuch: die Vorgänger ---------- */
   const GROUP = [
     { id: "mira", n: "Mira", r: ["Kartenzeichnerin", "Cartographer"], page: 12, col: "#c8a060", hair: "#6a3a1a",

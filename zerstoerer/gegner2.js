@@ -20,9 +20,9 @@
   "use strict";
   const Z = window.Z; if (!Z || Z.gegner2 || !Z.ELITE) return;
   const T = Z.TILE, FX = Z.fx, A = Z.audio, L = v => Z.L(v), TAU = Math.PI * 2, U = Z.U;
-  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const lo = () => !!(Z.gq && (Z.gq.level === 0 || Z.gq.lean));
-  const gast = () => { const s = Z.online && Z.online.S; return !!(s && s.role === "guest" && s.playing); };
+  const esc = Z.U.esc;
+  const lo = Z.U.schlank;
+  const gast = Z.U.gast;
   const safe = (fn, tag) => function () { try { return fn.apply(this, arguments); } catch (e) { if (!errN[tag]) { errN[tag] = 1; console.error("W38 Gegner", tag, e); } } };
   const errN = {};
 
@@ -35,22 +35,15 @@
   for (const k in NEU) if (!Z.ELITE[k]) Z.ELITE[k] = NEU[k].n;
   const MEINE = new Set(Object.keys(NEU));
   /* Sprunghaft nur für Bodengegner: Flieger/Geschütze/Decke bekommen ersatzweise eine andere neue Eigenschaft */
-  const sp0 = Z.spawnEnemy;
-  Z.spawnEnemy = function (id, x, y, o) {
-    const e = sp0.apply(this, arguments);
-    try {
-      if (e && e.elite === "sprunghaft" && e.def && (e.def.fly || e.def.ai === "turret" || e.def.ai === "ceiling" || e.def.boss || e.def.disguise)) e.elite = "spiegelnd";
-      if (e && MEINE.has(e.elite)) { e.w38cd = 1.5 + Z.R() * 2; e.w38m = 0; }
-    } catch (err) { console.error("W38 Gegner", err); }
-    return e;
-  };
+  Z.erscheinen("eliten2", { nach(e) {
+    if (e.elite === "sprunghaft" && (e.def.fly || e.def.ai === "turret" || e.def.ai === "ceiling" || e.def.boss || e.def.disguise)) e.elite = "spiegelnd";
+    if (MEINE.has(e.elite)) { e.w38cd = 1.5 + Z.R() * 2; e.w38m = 0; }
+  } });
 
   /* ---------- Treffer: Spiegel und Schildwall ---------- */
-  const h0 = Z.hitEnemy;
-  Z.hitEnemy = function (e, dmg, o) {
-    try {
-      o = o || {};
-      if (e && !e.dead && typeof dmg === "number" && dmg > 0 && !gast() && (o.src === "ranged" || o.src === "skill") && !o.dot) {
+  Z.treffer("spiegel-und-schild", { vor(h) {
+      const e = h.e, o = h.o, dmg = h.dmg;
+      if (dmg > 0 && !gast() && (o.src === "ranged" || o.src === "skill") && !o.dot) {
         if (e.elite === "spiegelnd" && e.w38m === 2 && o.src === "ranged") {
           const cx = e.x + e.w / 2, cy = e.y + e.h * 0.45, p2 = Z.koop && Z.koop.p2; let P = Z.player; /* Koop: auf den näheren Helden zurückwerfen */
           if (p2 && !p2.dead && !p2.down && p2.x != null && (!P || P.dead || Math.abs(p2.x - cx) < Math.abs(P.x - cx))) P = p2;
@@ -58,21 +51,19 @@
           FX.ring && FX.ring(cx, cy, 16, "#fff0c8", 0.25, 2); A.play("glass", { x: cx, vol: 0.5, rate: 1.4 });
           if (!lo()) FX.burst(cx, cy, 8, { col: ["#fff0c8", "#e5b454"], sp: 120, life: 0.35, size: 1.6, kind: "spark", add: true });
           FX.text(cx, e.y - 8, L(["Gespiegelt!", "Reflected!"]), "#ffe9a8");
-          return 0;
+          return false;
         }
         if (e.elite === "schildwall") {
           const from = o.dir ? -o.dir : (Z.player ? U.sign(Z.player.x - e.x) || 1 : 1); /* Seite, von der der Treffer kommt */
           if (from === e.face && !e.act) { /* beim eigenen Angriff ist die Deckung offen */
-            dmg *= 0.35; e.w38blk = 0.25; /* Bot (W38 Gegner): 20 % → Bogen 27 s statt 6 s; 35 % → s. STAND */
+            h.dmg *= 0.35; e.w38blk = 0.25; /* Bot (W38 Gegner): 20 % → Bogen 27 s statt 6 s; 35 % → s. STAND */
             const cx = e.x + e.w / 2 + e.face * (e.w / 2 + 2);
             A.play("block", { x: cx, vol: 0.45 }); if (!lo()) FX.burst(cx, e.y + e.h * 0.5, 6, { col: ["#ffd27a", "#c8a060"], sp: 100, life: 0.25, size: 1.4, kind: "spark", add: true });
             if (!e._w38blkTxt || (Z.gfx && Z.gfx.time - e._w38blkTxt > 1.2)) { e._w38blkTxt = Z.gfx ? Z.gfx.time : 0; FX.text(cx, e.y - 8, L(["Geblockt!", "Blocked!"]), "#e8d8b8"); }
           }
         }
       }
-    } catch (err) { console.error("W38 Gegner", err); }
-    return h0.call(this, e, dmg, o);
-  };
+  } });
 
   /* ---------- Verhalten je Bild (nur Gastgeber) ---------- */
   const LEAPS = [];
@@ -151,28 +142,15 @@
     try { Z.saveMeta(); } catch (_) {}
     if (Z.ui && Z.ui.notify) Z.ui.notify("<b>" + esc(L(["Neue Elite: ", "New elite: "]) + L(NEU[k].n)) + "</b><br><small>" + esc(L(NEU[k].tip)) + "</small>", { prio: 2, art: "gefahr", key: "w38elite" + k, dauer: 6500 });
   }
-  const tk0 = Z.ebenenTick;
   const tickS = safe(tick, "tick");
-  Z.ebenenTick = function (dt) { if (tk0) tk0.apply(this, arguments); tickS(Math.min(0.05, dt || 0)); };
-  const la0 = Z.loadArea;
-  Z.loadArea = function () { LEAPS.length = 0; return la0.apply(this, arguments); };
+  Z.dazu("ebenenTick", function (dt) { tickS(Math.min(0.05, dt || 0)); });
+  Z.zuvor("loadArea", function () { LEAPS.length = 0; });
 
   /* ---------- Zeichnen (nach dem Licht, damit lesbar; auch beim Online-Gast) ---------- */
-  const al0 = Z.drawAfterLight;
   const drawS = safe(draw, "draw");
-  Z.drawAfterLight = function (c, cam, Wd, Hd, t) { if (al0) al0.apply(this, arguments); drawS(c, cam, t); };
+  Z.dazu("drawAfterLight", function (c, cam, Wd, Hd, t) { drawS(c, cam, t); });
   let gTipT = 0;
-  function draw(c, cam, t) {
-    if (!cam || !Z.level || Z.level.hub) return;
-    if (gast() && t - gTipT > 0.5) { /* W38 Online: Erstbegegnungs-Hinweis auch beim Gast (Weltschritt läuft dort nicht) */
-      gTipT = t; const P = Z.player;
-      if (P) for (const e of Z.enemies) if (!e.dead && MEINE.has(e.elite) && Math.abs(e.x - P.x) < 360 && Math.abs(e.y - P.y) < 220) tipp(e.elite);
-    }
-    let any = false; for (const e of Z.enemies) if (!e.dead && MEINE.has(e.elite)) { any = true; break; }
-    if (!any) for (const h of Z.hazards || []) if (h.w38bann) { any = true; break; }
-    if (!any) return;
-    const S = (Z.gfx && Z.gfx.scale) || 2, L0 = lo();
-    c.save(); c.setTransform(S, 0, 0, S, -cam.x * S, -cam.y * S);
+  function bannkreise(c, cam, t, L0) {
     /* Bannkreis-Vorwarnung: Runenring, der sich bis zum Auslösen schließt */
     for (const h of Z.hazards || []) {
       if (!h.w38bann || !(h.warn && h.t < h.warn)) continue;
@@ -213,6 +191,19 @@
       }
     }
     c.restore();
+  }
+  function draw(c, cam, t) {
+    if (!cam || !Z.level || Z.level.hub) return;
+    if (gast() && t - gTipT > 0.5) { /* W38 Online: Erstbegegnungs-Hinweis auch beim Gast (Weltschritt läuft dort nicht) */
+      gTipT = t; const P = Z.player;
+      if (P) for (const e of Z.enemies) if (!e.dead && MEINE.has(e.elite) && Math.abs(e.x - P.x) < 360 && Math.abs(e.y - P.y) < 220) tipp(e.elite);
+    }
+    let any = false; for (const e of Z.enemies) if (!e.dead && MEINE.has(e.elite)) { any = true; break; }
+    if (!any) for (const h of Z.hazards || []) if (h.w38bann) { any = true; break; }
+    if (!any) return;
+    const S = (Z.gfx && Z.gfx.scale) || 2, L0 = lo();
+    c.save(); c.setTransform(S, 0, 0, S, -cam.x * S, -cam.y * S);
+    bannkreise(c, cam, t, L0);
   }
 
   /* ---------- Fundbuch: Liste der Elite-Eigenschaften im Gegner-Reiter ---------- */

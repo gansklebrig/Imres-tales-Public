@@ -14,10 +14,10 @@
   const Z = window.Z, U = Z.U, T = Z.TILE, FX = Z.fx, A = Z.audio, L = v => Z.L(v), inp = Z.input;
   const { limb, circ, poly, ell, glow } = Z.draw;
   const TAU = Math.PI * 2, PI = Math.PI;
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const esc = Z.U.esc;
+  const clamp = Z.U.clamp;
   const ui = () => Z.ui || {};
-  const lo = () => !!(Z.gq && Z.gq.level === 0);
+  const lo = Z.U.schlank;
   const notify = (html, ms, art, prio) => { const u = ui(); if (u.notify) { try { return u.notify(html, { prio: prio == null ? 2 : prio, art: art || "gold", dauer: ms }); } catch (_) {} } if (Z.toast) Z.toast(html, ms); };
   const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const strHash = s => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h >>> 0; };
@@ -29,7 +29,6 @@
     edda: [70, 150, 260], quirin: [60, 150, 280], sigrun: [80, 170, 300], wendel: [60, 140, 260], jori: [70, 160, 280],
     lied: [80, 170, 300], alwin: [50, 150, 280], lotte: [60, 150, 260], mira: [200, 320]
   };
-  Z.LAGER_COST = COST;
   const RES = {
     edda: {
       n: "Edda", r: ["Kartografin", "Cartographer"], plot: true, min: 0, bio: ["torhof", "keller", "hallen", "wehrgang"], where: "side", emb: "karte", col: "#c8902a",
@@ -182,7 +181,6 @@
     { n: ["Banner", "Banners"], d: ["Jede Fahne ein Name. Die Feste soll wissen, wer hier wohnt.", "Every flag a name. The keep shall know who lives here."], at: 34 },
     { n: ["Die Feste vor der Feste", "The Keep before the Keep"], d: ["Stein auf Stein. Aus dem Lager ist ein Ort geworden.", "Stone upon stone. The camp has become a place."], at: 48 }
   ];
-  Z.LAGER_STAGES = STAGES;
   function bossIds() { return Object.keys(Z.BOSSDEF || {}).filter(id => id !== "nezna" && !(Z.BOSSDEF[id].minion)); }
   function trophies() { const b = Z.meta.bosses || {}; return bossIds().filter(id => b[id] && b[id].won > 0); }
   function ruhm() {
@@ -431,7 +429,7 @@
     let sp = SPR.get(id); if (sp) return sp;
     const cv = document.createElement("canvas"); cv.width = Math.ceil(w * k); cv.height = Math.ceil(h * k);
     const c = cv.getContext("2d"); c.scale(k, k);
-    try { draw(c); } catch (err) { console.error(err); }
+    try { Z.draw.mitTusche(0.6, draw, null, [c]); } catch (err) { console.error(err); }
     sp = { cv, w, h }; if (SPR.size > 160) SPR.clear(); SPR.set(id, sp); return sp;
   }
   /* Leistung: Stände, Hütten, Palisade usw. sind mit k (≤ 3) vorgemalt und mussten jedes Bild auf die Bildschirmgröße
@@ -748,12 +746,9 @@
   const FX_AT = { edda: 0.7, quirin: 0.66, sigrun: 0.74, wendel: 0.88, lied: 0.8, alwin: 0.66, lotte: 0.82, mira: 0.72 };
 
   /* ======================= LAGERBESUCH ======================= */
-  const load0 = Z.loadArea;
-  Z.loadArea = function (id) {
-    const r = load0.apply(this, arguments);
+  Z.dazu("loadArea", function (id) {
     try { const lv = Z.level; if (lv && lv.hub) setupCamp(lv); else { camp = null; areaFresh = true; if (id === "passage") LM().lgFar = true; } } catch (err) { console.error(err); }
-    return r;
-  };
+  });
   let areaFresh = false;
   function setupCamp(lv) {
     const m = LM(), st = lv.lstage != null ? lv.lstage : stage(), T2 = T / 2;
@@ -891,12 +886,10 @@
   }
 
   /* ======================= ZEICHNEN IM LAGER ======================= */
-  const mid0 = Z.drawMidLife;
-  Z.drawMidLife = function (c, cam, t) {
-    if (mid0) mid0.apply(this, arguments);
+  Z.dazu("drawMidLife", function (c, cam, t) {
     const lv = Z.level;
     try { if (lv && lv.hub && camp && camp.lv === lv) drawCampBack(c, cam, t); } catch (err) { if (!drawErr) { drawErr = 1; console.error(err); } }
-  };
+  });
   let drawErr = 0;
   const vis = (cam, x0, x1) => x1 > cam.x - 40 && x0 < cam.x + cam.w + 40;
   function drawCampBack(c, cam, t) {
@@ -995,15 +988,13 @@
     }
   }
   /* Figuren, Gefolge und Hinweise – vor den Ständen */
-  const wp0 = Z.drawWorldProps;
-  Z.drawWorldProps = function (c, t) {
-    if (wp0) wp0.apply(this, arguments);
+  Z.dazu("drawWorldProps", function (c, t) {
     const lv = Z.level;
     try {
-      if (lv && lv.hub && camp && camp.lv === lv) drawCampFront(c, t);
-      else if (lv && !lv.hub) drawCaptives(c, t);
+      if (lv && lv.hub && camp && camp.lv === lv) Z.draw.mitTusche(0.7, drawCampFront, null, [c, t]);
+      else if (lv && !lv.hub) Z.draw.mitTusche(0.7, drawCaptives, null, [c, t]);
     } catch (err) { if (!drawErr) { drawErr = 1; console.error(err); } }
-  };
+  });
   function drawCampFront(c, t) {
     const cam = Z.cam, P = Z.player, M = Z.meta;
     if (camp.guard) { const x = 2 * T + 21, y = 12 * T - 90; c.save(); c.translate(x, y); human(c, t, { ph: 9, legs: "#3a2a22", coat: "#5a2a22", coatD: "#3a1a16", belt: "#2a1a10", skin: "#d8a888", head: c2 => poly(c2, [-3.6, -0.6, -3, -4, 3, -4, 3.8, -0.6], "#6a6260"), arms: c2 => { limb(c2, 2, -19, 4, -13, 1.8, "#5a2a22"); limb(c2, 4, -30, 4, 2, 0.8, "#6a4a2a"); poly(c2, [3, -30, 4, -34, 5, -30], "#c8c0b8"); } }); c.restore(); }
@@ -1582,7 +1573,7 @@
       try { records("death"); } catch (err) { console.error(err); }
       return r;
     });
-    if (Z.ui && Z.ui.ending) { const end0 = Z.ui.ending; Z.ui.ending = function () { try { records("end"); } catch (_) {} return end0.apply(this, arguments); }; }
+    Z.fenster("ending", "lager", { vor() { records("end"); } });
     /* Alwin: Kenne deinen Feind */
     H.aussen("hitEnemy", "lager", function (a, weiter) {
       const e = a[0]; let dmg = a[1];
@@ -1752,7 +1743,7 @@
   };
   function S() { const m = Z.meta; if (!m) return null; let s = m.w39lager; if (!s || typeof s !== "object" || Array.isArray(s)) s = m.w39lager = {}; s.n = +s.n || 0; if (!s.sp || typeof s.sp !== "object") s.sp = {}; s.tip = +s.tip || 0; return s; }
   const gast = () => !!(Z.online && Z.online.S && Z.online.S.role === "guest");
-  const lo = () => !!(Z.gq && Z.gq.level === 0);
+  const lo = Z.U.schlank;
   const nieGeschmiedet = () => { const m = Z.meta || {}; const any = o => o && Object.keys(o).some(k => (o[k] | 0) > 0); return !any(m.wlvl) && !any(m.up) && !any(m.luck); };
   const ersterKauf = () => { const m = Z.meta || {}; return m.found && Object.keys(m.found).length ? 18 : 40; }; /* billigstes Schärfen (ui.js lvlCost) bzw. Zähigkeit I */
   const splitterTipp = () => { const m = Z.meta || {}; return (m.shards | 0) >= ersterKauf() && nieGeschmiedet(); };
@@ -1827,10 +1818,9 @@
     }
   }
   function wire() {
-    const wp0 = Z.drawWorldProps; let err = 0;
-    Z.drawWorldProps = function (c, t) { const r = wp0 ? wp0.apply(this, arguments) : undefined; try { draw(c, t); } catch (e) { if (!err) { err = 1; console.error("W39 Lager", e); } } return r; };
+    let err = 0;
+    Z.dazu("drawWorldProps", function (c, t) { try { draw(c, t); } catch (e) { if (!err) { err = 1; console.error("W39 Lager", e); } } });
     const u = Z.ui; if (u && u.npc && !u.npc._w39) { const n0 = u.npc; u.npc = function (id) { try { const s = S(); if (s && ROLLE[id]) s.sp[id] = 1; } catch (_) {} return n0.apply(this, arguments); }; u.npc._w39 = true; }
   }
   setTimeout(() => setTimeout(wire, 0), 0); /* nach auftraege.js/lager.js-Hüllen */
-  Z.w39lager = { S, splitterTipp, ersterKauf };
 })();

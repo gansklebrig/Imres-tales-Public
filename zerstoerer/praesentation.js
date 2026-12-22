@@ -9,7 +9,7 @@
 (function () {
   "use strict";
   const Z = window.Z, FX = Z.fx, A = Z.audio, L = v => Z.L(v), inp = Z.input, ui = Z.ui;
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
   const TAU = Math.PI * 2;
   const easeIO = u => (u <= 0 ? 0 : u >= 1 ? 1 : u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -105,7 +105,6 @@
     A.play(cursed ? "dark" : rar >= 3 ? "holy" : "pickup", { vol: 0.6 });
     if (cursed) { A.play("chain", { vol: 0.5 }); inp.rumble && inp.rumble(0.35, 260); }
   };
-  Z.presenting = () => !!pres;
 
   function stepPresent(dt) {
     const p = pres, P = Z.player;
@@ -308,9 +307,7 @@
   }
 
   /* in jedes Bild einhängen */
-  const after0 = Z.drawAfterLight;
-  Z.drawAfterLight = function (c, cam, W, H, t) {
-    if (after0) after0.apply(this, arguments);
+  Z.dazu("drawAfterLight", function (c, cam, W, H, t) {
     const now = performance.now(), dt = Math.min(0.05, (now - (lastNow || now)) / 1000); lastNow = now;
     const P = Z.player;
     if (pend && P) {
@@ -321,7 +318,7 @@
     const cardEl = document.getElementById("card"); if (cardEl) cardEl.hidden = true;
     if (!ui.modalOpen) stepPresent(dt);
     if (pres) drawPresent(c, cam, W, H);
-  };
+  });
 
   /* ---------- Aufheben: Vorführung anstoßen, Verfluchtes erst ansehen ---------- */
   const offer0 = ui.offerItem;

@@ -24,7 +24,7 @@
   "use strict";
   const Z = window.Z; if (!Z || Z.ebenen99) return;
   const L = v => Z.L(v);
-  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
   if (Z.settings && typeof Z.settings.ebenen99 !== "boolean") Z.settings.ebenen99 = true;
   const an = () => !Z.settings || Z.settings.ebenen99 !== false;
   const kannSchieben = !!(window.CSS && CSS.supports && CSS.supports("translate", "1px 1px"));
@@ -80,7 +80,7 @@
 
   /* ---------- feste Hindernisse: Touch-Knöpfe, HUD (zwischengespeichert) ---------- */
   const FEST = { r: null, t: 0 };
-  addEventListener("resize", () => { FEST.r = null; });
+  addEventListener("resize", () => { FEST.r = null; for (const k in ZU) frei(ZU[k]); /* andere Fenstergröße = anderes --hud */ });
   addEventListener("orientationchange", () => { FEST.r = null; });
   function fest(jetzt) {
     if (FEST.r && jetzt - FEST.t < 400 && jetzt >= FEST.t) return FEST.r;
@@ -149,7 +149,11 @@
     dx = Math.round(dx); dy = Math.round(dy);
     if (z.dx === dx && z.dy === dy) return;
     z.dx = dx; z.dy = dy;
-    z.el.style.translate = dx || dy ? dx + "px " + dy + "px" : "";
+    /* gemessen wird in Bildschirmpunkten, „translate“ zählt aber in den Maßen des Elements: Karte und Sprechblase tragen das
+       CSS-zoom der Anzeige (--hud, auf kleinen Schirmen 0,7). Ohne Umrechnung lag die Karte daneben, der nächste Lauf rechnete
+       mit einem falschen eigenen Platz – und schob sie zurück, immer im Wechsel. */
+    const f = z.el.currentCSSZoom || +getComputedStyle(z.el).zoom || 1;
+    z.el.style.translate = dx || dy ? (dx / f).toFixed(2) + "px " + (dy / f).toFixed(2) + "px" : "";
   }
   function klasse(z, k, v) { if (z.el.classList.contains(k) !== v) z.el.classList.toggle(k, v); }
   function frei(z) { if (!z.el) return; setze(z, 0, 0); klasse(z, "e99weg", false); klasse(z, "e99durch", false); z.weg = z.durch = false; z.seit = 0; }
@@ -164,6 +168,22 @@
     return true;
   }
   let letzt = 0, warAn = true, geplant = false;
+  function weltmeldungen(jetzt, t0, platz, trifft, titelWeg) {
+    /* Weltmeldungen („Geheimnis 1/7“, Fallen-Hinweis …): kurze Zeilen an der Welt – über Wichtigerem treten sie zurück */
+    document.querySelectorAll(".weltmeldung").forEach(el => {
+      const q = el.getBoundingClientRect(), w = q.width > 1 && trifft(platz, R(q.left, q.top, q.right, q.bottom));
+      if (el.classList.contains("e99weg") !== w) { el.classList.toggle("e99weg", w); if (w) stat.weg++; }
+    });
+    { const zm = ZU.meldungen; let mw = !!(zm && zm.weg);
+      // W99b: höchstens 4 s am Stück warten – liegt dauerhaft Wichtigeres im Meldungsbereich, verfallen sie wie früher (sonst blieben sie ewig)
+      if (mw) { if (!zm.wartet0) zm.wartet0 = jetzt; if (jetzt - zm.wartet0 > 4000) mw = false; } else if (zm) zm.wartet0 = 0;
+      if (Z.ui && !!Z.ui.w99warte !== mw) Z.ui.w99warte = mw; } /* Meldungen warten, solange sie zurückstehen */
+    /* Titelkarte: blendet sie schon aus („an“ ist weg), bleibt sie zurückgetreten. Sonst schaukelte es sich auf: ausgeblendet zählt
+       sie nicht mehr als Hindernis → kommt zurück → zählt wieder → tritt zurück … */
+    { const z = ZU.banner; if (z && z.el && z.weg && !(z.el.classList.contains("an") && document.body.classList.contains("banner-an"))) titelWeg = true;
+      if (z && z.el && z.weg !== titelWeg) { z.weg = titelWeg; klasse(z, "e99weg", titelWeg); if (titelWeg) stat.weg++; } }
+    stat.ms += performance.now() - t0;
+  }
   function lauf(jetzt) {
     const t0 = performance.now();
     stat.laeufe++;
@@ -238,17 +258,7 @@
       if (durch && !z.durch) stat.durch++;
       z.durch = durch; klasse(z, "e99durch", durch);
     }
-    /* Weltmeldungen („Geheimnis 1/7“, Fallen-Hinweis …): kurze Zeilen an der Welt – über Wichtigerem treten sie zurück */
-    document.querySelectorAll(".weltmeldung").forEach(el => {
-      const q = el.getBoundingClientRect(), w = q.width > 1 && trifft(platz, R(q.left, q.top, q.right, q.bottom));
-      if (el.classList.contains("e99weg") !== w) { el.classList.toggle("e99weg", w); if (w) stat.weg++; }
-    });
-    { const zm = ZU.meldungen; let mw = !!(zm && zm.weg);
-      // W99b: höchstens 4 s am Stück warten – liegt dauerhaft Wichtigeres im Meldungsbereich, verfallen sie wie früher (sonst blieben sie ewig)
-      if (mw) { if (!zm.wartet0) zm.wartet0 = jetzt; if (jetzt - zm.wartet0 > 4000) mw = false; } else if (zm) zm.wartet0 = 0;
-      if (Z.ui && !!Z.ui.w99warte !== mw) Z.ui.w99warte = mw; } /* Meldungen warten, solange sie zurückstehen */
-    { const z = ZU.banner; if (z && z.el && z.weg !== titelWeg) { z.weg = titelWeg; klasse(z, "e99weg", titelWeg); if (titelWeg) stat.weg++; } }
-    stat.ms += performance.now() - t0;
+    weltmeldungen(jetzt, t0, platz, trifft, titelWeg);
   }
   // W99c: billige Kennung (ohne Layout): Klassen und hidden aller Ebenen + body.banner-an
   let sigAlt = "", schub = 0, mikro = false;
@@ -269,6 +279,8 @@
       const sg = sig99c(); if (sg === sigAlt) return;
       sigAlt = sg; schub = 4;
       try { letzt = performance.now(); lauf(letzt); } catch (e) { console.error("ebenen99", e); }
+      mo.takeRecords(); /* eigene Änderungen (e99weg an der Titelkarte) nicht noch einmal melden lassen: Mikroaufgaben laufen vor dem
+        nächsten Bild – hebt ein Lauf den vorigen wieder auf, käme nie wieder eines (Spiel eingefroren, etwa jeder 60. Laufbeginn auf 640×360) */
     });
     mo.observe(bn, { attributes: true, attributeFilter: ["class", "style", "hidden"] });
     mo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
@@ -327,30 +339,10 @@
   setInterval(p2Huellen, 2000); /* spätere Hüllen (figuren.js setzt drawRex nach) bleiben innen */
 
   /* ---------- Einstellungen: Komfort → „Hinweise weichen aus“ ---------- */
-  function menue() {
-    const ui = Z.ui; if (!ui || !ui.komfort || !ui.actions) return setTimeout(menue, 60);
-    const k0 = ui.komfort;
-    ui.komfort = function () {
-      const r = k0.apply(this, arguments);
-      try {
-        const box = document.querySelector("#modal .komfort"); if (!box || box.querySelector('[data-k="ebenen99"]')) return r;
-        const on = an(), seg = (v, n) => '<button class="k-seg' + (String(on) === v ? " an" : "") + '" role="radio" aria-checked="' + (String(on) === v) + '" data-act="e99set" data-arg="' + v + '">' + esc(L(n)) + "</button>";
-        const zeile = '<div class="k-zeile" data-k="ebenen99"><div class="k-text"><b>' + esc(L(["Hinweise weichen aus", "Hints make way"])) + "</b><small>" +
-          esc(L(["Hinweise, Karten und Sprechblasen legen sich nie über Touch-Knöpfe, Anzeigen oder wichtigere Texte und werden über nahen Gefahren durchscheinend.", "Hints, cards and speech bubbles never cover touch buttons, the HUD or more important text, and turn see-through over nearby danger."])) +
-          '</small></div><div class="k-wahl" role="radiogroup">' + seg("true", ["an", "on"]) + seg("false", ["aus", "off"]) + "</div></div>";
-        const vor = box.querySelector('[data-k="klar89"]') || box.querySelector('[data-k="einstieg64"]');
-        if (vor) vor.insertAdjacentHTML("afterend", zeile); else { const a = box.querySelector(".k-schnell"); if (a) a.insertAdjacentHTML("beforebegin", zeile); else box.insertAdjacentHTML("beforeend", zeile); }
-      } catch (e) { console.error("ebenen99", e); }
-      return r;
-    };
-    ui.actions.e99set = (arg, btn) => {
-      Z.settings.ebenen99 = String(arg) === "true"; Z.saveSettings && Z.saveSettings();
-      const w = btn && btn.closest(".k-wahl");
-      if (w) w.querySelectorAll(".k-seg").forEach(x => { const a = x === btn; x.classList.toggle("an", a); x.setAttribute("aria-checked", a); });
-      if (!Z.settings.ebenen99) allesFrei();
-    };
-  }
-  setTimeout(menue, 0);
+  Z.menue.wahl({ k: "ebenen99", act: "e99set", s: "ebenen99", unter: ['[data-k="klar89"]', '[data-k="einstieg64"]'],
+    text: ["Hinweise weichen aus", "Hints make way"],
+    info: ["Hinweise, Karten und Sprechblasen legen sich nie über Touch-Knöpfe, Anzeigen oder wichtigere Texte und werden über nahen Gefahren durchscheinend.", "Hints, cards and speech bubbles never cover touch buttons, the HUD or more important text, and turn see-through over nearby danger."],
+    danach: v => { if (!v) allesFrei(); } });
 
   Z.ebenen99 = {
     stand: () => Object.assign({ an: an(), schieben: kannSchieben, msJe: stat.laeufe ? +(stat.ms / stat.laeufe).toFixed(3) : 0 }, stat),

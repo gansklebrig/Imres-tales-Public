@@ -6,7 +6,7 @@
   "use strict";
   const Z = window.Z, FX = Z.fx, A = Z.audio, L = v => Z.L(v);
   const { glow } = Z.draw;
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
   const CURSE = [
     null,
     { n: 10, mul: 1.9, name: ["Verflucht", "Cursed"], extra: [] },
@@ -65,13 +65,11 @@
     return '<div class="ic-fluch">☠ <b>' + esc(L(c.name)) + "</b> · " + (pw ? '<div class="ic-kraft"><b>' + esc(L(pw.n)) + "</b> – " + esc(L(pw.d)) + "</div>" : "") + (done ? L(["Fluch gebrochen – volle Kraft", "Curse broken – full power"]) : L(["Schaden ×", "Damage ×"]) + c.mul.toFixed(1) + " · " + L(["bis ", "until "]) + c.n + L([" Kills tötet dich jeder Treffer", " kills, any hit kills you"])) + "</div>";
   };
   /* Verfluchte Funde leuchten violett */
-  const draw0 = Z.drawParcours;
-  Z.drawParcours = function (c, t) {
-    if (draw0) draw0(c, t);
+  Z.dazu("drawParcours", function (c, t) {
     const cam = Z.cam;
     for (const p of Z.pickups) if (p.kind === "item" && p.it && p.it.cursed && p.x > cam.x - 40 && p.x < cam.x + cam.w + 40 && p.y > cam.y - 30 && p.y < cam.y + cam.h + 40) {
       c.save(); c.globalCompositeOperation = "lighter"; glow(c, p.x, p.y - 8, 14 + p.it.cursed * 4 + Math.sin(t * 5) * 2, "rgba(170,40,255,.5)"); c.restore();
       if (Math.random() < 0.15) FX.p({ x: p.x + (Math.random() - 0.5) * 10, y: p.y - 6, vx: 0, vy: -24, life: 0.8, size: 1.8, col: "#c040ff", kind: "glow", add: true });
     }
-  };
+  });
 })();

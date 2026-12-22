@@ -173,20 +173,10 @@
     a.zsOffWeg = () => frage(L(["Offline-Daten löschen", "Delete offline data"]), L(["Alle gespeicherten Klänge löschen? Das Spiel selbst bleibt offline nutzbar, Klänge kommen beim Spielen wieder.", "Delete all stored sounds? The game itself stays available offline; sounds return while playing."]), L(["Löschen", "Delete"]), () => { OF.ende = null; senden("loeschen"); });
     a.zsOffZu = () => { OF.offen = false; u.close(); try { u.settings(); } catch (_) {} };
     a.zsOffOpen = () => { u.onClose = null; offlineFenster(); };
-    if (u.settings._zsOff) return;
-    const s0 = u.settings;
-    u.settings = function () {
-      const r = s0.apply(this, arguments);
-      try {
-        const box = document.querySelector("#modal .einst");
-        if (swOk && box && !box.querySelector('[data-act="zsOffOpen"]')) {
-          const b = document.createElement("button"); b.className = "steuerknopf"; b.dataset.act = "zsOffOpen"; b.textContent = "⬇ " + L(["Offline spielen …", "Play offline …"]);
-          const g = box.querySelector('[data-act="w31Bericht"]') || box.querySelector('[data-act="graphics"]'); if (g) g.after(b); else box.appendChild(b);
-        }
-      } catch (_) {}
-      return r;
-    };
-    Object.keys(s0).forEach(k => { u.settings[k] = s0[k]; }); u.settings._zsOff = true;
+    Z.menue.einbau("settings", m => {
+      const b = document.createElement("button"); b.className = "steuerknopf"; b.dataset.act = "zsOffOpen"; b.textContent = "⬇ " + L(["Offline spielen …", "Play offline …"]);
+      (m.querySelector('[data-act="w31Bericht"]') || m.querySelector('[data-act="graphics"]')).after(b);
+    });
   }
   if (swOk) setTimeout(wireOff, 0);
 

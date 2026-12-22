@@ -41,7 +41,7 @@
   const stoppAn = () => an() && (!Z.settings || Z.settings.stopp115 !== false);
   let mq = null; try { mq = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : null; } catch (_) {}
   const ruhig = () => !!(mq && mq.matches) || !!(Z.settings && Z.settings.shake === 0) || !!Z.w115ruhig;
-  const low = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini || Z.gq.level === 0));
+  const low = Z.U.schlank;
   const gast = () => { const o = Z.online && Z.online.S; return !!(o && o.playing && o.role === "guest"); };
   const online = () => { const o = Z.online && Z.online.S; return !!(o && o.playing && o.role); };
   const EIGEN = { melee: 1, ranged: 1, skill: 1 };
@@ -121,8 +121,8 @@
       const dir = o.dir || (e.x + e.w / 2 > P.x + P.w / 2 ? 1 : -1);
       const tod = !war && !!e.dead, krit = !!o.crit;
       const art = tod ? "tod" : krit ? "krit" : "";
-      /* Trefferpunkt: Körpermitte auf der Seite, von der der Schlag kommt */
-      const x = e.x + e.w / 2 - dir * Math.min(e.w * 0.3, 8), y = e.y + e.h * (kl === "schwer" ? 0.5 : 0.42);
+      /* Trefferpunkt: bei Kleinen die Körpermitte, etwas zur Seite des Schlags; bei Großen die Stelle, an der es trifft */
+      const [tx, y] = Z.treffpunkt(e, o, P, kl === "schwer" ? 0.5 : 0.42), x = tx - (tx === e.x + e.w / 2 ? dir * Math.min(e.w * 0.3, 8) : 0);
       aufprall(x, y, dir, material(e), kl, art);
       if (art) {
         if (krit) stat.krit++; if (tod) stat.tod++;
@@ -360,37 +360,15 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(anbringen, 0)); else setTimeout(anbringen, 0);
 
   /* ---------- Schalter in „Grafik & Leistung“ ---------- */
-  const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+  const esc = Z.U.esc;
   const ZEILEN = [
     ["wucht115", ["Wuchtige Treffer (Spur und Aufprall je Waffe und Material)", "Heavy hits (trail and impact per weapon and material)"],
       ["Schwere Waffen ziehen einen breiten Glutbogen, schnelle dünne Sicheln, Stiche einen Keil; Aufprall je Fleisch, Knochen, Rüstung, Geist.", "Heavy weapons draw a wide ember arc, fast ones thin crescents, thrusts a wedge; impacts per flesh, bone, armour, spirit."]],
     ["stopp115", ["Trefferstopp & Zoom bei Krit/Todesstoß", "Hit-stop & zoom on crit/killing blow"],
       ["Kurzer Halt und leichter Zoom nur beim Kritischen und beim Todesstoß. Bei „Bewegung reduzieren“ immer aus.", "Brief pause and slight zoom only on crits and killing blows. Always off with reduced motion."]]
   ];
-  function menue() {
-    const ui = Z.ui; if (!ui || typeof ui.graphics !== "function") return setTimeout(menue, 60);
-    const g0 = ui.graphics;
-    ui.graphics = function () {
-      const r = g0.apply(this, arguments);
-      try {
-        const m = document.getElementById("modal"); if (!m || m.querySelector("[data-w115]")) return r;
-        const cap = m.querySelector("[data-cap]"), lab = cap && cap.closest("label"); if (!lab) return r;
-        let vor = lab;
-        for (const z of ZEILEN) {
-          const el = document.createElement("label"); el.className = "schalter";
-          el.innerHTML = '<input type="checkbox" data-w115="' + z[0] + '"' + (Z.settings[z[0]] !== false ? " checked" : "") + "> " + esc(L(z[1]));
-          el.title = L(z[2]);
-          vor.insertAdjacentElement("afterend", el); vor = el;
-          el.querySelector("input").onchange = e => {
-            Z.settings[z[0]] = !!e.target.checked; Z.saveSettings && Z.saveSettings();
-            if (!e.target.checked) { if (z[0] === "wucht115") { spuren.length = 0; aufpr.length = 0; blitze.length = 0; glutT = 0; } pend = null; Zm.t = 9; zoomSetzen(0); }
-          };
-        }
-      } catch (err) { console.error("W115", err); }
-      return r;
-    };
-  }
-  menue();
+  for (let i = 0; i < ZEILEN.length; i++) Z.menue.haken({ wo: "graphics", k: "w115", wert: ZEILEN[i][0], s: ZEILEN[i][0], text: ZEILEN[i][1], info: ZEILEN[i][2], unter: i ? ['[data-w115="' + ZEILEN[i - 1][0] + '"]'] : ["[data-cap]"],
+    danach: v => { if (v) return; if (!i) { spuren.length = 0; aufpr.length = 0; blitze.length = 0; glutT = 0; } pend = null; Zm.t = 9; zoomSetzen(0); } });
 
   Z.wucht115 = {
     stand: () => ({ an: an(), stopp: stoppAn(), ruhig: ruhig(), low: low(), spurenAktiv: spuren.length, aufpralleAktiv: aufpr.length, blitzeAktiv: blitze.length,

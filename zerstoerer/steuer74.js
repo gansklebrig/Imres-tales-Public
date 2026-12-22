@@ -163,29 +163,13 @@
   };
 
   /* ---------- Einstellungen: Abschnitt „Steuergefühl“ ---------- */
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const esc = Z.U.esc;
   const ZEILEN = [
     ["puffer74", ["Eingaben vormerken (Angriff, Sprung, Rolle während Schlag oder Taumel)", "Input buffer (attack, jump, roll during swings or stagger)"]],
     ["ziel74", ["Nahkampf-Zielhilfe (Touch/Controller: zum Gegner drehen, kurzer Ausfallschritt)", "Melee aim assist (touch/controller: turn to enemy, short lunge)"]],
     ["pad74", ["Controller-Feinabfrage (kurze Tipps auch bei wenig fps, Rolle folgt leichter Stickneigung)", "Precise controller polling (short taps at low fps, roll follows slight stick tilt)"]]
   ];
-  function menue() {
-    const ui = Z.ui; if (!ui || typeof ui.settings !== "function") return setTimeout(menue, 60);
-    const s0 = ui.settings;
-    ui.settings = function () {
-      const r = s0.apply(this, arguments);
-      try {
-        const box = document.querySelector("#modal .einst"); if (!box || box.querySelector(".w74-steuer")) return r;
-        const html = '<div class="w74-steuer"><b class="w74-kopf">' + esc(L(["Steuergefühl", "Control feel"])) + "</b>" + ZEILEN.map(z => '<label class="schalter"><input type="checkbox" data-w74="' + z[0] + '"' + (an(z[0]) ? " checked" : "") + "> " + esc(L(z[1])) + "</label>").join("") + "</div>";
-        const aim = box.querySelector('[data-set="autoAim"]'), ziel = aim && aim.closest("label");
-        if (ziel) ziel.insertAdjacentHTML("beforebegin", html); else box.insertAdjacentHTML("beforeend", html);
-        box.querySelectorAll("[data-w74]").forEach(c => { c.onchange = () => { Z.settings[c.dataset.w74] = c.checked; Z.saveSettings && Z.saveSettings(); }; });
-      } catch (e) { console.error("W74", e); }
-      return r;
-    };
-  }
-  menue();
-  try { const st = document.createElement("style"); st.textContent = ".w74-steuer{display:flex;flex-direction:column;gap:.15em;margin:.35em 0;padding:.35em .5em;border-left:2px solid #b8742a;background:rgba(80,40,20,.18)} .w74-steuer .w74-kopf{font-size:.9em;color:#e8b070;letter-spacing:.04em}"; document.head.appendChild(st); } catch (_) {}
+  Z.menue.gruppe({ cls: "w74-steuer", kopf: ["Steuergefühl", "Control feel"], ueber: '[data-set="autoAim"]', zeilen: ZEILEN.map(z => ({ k: "w74", wert: z[0], text: z[1], lies: () => an(z[0]), setze: v => { Z.settings[z[0]] = v; } })) });
 
   Z.steuer74 = {
     stand: () => Object.assign({ puffer: an("puffer74"), pad: an("pad74"), ziel: an("ziel74") }, stat),

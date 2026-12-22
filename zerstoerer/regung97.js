@@ -16,11 +16,7 @@
       Werfer holen mit dem ganzen Körper aus und werfen mit Nachschwung nach vorn.
    4. Treffer: das Weißblitzen allein – jetzt ein Zurückzucken je Gewicht (kleine Gegner fliegen fast aus dem Stand,
       Schwere wanken kaum, Bosse nur ein Ruck) mit Nachfedern.
-   5. Boss-Auftritt ohne Inszenierung: beim Aufsetzen ducken, sich aufrichten, brüllen (Zittern, Druckring am Kopf,
-      Staubwolken an den Füßen, kurzes Beben).
-   6. Phasenwechsel kaum am Körper zu sehen: beim Aufladen zieht sich der Boss zusammen und bebt, beim Wechsel bäumt er sich
-      auf (Glutfunken steigen auf); danach umgibt Bosse ohne eigene Phasen-Aura eine pulsierende Glut-Aura mit Funken.
-   7. Großer Boss-Angriff: deutlicheres Anspannen vor dem Schlag und Vorschnellen beim Auslösen.
+   Bosse laufen hier nicht durch: ihre Bewegung steckt im eigenen Skelett (bossgestalt.js).
    Nur Zeichnen: Zeiten, Trefferzonen, Gegnerliste unverändert. Alles außerhalb der Gestalt (Ganzkörper-Transformation um
    die Füße, Spur danach in Weltkoordinaten) – der Sprite-Zwischenspeicher (sprite85) bleibt unberührt und korrekt.
    Handheld (Stufe 0): nur die Wischspur (eine Füllung, ohne Saum) und die Körperbewegungen, keine Funken/Aura-Teilchen.
@@ -33,13 +29,12 @@
   const PI = Math.PI, L = a => (Z.settings && Z.settings.lang === "en" ? a[1] : a[0]);
   if (Z.settings && typeof Z.settings.regung97 !== "boolean") Z.settings.regung97 = true;
   const an = () => !Z.settings || (Z.settings.regung97 !== false && Z.settings.regung80 !== false);
-  const mq = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : null;
-  const ruhig = () => !!(mq && mq.matches) || !!(Z.settings && Z.settings.shake === 0);
-  const low = () => !!(Z.gq && (Z.gq.lean || Z.gq.level === 0));
-  const cl = (v, a, b) => (v < a ? a : v > b ? b : v), lp = (a, b, k) => a + (b - a) * k;
-  const eo = k => 1 - (1 - k) * (1 - k);
-  const stat = { spuren: 0, spurBilder: 0, zucken: 0, auftritt: 0, aufbaeumen: 0, aura: 0, fern: 0, f: 0 };
-  const letzt = { rot: 0, sx: 1, sy: 1, ox: 0, oy: 0 }, letztB = { rot: 0, sx: 1, sy: 1, ox: 0, oy: 0 }; /* zuletzt angewandt (Prüfhilfe; B = Boss) */
+  const ruhig = Z.U.ruhig;
+  const low = Z.U.schlank;
+  const cl = Z.U.clamp, lp = Z.U.lerp;
+  const eo = Z.U.easeOut;
+  const stat = { spuren: 0, spurBilder: 0, zucken: 0, fern: 0, f: 0 };
+  const letzt = { rot: 0, sx: 1, sy: 1, ox: 0, oy: 0 }; /* zuletzt angewandt (Prüfhilfe) */
   const setz = (o, r, sx, sy, ox, oy) => { o.rot = r; o.sx = sx; o.sy = sy; o.ox = ox; o.oy = oy; };
 
   /* Angriffsarten mit Wischspur: Form der Spur */
@@ -48,11 +43,10 @@
   const ES = new WeakMap();
   function st(e) {
     let s = ES.get(e);
-    if (!s) { s = { lt: null, pf: e.flash || 0, pk: e.kbT || 0, zt: 9, zA: 0, zd: 1, sp: null, ia: null, aph: "", phs: e.phase || 0, rt: 9, rk: 0, gr: false, au: 0 }; ES.set(e, s); }
+    if (!s) { s = { lt: null, pf: e.flash || 0, pk: e.kbT || 0, zt: 9, zA: 0, zd: 1, sp: null, aph: "", rk: 0 }; ES.set(e, s); }
     return s;
   }
   function gewicht(e, d) {
-    if (d.boss) return 0.22;
     const sz = e.size || 1;
     if (d.heavy || sz > 1.25 || e.h >= 26) return 0.45;
     if (e.h <= 12 || sz < 0.9) return 1.25;
@@ -75,7 +69,7 @@
       s.zt += dt;
     }
     /* 1.–3. Angriffe gewöhnlicher Gegner */
-    if (a && !d.boss) {
+    if (a) {
       const ph = act.phase, w = Math.min(1.2, gewicht(e, d) + 0.25);
       if (ph === "act" && s.aph !== "act") s.sp = SPUR[a.k] && a.box && !a.proj ? { t: 0, k: a.k, a: a } : null;
       if (ph === "act" && s.aph !== "act" && FERN[a.k]) { s.rk = 0; stat.fern++; }
@@ -97,73 +91,10 @@
       }
       s.aph = ph;
     } else s.aph = "";
-    /* 7. Großer Boss-Angriff: Anspannen und Vorschnellen */
-    if (d.boss && e.mv && d.moves && d.moves[e.mv.id] && !(e.intro > 0)) {
-      const m = e.mv, md = d.moves[m.id];
-      if (m.stage === "pre" && (md.pre || 0.5) >= 0.35) { const p = eo(cl(m.t / Math.max(0.01, md.pre || 0.5), 0, 1)); sy *= 1 - 0.05 * p; sx *= 1 + 0.035 * p; rot -= f * 0.05 * p; }
-      else if (m.stage === "act") { const q = cl(m.t / 0.22, 0, 1); sx *= 1 + 0.06 * (1 - q); sy *= 1 + 0.03 * Math.sin(q * PI); }
-    }
-    if (d.boss) {
-      /* 5. Auftritt: ducken, aufrichten, brüllen */
-      if (e.intro > 0 && s.ia == null) s.ia = -1;
-      /* Start beim Aufsetzen (Landung) bzw. nach 0,7 s Auftritt (Arena-Bosse erscheinen erst nach der Einblendung); nur wer steht, duckt sich (auch „Flieger“ wie Themberchaud auf dem Hort) */
-      if (s.ia === -1 && e.intro > 0 && (e.onGround || e.intro < 1.1)) { s.ia = 0; s.gr = !!e.onGround || !(Math.abs(e.vy || 0) > 5); stat.auftritt++; }
-      if (s.ia != null && s.ia >= 0 && s.ia < 1.4) {
-        const u = s.ia, g = s.gr;
-        let ky = 1;
-        if (u < 0.14) ky = 1 - (g ? 0.13 : 0.05) * Math.sin(u / 0.14 * PI / 2);
-        else if (u < 0.42) ky = lp(g ? 0.87 : 0.95, 1.08, eo((u - 0.14) / 0.28));
-        else if (u < 1.05) { ky = lp(1.08, 1.03, (u - 0.42) / 0.63); rot -= f * 0.07 * Math.sin(cl((u - 0.42) / 0.63, 0, 1) * PI); if (!still) ox += Math.sin(time * 70) * 0.7; }
-        else ky = lp(1.03, 1, eo((u - 1.05) / 0.35));
-        sy *= ky; sx *= 1 - (ky - 1) * 0.6;
-        if (u < 0.42 && u + dt >= 0.42) bruellen(e, d, g, still);
-        s.ia += dt;
-      }
-      /* 6. Phasenwechsel: Aufladen = zusammenziehen und beben, Wechsel = aufbäumen */
-      if (e.trans && !e.trans.fired) { const p = eo(cl((e.trans.t || 0) / 0.8, 0, 1)); sy *= 1 - 0.08 * p; sx *= 1 + 0.05 * p; if (!still) ox += Math.sin(time * 55) * 0.9 * p; }
-      const phn = e.phase || 0;
-      if (phn > s.phs) { s.rt = 0; stat.aufbaeumen++; glutfunken(e, d); }
-      s.phs = phn;
-      if (s.rt < 0.9) {
-        const u = s.rt, k = u < 0.18 ? eo(u / 0.18) : Math.exp(-(u - 0.18) * 4.5) * (1 + 0.15 * Math.sin((u - 0.18) * 14));
-        rot -= f * 0.15 * k; sy *= 1 + 0.1 * k; sx *= 1 - 0.05 * k; oy -= 2.5 * k;
-        s.rt += dt;
-      }
-    }
     if (still) { rot = 0; ox = 0; oy = 0; if (sx !== 1 || sy !== 1) { sx = lp(1, sx, 0.35); sy = lp(1, sy, 0.35); } }
-    setz(d.boss ? letztB : letzt, rot, sx, sy, ox, oy);
+    setz(letzt, rot, sx, sy, ox, oy);
     return [rot, sx, sy, ox, oy];
   }
-  function bruellen(e, d, boden, still) {
-    try {
-      const F = Z.fx; if (!F) return;
-      const cx = e.x + e.w / 2, fy = e.y + e.h, hx = cx + (e.face || 1) * e.w * 0.3, hy = e.y + e.h * 0.3;
-      if (F.ring) F.ring(hx, hy, 34 + e.w * 0.6, "#ffd8a0", 0.45, 2);
-      if (!low() && boden && F.burst) for (const s of [-1, 1]) F.burst(cx + s * e.w * 0.35, fy - 1, 6, { col: Z.dustCol || "#8a7a70", sp: 70, ang: s > 0 ? -0.15 : PI + 0.15, spread: 0.5, life: 0.55, size: 3, kind: "smoke", g: -12 });
-      if (!still && F.addShake) F.addShake(4);
-    } catch (err) { if (!stat.f++) console.error("W97", err); }
-  }
-  function glutfunken(e, d) {
-    if (low()) return;
-    try {
-      const F = Z.fx; if (!F || !F.burst) return;
-      F.burst(e.x + e.w / 2, e.y + e.h * 0.55, 22, { col: ["#ff8a3a", "#ffd27a", "#ff5a2a"], sp: 150, ang: -PI / 2, spread: 1.3, life: 0.9, size: 2.2, kind: "glow", add: true, g: -60 });
-    } catch (err) { if (!stat.f++) console.error("W97", err); }
-  }
-
-  /* ---------- 6. Glut-Aura hinter Bossen in späteren Phasen (nur wo bossphasen keine eigene Aura zeichnet) ---------- */
-  function aura(c, e, d, time, s) {
-    if (!d.boss || e.dead || (e.phase || 0) < 1 || e.aura || e.trans || e.hidden > 0 || e.intro > 0) return;
-    const cx = e.x + e.w / 2, cy = e.y + e.h * 0.55, pu = 0.5 + 0.5 * Math.sin(time * 3.4 + (e.anim || 0));
-    const r = Math.max(e.w, e.h) * (0.72 + 0.12 * pu);
-    if (Z.draw && Z.draw.glow) Z.draw.glow(c, cx, cy, r, "rgba(255,110,40,.9)", 0.26 + 0.1 * pu);
-    stat.aura++;
-    if (!low() && Z.fx && Z.fx.p) {
-      s.au += 1;
-      if (s.au % 4 === 0) Z.fx.p({ x: cx + (Math.random() - 0.5) * e.w * 0.9, y: e.y + e.h - Math.random() * e.h * 0.5, vx: (Math.random() - 0.5) * 16, vy: -35 - Math.random() * 35, life: 0.7, size: 1.7, col: Math.random() < 0.5 ? "#ff8a3a" : "#ffc060", kind: "glow", add: true });
-    }
-  }
-
   /* ---------- 1. Wischspur (Weltkoordinaten, nach der Gestalt) ---------- */
   function spur(c, e, d, s, dt) {
     const S = s.sp; if (!S) return;
@@ -218,7 +149,7 @@
     const c = a[0], e = a[1], time = a[2];
     if (!c || !e || !e.def || typeof time !== "number" || e.dead || !an() || !c.canvas || c.canvas.id !== "cv") {
       if (e && e.dead) ES.delete(e);
-      if (e && e.def && !an()) setz(e.def.boss ? letztB : letzt, 0, 1, 1, 0, 0);
+      if (e && e.def && !an()) setz(letzt, 0, 1, 1, 0, 0);
       return weiter(a);
     }
     const d = e.def;
@@ -226,14 +157,13 @@
     try {
       s = st(e);
       const dt = s.lt == null ? 0 : cl(time - s.lt, 0, 0.1); s.lt = time;
-      aura(c, e, d, time, s);
       T = e.frozenT > 0 ? null : regung(e, d, s, dt, time);
-      if (!T) setz(d.boss ? letztB : letzt, 0, 1, 1, 0, 0);
+      if (!T) setz(letzt, 0, 1, 1, 0, 0);
       s.dt = dt;
     } catch (err) { if (!stat.f++) console.error("W97", err); T = null; }
     let r;
     if (T && (T[0] || T[1] !== 1 || T[2] !== 1 || T[3] || T[4])) {
-      const cx = e.x + e.w / 2, fy = e.y + e.h, piv = d.fly && !(s.ia != null && s.ia >= 0 && s.ia < 1.4 && s.gr) ? -e.h * 0.5 : 0; /* Auftritt im Stand: um die Füße */
+      const cx = e.x + e.w / 2, fy = e.y + e.h, piv = d.fly ? -e.h * 0.5 : 0;
       c.save(); c.translate(cx + T[3] * (e.face || 1), fy + T[4] + piv); if (T[0]) c.rotate(T[0]); c.scale(T[1], T[2]); c.translate(-cx, -fy - piv);
       try { r = weiter(a); } finally { c.restore(); }
     } else r = weiter(a);
@@ -242,35 +172,16 @@
   });
 
   /* ---------- Schalter in „Grafik & Leistung“ (unter „Lebendige Figuren-Animation“) ---------- */
-  function menue() {
-    const ui = Z.ui; if (!ui || typeof ui.graphics !== "function") return setTimeout(menue, 60);
-    const g0 = ui.graphics;
-    ui.graphics = function () {
-      const r = g0.apply(this, arguments);
-      try {
-        const m = document.getElementById("modal"); if (!m || m.querySelector("[data-w97]")) return r;
-        const w80 = m.querySelector("[data-w80]"), cap = m.querySelector("[data-cap]");
-        const lab = (w80 && w80.closest("label")) || (cap && cap.closest("label")); if (!lab) return r;
-        const el = document.createElement("label"); el.className = "schalter";
-        el.innerHTML = '<input type="checkbox" data-w97="1"' + (Z.settings.regung97 !== false ? " checked" : "") + "> " +
-          L(["Ausdrucksstarke Gegner-Animation", "Expressive enemy animation"]);
-        el.title = L(["Wischspur bei Nahkampfhieben, Ausholen und Nachschwung, Spannen und Werfen, Zurückzucken je Gewicht, Boss-Auftritt mit Brüllen, Aufbäumen und Glut-Aura beim Phasenwechsel. Ändert nur das Bild.",
-          "Swipe trails on melee hits, wind-up and follow-through, drawing and throwing, weight-based flinch, boss entrance roar, rearing and ember aura on phase change. Only changes the picture."]);
-        lab.insertAdjacentElement("afterend", el);
-        el.querySelector("input").onchange = ev => { Z.settings.regung97 = !!ev.target.checked; Z.saveSettings && Z.saveSettings(); };
-      } catch (err) { console.error("W97", err); }
-      return r;
-    };
-  }
-  menue();
+  Z.menue.haken({ wo: "graphics", k: "w97", s: "regung97", unter: ['[data-w80]', '[data-cap]'],
+    text: ["Ausdrucksstarke Gegner-Animation", "Expressive enemy animation"],
+    info: ["Wischspur bei Nahkampfhieben, Ausholen und Nachschwung, Spannen und Werfen, Zurückzucken je Gewicht. Ändert nur das Bild.", "Swipe trails on melee hits, wind-up and follow-through, drawing and throwing, weight-based flinch. Only changes the picture."] });
 
   Z.regung97 = {
     stand: () => Object.assign({ an: an(), ruhig: ruhig(), low: low() }, stat),
     letzt: () => Object.assign({}, letzt),
-    letztBoss: () => Object.assign({}, letztB),
     gewicht: gewicht,
     /* effekte.js: Hiebspur-Ring überspringen, wenn hier eine Wischspur läuft */
-    spurVon: e => { const a = an() && e && e.act && e.act.a; return !!(a && SPUR[a.k] && a.box && !a.proj && e.def && !e.def.boss); },
-    reset: () => { for (const k in stat) stat[k] = 0; setz(letzt, 0, 1, 1, 0, 0); setz(letztB, 0, 1, 1, 0, 0); }
+    spurVon: e => { const a = an() && e && e.act && e.act.a; return !!(a && SPUR[a.k] && a.box && !a.proj && e.def); },
+    reset: () => { for (const k in stat) stat[k] = 0; setz(letzt, 0, 1, 1, 0, 0);  }
   };
 })();

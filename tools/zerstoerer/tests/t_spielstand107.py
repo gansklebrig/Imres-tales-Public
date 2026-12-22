@@ -86,7 +86,9 @@ with sync_playwright() as p:
                 not diff and pg.evaluate("Z.slots.active()") == aktiv, diff[:6])
         e0 = json.loads(ls0.get("imres-zerstoerer-einst", "{}"))
         e1 = pg.evaluate("Z.settings")
-        weg = [k for k in e0 if k not in e1 or (e1[k] != e0[k] and not isinstance(e0[k], (dict, list)))]
+        # „Gefahren-Formen“: alte Vorgabe war an; seit den gemalten Gefahren einmalig aus (Fassung formen103v = 2)
+        weg = [k for k in e0 if not (k == "formen103" and e1.get("formen103v") == 2 and e0.get("formen103v") != 2)
+               and (k not in e1 or (e1[k] != e0[k] and not isinstance(e0[k], (dict, list))))]
         T.check(name + ": Einstellungen erhalten", not weg, [(k, e0.get(k), e1.get(k)) for k in weg][:5])
         if "imres-zerstoerer-ton" in ls0:
             v0 = json.loads(ls0["imres-zerstoerer-ton"])

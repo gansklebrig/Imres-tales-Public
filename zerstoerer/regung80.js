@@ -28,11 +28,10 @@
   const PI = Math.PI, L = a => (Z.settings && Z.settings.lang === "en" ? a[1] : a[0]);
   if (Z.settings && typeof Z.settings.regung80 !== "boolean") Z.settings.regung80 = true;
   const an = () => !Z.settings || Z.settings.regung80 !== false;
-  const mq = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : null;
-  const ruhig = () => !!(mq && mq.matches) || !!(Z.settings && Z.settings.shake === 0);
-  const low = () => !!(Z.gq && (Z.gq.lean || Z.gq.level === 0));
-  const cl = (v, a, b) => (v < a ? a : v > b ? b : v), lp = (a, b, k) => a + (b - a) * k;
-  const eo = k => 1 - (1 - k) * (1 - k), eio = k => (k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k));
+  const ruhig = Z.U.ruhig;
+  const low = Z.U.schlank;
+  const cl = Z.U.clamp, lp = Z.U.lerp;
+  const eo = Z.U.easeOut, eio = Z.U.easeInOut;
   const letzt = { ezKx: 1, ezKy: 1, gKx: 1, gKy: 1 }; /* zuletzt angewandte Faktoren (Prüfhilfe) */
   const stat = { wendeEz: 0, wendeG: 0, atmen: 0, leichen: 0, leicheBilder: 0, staub: 0, f: 0 };
 
@@ -167,26 +166,10 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(reg, 0)); else setTimeout(reg, 0);
 
   /* ---------- Schalter in „Grafik & Leistung“ ---------- */
-  function menue() {
-    const ui = Z.ui; if (!ui || typeof ui.graphics !== "function") return setTimeout(menue, 60);
-    const g0 = ui.graphics;
-    ui.graphics = function () {
-      const r = g0.apply(this, arguments);
-      try {
-        const m = document.getElementById("modal"); if (!m || m.querySelector("[data-w80]")) return r;
-        const cap = m.querySelector("[data-cap]"), lab = cap && cap.closest("label"); if (!lab) return r;
-        const el = document.createElement("label"); el.className = "schalter";
-        el.innerHTML = '<input type="checkbox" data-w80="1"' + (an() ? " checked" : "") + "> " +
-          L(["Lebendige Figuren-Animation", "Lively character animation"]);
-        el.title = L(["Weiches Umdrehen, atmende Gegner, Gefallene sacken zusammen statt zu verschwinden, Staub bei mittleren Landungen. Ändert nur das Bild.",
-          "Smooth turning, breathing enemies, the fallen slump instead of vanishing, dust on medium landings. Only changes the picture."]);
-        lab.insertAdjacentElement("afterend", el);
-        el.querySelector("input").onchange = ev => { Z.settings.regung80 = !!ev.target.checked; Z.saveSettings && Z.saveSettings(); if (!Z.settings.regung80) leichen.length = 0; };
-      } catch (err) { console.error("W80", err); }
-      return r;
-    };
-  }
-  menue();
+  Z.menue.haken({ wo: "graphics", k: "w80", s: "regung80", unter: ['[data-cap]'],
+    text: ["Lebendige Figuren-Animation", "Lively character animation"],
+    info: ["Weiches Umdrehen, atmende Gegner, Gefallene sacken zusammen statt zu verschwinden, Staub bei mittleren Landungen. Ändert nur das Bild.", "Smooth turning, breathing enemies, the fallen slump instead of vanishing, dust on medium landings. Only changes the picture."],
+    danach: v => { if (!v) leichen.length = 0; } });
 
   Z.regung80 = {
     stand: () => Object.assign({ an: an(), ruhig: ruhig(), leichenJetzt: leichen.length }, stat),

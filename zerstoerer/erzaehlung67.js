@@ -21,7 +21,7 @@
   const Z = window.Z; if (!Z || Z.w67) return;
   const L = v => Z.L(v), A = Z.audio, inp = Z.input;
   const ui = () => Z.ui || {};
-  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const esc = Z.U.esc;
   const snd = (k, o) => { try { A && A.play && A.play(k, o || {}); } catch (_) {} };
   const S = () => Z.settings || {};
   const cineOff = () => !!S().cineOff;
@@ -33,6 +33,7 @@
       b: ["Ihr schon wieder. Rote Roben stehen euch übrigens nicht.", "You again. Red robes don't suit you, by the way."],
       z: ["Stimmt.", "True."],
       r: ["In Phandalin sind wir in roten Roben in sein Versteck spaziert. Rex hat den Geheimgang gefunden, beim Kaninchenjagen. Ich nenne das Teamwork. Rex nennt es Kaninchen.", "In Phandalin we strolled into his hideout wearing red robes. Rex found the secret passage while chasing rabbits. I call that teamwork. Rex calls it rabbits."],
+      s: ["Meine Roten Roben fegen dich morgen zusammen.", "My Redbrands will sweep you up tomorrow."],
       l: ["Ihr habt … keine Ahnung … wer die Fäden zieht …", "You have… no idea… who pulls the threads…"],
       m: ["Langsam ahnen wir es. Ich schreibe mit. Wer schreibt, der bleibt – und wer liest, bekommt Gänsehaut.", "We're starting to. I'm taking notes. Who writes, remains – and who reads, gets goosebumps."]
     },
@@ -41,6 +42,7 @@
       b: ["Der Zwerg bleibt hier. Und ihr bald auch.", "The dwarf stays here. And soon, so will you."],
       z: ["Zwei.", "Two."],
       r: ["Er zählt. Mehr Taktik bespricht Ezekiel nicht. Im echten Wachturm saß übrigens Nundro im Keller, verschnürt wie ein Weihnachtspaket.", "He's counting. That's all the tactics Ezekiel discusses. In the real watchtower, by the way, Nundro sat in the cellar, trussed up like a Christmas parcel."],
+      s: ["Nezna! Das Abendbrot liegt schon.", "Nezna! Supper's already lying down."],
       l: ["Grrh … Nezna … warte …", "Grrh… Nezna… wait…"],
       m: ["Nezna wartet nie. Beim zweiten Mal, in der Mine, hat Ezekiel sie dann doch erwischt. Das ist die Art Fortsetzung, die ich mag.", "Nezna never waits. The second time, in the mine, Ezekiel caught her after all. That's the kind of sequel I like."]
     },
@@ -48,6 +50,7 @@
       b: ["Nur wer die Runen kennt, darf die Glut berühren.", "Only one who knows the runes may touch the embers."],
       z: ["Doch.", "Watch."],
       r: ["In der echten Schmiede haben die Runen gesungen. Ich habe zurückgesungen. Seitdem sind wir, nun ja, im Gespräch.", "In the real forge the runes sang. I sang back. We've been, well, in conversation ever since."],
+      s: ["Schlacke. Entfernt.", "Slag. Removed."],
       l: ["Die Glut … gehört … dem, der sie hütet …", "The embers… belong… to the one who keeps them…"],
       m: ["Nundro wird fragen, ob du ein Stück Rune mitgebracht hast. Bring ihm eins. Er tut dann so, als wäre es nichts Besonderes.", "Nundro will ask whether you brought back a piece of rune. Bring him one. He'll pretend it's nothing special."]
     },
@@ -55,12 +58,14 @@
       b: ["Du riechst nach Donnerbaum. Nach dem Turm. Nach Rache.", "You smell of Thundertree. Of the tower. Of revenge."],
       z: ["Wieder.", "Again."],
       r: ["In Donnerbaum habe ich ihn mit einem hypnotischen Bann festgehalten, und Ezekiel hat geschossen. Ezekiel erzählt die Geschichte anders. Ezekiel erzählt die Geschichte überhaupt nicht.", "In Thundertree I held him with a hypnotic spell, and Ezekiel shot. Ezekiel tells the story differently. Ezekiel doesn't tell the story at all."],
+      s: ["Dafür hättest du nun wirklich einen Barden mitbringen können.", "For this you really could have brought a bard."],
       l: ["Diesmal … kein … Barde …", "This time… no… bard…"]
     },
     ilvaraW: {
       b: ["Ihr seid entkommen. Wie unhöflich. Die Suppe war noch warm.", "You escaped. How rude. The soup was still warm."],
       z: ["Satt.", "Full."],
       r: ["Ilvara: Druidin, Gastgeberin, Drow, Kerkermeisterin. Ein Lebenslauf wie ein Schweizer Taschenmesser. Ich esse seitdem keine Suppe mehr, die ich nicht selbst umgerührt habe.", "Ilvara: druid, hostess, drow, jailer. A CV like a Swiss army knife. Since then I don't eat any soup I haven't stirred myself."],
+      s: ["Nachschlag?", "Seconds?"],
       l: ["Wir sehen uns, Zerstörer. Die Spinne vergisst nichts.", "We'll meet again, Destroyer. The Spider forgets nothing."],
       m: ["Ein Platschen. Wieder. Ilvara geht nie unter, sie taucht nur ab. Wie ein vergessenes Tamagotchi: Irgendwann piept sie wieder.", "A splash. Again. Ilvara never goes under, she just dives. Like a forgotten Tamagotchi: sooner or later she beeps again."]
     },
@@ -69,6 +74,7 @@
       b: ["Bsssssss …", "Bzzzzzzz…"],
       z: ["Fliege.", "Fly."],
       r: ["Eine Chasme hat Friedrich damals mit einem Stich umgelegt. Er lag da wie nach einer durchgezockten Nacht am Gameboy. Ezekiel hat zurückgestochen. Ins Auge.", "A chasme once floored Friedrich with a single sting. He lay there like after an all-nighter on the Game Boy. Ezekiel stung back. In the eye."],
+      s: ["Bssss … satt.", "Bzzzz… full."],
       l: ["Bsss … ss … s.", "Bzzz… zz… z."],
       m: ["Endlich Ruhe. Ich höre das Summen trotzdem noch. Ist das jetzt ein Ohrwurm? Bitte nicht.", "Finally, quiet. I can still hear the droning, though. Is that an earworm now? Please, no."]
     },
@@ -76,6 +82,7 @@
       b: ["KRAAAH! Fleisch! Frisches Fleisch!", "KRAAAH! Meat! Fresh meat!"],
       z: ["Runter.", "Down."],
       r: ["Echo hat beim Ausbruch einen Vrock vom Himmel geholt. Mit einem Blitz. Ich habe applaudiert. Der Vrock nicht.", "During our breakout Echo brought a vrock down from the sky. With lightning. I applauded. The vrock didn't."],
+      s: ["KRAAAH! Meins!", "KRAAAH! Mine!"],
       l: ["Kraah … h …", "Kraah… h…"],
       m: ["Eine Feder ist übrig. Ich stecke sie mir an den Hut. Echo sagt, sie stinkt. Echo hat recht. Sie bleibt trotzdem.", "One feather is left. I stick it in my hat. Echo says it stinks. Echo is right. It stays anyway."]
     },
@@ -83,6 +90,7 @@
       b: ["Kein Licht … dringt … hier herab.", "No light… reaches… down here."],
       z: ["Noch.", "Yet."],
       r: ["Im Grab der Magierin Khaem hat ein Wraith unseren Begleiter Fagas getötet. Dann zog Ezekiel ein Schwert aus einem Steinsarg, und mitten im Unterreich ging die Sonne auf.", "In the tomb of the mage Khaem a wraith killed our companion Fagas. Then Ezekiel drew a sword from a stone coffin, and the sun rose in the middle of the Underdark."],
+      s: ["Bleib … hier unten … bei mir …", "Stay… down here… with me…"],
       l: ["Licht … aus … Stein …", "Light… from… stone…"],
       m: ["Fagas hätte dieser Ausgang gefallen. Fagas hätte allerdings auch gern überlebt.", "Fagas would have liked this outcome. Then again, Fagas would also have liked to survive."]
     },
@@ -90,6 +98,7 @@
       b: ["Der See ruft. Und ihr seid das Opfer, das er sich wünscht.", "The lake is calling. And you are the offering it wishes for."],
       z: ["Falsch.", "Wrong."],
       r: ["Der echte Erzpriester, Ploopploopeen, hat uns damals in seine Stadt geschmuggelt. Fischstadt. Riecht, wie es klingt. Ich hatte ihm ein Lied versprochen. Es wurde ein Klagelied.", "The real archpriest, Ploopploopeen, once smuggled us into his town. Fish town. Smells the way it sounds. I had promised him a song. It became a lament."],
+      s: ["Der See dankt für die Spende.", "The lake thanks you for your donation."],
       l: ["Er … kommt … aus der Tiefe …", "He… comes… from the deep…"],
       m: ["Unter dem Steg grollt es. Ich kenne das Geräusch. Beim letzten Mal stieg danach ein Gott aus dem See.", "Something rumbles beneath the pier. I know that sound. Last time, a god rose out of the lake right after."]
     },
@@ -97,12 +106,14 @@
       b: ["Zwei Köpfe. Ein Hunger. Komm näher, Kleiner.", "Two heads. One hunger. Come closer, little one."],
       z: ["Groß.", "Big."],
       r: ["In Sloobludop stieg er aus dem See. Friedrich hat auf ihn geschossen. Wirkung: keine. Friedrich sagt, er habe ihn trotzdem geboxt. Ich war dabei. Er hat ihn nicht geboxt.", "In Sloobludop he rose from the lake. Friedrich shot him. Effect: none. Friedrich says he punched him anyway. I was there. He did not punch him."],
+      s: ["Zwei Köpfe. Ein Bissen.", "Two heads. One bite."],
       l: ["Wir … kommen … wieder … aus … jeder … Tiefe …", "We… will return… from… every… deep…"]
     },
     riese: {
       b: ["DIE STIMMEN! SIE SAGEN … ZERSCHLAGEN!", "THE VOICES! THEY SAY… SMASH!"],
       z: ["Schlaf.", "Sleep."],
       r: ["Auf dem Markt von Gracklstugh hat Friedrich ihn mit einem frisch gekauften Schlaftrunk umgelegt. Bester Einkauf seines Lebens. Gleich nach Rex’ Leine.", "In the Gracklstugh market Friedrich put him down with a freshly bought sleeping draught. Best purchase of his life. Right after Rex's leash."],
+      s: ["DIE STIMMEN SAGEN … GUT GEMACHT.", "THE VOICES SAY… WELL DONE."],
       l: ["… so … leise … endlich …", "…so… quiet… at last…"],
       m: ["Er schläft. Ich habe ihm ein Wiegenlied gesungen. Friedrich sagt, das war der Schlaftrunk. Friedrich hat keine Ahnung von Kunst.", "He's asleep. I sang him a lullaby. Friedrich says that was the sleeping draught. Friedrich knows nothing about art."]
     },
@@ -110,12 +121,14 @@
       b: ["Habt ihr mein Ei gefunden? Nein? Dann seid ihr Abendessen.", "Have you found my egg? No? Then you're dinner."],
       z: ["Nein.", "No."],
       r: ["Ich habe vor diesem Drachen gesungen. Natürliche Zwanzig. Er hat uns nicht gefressen, sondern beauftragt. Ezekiel hat, wie man sieht, eine andere Verhandlungstaktik.", "I sang before this dragon. Natural twenty. He didn't eat us, he hired us. Ezekiel, as you can see, has a different negotiating style."],
+      s: ["Zu klein zum Sattwerden. Aber knusprig.", "Too small to fill me up. But crispy."],
       l: ["Mein … Ei … findet ihr … nie …", "My… egg… you'll… never find…"]
     },
     buppido: {
       b: ["Hihi! Besuch! Wollt ihr meinen Altar sehen? Ihr passt so gut drauf!", "Hee-hee! Visitors! Want to see my altar? You'd fit on it so nicely!"],
       z: ["Weg.", "Move."],
       r: ["Ich habe Buppido damals gelähmt. Er stand da wie eine Wachsfigur bei Madame Tussauds, nur grinsender. Ich träume noch davon. Nicht gut.", "I paralysed Buppido back then. He stood there like a waxwork at Madame Tussauds, only grinnier. I still dream about it. Not fondly."],
+      s: ["Hihi! Du passt wirklich perfekt drauf!", "Hee-hee! You really do fit perfectly!"],
       l: ["Hihi … ihr habt … meinen Altar … gar nicht … angesehen …", "Hee-hee… you never… even looked… at my altar…"],
       m: ["Doch. Glaub mir. Ich sehe ihn heute noch, jede Nacht, kurz vor dem Einschlafen.", "Oh, we did. Believe me. I still see it every night, right before I fall asleep."]
     },
@@ -123,6 +136,7 @@
       b: ["Ich habe jeden Faden gezählt, Zerstörer. Deiner fehlt.", "I have counted every thread, Destroyer. Yours is missing."],
       z: ["Gut.", "Good."],
       r: ["Wer die Spinne wirklich ist, erzählt Imre. Irgendwann. Bis dahin sage ich: acht Augen und kein einziger Freund. Kein Wunder.", "Who the Spider really is, Imre will tell. Someday. Until then I'll say: eight eyes and not a single friend. No wonder."],
+      s: ["Noch ein Faden. Wie hübsch. Er ist rot.", "One more thread. How pretty. It's red."],
       l: ["Das Netz … ist nur ein Muster … es kommt … wieder …", "The web… is only a pattern… it comes… back…"]
     }
   };
@@ -292,7 +306,7 @@
     sz.i++;
     if (sz.i >= sz.schritte.length) return szeneEnde();
     const st = sz.schritte[sz.i]; sz.t = 0;
-    if (sz.i === 0) { zeigen(true); const w = bauen().querySelector(".w67-weiter"); if (w) w.textContent = tasteText(); }
+    if (sz.i === 0) { try { Z.w30boss.titelAus(); } catch (_) {} zeigen(true); const w = bauen().querySelector(".w67-weiter"); if (w) w.textContent = tasteText(); }
     zeile(st.wer, st.txt, st.art); zielSetzen(st.ziel);
     snd(st.art === "boss" ? "shadow" : st.art === "zek" ? "ui" : "scroll", { vol: st.art === "boss" ? 0.3 : 0.25, rate: st.art === "zek" ? 0.7 : 1 });
   }
@@ -314,7 +328,7 @@
     /* Auftritt aus uebergang.js zuerst zu Ende laufen lassen (dort steht die Welt ohnehin) */
     if (sz.i < 0) {
       const w = Z.w30boss && Z.w30boss.state ? Z.w30boss.state() : null;
-      if (w && w.scene && w.scene.block && sz.alter < 6) { skipReq = false; return false; }
+      if (((w && w.scene && w.scene.block) || (e.dg && e.intro > 0.3)) && sz.alter < 9) { skipReq = false; return false; } /* Demogorgon: erst ganz auftauchen lassen – sonst redet ein leerer See */
       sz.warte -= dt; if (sz.warte > 0) return true;
       szeneWeiter(); return true;
     }
@@ -501,7 +515,28 @@
     snd("holy", { vol: 0.35 });
   }
 
+  /* ---------- Niederlage gegen einen Boss: sein Gesicht, sein letztes Wort und wie knapp es war ---------- */
+  function bossSiegt(o) {
+    const e = Z.boss, d = e && BOSS[e.id], box = document.querySelector("#modal .mbox"); if (!e || e.dead || Z.bossDefeated || !d || !box || (o && o.abort) || box.querySelector(".w67-sieger")) return;
+    const q = Math.max(1, Math.round(100 * e.hp / e.hpMax)), k = document.createElement("div"); k.className = "w67-sieger";
+    k.innerHTML = '<blockquote>' + esc(L(["„" + d.s[0] + "“", "“" + d.s[1] + "”"])) + '</blockquote><div class="w67-rest"><i style="width:' + q + '%"></i></div><small>' + esc(bossName(e.id, e)) + " · " + esc(q <= 12 ? L(["nur noch " + q + " % – so knapp", "only " + q + "% left – so close"]) : L(["noch " + q + " % Leben", q + "% health left"])) + "</small>";
+    let bild = null; try { bild = Z.bossGestalt.bild(e.id, 132, 132); } catch (_) {} 
+    const h = box.querySelector("h2"); if (h) h.after(k); else box.prepend(k); if (bild) { bild.className = "w67-siegerbild"; (h || k).before(bild); }
+    box.classList.add("w67-besiegt");
+  }
+
   /* ======================= HÜLLEN ======================= */
+  Z.fenster("deathScreen", "boss", { nach(r, h) { bossSiegt(h.a); } });
+  Z.fenster("ending", "abspann", {
+    vor(h) { const E = (Z.meta || {}).endings; h.erst = !(E && E[h.a]); },
+    nach(r, { a: key, erst, m }) {
+      const box = m.querySelector(".endfenster"); if (!box) return; /* im Bossrausch gibt es kein Ende */
+      if (!gast()) freischalten("ende");
+      const kn = box.querySelector(".knoepfe");
+      if (kn && !kn.querySelector("[data-act='w67abspann']")) { const b = document.createElement("button"); b.dataset.act = "w67abspann"; b.textContent = "✦ " + L(["Abspann", "Credits"]); kn.appendChild(b); }
+      abspannWartet = erst && !cineOff() && !gast() ? key : null;
+    }
+  });
   function anbringen() {
     const u = Z.ui; if (!u) return;
     frameAnbringen();
@@ -514,24 +549,6 @@
       const bd0 = u.bossDown;
       u.bossDown = function (b) { const r = bd0.apply(this, arguments); try { if (sz) szeneEnde(); bossDown(b); } catch (err) { console.error("W67 Sieg", err); nach = null; } return r; };
       u.bossDown._w67 = true;
-    }
-    if (typeof u.ending === "function" && !u.ending._w67) {
-      const en0 = u.ending;
-      u.ending = function (key) {
-        const M = Z.meta || {}, erst = !(M.endings && M.endings[key]);
-        const r = en0.apply(this, arguments);
-        try {
-          const box = document.querySelector("#modal .endfenster");
-          if (box) { /* echtes Ende (im Bossrausch gibt es keins) */
-            if (!gast()) freischalten("ende");
-            const kn = box.querySelector(".knoepfe");
-            if (kn && !kn.querySelector("[data-act='w67abspann']")) { const b = document.createElement("button"); b.dataset.act = "w67abspann"; b.textContent = "✦ " + L(["Abspann", "Credits"]); kn.appendChild(b); }
-            abspannWartet = erst && !cineOff() && !gast() ? key : null;
-          }
-        } catch (err) { console.error("W67 Ende", err); }
-        return r;
-      };
-      u.ending._w67 = true;
     }
     if (u.actions) {
       const a = u.actions;
@@ -586,6 +603,10 @@
   css.textContent = [
     "#w67szene{position:fixed;inset:0;z-index:35;pointer-events:none;opacity:0;transition:opacity .35s}",
     "#w67szene.an{opacity:1}",
+    /* Niederlage gegen einen Boss: sein Gesicht statt des Siegels */
+    ".w67-besiegt .bilanz-siegel,.w67-besiegt .unter{display:none!important}.w67-siegerbild{display:block;width:132px;height:132px;margin:-2px auto 8px;border-radius:50%;background:radial-gradient(circle at 50% 38%,#5a1812,#1a0608 72%);box-shadow:0 0 0 3px #2a1210,0 0 0 5px #7a4a34,0 0 34px rgba(255,60,24,.55),inset 0 -14px 26px rgba(0,0,0,.7);animation:w67sieger 2.6s ease-in-out infinite}",
+    "@keyframes w67sieger{50%{box-shadow:0 0 0 3px #2a1210,0 0 0 5px #a8623c,0 0 54px rgba(255,70,24,.85),inset 0 -14px 26px rgba(0,0,0,.6)}}@media (prefers-reduced-motion:reduce){.w67-siegerbild{animation:none}}@media (max-height:520px){.w67-siegerbild{width:92px;height:92px}}",
+    ".w67-sieger{text-align:center;margin:2px auto 8px;max-width:520px}.w67-sieger blockquote{margin:0 0 8px;font:italic 1.24em var(--fd,serif);color:#ffcfa8}.w67-sieger small{color:#c8a890}.w67-rest{height:9px;margin:0 auto 4px;max-width:360px;border:1px solid #6a4030;border-radius:5px;background:#140809;overflow:hidden}.w67-rest i{display:block;height:100%;background:linear-gradient(#ff8a5a,#b82818)}",
     "#w67szene .w67-balken{position:absolute;left:0;right:0;height:0;background:#0a0606;transition:height .45s ease-out}",
     "#w67szene .w67-balken.o{top:0}#w67szene .w67-balken.u{bottom:0}",
     "#w67szene.balken.an .w67-balken.o{height:5vh}#w67szene.balken.an .w67-balken.u{height:max(17vh,96px);background:linear-gradient(rgba(10,6,6,.82),#0a0606 30%)}",
@@ -604,7 +625,7 @@
     ".w67-chronik{max-width:min(900px,96vw)!important}",
     ".w67-buch{display:flex;gap:14px;align-items:stretch;min-height:300px}",
     ".w67-liste{display:flex;flex-direction:column;gap:3px;flex:0 0 230px;max-height:60vh;overflow:auto;padding-right:4px}",
-    ".w67-liste button{text-align:left;font-size:13px;padding:4px 8px;min-height:0}",
+    ".w67-liste button{text-align:left;font-size:13px;padding:5px 9px;min-height:0;background:rgba(58,38,30,.55);color:#e8d8b8;border:1px solid rgba(196,140,70,.28);border-radius:3px}.w67-liste button:hover{background:rgba(96,58,36,.65)}",
     ".w67-liste button.an{outline:2px solid var(--gold,#e5b454)}.w67-liste button.zu{opacity:.55}",
     ".w67-neu{font-style:normal;color:var(--gold,#e5b454)}",
     ".w67-seite{flex:1;background:linear-gradient(170deg,#ecdcb4,#d3b986);color:#2a1810;border:1px solid #8a6a3a;border-radius:5px;padding:14px 20px 12px;box-shadow:inset 0 0 30px rgba(120,80,30,.35);max-height:60vh;overflow:auto}",

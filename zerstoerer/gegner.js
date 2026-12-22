@@ -272,9 +272,11 @@
   const ELITE = { schnell: ["Flink", "Swift"], beschwoerer: ["Rufer", "Caller"], gepanzert: ["Gepanzert", "Armoured"], wuetend: ["Wütend", "Furious"], teleport: ["Schattenhaft", "Shadowy"] };
 
   /* ======================= ERZEUGEN ======================= */
-  Z.spawnEnemy = function (id, x, y, o) {
+  /* Gegner erscheint: h = { id, x, y, o } – vor() darf Art und Angaben ändern, nach(e, h) den fertigen Gegner */
+  Z.erscheinen = Z.vorgang("Erscheinen", h => erschaffen(h.id, h.x, h.y, h.o), e => !!e);
+  Z.spawnEnemy = (id, x, y, o) => Z.erscheinen.los({ id, x, y, o: o || {} }) || null;
+  function erschaffen(id, x, y, o) {
     const d = E[id] || (Z.BOSSDEF && Z.BOSSDEF[id]); if (!d) return null;
-    o = o || {};
     const run = Z.run || { tier: 0, skulls: 0 };
     const tier = o.tier != null ? o.tier : run.tier;
     const size = d.size || 1;
@@ -302,11 +304,9 @@
     if (d.init) d.init(e);
     if (d.disguise) { e.disguise = true; e.revealed = false; } /* W10: Mimik / Wasserspeier */
     return e;
-  };
+  }
 
-  /* ======================= UPDATE ======================= */
-  Z.updateEnemies = function (dt) {
-    const P = Z.player;
+  function gegnerFuehren(dt, P) {
     /* W8: Sichtfaktor (Dunkelheit/Nebel) einmal je Bild, Lärm verarbeiten */
     PM = sightMul();
     if (P) w10Frame(dt, P);
@@ -357,13 +357,10 @@
       if (e.def.boss && e.def.update) { e.def.update(e, edt, P); continue; }
       think(e, edt, P);
     }
+  }
+  function gegnerTrennen() {
     /* Trennung, damit sich Gegner nicht stapeln */
-    const sepFree = (e, dx) => {
-      const x = e.x + dx;
-      for (let ty = Math.floor(e.y / T); ty <= Math.floor((e.y + e.h - 0.01) / T); ty++)
-        for (let tx = Math.floor((x + 0.01) / T); tx <= Math.floor((x + e.w - 0.01) / T); tx++) if (W.solidT(W.tile(tx, ty))) return false;
-      return true;
-    };
+    const sepFree = (e, dx) => !W.imFels(e.x + dx, e.y, e.w, e.h, 0.01);
     for (let i = 0; i < Z.enemies.length; i++) {
       const a = Z.enemies[i]; if (a.dead || a.def.fly || a.def.boss || a._rest) continue;
       for (let j = i + 1; j < Z.enemies.length; j++) {
@@ -381,6 +378,12 @@
         }
       }
     }
+  }
+  /* ======================= UPDATE ======================= */
+  Z.updateEnemies = function (dt) {
+    const P = Z.player;
+    gegnerFuehren(dt, P);
+    gegnerTrennen();
   };
   Z._ueKern = Z.updateEnemies; /* W27 Koop: reiner Gegner-Kern (ohne spätere Hüllen) für die Spieler-2-Gruppe (koop.js) */
 
@@ -403,7 +406,6 @@
     if (Z.hasPact && Z.hasPact("finster")) m *= 0.9;
     return m;
   }
-  Z.enemySightMul = () => PM;
   const locked = e => !!(e.alarmLock || e.ambush || e.trial || e.nmEvent || e.nm || e.nmHunter || e.master || e.def.boss);
   /* 0 = nichts, 1 = gespürt (ganz nah ohne Sicht), 2 = gesehen; setzt e._los (Sichtlinie zum Spieler, für Angriffe) */
   function perceive(e, P) {
@@ -450,7 +452,7 @@
     const P = Z.player; if (P) { const s = U.sign(P.x - e.x); if (s) e.face = s; }
     if (!KG(e, "alarm") && e.def.snd && Z.R() < 0.6) A.play(e.def.snd, { x: e.x, y: e.y, vol: 0.4 });
   }
-  Z.enemyAlarm = alarm; Z.enemySuspect = suspect;
+  Z.enemyAlarm = alarm; 
   /* W17 Alarm: „Alarm!“/„?!“ über einer Figur höchstens einmal je Wach-Phase (Merker, beim Beruhigen gelöscht) und zusätzlich
      mit Abklingzeit je Figur (Alarm 8 s wie leben.js R19, „?!“ SUS_T); gar nicht erst gezeigt für Figuren außerhalb des Bildes
      oder auf einer anderen Ebene ohne Sichtlinie zu Ezekiel. Vorher: flackernde Wachheit/Kettenrufe → Säulen aus „Alarm!“/„?!“.
@@ -601,11 +603,7 @@
     return true;
   }
 
-  function think(e, dt, P) {
-    const d = e.def;
-    const st = e.st;
-    if (e.disguise) { disguiseTick(e, dt, P); return; }
-    if (e.latchT > 0 && latchTick(e, dt, P)) return;
+  function rueckstoss(e, dt, P, d, st) {
     /* Rückstoß-Phase */
     if (e.kbT > 0) {
       e.kbT -= dt;
@@ -614,14 +612,17 @@
       if (d.fly) { e.vy *= Math.pow(0.02, dt); }
       Z.moveBody(e, dt);
       if (e.wallSlam > 0) { e.wallSlam -= dt; if (e.hitWall) { e.wallSlam = 0; FX.addShake(5); A.play("hitHeavy", { x: e.x }); FX.burst(e.x + e.w / 2, e.y + e.h / 2, 12, { col: Z.dustCol || "#8a7a70", sp: 120, life: 0.4, size: 3, kind: "shard", g: 400 }); Z.hitEnemy(e, Z.dmgOf(P, null, 30), { crit: true, src: "wall" }); if (Z.metaLvl("riesenkeule") >= 3) Z.addStatus(e, "stun", 2); } }
-      return;
+      return true;
     }
     if (st.stun > 0 || e.stagger > 0) {
       if (e.stagger > 0) e.stagger -= dt;
       if (!d.fly) { e.vy += (Z.ENEMY_GRAV || 1400) * dt; e.vx = U.approach(e.vx, 0, 800 * dt); } else { e.vx *= 0.9; e.vy = U.approach(e.vy, d.fly && st.stun > 0 ? 60 : 0, 300 * dt); }
       Z.moveBody(e, dt);
-      return;
+      return true;
     }
+    return false;
+  }
+  function wahrnehmen(e, dt, P) {
     /* Wahrnehmung (W8: siehe senses) */
     senses(e, dt, P);
     if (e.alertT > 0) e.alertT -= dt;
@@ -629,25 +630,12 @@
     if (e.ocd) for (const k in e.ocd) e.ocd[k] -= dt; /* W10: eigene Abklingzeiten einzelner Fähigkeiten */
     const tgt = e.decoy && !e.decoy.dead ? { x: e.decoy.x, y: e.decoy.y, w: e.decoy.w, h: e.decoy.h } : P;
     const dx = tgt.x + tgt.w / 2 - (e.x + e.w / 2), dy = (tgt.y + tgt.h) - (e.y + e.h), adx = Math.abs(dx);
-    /* laufender Angriff */
-    if (e.act) { runAct(e, dt, P, tgt); return; }
-    /* Decken-Spinne */
-    if (e.ceil) {
-      if (e.aware && adx < 60 && dy > 0) { e.ceil = false; e.vy = 50; A.play("insect", { x: e.x, vol: 0.5 }); }
-      else { e.vx = 0; e.vy = 0; return; }
-    }
-    /* Angst */
-    if (st.fear > 0) { moveToward(e, dt, -U.sign(dx), 1.1); return; }
-    if (!e.aware || e.alertT > 0) { idle(e, dt); return; }
-    if (st.root > 0) { e.vx = 0; if (!d.fly) { e.vy += (Z.ENEMY_GRAV || 1400) * dt; Z.moveBody(e, dt); } faceTo(e, dx); tryAttack(e, dx, dy, adx, P, true); return; }
-    faceTo(e, dx);
-    /* Angriff auswählen */
-    if (d.fetch && fetchHelp(e, dt, P)) return;
-    if (tryAttack(e, dx, dy, adx, P)) return;
-    if (stuckBelow(e, dt, P, dx, dy, adx)) return;
+    return { tgt, dx, dy, adx };
+  }
+  function bewegen(e, dt, P, d, tgt, dx, dy, adx) {
     /* Bewegung je nach Verhalten */
     const ai = d.ai;
-    if (d.fly) { flyMove(e, dt, tgt, dx, dy); return; }
+    if (d.fly) { flyMove(e, dt, tgt, dx, dy); return true; }
     let dir = 0, spd = 1;
     switch (ai) {
       case "walker": case "shielder": case "charger": dir = adx > 22 ? U.sign(dx) : 0; break;
@@ -665,6 +653,32 @@
     }
     if (Z.t66) { const r66 = Z.t66.weg(e, dt, P, dx, adx, dir, spd); if (r66) { dir = r66[0]; spd = r66[1]; } } /* W66 Taktik: Laufziel (taktik66.js) */
     moveToward(e, dt, dir, spd);
+    return false;
+  }
+  function think(e, dt, P) {
+    const d = e.def;
+    const st = e.st;
+    if (e.disguise) { disguiseTick(e, dt, P); return; }
+    if (e.latchT > 0 && latchTick(e, dt, P)) return;
+    if (rueckstoss(e, dt, P, d, st)) return;
+    const { tgt, dx, dy, adx } = wahrnehmen(e, dt, P);
+    /* laufender Angriff */
+    if (e.act) { runAct(e, dt, P, tgt); return; }
+    /* Decken-Spinne */
+    if (e.ceil) {
+      if (e.aware && adx < 60 && dy > 0) { e.ceil = false; e.vy = 50; A.play("insect", { x: e.x, vol: 0.5 }); }
+      else { e.vx = 0; e.vy = 0; return; }
+    }
+    /* Angst */
+    if (st.fear > 0) { moveToward(e, dt, -U.sign(dx), 1.1); return; }
+    if (!e.aware || e.alertT > 0) { idle(e, dt); return; }
+    if (st.root > 0) { e.vx = 0; if (!d.fly) { e.vy += (Z.ENEMY_GRAV || 1400) * dt; Z.moveBody(e, dt); } faceTo(e, dx); tryAttack(e, dx, dy, adx, P, true); return; }
+    faceTo(e, dx);
+    /* Angriff auswählen */
+    if (d.fetch && fetchHelp(e, dt, P)) return;
+    if (tryAttack(e, dx, dy, adx, P)) return;
+    if (stuckBelow(e, dt, P, dx, dy, adx)) return;
+    if (bewegen(e, dt, P, d, tgt, dx, dy, adx)) return;
   }
   function faceTo(e, dx) { if (Math.abs(dx) > 4) e.face = U.sign(dx); }
   function idle(e, dt) {
@@ -858,66 +872,91 @@
       if (P.hp < hp0) { if (a.rust) rustPlayer(P, a.rust); if (a.latch && !e.latchT) startLatch(e, P); } }
     for (const al of Z.allies) if (al.kind === "illusion" && U.overlap(r, al)) al.t += 1;
   }
+  const ANGRIFF_START = {
+    hit(e, a, cx, P) { meleeCheck(e, a, P); e.vx = e.face * 40; },
+    lunge(e, a) { e.vx = e.face * (a.lunge || 200); },
+    shoot(e, a, cx, P) { if (!a.gap) fire(e, a, P); },
+    volley(e, a, cx, P, cy) {
+      for (let i = 0; i < (a.n || 5); i++) { const tx = e.act.aim.x + (i - (a.n - 1) / 2) * 26; Z.aimProj(a.proj, cx, cy, tx, Z.groundY(tx, P.y + P.h) - 2, { dmg: dmgP(e, 0.8) }).g = 400; }
+    },
+    lob(e, a, cx, P, cy) {
+      for (let i = 0; i < (a.n || 1); i++) Z.aimProj(a.proj, cx, cy - 4, e.act.aim.x + (i ? (Z.R() - 0.5) * 60 : 0), e.act.aim.y + 6, { dmg: dmgP(e, e.act.dmgMul || 1) });
+    },
+    web(e, a, cx, P, cy) { Z.aimProj(a.proj, cx, cy, e.act.aim.x, e.act.aim.y, { dmg: 0 }); },
+    leap(e, a, cx, P, cy, d, tgt) { const [vx, vy] = a.jump || [240, -220]; const dist = Math.abs(tgt.x - e.x); e.vx = e.face * Math.min(vx, dist * 2.2 + 60); e.vy = vy; e.onGround = false; },
+    slam(e, a, cx, P) {
+      meleeCheck(e, a, P); FX.addShake(4); FX.burst(cx + e.face * 18, e.y + e.h, 12, { col: Z.dustCol || "#8a7a70", sp: 120, ang: -Math.PI / 2, spread: 2.6, life: 0.5, size: 3, kind: "smoke" });
+      if (a.wave) for (const s of [-1, 1]) Z.spawnProj("e_welle", cx + s * 16, e.y + e.h - 6, s, { dmg: dmgP(e, 0.7) });
+    },
+    charge(e) { e.act.chargeDir = e.face; },
+    summon(e, a, cx) {
+      for (const id of a.spawn || []) { const m = Z.spawnEnemy(id, cx + (Z.R() - 0.5) * 30, e.y + e.h - 2); if (m) { m.master = e; m.aware = true; m.spawnT = 0.4; FX.burst(m.x + m.w / 2, m.y + m.h / 2, 8, { col: "#a99a8b", sp: 60, life: 0.4, size: 3, kind: "smoke" }); } }
+    },
+    teleport(e, a, cx, P) { teleport(e, a, P); },
+    mark(e, a) {
+      const n = a.n || 1;
+      for (let i = 0; i < n; i++) { const x = e.act.aim.x + (i - (n - 1) / 2) * (a.hw + 6); Z.spawnHazard({ kind: a.hz, x, y: Z.groundY(x, e.act.aim.y - 4), w: a.hw, hgt: a.hh || (a.hz === "strike" ? 260 : 30), warn: a.warn, life: a.life || 0.3, dmg: dmgP(e, 1.1), owner: "e", col: a.col, warnCol: a.col && a.col.startsWith("rgba") ? "#ff3a2a" : a.col, eff: a.eff, unblockable: a.hz !== "strike" }); }
+    },
+    explode(e, a, cx) {
+      Z.explode(cx, e.y + e.h / 2, a.rad, dmgP(e), "e");
+      if (a.splash === "poison") Z.spawnHazard({ kind: "poisonpool", x: cx, y: e.y + e.h, w: 50, life: 4, dmg: dmgP(e, 0.15), owner: "e", eff: { poison: 1 } });
+      e.noLoot = false; Z.killEnemy(e, { self: true });
+    },
+    grab(e, a, cx, P) {
+      const r = hitbox(e, a.box);
+      if (P && U.overlap(r, P) && P.iframe <= 0 && !P.dead && Z.meleeLos(e, P, r)) { e.act.grab = true; P.grabbed = e; P.grabT = 0; P.mash = 0; FX.text(P.x + P.w / 2, P.y - 10, L(["Gepackt! Rütteln!", "Grabbed! Mash!"]), "#ffb070"); }
+    },
+    spray(e, a, cx) {
+      Z.spawnHazard({ kind: "breath", x: cx + e.face * 6, y: e.y + e.h * 0.35, w: a.len || 70, dir: e.face, life: a.act, dmg: dmgP(e, 0.45), owner: "e", eff: a.eff, col: a.col });
+    },
+    dive(e, a, cx, P, cy) { const t = P; const ang = Math.atan2(t.y + 10 - cy, t.x + t.w / 2 - cx); e.act.dv = [Math.cos(ang) * (a.spd || 280), Math.sin(ang) * (a.spd || 280)]; },
+    beam(e, a, cx) {
+      /* W8: Strahl endet an der ersten Wand */
+             const by = e.y + e.h * 0.5 + 6 - 5, bty = Math.floor(by / T); let len = 280;
+             for (let q = 6; q < 280; q += 4) if (W.solidT(W.tile(Math.floor((cx + e.face * q) / T), bty))) { len = Math.max(10, q); break; }
+             Z.spawnHazard({ kind: "zone", x: cx + e.face * len / 2, y: e.y + e.h * 0.5 + 6, w: len, hgt: 10, warn: 0, active: a.act, life: a.act, dmg: dmgP(e, 1.2), owner: "e", col: a.col }); FX.addShake(2);
+    },
+    pull(e, a, cx, P, cy) {
+      if (P && W.los(cx, cy, P.x + P.w / 2, P.y + 10)) { e.act.pull = true; e.act.tether = true; FX.text(P.x + P.w / 2, P.y - 8, L(["Gezogen!", "Pulled!"]), "#eee8f0"); }
+    },
+    heal(e, a) {
+      for (const o of Z.enemies) if (!o.dead && !o.def.boss && U.dist(o.x, o.y, e.x, e.y) < 260) { o.hp = Math.min(o.hpMax, o.hp + o.hpMax * ((a.amt || 0.3) + (a.amt && e.elite ? 0.1 : 0)) * (o.nmMini ? 0.2 : 1) /* W9: Bosse nie, Mini-Bosse nur 1/5 (Myconid heilte Mini-Bosse alle 7 s um 20 %) */); FX.burst(o.x + o.w / 2, o.y + o.h / 2, 8, { col: "#9ad04a", sp: 40, up: 30, life: 0.6, size: 2, kind: "glow", add: true }); }
+    },
+    shield(e) { for (const o of Z.enemies) if (!o.dead && U.dist(o.x, o.y, e.x, e.y) < 220) { o.armorUp = 4; FX.ring(o.x + o.w / 2, o.y + o.h / 2, 16, "#ffd27a", 0.4, 2); } },
+    grow(e, a, cx) {
+      e.size *= 1.45; e.w = Math.round(e.w * 1.3); e.h = Math.round(e.h * 1.45); e.y -= e.h * 0.31; e.dmgMul *= 1.35; e.hp += e.hpMax * 0.3; e.hpMax *= 1.3; Z.unstick(e); FX.ring(cx, e.y + e.h / 2, 30, "#ff6a2a", 0.4, 3);
+    },
+    drum(e) { drum(e); },
+    flare(e, a, cx, P) { flare(e, P); },
+    brace(e, a, cx, P, cy) {
+      e.armorUp = Math.max(e.armorUp || 0, a.act + 0.15); FX.ring(cx, cy, 16, "#e8d8b0", 0.35, 2);
+      if (e.elite) for (const o of Z.enemies) if (o !== e && !o.dead && !o.def.boss && Math.abs(o.x - e.x) < 56 && Math.abs(o.y - e.y) < 30) { o.armorUp = Math.max(o.armorUp || 0, a.act); FX.ring(o.x + o.w / 2, o.y + o.h / 2, 12, "#e8d8b0", 0.35, 1.5); } /* Elite-Schildträger: Schildwall deckt die Nachbarn */
+    },
+    shell(e, a, cx, P, cy, d) {
+      e.armorUp = Math.max(e.armorUp || 0, a.act + 0.1); FX.burst(cx, e.y + e.h - 4, 8, { col: [d.blood || "#b8d060", "#7a5a3a"], sp: 60, life: 0.4, size: 2, kind: "shard", g: 300 });
+    },
+    evade(e, a, cx, P, cy, d) {
+      e.vx = -e.face * 230; e.vy = -260; e.onGround = false; e.invuln = 0.25; FX.burst(cx, e.y + e.h, 6, { col: Z.dustCol || "#8a7a70", sp: 60, life: 0.3, size: 2, kind: "smoke" }); if (d.crow) FX.burst(cx, cy, 6, { col: ["#1a1418", "#3a3038"], sp: 70, life: 0.6, size: 2, kind: "shard", g: 80 });
+    },
+    smoke(e, a, cx, P, cy) {
+      FX.burst(cx, cy, 22, { col: ["#8a8a80", "#6a6a62", "#a8a49a"], sp: 70, life: 1.1, size: 6, kind: "smoke", g: -15, drag: 0.92 }); e.vx = -e.face * 260; e.vy = -230; e.onGround = false; e.invuln = 0.3; e.hidden = 1.1; Z.noise(cx, cy, 120);
+    },
+    toll(e, a, cx, P) { toll(e, a, P); },
+    spores(e, a, cx) {
+      const x = cx + e.face * 34; Z.spawnHazard({ kind: "poisoncloud", x, y: Z.groundY(x, e.y + e.h - 4), w: 56, life: 3, dmg: dmgP(e, 0.15), owner: "e", eff: { poison: 1 } }); FX.burst(cx + e.face * 8, e.y + 6, 16, { col: ["#c8a0b0", "#e0d0c0", "#a0506a"], sp: 70, ang: e.face > 0 ? -0.4 : Math.PI + 0.4, spread: 1.4, life: 0.9, size: 3, kind: "smoke", g: -10 });
+    },
+    thread(e, a, cx, P) {
+      const am = e.act.aim || { x: P.x + P.w / 2, y: Z.groundY(P.x + P.w / 2, P.y + P.h) }; addStrip(am.x, am.y, e); if (e.elite) { const x2 = am.x + (am.x > cx ? 72 : -72), g2 = Z.groundY(x2, am.y - 4); if (Math.abs(g2 - am.y) < 20) addStrip(x2, g2, null); }
+    },
+    gust(e, a, cx, P) { gust(e, a, P); },
+    invis(e, a, cx, P, cy) { e.hidden = 2.2; FX.burst(cx, cy, 10, { col: "#4a4246", sp: 60, life: 0.5, size: 4, kind: "smoke" }); }
+  };
+  ANGRIFF_START.combo = ANGRIFF_START.hit;
   function onActStart(e, a, P, tgt) {
     const d = e.def, cx = e.x + e.w / 2, cy = e.y + e.h * 0.4;
     if (a.sfx) A.play(a.sfx, { x: e.x, y: e.y, vol: 0.55 });
     KG(e, "act", a);
-    switch (a.k) {
-      case "hit": case "combo": meleeCheck(e, a, P); e.vx = e.face * 40; break;
-      case "lunge": e.vx = e.face * (a.lunge || 200); break;
-      case "shoot": if (!a.gap) fire(e, a, P); break;
-      case "volley": for (let i = 0; i < (a.n || 5); i++) { const tx = e.act.aim.x + (i - (a.n - 1) / 2) * 26; Z.aimProj(a.proj, cx, cy, tx, Z.groundY(tx, P.y + P.h) - 2, { dmg: dmgP(e, 0.8) }).g = 400; } break;
-      case "lob": for (let i = 0; i < (a.n || 1); i++) Z.aimProj(a.proj, cx, cy - 4, e.act.aim.x + (i ? (Z.R() - 0.5) * 60 : 0), e.act.aim.y + 6, { dmg: dmgP(e, e.act.dmgMul || 1) }); break;
-      case "web": Z.aimProj(a.proj, cx, cy, e.act.aim.x, e.act.aim.y, { dmg: 0 }); break;
-      case "leap": { const [vx, vy] = a.jump || [240, -220]; const dist = Math.abs(tgt.x - e.x); e.vx = e.face * Math.min(vx, dist * 2.2 + 60); e.vy = vy; e.onGround = false; break; }
-      case "slam": meleeCheck(e, a, P); FX.addShake(4); FX.burst(cx + e.face * 18, e.y + e.h, 12, { col: Z.dustCol || "#8a7a70", sp: 120, ang: -Math.PI / 2, spread: 2.6, life: 0.5, size: 3, kind: "smoke" });
-        if (a.wave) for (const s of [-1, 1]) Z.spawnProj("e_welle", cx + s * 16, e.y + e.h - 6, s, { dmg: dmgP(e, 0.7) });
-        break;
-      case "charge": e.act.chargeDir = e.face; break;
-      case "summon": for (const id of a.spawn || []) { const m = Z.spawnEnemy(id, cx + (Z.R() - 0.5) * 30, e.y + e.h - 2); if (m) { m.master = e; m.aware = true; m.spawnT = 0.4; FX.burst(m.x + m.w / 2, m.y + m.h / 2, 8, { col: "#a99a8b", sp: 60, life: 0.4, size: 3, kind: "smoke" }); } } break;
-      case "teleport": teleport(e, a, P); break;
-      case "mark": {
-        const n = a.n || 1;
-        for (let i = 0; i < n; i++) { const x = e.act.aim.x + (i - (n - 1) / 2) * (a.hw + 6); Z.spawnHazard({ kind: a.hz, x, y: Z.groundY(x, e.act.aim.y - 4), w: a.hw, hgt: a.hh || (a.hz === "strike" ? 260 : 30), warn: a.warn, life: a.life || 0.3, dmg: dmgP(e, 1.1), owner: "e", col: a.col, warnCol: a.col && a.col.startsWith("rgba") ? "#ff3a2a" : a.col, eff: a.eff, unblockable: a.hz !== "strike" }); }
-        break;
-      }
-      case "explode": {
-        Z.explode(cx, e.y + e.h / 2, a.rad, dmgP(e), "e");
-        if (a.splash === "poison") Z.spawnHazard({ kind: "poisonpool", x: cx, y: e.y + e.h, w: 50, life: 4, dmg: dmgP(e, 0.15), owner: "e", eff: { poison: 1 } });
-        e.noLoot = false; Z.killEnemy(e, { self: true }); break;
-      }
-      case "grab": {
-        const r = hitbox(e, a.box);
-        if (P && U.overlap(r, P) && P.iframe <= 0 && !P.dead && Z.meleeLos(e, P, r)) { e.act.grab = true; P.grabbed = e; P.grabT = 0; P.mash = 0; FX.text(P.x + P.w / 2, P.y - 10, L(["Gepackt! Rütteln!", "Grabbed! Mash!"]), "#ffb070"); }
-        break;
-      }
-      case "spray": Z.spawnHazard({ kind: "breath", x: cx + e.face * 6, y: e.y + e.h * 0.35, w: a.len || 70, dir: e.face, life: a.act, dmg: dmgP(e, 0.45), owner: "e", eff: a.eff, col: a.col }); break;
-      case "dive": { const t = P; const ang = Math.atan2(t.y + 10 - cy, t.x + t.w / 2 - cx); e.act.dv = [Math.cos(ang) * (a.spd || 280), Math.sin(ang) * (a.spd || 280)]; break; }
-      case "beam": { /* W8: Strahl endet an der ersten Wand */
-        const by = e.y + e.h * 0.5 + 6 - 5, bty = Math.floor(by / T); let len = 280;
-        for (let q = 6; q < 280; q += 4) if (W.solidT(W.tile(Math.floor((cx + e.face * q) / T), bty))) { len = Math.max(10, q); break; }
-        Z.spawnHazard({ kind: "zone", x: cx + e.face * len / 2, y: e.y + e.h * 0.5 + 6, w: len, hgt: 10, warn: 0, active: a.act, life: a.act, dmg: dmgP(e, 1.2), owner: "e", col: a.col }); FX.addShake(2); break; }
-      case "pull": {
-        if (P && W.los(cx, cy, P.x + P.w / 2, P.y + 10)) { e.act.pull = true; e.act.tether = true; FX.text(P.x + P.w / 2, P.y - 8, L(["Gezogen!", "Pulled!"]), "#eee8f0"); }
-        break;
-      }
-      case "heal": for (const o of Z.enemies) if (!o.dead && !o.def.boss && U.dist(o.x, o.y, e.x, e.y) < 260) { o.hp = Math.min(o.hpMax, o.hp + o.hpMax * ((a.amt || 0.3) + (a.amt && e.elite ? 0.1 : 0)) * (o.nmMini ? 0.2 : 1) /* W9: Bosse nie, Mini-Bosse nur 1/5 (Myconid heilte Mini-Bosse alle 7 s um 20 %) */); FX.burst(o.x + o.w / 2, o.y + o.h / 2, 8, { col: "#9ad04a", sp: 40, up: 30, life: 0.6, size: 2, kind: "glow", add: true }); } break;
-      case "shield": for (const o of Z.enemies) if (!o.dead && U.dist(o.x, o.y, e.x, e.y) < 220) { o.armorUp = 4; FX.ring(o.x + o.w / 2, o.y + o.h / 2, 16, "#ffd27a", 0.4, 2); } break;
-      case "grow": e.size *= 1.45; e.w = Math.round(e.w * 1.3); e.h = Math.round(e.h * 1.45); e.y -= e.h * 0.31; e.dmgMul *= 1.35; e.hp += e.hpMax * 0.3; e.hpMax *= 1.3; Z.unstick(e); FX.ring(cx, e.y + e.h / 2, 30, "#ff6a2a", 0.4, 3); break;
-      case "drum": drum(e); break;
-      case "flare": flare(e, P); break;
-      case "brace": e.armorUp = Math.max(e.armorUp || 0, a.act + 0.15); FX.ring(cx, cy, 16, "#e8d8b0", 0.35, 2);
-        if (e.elite) for (const o of Z.enemies) if (o !== e && !o.dead && !o.def.boss && Math.abs(o.x - e.x) < 56 && Math.abs(o.y - e.y) < 30) { o.armorUp = Math.max(o.armorUp || 0, a.act); FX.ring(o.x + o.w / 2, o.y + o.h / 2, 12, "#e8d8b0", 0.35, 1.5); } /* Elite-Schildträger: Schildwall deckt die Nachbarn */
-        break;
-      case "shell": e.armorUp = Math.max(e.armorUp || 0, a.act + 0.1); FX.burst(cx, e.y + e.h - 4, 8, { col: [d.blood || "#b8d060", "#7a5a3a"], sp: 60, life: 0.4, size: 2, kind: "shard", g: 300 }); break;
-      case "evade": e.vx = -e.face * 230; e.vy = -260; e.onGround = false; e.invuln = 0.25; FX.burst(cx, e.y + e.h, 6, { col: Z.dustCol || "#8a7a70", sp: 60, life: 0.3, size: 2, kind: "smoke" }); if (d.crow) FX.burst(cx, cy, 6, { col: ["#1a1418", "#3a3038"], sp: 70, life: 0.6, size: 2, kind: "shard", g: 80 }); break;
-      case "smoke": FX.burst(cx, cy, 22, { col: ["#8a8a80", "#6a6a62", "#a8a49a"], sp: 70, life: 1.1, size: 6, kind: "smoke", g: -15, drag: 0.92 }); e.vx = -e.face * 260; e.vy = -230; e.onGround = false; e.invuln = 0.3; e.hidden = 1.1; Z.noise(cx, cy, 120); break;
-      case "toll": toll(e, a, P); break;
-      case "spores": { const x = cx + e.face * 34; Z.spawnHazard({ kind: "poisoncloud", x, y: Z.groundY(x, e.y + e.h - 4), w: 56, life: 3, dmg: dmgP(e, 0.15), owner: "e", eff: { poison: 1 } }); FX.burst(cx + e.face * 8, e.y + 6, 16, { col: ["#c8a0b0", "#e0d0c0", "#a0506a"], sp: 70, ang: e.face > 0 ? -0.4 : Math.PI + 0.4, spread: 1.4, life: 0.9, size: 3, kind: "smoke", g: -10 }); break; }
-      case "thread": { const am = e.act.aim || { x: P.x + P.w / 2, y: Z.groundY(P.x + P.w / 2, P.y + P.h) }; addStrip(am.x, am.y, e); if (e.elite) { const x2 = am.x + (am.x > cx ? 72 : -72), g2 = Z.groundY(x2, am.y - 4); if (Math.abs(g2 - am.y) < 20) addStrip(x2, g2, null); } break; } /* Elite-Drider: zwei Fadennetze */
-      case "gust": gust(e, a, P); break;
-      case "invis": e.hidden = 2.2; FX.burst(cx, cy, 10, { col: "#4a4246", sp: 60, life: 0.5, size: 4, kind: "smoke" }); break;
-    }
+    if (ANGRIFF_START[a.k]) ANGRIFF_START[a.k](e, a, cx, P, cy, d, tgt);
   }
   function fire(e, a, P) {
     const cx = e.x + e.w / 2 + e.face * 6, cy = e.y + e.h * 0.35;
@@ -1034,13 +1073,11 @@
     if (!(P.rustT > 0)) FX.text(P.x + P.w / 2, P.y - 12, L(["Rost! Waffe stumpf", "Rust! Blade dulled"]), "#d88a4a", true);
     P.rustT = Math.max(P.rustT || 0, t); A.play("hitMetal", { vol: 0.35, rate: 0.6 });
   }
-  { const hit0 = Z.hitEnemy;
-    Z.hitEnemy = function (e, dmg, o) {
-      const P = Z.player;
-      if (P && P.rustT > 0 && o && o.src === "melee" && !o.dot) dmg *= 0.7;
-      if (e && e.latchT > 0 && !(o && o.dot)) { e.latchT = 0; e.cd = Math.max(e.cd || 0, 1.2); e.vy = -140; e.vx = (P && e.x > P.x ? 1 : -1) * 120; }
-      return hit0.apply(this, [e, dmg, o].concat([].slice.call(arguments, 3)));
-    }; }
+  Z.treffer("rost-und-klette", { vor(h, P) {
+    const e = h.e; if (h.o.dot) return;
+    if (P && P.rustT > 0 && h.o.src === "melee") h.dmg *= 0.7;
+    if (e.latchT > 0) { e.latchT = 0; e.cd = Math.max(e.cd || 0, 1.2); e.vy = -140; e.vx = (P && e.x > P.x ? 1 : -1) * 120; }
+  } });
   function crowCall(e, vol) { A.play("amb/e_kraehe_" + (1 + ((Z.R() * 16) | 0)) + ".mp3", { x: e.x, y: e.y, vol, rate: 1.1, gap: 0.3 }); }
   /* Getarnt (Mimik als Truhe, Wasserspeier als Statue): regungslos, bis man zu nah kommt, sie trifft oder sie gerufen werden */
   function disguiseTick(e, dt, P) {
@@ -1258,9 +1295,14 @@
   };
 
   /* ======================= TOD & BEUTE ======================= */
+  /* Tod eines Gegners: h = { e, o, brannte, markiert }. nach() heißt: er ist wirklich gefallen – nicht bei Skeletten, die sich wieder
+     zusammensetzen, und nicht bei Bossen, die an der Schwelle zur nächsten Phase stehen bleiben */
+  Z.tod = Z.vorgang("Tod", h => sterben(h.e, h.o), (r, h) => h.e.dead);
   Z.killEnemy = function (e, o) {
-    if (e.dead) return;
-    o = o || {};
+    if (!e || e.dead) return; const st = e.st || {};
+    Z.tod.los({ e, o: o || {}, brannte: st.burn > 0, markiert: st.hmark > 0 });
+  };
+  function sterben(e, o) {
     const d = e.def, P = Z.player;
     /* Skelette setzen sich wieder zusammen, wenn sie nicht zertrümmert werden */
     if (d.revive && !e.revived && !o.heavy && !o.crit && Z.R() < 0.5 && !o.self) {
@@ -1299,7 +1341,7 @@
     if (e.elite || Z.R() < 0.035) Z.dropItem(cx, e.y + e.h, { elite: !!e.elite });
     else if (d.disguise && e.id === "mimik" && Z.R() < 0.45) Z.dropItem(cx, e.y + e.h, {}); /* W10: eine Mimik schluckt gern Schätze */
     if (Z.R() < 0.025) Z.spawnPickup("food", cx, e.y + e.h, { food: Z.R.pick(Z.FOOD), drop: true });
-  };
+  }
 
   /* Elite markieren (Aura) – wird beim Erzeugen der Karte vergeben */
   Z.ELITE = ELITE;

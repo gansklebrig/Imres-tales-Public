@@ -26,10 +26,10 @@
   const S = () => Z.settings || {};
   for (const k of ["wucht77", "zoom77"]) if (Z.settings && typeof Z.settings[k] !== "boolean") Z.settings[k] = true;
   const an = () => S().wucht77 !== false;
-  const ruhig = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const ruhig = Z.U.wenigBewegung;
   const gast = () => { const o = Z.online && Z.online.S; return !!(o && o.playing && o.role === "guest"); };
   const online = () => { const o = Z.online && Z.online.S; return !!(o && o.playing && o.role); };
-  const lowQ = () => !!(Z.gq && (Z.gq.lean || Z.gq.level === 0));
+  const lowQ = Z.U.schlank;
   const EIGEN = { melee: 1, ranged: 1, skill: 1, parry: 1 };
   const stat = { schluss: 0, elite: 0, zerfall: 0, krit: 0, zoom: 0, sternMax: 0 };
 
@@ -146,37 +146,19 @@
     c.restore(); c.globalAlpha = 1;
   }
   function reg() {
-    const al0 = Z.drawAfterLight;
-    Z.drawAfterLight = function (c, cam) {
-      if (al0) al0.apply(this, arguments);
+    Z.dazu("drawAfterLight", function (c, cam) {
       try { if (an()) zeichne(c); } catch (err) { if (!stat.f3) { stat.f3 = 1; console.error("W77", err); } }
-    };
+    });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(reg, 0)); else setTimeout(reg, 0);
 
   /* ---------- Einstellungen: Abschnitt „Kampfwucht“ ---------- */
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const esc = Z.U.esc;
   const ZEILEN = [
     ["wucht77", ["Kampfwucht (Schlussschlag mit Zeitlupe und Glutzerfall, Krit-Glanz)", "Combat impact (final blow slow-mo and ember burst, crit glint)"]],
     ["zoom77", ["Zoom-Puls bei Boss-Treffern", "Zoom pulse on boss hits"]]
   ];
-  function menue() {
-    const ui = Z.ui; if (!ui || typeof ui.settings !== "function") return setTimeout(menue, 60);
-    const s0 = ui.settings;
-    ui.settings = function () {
-      const r = s0.apply(this, arguments);
-      try {
-        const box = document.querySelector("#modal .einst"); if (!box || box.querySelector(".w77-wucht")) return r;
-        const html = '<div class="w77-wucht"><b class="w77-kopf">' + esc(L(["Kampfwucht", "Combat impact"])) + "</b>" + ZEILEN.map(z => '<label class="schalter"><input type="checkbox" data-w77="' + z[0] + '"' + (S()[z[0]] !== false ? " checked" : "") + "> " + esc(L(z[1])) + "</label>").join("") + "</div>";
-        const vor = box.querySelector(".w74-steuer");
-        if (vor) vor.insertAdjacentHTML("afterend", html); else box.insertAdjacentHTML("beforeend", html);
-        box.querySelectorAll("[data-w77]").forEach(c => { c.onchange = () => { Z.settings[c.dataset.w77] = c.checked; Z.saveSettings && Z.saveSettings(); if (!c.checked) { sterne.length = 0; pend = null; Zm.t = 9; zoomSetzen(0); } }; });
-      } catch (err) { console.error("W77", err); }
-      return r;
-    };
-  }
-  menue();
-  try { const st = document.createElement("style"); st.textContent = ".w77-wucht{display:flex;flex-direction:column;gap:.15em;margin:.35em 0;padding:.35em .5em;border-left:2px solid #c0502a;background:rgba(80,30,20,.18)} .w77-wucht .w77-kopf{font-size:.9em;color:#f0a070;letter-spacing:.04em}"; document.head.appendChild(st); } catch (_) {}
+  Z.menue.gruppe({ cls: "w77-wucht", kopf: ["Kampfwucht", "Combat impact"], unter: ['[data-act="graphics"]'], zeilen: ZEILEN.map(z => ({ k: "w77", wert: z[0], s: z[0], text: z[1], danach: v => { if (!v) { sterne.length = 0; pend = null; Zm.t = 9; zoomSetzen(0); } } })) });
 
   Z.wucht77 = {
     stand: () => Object.assign({ an: an(), zoom: S().zoom77 !== false, ruhig: ruhig(), sterne: sterne.length, zoomAktiv: Zm.an, kills: kills.length }, stat),

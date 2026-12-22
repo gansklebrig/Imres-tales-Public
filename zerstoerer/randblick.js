@@ -91,9 +91,7 @@
     c.restore();
   }
   let lastT = 0;
-  const al0 = Z.drawAfterLight;
-  Z.drawAfterLight = function (c, cam, W, H, t) {
-    if (al0) al0.apply(this, arguments);
+  Z.dazu("drawAfterLight", function (c, cam, W, H, t) {
     if (off()) { if (marks.size) marks.clear(); return; }
     try {
       const n = performance.now(), dt = Math.min(0.05, Math.max(0, (n - (lastT || n)) / 1000)); lastT = n;
@@ -101,32 +99,48 @@
       if (!Z.paused) { lastN++; collect(Z.cam); } /* Pause: Pfeile bleiben stehen */
       if (marks.size) draw(c, Z.cam, W, H, Z.paused ? 0 : dt);
     } catch (e) { marks.clear(); if (Z.diag && Z.diag.caught) Z.diag.caught("randblick", e); }
-  };
-  /* ---------- W37 Randblick Teil 2: Bossarena hochkant ----------
-     Hochkant (Handy) ist der Ausschnitt nur ~320 breit; die Arenen sind 30–56 Kacheln breit und 20 hoch – sie passen in der
-     Höhe ganz hinein (dunkle Ränder oben/unten sind also Platz, kein verdeckter Inhalt), aber der Boss stand oft halb oder ganz
-     außerhalb (Themberchaud 230 Einheiten neben Ezekiel). Statt Blick voraus in Laufrichtung schaut die Kamera hier zur Mitte
-     zwischen Ezekiel und Boss, höchstens so weit, dass Ezekiel 44 Einheiten vom Rand bleibt. Kein Zoom (Figuren bleiben groß).
-     Nur Einzelspieler, Arena ohne eigene Kamerabindung (cam.lock, z. B. Demogorgon), lebender Boss, Ausschnitt höher als breit. Abschaltbar: Z.gfx.off.arenahoch. Weicher Versatz wie
-     das Kamera-Atmen (wird vor jedem Kamerarechnen wieder abgezogen → kein Gegeneinander mit der Grundkamera). */
+  });
+  /* ---------- Bosskamera ----------
+     Die Kamera schaut zur Mitte zwischen Ezekiel und Boss, damit man sieht, wogegen man kämpft – höchstens so weit, dass
+     Ezekiel gut im Bild bleibt (hochkant 44 Einheiten vom Rand, quer nie mehr als drei Zehntel der Breite versetzt), und bei
+     großen Bossen so hoch, dass der Kopf nicht abgeschnitten ist. Reicht das bei Wächtern nicht, kommt Z.bossZoom dazu. Nur Einzelspieler; in Arenen ohne eigene Kamerabindung
+     (Auftritt, Demogorgon), bei Wächtern zusätzlich zur Bindung an ihren Raum. Abschaltbar: Z.gfx.off.arenahoch. Weicher Versatz wie das Kamera-Atmen
+     (wird vor jedem Kamerarechnen wieder abgezogen → kein Gegeneinander mit der Grundkamera). */
   const cam = Z.cam, cuA = cam && cam.update;
+  /* Wächter kämpfen in einer Kammer der Karte, die Simse auf mehreren Höhen hat: Steht der Hüne oben und Ezekiel unten (oder
+     umgekehrt), passen beide nicht in die 250 Einheiten Bildhöhe – dann rückt die Kamera zurück, höchstens auf 0,72 und nie so
+     weit, dass Figuren auf kleinen Schirmen unleserlich werden. Zurück heran geht es erst nach zweieinhalb ruhigen Sekunden
+     und langsam, sonst pumpt das Bild bei jedem Sprung. Den Zoom selbst setzt koop.js (dort liegt die Kamera der beiden Helden). */
+  let zHalt = 1, zT = 0;
+  Z.bossZoom = function (dt, p, breit, hoch) {
+    const lv = Z.level, B = Z.boss, kampf = B && lv && !lv.arena && !p.dead && cam.lock && cam.lock.raum && (!B.dead || B.deadT < 2.2) && !(Z.gfx.off && Z.gfx.off.arenahoch);
+    if (!kampf) { zHalt = 1; zT = 0; return 1; }
+    const g = Z.bossGestalt && Z.bossGestalt.fuer(B), h = g ? (g.hoehe || B.h) * (g.gr || 1) : B.h, w = g ? (g.breite || B.w) * (g.gr || 1) : B.w;
+    const oben = Math.min(p.y, B.y + B.h - h) - 26, unten = Math.max(p.y + p.h, B.y + B.h) + 40, seit = Math.abs(p.x + p.w / 2 - B.x - B.w / 2) + w * 0.4 + 60;
+    const klein = window.innerWidth / Math.max(1, breit), min = Math.min(1, Math.max(0.72, 1.2 / klein));
+    const roh = Math.min(1, hoch / (unten - oben), breit / seit), z = roh < 0.58 ? 1 : Math.max(min, roh); /* ein Stockwerk Abstand passt ohnehin nicht ins Bild: dann nah bei Ezekiel bleiben */
+    if (z < zHalt) { zHalt = z; zT = 2.5; } else if ((zT -= dt) <= 0) zHalt = Math.min(z, zHalt + dt * 0.08);
+    return zHalt;
+  };
   if (cuA) {
-    let bo = 0, bs = 0;
+    let ox = 0, oy = 0, sx = 0, sy = 0;
     cam.update = function (dt, p) {
-      cam.x -= bo; bo = 0;
+      cam.x -= ox; cam.y -= oy; ox = oy = 0;
       const r = cuA.apply(this, arguments);
       try {
-        const lv = Z.level, B = Z.boss;
-        let want = 0;
-        if (p && p === Z.player && lv && lv.arena && !cam.lock && B && !B.dead && !Z.bossDefeated && cam.h > cam.w * 1.15 && !(Z.koop && Z.koop.p2) && !(Z.gfx.off && Z.gfx.off.arenahoch) && !p.dead) {
-          const px = p.x + p.w / 2, bx = B.x + B.w / 2, lim = Math.max(0, cam.w / 2 - 44);
-          const want0 = px + Math.max(-lim, Math.min(lim, (bx - px) / 2));
-          want = want0 - (cam.x + cam.w / 2);
+        const lv = Z.level, B = Z.boss; let wx = 0, wy = 0;
+        /* im Kampf und noch, solange er stirbt (der Blick bleibt gut zwei Sekunden auf ihm) */
+        const stirbt = B && (B.dead || Z.bossDefeated) && B.deadT < 2.2, kampf = B && !B.dead && !Z.bossDefeated && (lv.arena ? !cam.lock : cam.lock && cam.lock.raum);
+        if (p && p === Z.player && lv && (kampf || (stirbt && !cam.lock)) && !(Z.koop && Z.koop.p2) && !(Z.gfx.off && Z.gfx.off.arenahoch) && !p.dead) {
+          const hoch = cam.h > cam.w * 1.15, px = p.x + p.w / 2, lim = hoch ? Math.max(0, cam.w / 2 - 44) : cam.w * 0.3;
+          wx = px + Math.max(-lim, Math.min(lim, (B.x + B.w / 2 - px) / 2)) - (cam.x + cam.w / 2);
+          const g = Z.bossGestalt && Z.bossGestalt.fuer(B);
+          if (g && !hoch) { const kopf = B.y + B.h - (g.hoehe || B.h) * (g.gr || 1) - cam.h * 0.16, tiefst = p.y + p.h + 34 - cam.h; wy = Math.min(0, Math.max(kopf, tiefst) - cam.y); }
         }
-        bs += (want - bs) * (1 - Math.pow(0.05, Math.min(0.1, dt || 0)));
-        if (Math.abs(bs) > 0.3) { const x0 = cam.x; cam.x += bs; if (cam.clamp) cam.clamp(); bo = cam.x - x0; }
-        else bs = want ? bs : 0;
-      } catch (e) { bo = 0; bs = 0; }
+        const k = 1 - Math.pow(0.05, Math.min(0.1, dt || 0)); sx += (wx - sx) * k; sy += (wy - sy) * k;
+        if (Math.abs(sx) > 0.3 || Math.abs(sy) > 0.3) { const x0 = cam.x, y0 = cam.y; cam.x += sx; cam.y += sy; if (cam.clamp) cam.clamp(); ox = cam.x - x0; oy = cam.y - y0; }
+        else { if (!wx) sx = 0; if (!wy) sy = 0; }
+      } catch (e) { ox = oy = sx = sy = 0; }
       return r;
     };
   }
