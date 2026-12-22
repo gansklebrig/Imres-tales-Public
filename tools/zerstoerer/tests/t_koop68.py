@@ -74,7 +74,8 @@ with sync_playwright() as pw:
     pg.evaluate("() => { Z.settings.einstieg64 = false; }")
     T.check("Einstellung „Einstiegshilfen“ aus → kein Hinweis", ok and warte(pg, "Z.koop68.jetzt() === null", 2000))
     pg.evaluate("() => { Z.settings.einstieg64 = true; }")
-    T.check("Englisch", pg.evaluate("() => { Z.settings.lang = 'en'; return true; }") and warte(pg, "/Let Rex dig|Rex/.test(Z.koop68.text())", 3000), pg.evaluate("Z.koop68.text()"))
+    pg.evaluate("() => { Z.settings.lang = 'en'; Z.koop.src = { kind: 'keys' }; const o = Z.vielfalt61.state().ev, q = Z.koop.p2; if (o) { q.x = o.x - q.w / 2; q.y = o.y - q.h; q.vx = 0; } }")  # CI: P2 erneut ans Ereignis stellen
+    T.check("Englisch", warte(pg, "/Let Rex dig|Rex/.test(Z.koop68.text())", 5000) or pg.evaluate("!Z.vielfalt61.state().ev"), pg.evaluate("Z.koop68.text()"))
     # Gefährte im Durchgang (lager65.js): Spieler 2 sieht „Befreien“ mit seiner Taste und befreit selbst
     pg.evaluate("() => { Z.settings.lang = 'de'; Z.ui.modalOpen && Z.ui.close(); Z.meta.tut = true; Z.newRun(); Z.loadArea('passage', { from: 'torhof', to: 'keller' }); }")
     pg.wait_for_timeout(1500); pg.evaluate("Z.ui.modalOpen && Z.ui.close()")

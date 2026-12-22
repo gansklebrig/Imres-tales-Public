@@ -79,7 +79,7 @@ jobs:
       - name: Playwright und Chromium holen
         if: ${{ !cancelled() }}
         run: |
-          pip install --quiet playwright numpy
+          pip install --quiet playwright numpy pillow
           python -m playwright install --with-deps chromium
 
       - name: Browser-Tests

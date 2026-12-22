@@ -239,10 +239,28 @@
     { const z = ZU.banner; if (z && z.el && z.weg !== titelWeg) { z.weg = titelWeg; klasse(z, "e99weg", titelWeg); if (titelWeg) stat.weg++; } }
     stat.ms += performance.now() - t0;
   }
+  // W99c: billige Kennung (ohne Layout): Klassen und hidden aller Ebenen + body.banner-an
+  let sigAlt = "", schub = 0, mikro = false;
+  function sig99c() {
+    let t = document.body.classList.contains("banner-an") ? "B" : "b";
+    for (const e of EB) { const el = document.querySelector(e[1]); t += el ? (el.hidden ? "h" : "s") + el.className.replace(/\s*e99\w+/g, "") + /* eigene Klassen nicht – sonst schaukelt es sich auf */ (e[3] === "meld" ? el.children.length : "") + "|" : "-|"; }
+    return t;
+  }
   function takt() {
     const jetzt = performance.now();
     if (!an() || !Z.level) { if (warAn) { allesFrei(); warAn = false; } return; }
     warAn = true;
+    // W99c: Erscheint/verschwindet eine Ebene oder beginnt die Titelkarte auszublenden (Klassen, hidden, body.banner-an), legen die
+    //       Module im selben Bild neu ab (der Einstiegshinweis sprang beim Ausblenden der Titelkarte genau auf sie). Dann sofort nach
+    //       allen Zeichen-Haken dieses Bildes prüfen (Mikroaufgabe, noch vor dem Malen) und die nächsten 4 Bilder ebenso –
+    //       sonst blieb bis zu einem Takt (70 ms + Bild) die alte Verschiebung stehen. Ruhige Bilder: wie bisher nach dem Bild.
+    const sig = sig99c();
+    if (sig !== sigAlt) { sigAlt = sig; schub = 4; }
+    if (schub > 0 && !mikro) {
+      schub--; mikro = true;
+      Promise.resolve().then(() => { mikro = false; if (!an() || !Z.level) return; letzt = performance.now(); try { lauf(letzt); } catch (e) { console.error("ebenen99", e); } });
+      return;
+    }
     if (geplant || (jetzt - letzt < 70 && jetzt >= letzt)) return; /* ≈ 14-mal je Sekunde reicht (Ebenen blenden ohnehin weich ein) */
     letzt = jetzt; geplant = true;
     /* gleich nach dem Bild messen: dann ist das Layout frisch und das Lesen der Lagen kostet fast nichts (im Bild selbst

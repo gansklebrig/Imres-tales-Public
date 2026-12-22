@@ -67,7 +67,10 @@ with sync_playwright() as p:
         ev(H, "Z.koop.p2.revive=0.99"); ok = warte(H, "!Z.koop.p2.down", 6000)
     T.check("Spieler 2 wiederbelebt (Gast sieht es)", ok and warte(G, "Z.koop.p2&&!Z.koop.p2.down", 5000))
     ev(G, "Z.online.S.link.close()")
-    T.check("Gastgeber merkt Abbruch", warte(H, "Z.online.S.st==='lost'", 9000))
+    # W99c: Meist meldet die Leitung das Schließen sofort (lokal 0,06–0,1 s). Im CI kam das Schließ-Ereignis beim Gastgeber einmal nicht
+    #       an – dann greift wie vorgesehen der Herzschlag (online.js: T_LOST 9 s ohne Nachricht, geprüft im 1-s-Takt) – also bis ≈ 10 s.
+    #       Vorher waren es genau 9 s Wartezeit: knapp unter der Herzschlag-Grenze.
+    T.check("Gastgeber merkt Abbruch", warte(H, "Z.online.S.st==='lost'", 12000))
     T.check("Gast verbindet sich wieder", warte(G, "Z.online.S.st==='play'", 20000) and warte(H, "Z.online.S.st==='play'", 10000), ev(G, "Z.online.S.st"))
     G.wait_for_timeout(1200)
     T.check("Schnappschüsse nach Wiederverbinden", warte(G, "Z.online.S.buf.length>3 && !!Z.boss", 6000))
