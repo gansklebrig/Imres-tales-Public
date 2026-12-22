@@ -3,7 +3,8 @@
 2) Abspann (erzaehlung67.js): „Gemacht mit Claude · Fassung 1.0“ (Englisch „Made with Claude · Version 1.0“).
 3) Spielesaal-Eintrag (spielesaal.js): Stand 2026-12-21, Vorschau-Dateien mit Cache-Marke ?v=6, index.html lädt spielesaal.js
    mit neuer Marke; die neuen Vorschau-Dateien gibt es in den verlangten Maßen (Standbilder 1000×625).
-Keine Seitenfehler."""
+Keine Seitenfehler.
+W109: Fassung 1.1 – die Anzeige folgt Z.FASSUNG (1.x, mindestens 1.0); die genaue Nummer, Stand und Marken prüft t_fassung109.py."""
 import os
 import re
 import struct
@@ -19,14 +20,15 @@ with sync_playwright() as pw:
     pg.goto(URL)
     pg.wait_for_function("window.Z && Z.ui && window.__z && !!document.querySelector('#title .tfoot')", timeout=30000)
     pg.wait_for_timeout(400)
-    T.check("Z.FASSUNG ist 1.0", pg.evaluate("Z.FASSUNG") == "1.0", pg.evaluate("Z.FASSUNG"))
+    FV = pg.evaluate("Z.FASSUNG")  # W109: 1.0 → 1.1
+    T.check("Z.FASSUNG ist 1.x (mindestens 1.0)", bool(re.match(r"^1\.\d+$", FV or "")), FV)
     fuss = pg.evaluate("document.querySelector('#title .tfoot').textContent")
-    T.check("Titelbild-Fuß: „Fassung 1.0“ dezent hinter dem Fußtext", "Imres Tales" in fuss and fuss.strip().endswith("Fassung 1.0"), fuss)
+    T.check("Titelbild-Fuß: „Fassung 1.x“ dezent hinter dem Fußtext", "Imres Tales" in fuss and fuss.strip().endswith("Fassung " + FV), fuss)
     T.check("Fassung als eigenes Stück im Fuß (gleiche Schriftfarbe wie der Fuß)",
             pg.evaluate("(() => { const s = document.querySelector('#title .tfoot .t-fassung'); return !!s && getComputedStyle(s).color === getComputedStyle(s.parentNode).color; })()"))
     pg.evaluate("() => { Z.settings.lang = 'en'; Z.ui.showTitle(); }")
     fuss_en = pg.evaluate("document.querySelector('#title .tfoot').textContent")
-    T.check("Englisch: „Version 1.0“", fuss_en.strip().endswith("Version 1.0") and "Fassung" not in fuss_en, fuss_en)
+    T.check("Englisch: „Version 1.x“", fuss_en.strip().endswith("Version " + FV) and "Fassung" not in fuss_en, fuss_en)
     pg.evaluate("() => { Z.settings.lang = 'de'; Z.ui.showTitle(); }")
 
     # ---------- Abspann ----------
@@ -36,14 +38,14 @@ with sync_playwright() as pw:
     pg.evaluate("() => { Z.ui.modalOpen && Z.ui.close(); Z.meta.tut = true; Z.w67.abspann(true, { lang: false }); }")
     pg.wait_for_timeout(300)
     txt = pg.evaluate("(document.querySelector('#w67abspann .w67-claude') || {}).textContent || ''")
-    T.check("Abspann: „Gemacht mit Claude · Fassung 1.0“", txt.strip() == "Gemacht mit Claude · Fassung 1.0", txt)
+    T.check("Abspann: „Gemacht mit Claude · Fassung 1.x“", txt.strip() == "Gemacht mit Claude · Fassung " + FV, txt)
     pg.wait_for_timeout(800); pg.keyboard.press("Escape"); pg.wait_for_timeout(700)
     T.check("Abspann schließt per Taste", not pg.evaluate("Z.w67._abspann()"))
     pg.evaluate("() => { Z.settings.lang = 'en'; }")
     pg.evaluate("() => { try { Z.w67.abspann(true, { lang: false }); } catch (e) { console.error(e); } }")
     pg.wait_for_timeout(300)
     txt_en = pg.evaluate("(document.querySelector('#w67abspann .w67-claude') || {}).textContent || ''")
-    T.check("Abspann Englisch: „Made with Claude · Version 1.0“", txt_en.strip() == "Made with Claude · Version 1.0", txt_en)
+    T.check("Abspann Englisch: „Made with Claude · Version 1.x“", txt_en.strip() == "Made with Claude · Version " + FV, txt_en)
     pg.wait_for_timeout(800); pg.keyboard.press("Escape"); pg.wait_for_timeout(700)
     pg.evaluate("() => { Z.settings.lang = 'de'; }")
     T.keine_seitenfehler()
@@ -54,7 +56,8 @@ if os.path.exists(os.path.join(WURZEL, "spielesaal.js")):  # im CI (Teil-Checkou
     saal = open(os.path.join(WURZEL, "spielesaal.js"), encoding="utf-8").read()
     eintrag = saal[saal.index('key: "zerstoerer"'):saal.index("}", saal.index('key: "zerstoerer"'))]
     T.check("Spielesaal: Stand 2026-12-21", re.search(r'stand: "(\d{4}-\d{2}-\d{2})"', eintrag) and re.search(r'stand: "(\d{4}-\d{2}-\d{2})"', eintrag).group(1) >= "2026-12-21", eintrag[-160:])
-    T.check("Spielesaal: Standbilder und Clip mit ?v=6", all(("zerstoerer-%s?v=6" % n) in eintrag for n in ("1.webp", "2.webp", "3.webp", "clip.mp4")) and "?v=5" not in eintrag, eintrag[:260])
+    vs = [int(m) for m in re.findall(r"zerstoerer-(?:1\.webp|2\.webp|3\.webp|clip\.mp4)\?v=(\d+)", eintrag)]  # W109: ?v=7
+    T.check("Spielesaal: Standbilder und Clip mit ?v≥6 (alle gleich)", len(vs) == 4 and min(vs) >= 6 and len(set(vs)) == 1 and "?v=5" not in eintrag, eintrag[:260])
     T.check("Spielesaal: englischer Text nennt die Startwaffen wie der deutsche", "with only a sword, shield or bow from the armoury" in saal and "without a weapon. Every weapon" not in saal)
     idx = open(os.path.join(WURZEL, "index.html"), encoding="utf-8").read()
     m = re.search(r"spielesaal\.js\?v=(\d{8}w\d+)", idx)

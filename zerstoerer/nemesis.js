@@ -470,6 +470,7 @@
     verlies: ["im Verlies", "in the Dungeon"], hafen: ["im Hafen", "in the Harbour"], glocken: ["im Glockenturm", "in the Bell Tower"], schlund: ["im Spinnenschlund", "in the Spider Chasm"], schmiede: ["in der Runenschmiede", "in the Rune Forge"],
     zinnen: ["auf den Zinnen", "on the Spires"], see: ["am schwarzen See", "at the Black Lake"], glut: ["in den Glutgassen", "in the Ember Alleys"], sturm: ["auf der Sturmspitze", "on the Storm Spire"] };
   const areaIn = id => (AREA_IN[id] ? L(AREA_IN[id]) : L(["in ", "in "]) + Z.areaName(id));
+  Z.areaIn = areaIn; // W109: auch für Lauf-Rückblick und Kapitelende („im Torhof“ statt „in Der Torhof“)
   const LINES = {
     kill: [["Du schon wieder? Letztes Mal {area} hast du nicht so tapfer geschaut.", "You again? Last time {area} you didn't look so brave."], ["Weißt du noch, {area}? Ich schon. Jede Nacht.", "Remember, {area}? I do. Every night."], ["Der Zerstörer! Zerstört – von mir.", "The Destroyer! Destroyed – by me."], ["Ich hab den anderen erzählt, wie du gefallen bist. Sie lachen immer noch.", "I told the others how you fell. They're still laughing."]],
     trophy: [["Erkennst du das hier? {weapon}. Willst du es zurück?", "Recognise this? {weapon}. Want it back?"], ["{weapon} – gehört jetzt mir. Wie dein Ruf.", "{weapon} – mine now. Like your reputation."]],

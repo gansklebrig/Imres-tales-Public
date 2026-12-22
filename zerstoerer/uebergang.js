@@ -994,7 +994,7 @@
         wash: kind === "fall" ? "rgba(90,14,8,.28)" : kind === "win" ? "rgba(255,200,120,.12)" : "rgba(40,24,12,.2)",
         chapter: L(["Hier endet das Kapitel", "Here the chapter ends"]),
         title: L(kind === "fall" ? ["Gefallen", "Fallen"] : kind === "win" ? ["Ein Faden reißt", "A Thread Snaps"] : ["Umgekehrt", "Turned Back"]),
-        sub: kind === "win" && Z.TX && Z.TX.endings && Z.TX.endings[AR.final] ? L(Z.TX.endings[AR.final][0]) : L(["in ", "in "]) + where,
+        sub: kind === "win" && Z.TX && Z.TX.endings && Z.TX.endings[AR.final] ? L(Z.TX.endings[AR.final][0]) : lv.hub || lv.passage || !Z.areaIn ? L(["in ", "in "]) + where : Z.areaIn(lv.id), // W109: „im Torhof“ statt „in Der Torhof“
         lines: [
           (Z.stats ? Z.stats.kills || 0 : 0) + L([" erschlagen", " slain"]) + " · " + fmtTime(run ? run.time : 0) + " · " + (run ? run.shardsBank : 0) + L([" Splitter gesichert", " shards kept"]),
           L(kind === "fall" ? ["„Die Ballade ist noch nicht zu Ende.“ – Barradin", "'The ballad isn't over yet.' – Barradin"] : kind === "win" ? ["„Das schreibe ich in goldenen Lettern.“ – Barradin", "'I'll write this in golden letters.' – Barradin"] : ["„Ein kluger Rückzug ist auch ein Kapitel.“ – Barradin", "'A wise retreat is a chapter too.' – Barradin"])

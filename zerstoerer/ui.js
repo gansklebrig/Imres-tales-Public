@@ -164,9 +164,14 @@
     if (o && !ui.modalOpen && !ui.choiceActive && !P.dead) {
       const [sx, sy] = o.type === "obj" ? worldToScreen(o.o.x, o.o.y - (o.o.h || 30)) : worldToScreen(o.type === "pickup" ? o.p.x : (o.d || o.s).x * T + 8, o.type === "pickup" ? o.p.y - (o.p.rack ? 30 : 22) : ((o.d || o.s).y + 1) * T - 40);
       const hz = hudZoom();
-      if (prompt.hidden) prompt.hidden = false; sty(prompt, "transform", "translate(" + Math.round(sx / hz) + "px," + Math.round(sy / hz) + "px) translate(-50%,-100%)");
       const key = inp.device === "touch" ? "✋" : inp.label("use");
-      const ph = '<kbd>' + key + "</kbd> " + esc(promptLabel(o)); if (prompt._h !== ph) { prompt._h = ph; prompt.innerHTML = ph; }
+      const ph = '<kbd>' + key + "</kbd> " + esc(promptLabel(o)); if (prompt._h !== ph) { prompt._h = ph; prompt.innerHTML = ph; prompt._w = 0; }
+      if (prompt.hidden) { prompt.hidden = false; prompt._w = 0; }
+      // W109: Hinweis am Bildrand nicht abschneiden (Handy hochkant: „Die Feste der Fäden“ am Lagertor ragte rechts hinaus).
+      //       Breite nur nach Textwechsel messen, dann in den Bildschirm klemmen.
+      if (!prompt._w) prompt._w = prompt.offsetWidth || 0;
+      let px = sx / hz; { const vw = innerWidth / hz, hw = prompt._w / 2 + 6; if (prompt._w && vw > hw * 2) px = Math.max(hw, Math.min(vw - hw, px)); }
+      sty(prompt, "transform", "translate(" + Math.round(px) + "px," + Math.round(sy / hz) + "px) translate(-50%,-100%)");
       showCard(o);
     } else { if (!prompt.hidden) prompt.hidden = true; if (!card.hidden) card.hidden = true; }
     /* Karte */
@@ -763,7 +768,7 @@
     if (!Z.meta.intro) { Z.meta.intro = true; Z.saveMeta(); ui.story(); }
   }
   ui.startGame = startGame;
-  Z.FASSUNG = "1.0"; // W95: Versionsanzeige (Titelbild-Fuß, Abspann)
+  Z.FASSUNG = "1.1"; // W95: Versionsanzeige (Titelbild-Fuß, Abspann) · W109: Fassung 1.1 (Hinweis-Ebenen, Gegner-Details, Lexikon, Farbsehschwäche, Gebiets-Stimmung, Spielstand-Rettung)
   function showTitle() {
     title.hidden = false; hud.hidden = true;
     const S = SL();

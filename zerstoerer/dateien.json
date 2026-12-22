@@ -9754,7 +9754,7 @@
 },
 "zerstoerer.html":{
 "groesse":101643,
-"sha256":"bea107f2869908df73477e450e60e7d12d5824945a36514769a50502b3974c9c"
+"sha256":"fd47a3fd5ed1a98decae5a726a00b2dad4f33962d28c32391cb5d1d91c908b3b"
 },
 "zerstoerer/abenteuer.js":{
 "groesse":145504,
@@ -10049,8 +10049,8 @@
 "sha256":"d047eccd30f644a3f3bff178b392b653a08853fccf41fd90a911dd72e2eab31f"
 },
 "zerstoerer/nemesis.js":{
-"groesse":245187,
-"sha256":"34b637674fc89f933f8e48892fb4ab687714195c644867fbf04344cb878650b8"
+"groesse":245303,
+"sha256":"4d8ca8d84050689ca3a1a1c8217e0d5e96409954aa70c68e5ddf571b4d416ac2"
 },
 "zerstoerer/online.js":{
 "groesse":99088,
@@ -10101,8 +10101,8 @@
 "sha256":"158a39ac792fc90a029e7bec40bb5292de090afc93d1f8ecf7570c53f99834c8"
 },
 "zerstoerer/rueckblick.js":{
-"groesse":20987,
-"sha256":"212476e1884b3b24b15fa3af54f25fe69d4d7108f375dd3ea636c78f9b4dc4e7"
+"groesse":21069,
+"sha256":"06f64d5eb37a8ca47c444ab7a9243c058ca8c9ad2d94057cd8f812456c156ab9"
 },
 "zerstoerer/rueckweg.js":{
 "groesse":23926,
@@ -10209,12 +10209,12 @@
 "sha256":"e0ccb8377aac8b52a6ead5c287ddb0ee690ba46b63c4355006f78ed4fde564b3"
 },
 "zerstoerer/uebergang.js":{
-"groesse":114659,
-"sha256":"af793f4eef9467e0c4f339e9fae3c82bd7e1df9588024ba4ba1f3119cd917eb4"
+"groesse":114764,
+"sha256":"b42ae58f41d1719a76aba2dda2344a031de590da322e80bad5b7440e9897ea93"
 },
 "zerstoerer/ui.js":{
-"groesse":225728,
-"sha256":"8354f10d397eb9806ed467b346aa258ef8af29949cbf8ed41c19934dd262648c"
+"groesse":226307,
+"sha256":"65a01d4b71a7e8aee5e794a5cd07ac8d75561d16b95ed73e452d2a9aeb9eb6ce"
 },
 "zerstoerer/vielfalt61.js":{
 "groesse":36041,
@@ -10269,5 +10269,5 @@
 "sha256":"1437181731d4ecd8f93e72f72ee85ac181a09073b5a665fe44870f9a652104c0"
 }
 },
-"stand":256
+"stand":257
 }

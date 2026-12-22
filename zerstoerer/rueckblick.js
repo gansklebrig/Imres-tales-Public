@@ -179,7 +179,7 @@
     h += '<div class="rb21-mitte">';
     if (kind === "tod") {
       const c = r.cause || (r.last && r.last.key) || null;
-      h += '<div class="rb21-feld rb21-tod">' + (c ? bildHTML(c) : "") + "<div><span>" + esc(L(["Todesursache", "Cause of death"])) + "</span><b>" + esc(c ? srcName(c) : L(["Unbekannt", "Unknown"])) + "</b><small>" + esc(L(["in ", "in "]) + Z.areaName(area)) + "</small></div></div>";
+      h += '<div class="rb21-feld rb21-tod">' + (c ? bildHTML(c) : "") + "<div><span>" + esc(L(["Todesursache", "Cause of death"])) + "</span><b>" + esc(c ? srcName(c) : L(["Unbekannt", "Unknown"])) + "</b><small>" + esc(Z.areaIn ? Z.areaIn(area) : L(["in ", "in "]) + Z.areaName(area)) /* W109: „im Torhof“ statt „in Der Torhof“ */ + "</small></div></div>";
     } else if (kind === "sieg") {
       const en = r.key && Z.TX && Z.TX.endings && Z.TX.endings[r.key] ? L(Z.TX.endings[r.key][0]) : L(["Ein Ende", "An ending"]);
       h += '<div class="rb21-feld rb21-sieg"><span class="rb21-bild">★</span><div><span>' + esc(L(["Ende erreicht", "Ending reached"])) + "</span><b>" + esc(en) + "</b></div></div>";
