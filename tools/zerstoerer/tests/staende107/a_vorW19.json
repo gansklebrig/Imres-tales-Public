@@ -1,0 +1,12 @@
+{
+ "beschreibung": "Gespielt mit der Fassung 4e8830d (2026-11-25, zerstoerer v16 · 2026-11-23, vorW19): Einzel-Spielstand vor den drei Plätzen (nur imres-zerstoerer-v1), zwei Läufe. Erzeugt mit test/w107/ernte.py (echtes Spiel, zwei kurze Läufe, Tode, Erfolge, Einstellungen geändert: Wackeln 40 %, Musik 31 %).",
+ "fassung": "zerstoerer v16 · 2026-11-23",
+ "commit": "4e8830d",
+ "localStorage": {
+  "imres-zerstoerer-ton": "{\"master\":0.9,\"music\":0.31,\"sfx\":0.9,\"amb\":0.7}",
+  "imres-zerstoerer-gearmig": "1",
+  "imres-zerstoerer-fmig": "1",
+  "imres-zerstoerer-v1": "{\"v\":1,\"shards\":411,\"wlvl\":{},\"luck\":{},\"found\":{},\"up\":{\"trank\":0,\"zaeh\":0,\"klingen\":0,\"haendler\":0},\"skulls\":0,\"skullSel\":0,\"endings\":{},\"runs\":2,\"wins\":0,\"best\":{\"time\":0,\"kills\":6},\"seen\":{\"ratte\":6,\"wolf\":2,\"goblinTrommler\":1,\"goblinBogen\":2,\"goblinSchild\":1},\"bosses\":{},\"intro\":true,\"tut\":true,\"forge\":{},\"ach\":{\"ausweichen\":1797914033138,\"boss\":1797914033171,\"erstesblut\":1797914037017,\"b_erzpriesterin\":1797914042631,\"b_bugbear\":1797914042641},\"runes\":{},\"heroes\":{\"Z\":1,\"G\":1},\"capes\":{\"rot\":1,\"gold\":1,\"rost\":1},\"cape\":\"rot\",\"hero\":\"Z\",\"pactSel\":[],\"deaths\":2,\"bonus\":{},\"totalKills\":0,\"totalGold\":0,\"nemesis\":{\"list\":[],\"fallen\":[],\"news\":[],\"seq\":1,\"slain\":0,\"hunter\":{\"lvl\":0,\"beaten\":0,\"kills\":0,\"scars\":0}},\"lager\":{\"res\":{},\"order\":[],\"up\":{},\"rek\":{\"areas\":1,\"kills\":6,\"time\":8},\"pity\":0,\"stageSeen\":0,\"visits\":3,\"offerN\":1,\"lgFar\":false},\"rackVisits\":3,\"runen\":{\"frei\":{},\"gesehen\":{},\"tut\":{},\"w15\":1},\"schilder\":{\"l\":{}},\"fallenSeen\":{},\"achZ\":{\"wk\":{},\"mini\":{},\"nhB\":{},\"bio\":{\"torhof\":1}},\"wunder\":{},\"ereignis\":{\"schatzgoblin\":{\"seen\":1,\"won\":0}},\"tagebuch\":{},\"rec\":{\"kills\":6,\"streak\":6}}",
+  "imres-zerstoerer-einst": "{\"shake\":0.4,\"lang\":\"de\",\"touchSize\":1,\"showDmg\":true,\"flashes\":true,\"autoAim\":true,\"fps\":false,\"blitze\":\"voll\",\"zeitlupe\":\"voll\",\"kontrast\":false,\"gnade\":false,\"schnellstart\":false,\"gfx\":{\"preset\":\"auto\",\"fpsCap\":0},\"wackel107\":\"x\"}"
+ }
+}
