@@ -46799,6 +46799,12 @@ window.__hsLTEST={v:1};
   /* Glut */if(!stat){const N=Math.round(W/(K.modus==='feuer'?20:34));while(K.glut.length<N)K.glut.push({x:rnd()*W,y:H+rnd()*H*0.5,v:H*(0.03+rnd()*0.05),w:rnd()*6.28,s:1+rnd()*2.2,a:0.5+rnd()*0.5});
    g.globalCompositeOperation='lighter';for(const e of K.glut){const dt=Math.min(0.05,K.dt||0.016);e.y-=e.v*dt;e.w+=dt*1.3;const x=e.x+Math.sin(e.w)*H*0.012-K.px*0.8;const life=Math.max(0,Math.min(1,(e.y)/(H*0.9)));
     if(e.y<H*0.25){e.y=H+rnd()*H*0.2;e.x=rnd()*W}const a=e.a*life;const s=e.s*(H/900);if(a<=0.01)continue;g.globalAlpha=a;g.drawImage(L.glutS,x-s*4,e.y-s*4,s*8,s*8)}g.globalAlpha=1;g.globalCompositeOperation='source-over'}
+  if(!stat&&K.modus==='sieg'&&G.state==='end'){/* Feuerwerk nach einem gewonnenen Lauf */const dt=Math.min(0.05,K.dt||0.016),F=K.fw||(K.fw={p:[],n:0.4});F.n-=dt;
+   if(F.n<=0&&F.p.length<260){F.n=0.6+rnd()*1.1;F.p.push({r:1,x:W*(0.15+rnd()*0.7),y:H,vx:(rnd()-0.5)*H*0.08,vy:-H*(0.75+rnd()*0.3),f:0.9+rnd()*0.5,c:['255,200,90','255,110,80','160,230,110','210,140,255','255,240,200'][Math.floor(rnd()*5)]})}
+   g.globalCompositeOperation='lighter';for(let i=F.p.length-1;i>=0;i--){const q=F.p[i];q.vy+=H*0.35*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;
+    if(q.r){q.f-=dt;g.fillStyle=`rgba(${q.c},0.9)`;g.fillRect(q.x-1.5,q.y-1.5,3,3);if(q.f<=0){F.p.splice(i,1);const n=40+Math.floor(rnd()*30),sp=H*(0.18+rnd()*0.12);for(let k=0;k<n;k++){const a=k/n*6.283+rnd()*0.1,v=sp*(0.6+rnd()*0.4);F.p.push({x:q.x,y:q.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:1.3+rnd()*0.7,l0:2,c:q.c})}}continue}
+    q.vx*=0.985;q.vy*=0.985;q.l-=dt;if(q.l<=0){F.p.splice(i,1);continue}const a=Math.min(1,q.l/q.l0*1.4),s=Math.max(2,H/240);g.globalAlpha=a;g.drawImage(L.glutS,q.x-s*2,q.y-s*2,s*4,s*4);g.fillStyle=`rgb(${q.c})`;g.fillRect(q.x-0.8,q.y-0.8,1.6,1.6)}
+   g.globalAlpha=1;g.globalCompositeOperation='source-over'}else if(K.fw)K.fw=null;
   g.drawImage(L.vign,0,0);if(K.dim){g.fillStyle=`rgba(10,6,9,${K.dim})`;g.fillRect(0,0,W,H)}}
  function sichtbar(){K.blass=0;try{if(!scr||scr.hidden)return false;const Q=s=>scr.querySelector(s),zw=G.state==='between';
   if(G.state==='title'&&Q('.slm')){K.modusN='nacht';return true}
@@ -46814,7 +46820,7 @@ window.__hsLTEST={v:1};
  addEventListener('pointermove',ev=>{K.tx=(ev.clientX/innerWidth-0.5)*2*30;K.ty=(ev.clientY/innerHeight-0.5)*2*30},{passive:true});
  let warSt=false;
  function schleife(now){requestAnimationFrame(schleife);const an=sichtbar();if(an!==K.an){K.an=an;cv.style.display=an?'block':'none';document.body.classList.toggle('hsKul',an);if(an){K.last=0;warSt=false;K.hcK='';K.mt0=performance.now()}}
-  if(!an)return;try{const haupt=!!scr.querySelector('#heroStage')||K.modusN==='sieg';const dm=K.modusN==='bild'?0.25:K.blass?0.6:K.modusN==='lager'||G.state==='end'?0.45:haupt?0:(K.modusN==='reise'||K.modusN==='tief'||K.modusN==='feuer')?0.28:0.58;if(dm!==K.dim){K.dim=dm;warSt=false}}catch(e){}try{const sl=scr.querySelector('.slm');const hcN=sl?getComputedStyle(sl).getPropertyValue('--hc').trim():'';if(hcN)K.hc=hcN}catch(e){}
+  if(!an)return;try{const haupt=!!scr.querySelector('#heroStage')||K.modusN==='sieg';const dm=K.modusN==='bild'?0.25:K.blass?0.6:G.state==='end'&&G.victory?0.2:K.modusN==='lager'||G.state==='end'?0.45:haupt?0:(K.modusN==='reise'||K.modusN==='tief'||K.modusN==='feuer')?0.28:0.58;if(dm!==K.dim){K.dim=dm;warSt=false}}catch(e){}try{const sl=scr.querySelector('.slm');const hcN=sl?getComputedStyle(sl).getPropertyValue('--hc').trim():'';if(hcN)K.hc=hcN}catch(e){}
   const neu=groesse();const stat=ruhig()||K.zuLangsam||K.modus==='bild';if(stat){if(neu||!warSt){K.px=K.py=0;zeichne(0,true);warSt=true}return}
   if(now-K.last<(K.lang?64:32))return;K.dt=K.last?(now-K.last)/1000:0.016;K.last=now;
   /* Controller: rechter Stick schwenkt leicht */try{const p=navigator.getGamepads&&navigator.getGamepads();const q=p&&[...p].find(x=>x&&x.connected);if(q&&q.axes&&q.axes.length>=4&&(Math.abs(q.axes[2])>0.2||Math.abs(q.axes[3])>0.2)){K.tx=q.axes[2]*30;K.ty=q.axes[3]*30}}catch(e){}
