@@ -103,6 +103,7 @@
     if (!pending) return;
     if (!cineOn() || !Z.level || Z.level !== pending.lv) { pending = null; return; }
     if (Z.paused || (Z.ui && Z.ui.modalOpen) || bookBusy() || document.body.classList.contains("bosskampf") || document.body.classList.contains("banner-an")) return;
+    if (Z.takt104 && Z.takt104.haelt && Z.takt104.haelt()) return; // W104: im ersten Lauf wartet die Chronik-Zeile, solange ein Lern-Hinweis steht (takt104.js)
     pending.t += dt;
     if (pending.t < 1.2) return;                   /* erst ankommen (und Gebietsbanner abwarten) */
     if (pending.t > 40) { pending = null; return; } /* Kampf ohne Pause: dieses Mal nicht */

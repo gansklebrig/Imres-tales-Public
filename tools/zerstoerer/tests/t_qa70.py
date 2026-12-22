@@ -61,6 +61,7 @@ with sync_playwright() as p:
     kaputt = '{"v":1,"shards":4242,"runs":31,"found":{"kurzschwert":true},"wlvl":{"kurzsch'
     pg3.evaluate("(s) => { localStorage.clear(); localStorage.setItem('imres-zerstoerer-slotmig', '1'); localStorage.setItem('imres-zerstoerer-slot', '1'); localStorage.setItem('imres-zerstoerer-s1-v1', s); localStorage.setItem('imres-zerstoerer-s2-v1', s); }", kaputt)
     pg3.reload(); pg3.wait_for_function("window.Z && Z.ui && window.__z", timeout=30000); pg3.wait_for_timeout(400)
+    pg3.evaluate("() => { Z.ui.modalOpen && Z.ui.close(); }"); pg3.wait_for_timeout(300)  # W107: Meldung „Spielstand repariert“ zuerst schließen
     pg3.click("#t-play"); warte(pg3, "!!Z.level", 10000); pg3.wait_for_timeout(600)
     pg3.evaluate("() => { Z.ui.modalOpen && Z.ui.close(); Z.saveMeta(); }")
     T.check("abgeschnittener Stand als -kaputt gesichert (Start)", pg3.evaluate("localStorage.getItem('imres-zerstoerer-s1-v1-kaputt')") == kaputt)

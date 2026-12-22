@@ -115,12 +115,20 @@
   // Software-Darstellung langsamer: große Maske.) Schalter gemeinsam mit „Schneller zeichnen“ (Z.settings.schnell78),
   // Prüf-Schalter Z.gfx.off.g96bild.
   const B96 = { m: new Map(), sig: "", an: false, n: 0 };
+  /* W110: Obergrenze knapp über dem gemessenen Bedarf (langes Getümmel: ≈ 360 Bildchen), Leinwände beim Verwerfen freigeben */
+  const B96MAX = () => 480;
+  function b96leeren() { B96.m.forEach(b => { if (b && b.cv) b.cv.width = b.cv.height = 0; }); B96.m.clear(); }
+  (Z._cachesNeu = Z._cachesNeu || []).push(b96leeren); /* W110: wie die anderen Zwischenspeicher bei Kontextverlust neu (W22 Geist) */
   const bildAn = () => !!(!(Z.settings && Z.settings.schnell78 === false) && !(Z.gfx && Z.gfx.off && Z.gfx.off.g96bild));
   function bild96(c, key, R, x, y, malen) {
     const S = Math.max(0.2, (Z.gfx && Z.gfx.scale) || 1), sig = S + "|" + K.dk + "|" + K.hk + "|" + K.hofB + "|" + K.hof + "|" + (K.f103 ? K.f103.id + K.form : ""); // W103: Palette/Formen
-    if (sig !== B96.sig || B96.m.size > 1500) { B96.m.clear(); B96.sig = sig; }
+    if (sig !== B96.sig) { b96leeren(); B96.sig = sig; }
     let b = B96.m.get(key);
-    if (!b) {
+    if (b) { B96.m.delete(key); B96.m.set(key, b); } /* W110: zuletzt benutzt ans Ende (Map-Reihenfolge = Alter) */
+    else {
+      /* W110: feste Obergrenze, das am längsten Ungenutzte geht – vorher sammelten sich bis zu 1500 Leinwände
+         (je Farbe × Größe × 24 Drehstufen, ≈ 16 MB) und flogen dann alle auf einmal raus */
+      while (B96.m.size >= B96MAX()) { const k0 = B96.m.keys().next().value, b0 = B96.m.get(k0); B96.m.delete(k0); if (b0 && b0.cv) b0.cv.width = b0.cv.height = 0; }
       const h = Math.ceil((R + 2) * S), cv = document.createElement("canvas"); cv.width = cv.height = h * 2;
       const g = cv.getContext("2d"); g.setTransform(S, 0, 0, S, h, h); malen(g);
       b = { cv: cv, w: h * 2 / S, h: h / S }; B96.m.set(key, b); B96.n++;
@@ -375,6 +383,8 @@
   Z.gefahr88 = {
     stufe,
     bildchen: () => B96.m.size, // W96
+    /* W110: Prüfhilfe – n verschiedene Ausholsterne als Bildchen anlegen (Größe × Drehstufe), Ergebnis: Anzahl im Speicher */
+    b96probe: n => { const c = document.createElement("canvas").getContext("2d"); for (let i = 0; i < n; i++) stern96(c, 0, 0, 1 + Math.floor(i / 24) / 2, ROT, (i % 24) * Math.PI / 48); return { n: B96.m.size, max: B96MAX() }; },
     stand: () => ({ stufe: stufe(), lean: lean(), bilder: st.bilder, letztMs: +st.letzt.toFixed(3), mittelMs: st.bilder ? +(st.ms / st.bilder).toFixed(3) : 0, medianMs: +median().toFixed(3), geschosse: st.geschosse, marken: st.marken, ausholen: st.ausholen, flaechen: st.flaechen, fallen: st.klingen, nachlauf: NACH.length, aus: st.aus }),
     nachlauf: () => NACH.map(n => ({ x0: Math.round(n.x0), x1: Math.round(n.x1), y: Math.round(n.y), dir: n.dir, kopf: Math.round(n.kopf) })),
     zuruecksetzen: () => { st.bilder = 0; st.ms = 0; ZEITEN.fill(-1); }

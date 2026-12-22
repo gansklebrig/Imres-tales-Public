@@ -7,7 +7,9 @@
      außer nach „Alles offline speichern“ (Einstellungen): dann alle laut zerstoerer/dateien.json, ohne Grenze.
      Schlüssel mit Kurz-Hash (…mp3?h=<sha256 8 Zeichen>): ändert sich eine Aufnahme laut dateien.json, wird die alte Fassung ersetzt.
    - Alles andere (Vermittler für Online-Koop, fremde Adressen) geht ungefiltert ins Netz. */
-const SWV = 2; /* 2: W39 PWA – Klänge mit Kurz-Hash, „Alles offline speichern“, Offline-Daten löschen */
+const SWV = 3; /* 2: W39 PWA – Klänge mit Kurz-Hash, „Alles offline speichern“, Offline-Daten löschen
+                 3: W107 – Fassungsmarke erst, wenn der Kern vollständig ist (abgebrochenes Nachladen wird beim nächsten Öffnen
+                    fortgesetzt); geänderte Seite bei gleicher ?v=-Nummer: Kern frisch aus dem Netz statt alter Module */
 const KERN = 'zs-kern', TON = 'zs-ton', MARK = 'zs-meta';
 const MAXTON = 1400;
 const FEST = ['zerstoerer.webmanifest', 'zerstoerer-icon-192.png', 'zerstoerer-icon-512.png', 'zerstoerer-icon-maskable-512.png', 'favicon.svg'];
@@ -30,18 +32,24 @@ async function kernListe(html) {
   return [...s];
 }
 let kernLaeuft = null;
-function kernLaden(html) {
+/* W107: frisch > 0 – die Seite hat sich bei gleicher ?v=-Nummer geändert (Upload ohne neue Nummer): bis der Kern erneuert ist,
+   kommen Kerndateien zuerst aus dem Netz, damit neue Seite und alte Module aus dem Speicher nie gemischt laufen */
+let frisch = 0;
+function kernLaden(html, alles) {
   if (kernLaeuft) return kernLaeuft;
   kernLaeuft = (async () => {
     const c = await caches.open(KERN), liste = await kernListe(html), soll = new Set(liste.concat(['zerstoerer.html']));
-    const fehlt = []; for (const p of liste) if (!(await c.match(p))) fehlt.push(p);
-    const lauf = async () => { while (fehlt.length) { const p = fehlt.shift(); try { const x = await fetch(p, { cache: 'no-cache' }); if (x.ok && x.status === 200) await c.put(p, x); } catch (_) {} } };
+    const fehlt = []; for (const p of liste) if (alles || !(await c.match(p))) fehlt.push(p);
+    let fehler = 0; /* W107: Netzfehler/Serverfehler zählen – dann gilt die Fassung noch nicht als vollständig gespeichert */
+    const lauf = async () => { while (fehlt.length) { const p = fehlt.shift(); try { const x = await fetch(p, { cache: 'no-cache' }); if (x.ok && x.status === 200) await c.put(p, x); else if (x.status >= 500 || x.status === 0) fehler++; } catch (_) { fehler++; } } };
     await Promise.all([lauf(), lauf(), lauf(), lauf()]);
     /* alte Spielversion aufräumen: was die aktuelle Seite nicht mehr nennt */
     for (const k of await c.keys()) { const p = rel(k.url); if (p && !soll.has(p)) await c.delete(k); }
-    await (await caches.open(MARK)).put('v', new Response(String(vOf(html))));
+    /* W107: Marke nur bei vollständigem Kern – sonst lädt das nächste Öffnen (online) die fehlenden Dateien nach */
+    if (!fehler) await (await caches.open(MARK)).put('v', new Response(String(vOf(html))));
+    else await (await caches.open(MARK)).delete('v');
     await karte(true); /* neue Spielversion: Klangliste frisch, geänderte Aufnahmen ersetzen */
-  })().finally(() => { kernLaeuft = null; });
+  })().finally(() => { kernLaeuft = null; frisch = 0; });
   return kernLaeuft;
 }
 async function seiteHolen(timeout) {
@@ -79,7 +87,9 @@ self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const x = await seiteHolen(15000); if (!x) return;
     const html = await x.clone().text(); await (await caches.open(KERN)).put('zerstoerer.html', x);
-    await kernLaden(html);
+    /* W107: neuer Offline-Helfer – gespeicherte Kerndateien einmal mit dem Server abgleichen (bedingte Anfragen), denn der alte
+       Helfer hat Module bei gleicher ?v=-Nummer nie erneuert; sonst liefe die neue Seite womöglich mit alten Modulen */
+    await kernLaden(html, true);
   })());
 });
 self.addEventListener('activate', e => e.waitUntil((async () => {
@@ -95,8 +105,11 @@ self.addEventListener('fetch', e => {
     e.respondWith((async () => {
       const c = await caches.open(KERN), x = await seiteHolen(5000);
       if (x) {
-        const html = await x.clone().text(); await c.put('zerstoerer.html', x.clone());
+        const html = await x.clone().text();
+        const k0 = await c.match('zerstoerer.html'), vorher = k0 ? await k0.text() : null; /* W107 */
+        await c.put('zerstoerer.html', x.clone());
         if (vOf(html) !== await alteV()) e.waitUntil(kernLaden(html)); /* neue Spielversion: Kern nachladen, alte Einträge weg */
+        else if (vorher !== null && vorher !== html) { frisch = Date.now(); e.waitUntil(kernLaden(html, true)); } /* W107: gleiche Nummer, andere Seite */
         return x;
       }
       const k = await c.match('zerstoerer.html'); if (k) return k;
@@ -106,6 +119,9 @@ self.addEventListener('fetch', e => {
   }
   if (istKern(p)) {
     e.respondWith(caches.open(KERN).then(async c => {
+      if (frisch && Date.now() - frisch < 120000) { /* W107: Netz zuerst (ohne Browser-Zwischenspeicher), gespeichert nur als Rückfall */
+        try { const x = await fetch(r.url, { cache: 'no-cache' }); if (x.ok && x.status === 200) { await c.put(p, x.clone()); return x; } } catch (_) {}
+      }
       const k = await c.match(p); if (k) return k;
       const x = await fetch(r); if (x.ok && x.status === 200) c.put(p, x.clone()); return x;
     }));

@@ -20,10 +20,14 @@
   /* ---------- 1) Namensband unter die Boss-Leiste ---------- */
   let shift = 0, bandT = 0;
   let shiftX = 0;
+  let bandAn106 = -1e9; const off106 = () => !!(Z.gfx && Z.gfx.off && Z.gfx.off.f106); // W106: Schalter = alter Weg (Prüfhilfe)
   function band() {
     const bn = document.getElementById("banner"), bb = document.getElementById("bossbar");
     if (!bn) return;
-    const shown = !bn.hidden && (bn.classList.contains("an") || +getComputedStyle(bn).opacity > 0.02); /* auch beim Ausblenden nicht zurückspringen */
+    // W106: Deckkraft nur in den 1,5 s nach dem Ausblenden lesen (Übergang 0,8 s) – danach ist das Band ohne „an“ unsichtbar (opacity 0)
+    const bnAn = !bn.hidden && bn.classList.contains("an"), j106 = performance.now(); if (bnAn) bandAn106 = j106;
+    const shown = !bn.hidden && (bnAn || ((off106() || j106 - bandAn106 < 1500 || j106 < bandAn106) && +getComputedStyle(bn).opacity > 0.02)); /* auch beim Ausblenden nicht zurückspringen */
+    if ((off() || !shown) && !off106()) { if (shift || shiftX) { bn.style.transform = ""; shift = 0; shiftX = 0; } return; } // W106: ohne sichtbares Namensband keine Hindernisse vermessen (sparte ≈ 8×/s rund 10 Layout-Abfragen; Ergebnis gleich: reset)
     const vis = el => { if (!el || el.hidden) return false; const r = el.getBoundingClientRect(); if (!(r.height > 0 && r.width > 0)) return false; const cs = getComputedStyle(el); return cs.display !== "none" && cs.visibility !== "hidden" && +cs.opacity > 0.05; }; /* fest positionierte Elemente haben kein offsetParent */
     const hf = document.getElementById("hfzeile");
     const kh = document.getElementById("koop-hl"), gc = document.getElementById("w38gch");
@@ -54,9 +58,9 @@
     const barOn = !off() && bb && !bb.hidden && bb.offsetParent !== null && bb.getBoundingClientRect().height > 0;
     /* W38 Frei: Herausforderungstafel (#hfzeile) als Hindernis – im Bosskampf (Meldungen bei 150 px) lag auf Handheld/Handy quer
        eine Meldung auf der Tafel (37–127 px, gemessen beim Tod). Nur wenn eine Meldung die Tafel waagrecht trifft. */
-    const top0 = m.dataset.w38f ? +m.dataset.w38f0 : m.getBoundingClientRect().top;
     const boss = !off() && document.body.classList.contains("bosskampf");
     if ((!barOn && !boss) || m.style.left) { if (m.dataset.w38f && !m.style.left) { m.style.top = ""; delete m.dataset.w38f; } return; } /* sonst ordnet einstieg.js (layoutNotes) die Meldungen */
+    const top0 = m.dataset.w38f ? +m.dataset.w38f0 : m.getBoundingClientRect().top; // W106: erst nach der Rückkehr-Prüfung messen (vorher ≈ 8 Layout-Abfragen je s ohne Nutzen)
     const hud = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hud")) || 1;
     let y = top0;
     if (barOn) { /* liegt das Namensband (noch sichtbar) im Weg, auch darunter */

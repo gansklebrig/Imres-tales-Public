@@ -1461,8 +1461,8 @@
     wallDirt(c, st, x0, y0, x1, y1, det);
     /* Zusatzschmuck aus pracht.js (nur ab Stufe 2, einmal je Chunk): Flickwerk, Patina, Ritzungen … */
     /* W92: eigene Chunk-Haken G.tileHooks92 (pracht92.js) laufen auf allen Stufen; G.tileHooks wie bisher erst ab Stufe 2 */
-    const HK = (det >= 2 && G.tileHooks.length) || (G.tileHooks92 && G.tileHooks92.length) ? { c, x0, y0, x1, y1, det, st, lv, B, PR, PAL, sol, isWall, inLv, floorBelow, solidV, isPlatV, lit, mixH, rgba, hash, h3, vnoise, fr, setCR, masonry, chips, runeGlyph, T, D } : null;
-    const hook = k => { if (!HK) return; if (det >= 2) for (const f of G.tileHooks) try { f(k, HK); } catch (e) { console.error(e); } if (G.tileHooks92) for (const f of G.tileHooks92) try { f(k, HK); } catch (e) { console.error(e); } }; /* W92 */
+    const HK = (det >= 2 && G.tileHooks.length) || (G.tileHooks92 && G.tileHooks92.length) || (G.tileHooks105 && G.tileHooks105.length) ? { c, x0, y0, x1, y1, det, st, lv, B, PR, PAL, sol, isWall, inLv, floorBelow, solidV, isPlatV, lit, mixH, rgba, hash, h3, vnoise, fr, setCR, masonry, chips, runeGlyph, T, D } : null; // W105: auch G.tileHooks105
+    const hook = k => { if (!HK) return; if (det >= 2) for (const f of G.tileHooks) try { f(k, HK); } catch (e) { console.error(e); } if (G.tileHooks92) for (const f of G.tileHooks92) try { f(k, HK); } catch (e) { console.error(e); } if (G.tileHooks105) for (const f of G.tileHooks105) try { f(k, HK); } catch (e) { console.error(e); } }; /* W92 */ // W105: eigene Liste G.tileHooks105 (stimmung105.js), alle Stufen
     hook("wall");
     PT && PT("dirt");
     wallAO(c, x0, y0, x1, y1, GR);
@@ -2869,6 +2869,7 @@
     try { Z.drawBehindTiles && Z.drawBehindTiles(c, cam, t); } catch (err) { rFail(c, "dahinter", err); WT(); }
     try { drawTiles(c, cam); } catch (err) { rFail(c, "kacheln", err); WT(); G.chunks.clear(); }
     mark("tiles");
+    try { Z.nachKacheln105 && Z.nachKacheln105(c, cam, t); } catch (err) { rFail(c, "stimmung", err); WT(); } // W105: Gebiets-Atmosphäre (stimmung105.js) – hinter allem außer der Rückwand
     try { drawLiquids(c, cam, t); } catch (err) { rFail(c, "fluessig", err); WT(); }
     try { drawDecor(c, cam, t); } catch (err) { rFail(c, "deko", err); WT(); }
     try { Z.drawMidLife && Z.drawMidLife(c, cam, t); } catch (err) { rFail(c, "mittelleben", err); WT(); }

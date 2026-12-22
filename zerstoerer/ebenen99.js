@@ -155,10 +155,20 @@
   function frei(z) { if (!z.el) return; setze(z, 0, 0); klasse(z, "e99weg", false); klasse(z, "e99durch", false); z.weg = z.durch = false; z.seit = 0; }
   function allesFrei() { for (const k in ZU) frei(ZU[k]); if (Z.ui) Z.ui.w99warte = false; document.querySelectorAll(".weltmeldung.e99weg").forEach(el => el.classList.remove("e99weg")); }
 
+  function schnell106() { // W106
+    if (Z.gfx && Z.gfx.off && Z.gfx.off.e106) return false;
+    for (const k in ZU) { const z = ZU[k]; if (z.dx || z.dy || z.weg || z.durch) { stat.nicht106 = "zu:" + k; return false; } }
+    for (const e of EB) { if (e[3] === "fest") continue; const el = document.querySelector(e[1]); if (el && aktiv(e[0], el)) { stat.nicht106 = e[0]; return false; } }
+    if (document.querySelector(".weltmeldung")) { stat.nicht106 = "welt"; return false; }
+    return true;
+  }
   let letzt = 0, warAn = true, geplant = false;
   function lauf(jetzt) {
     const t0 = performance.now();
     stat.laeufe++;
+    // W106: Schnellweg – keine bewegliche Ebene sichtbar, nichts verschoben/zurückgetreten, keine Weltmeldung: dann gibt es nichts
+    //       abzulegen (Ergebnis wie der volle Lauf), und HUD-/Touch-Lagen, Deckkraft und Gefahren müssen nicht gelesen werden
+    if (schnell106()) { const zm = ZU.meldungen; if (zm) zm.wartet0 = 0; if (Z.ui && Z.ui.w99warte) Z.ui.w99warte = false; stat.schnell106 = (stat.schnell106 || 0) + 1; stat.ms += performance.now() - t0; return; }
     const fe = fest(jetzt), hart = fe.filter(x => x.k[0] === "t").map(x => x.r), hartN = hart.length; /* Touch-Knöpfe zuerst */
     for (const x of fe) if (x.k[0] !== "t") hart.push(x.r);
     const G = gefahrNah(), held = G ? G.held : null, gefN = G ? G.nah : [];

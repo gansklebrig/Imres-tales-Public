@@ -162,6 +162,7 @@
     if (cur && h && h.id !== cur.id && curT < 1.2 && (cur.immer || !erledigt(cur.id))) { curT += dt; return; }
     if (!h) { if (cur && curT < 0.6 && cur.immer) { curT += dt; return; } aus(); return; }
     if (!cur || cur.id !== h.id) { cur = h; curT = 0; } else { cur = h; curT += dt; }
+    if (Z.takt104 && !Z.takt104.frage("k68", h.id)) { if (el && el.classList.contains("an")) el.classList.remove("an"); return; } // W104: ein anderer Lern-Hinweis steht – kurz warten
     zeigen(h, P);
   }
   if (Z.haken) Z.haken.nach("updatePlayer", "k68-koop", (r, a) => { try { if (a[0] === Z.player) takt(Math.min(0.1, +a[1] || 0)); } catch (e) { console.error("W68 Koop", e); } });

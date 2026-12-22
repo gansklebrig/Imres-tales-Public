@@ -195,7 +195,7 @@
     B.lv = Z.level;
     if (h && h.id === "truhe" && h.ziel && h.ziel.open) abhaken("truhe");
     if (h && h.id === "schrift" && h.ziel && (Z.pickups || []).indexOf(h.ziel) < 0) abhaken("schrift");
-    if (h && h.info && B.curT >= INFO[h.id]) abhaken(h.id);
+    if (h && h.info && (Z.takt104 && Z.takt104.an() ? B.sichtT || 0 : B.curT) >= INFO[h.id]) abhaken(h.id); // W104: reine Erklärungen zählen nur sichtbare Zeit
   }
 
   /* Takt: nach dem Spieler-Schritt (nur der lokale Held) */
@@ -218,7 +218,8 @@
     /* Wechsel nur, wenn der alte erledigt oder weg ist oder mindestens 1,2 s stand (kein Flackern) */
     if (alt && neu && alt.id !== neu.id && !erledigt(alt.id) && B.curT < 1.2 && waehlenNoch(alt, P)) { B.curT += dt; return; }
     if (neu && alt && neu.id === alt.id) { Object.assign(alt, neu); B.curT += dt; }
-    else { if (alt && !neu) B.pause = erledigt(alt.id) ? 0.8 : 0; B.cur = neu; B.curT = 0; if (neu) B.anzT++; }
+    else { if (alt && !neu) B.pause = erledigt(alt.id) ? 0.8 : 0; B.cur = neu; B.curT = 0; B.sichtT = 0; if (neu) B.anzT++; } // W104: sichtT
+    if (B.cur && el && el.classList.contains("an")) B.sichtT = (B.sichtT || 0) + dt; // W104: Zeit, die der Hinweis wirklich zu sehen war
     /* einmalige kurze Zeitlupe beim ersten Ausholschlag */
     if (B.cur && B.cur.id === "rolle" && !B.slowDone) { B.slowDone = true; try { if (Z.fx && Z.fx.slowmo && !online()) Z.fx.slowmo(0.4, 0.32); } catch (_) {} }
   }
@@ -365,6 +366,7 @@
     }
     if (h.id === "staender" && staenderSchildImBild()) { if (e.classList.contains("an")) e.classList.remove("an"); document.body.classList.remove("e64-prompt"); B.nurSchimmer = true; return; }
     B.nurSchimmer = false;
+    if (Z.takt104 && !Z.takt104.frage("e64", h.id)) { if (e.classList.contains("an")) e.classList.remove("an"); leuchte(null); document.body.classList.remove("e64-prompt"); return; } // W104: anderer Lern-Hinweis steht – unsichtbar warten (Schimmer am Gegenstand bleibt)
     /* Lage des Schilds: Ziel-Hinweise über (sonst unter) dem Gegenstand, alle anderen unter (sonst über) dem Helden –
        jeweils die erste Lage, die weder Fundkarte, Waffenleiste, Chronik, Meldung noch Gebietsband verdeckt */
     const P = Z.player, zp = zielPunkt(h), bw = e.offsetWidth || 220, bh = e.offsetHeight || 50;

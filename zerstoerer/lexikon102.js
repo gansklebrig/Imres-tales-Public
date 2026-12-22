@@ -409,15 +409,18 @@
       else ZL.lz.classList.remove("an");
     }
     /* Neu im Lexikon */
-    if (ZL.neuT > 0) { ZL.neuT -= dt; if (ZL.neuT <= 0) ZL.ln.classList.remove("an"); }
-    else if (ZL.neuQ.length && !(ui && ui.modalOpen) && Z.level) {
+    if (ZL.neuT > 0) {
+      if (Z.takt104 && !Z.takt104.frage("neu", "neu")) { if (!ZL.ln.classList.contains("t104weg")) ZL.ln.classList.add("t104weg"); } // W104: ein Lern-Hinweis steht – unsichtbar warten, die Zeit steht // W106: nur bei Änderung
+      else { if (ZL.ln.classList.contains("t104weg")) ZL.ln.classList.remove("t104weg"); ZL.neuT -= dt; if (ZL.neuT <= 0) ZL.ln.classList.remove("an"); }
+    }
+    else if (ZL.neuQ.length && !(ui && ui.modalOpen) && Z.level && !(Z.takt104 && !Z.takt104.frage("neu", "neu"))) { // W104: erst, wenn kein Lern-Hinweis steht
       const id = ZL.neuQ.shift(), e = EID[id];
       const erst = !ST().hinweis;
       ZL.ln.innerHTML = "📖 " + esc(L(["Neu: ", "New: "])) + "<b>" + esc(L(e.kurz || e.n)) + "</b>" + (erst ? " · " + esc(L(["Pause → „Was ist das?“", "Pause → “What's that?”"])) : "");
       ST().hinweis = 1;
       ZL.ln.hidden = false; void ZL.ln.offsetWidth; ZL.ln.classList.add("an"); ZL.neuT = erst ? 4.5 : 2.6;
     } else if (!ZL.ln.hidden && !ZL.ln.classList.contains("an")) { ZL.t += dt; if (ZL.t > 0.4) { ZL.ln.hidden = true; ZL.t = 0; } }
-    el.hidden = (!txt && ZL.ln.hidden) || !!(ui && ui.modalOpen);
+    { const h = (!txt && ZL.ln.hidden) || !!(ui && ui.modalOpen); if (el.hidden !== h) el.hidden = h; } // W106: nur bei Änderung schreiben
   }
   function meldeNeu(id) {
     if (!weltAn() || online() || id === "lager") return;

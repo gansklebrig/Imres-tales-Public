@@ -83,10 +83,15 @@ def warte(pg, js, ms=15000):
     return False
 
 
-def zum_lager(pg):
-    """Titelbildschirm → „Spielen“ → Lager, Einführungsfenster zu."""
+def zum_lager(pg, takt104=False):
+    """Titelbildschirm → „Spielen“ → Lager, Einführungsfenster zu.
+    W104: der Hinweis-Takt (takt104.js, „Hinweise nacheinander“) lässt Lern-Hinweise und Meldungen im ersten Lauf
+    absichtlich warten; die Modul-Tests prüfen ihre Hinweise einzeln und laufen deshalb mit Schalter aus –
+    t_takt104.py prüft das Zusammenspiel mit takt104=True."""
     pg.goto(URL)
     pg.wait_for_function("window.Z && Z.ui && window.__z", timeout=30000)
+    if not takt104:
+        pg.evaluate("() => { if (Z.settings) Z.settings.takt104 = false; }")  # W104
     pg.wait_for_timeout(600)
     pg.click("#t-play")
     warte(pg, "!!Z.level", 10000)

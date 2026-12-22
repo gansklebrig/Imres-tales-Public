@@ -157,8 +157,8 @@
     /* Boss */
     const b = Z.boss;
     { const on = !!(b && !Z.bossDefeated && !b.def.noBar); if (ui._bkOn !== on) { ui._bkOn = on; document.body.classList.toggle("bosskampf", on); } }
-    if (b && !Z.bossDefeated && !b.def.noBar) { bossbar.hidden = false; sty($("#bossfill"), "width", Math.max(0, b.hp / b.hpMax * 100) + "%"); }
-    else bossbar.hidden = true;
+    if (b && !Z.bossDefeated && !b.def.noBar) { if (bossbar.hidden) bossbar.hidden = false; sty($("#bossfill"), "width", Math.max(0, b.hp / b.hpMax * 100) + "%"); }
+    else if (!bossbar.hidden) bossbar.hidden = true; // W106: nur bei Änderung (sonst DOM-Änderung + Stil-Neuberechnung je Bild)
     /* Interaktions-Hinweis */
     const o = proxyOf(Z.interactTarget);
     if (o && !ui.modalOpen && !ui.choiceActive && !P.dead) {

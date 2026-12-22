@@ -366,7 +366,7 @@
       if ((s.id === "S" || s.id === "K") && !erledigt("schrein")) out.push("schrein");
     }
     if (!erledigt("schrein")) { try { const E = Z.erkundung && Z.erkundung(); if (E && E.lv === lv && E.shrines.some(o => !o.used && nahe(o.x, o.y, 330))) out.push("schrein"); } catch (_) {} }
-    const geg = (Z.enemies || []).filter(e => !e.dead && !e.dummy && !e.hidden && !(e.def && e.def.boss) && nahe(e.x + (e.w || 0) / 2, e.y + (e.h || 0) / 2, 460));
+    const geg = erledigt("gegner") && erledigt("fern") ? [] : (Z.enemies || []).filter(e => !e.dead && !e.dummy && !e.hidden && !(e.def && e.def.boss) && nahe(e.x + (e.w || 0) / 2, e.y + (e.h || 0) / 2, 460)); // W106: nur wenn noch gebraucht (lief je Bild über alle Gegner)
     if (!erledigt("gegner") && geg.length) out.push("gegner");
     if (!erledigt("fern") && geg.some(fernkampf)) out.push("fern");
     if (!erledigt("falle")) {
@@ -398,14 +398,19 @@
     return true;
   }
   function weg() {
-    if (Q.el) Q.el.classList.remove("an", "zurueck");
+    if (Q.el) Q.el.classList.remove("an", "zurueck", "t104weg"); // W104
     Q.cur = null; Q.pause = 1.4;
   }
   /* Lage wählen: erste freie Stelle, die keine Gefahr verdeckt */
+  const L106 = { k: "", t: 0, w: 300, h: 60, tb: null, tk: "", tt: 0 }; // W106: Zwischenspeicher für lege()
   function lege(sofort) {
     const el = Q.el; if (!el) return true;
-    const bw = el.offsetWidth || 300, bh = el.offsetHeight || 60, cv = document.getElementById("cv");
-    const r = cv ? cv.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth, bottom: innerHeight, width: innerWidth, height: innerHeight };
+    // W106: Größe des Pop-ups nur neu messen, wenn Inhalt oder Fenster sich ändern (sonst höchstens 1×/s) – offsetWidth erzwang
+    //       bei jeder Lageprüfung (16×/s) ein Layout; Lage der Zeichenfläche aus dem W96-Zwischenspeicher
+    const j106 = performance.now(), k106 = Q.sig + "|" + innerWidth + "x" + innerHeight;
+    if (sofort || L106.k !== k106 || j106 - L106.t > 1000 || j106 < L106.t) { L106.k = k106; L106.t = j106; L106.w = el.offsetWidth || 300; L106.h = el.offsetHeight || 60; }
+    const bw = L106.w, bh = L106.h, cv = document.getElementById("cv");
+    const r = cv ? cvRect(cv) : { left: 0, top: 0, right: innerWidth, bottom: innerHeight, width: innerWidth, height: innerHeight };
     const vb = Math.min(innerHeight, r.bottom), vt = Math.max(0, r.top);
     const cx = Math.max(6, Math.min(innerWidth - bw - 6, (Math.max(0, r.left) + Math.min(innerWidth, r.right)) / 2 - bw / 2));
     const xl = 8, xr = Math.max(8, innerWidth - bw - 8);
@@ -430,7 +435,10 @@
       if ((q === "#e64" || q === "#w56-chronik") && !n.classList.contains("an")) continue;
       const rr0 = n.getBoundingClientRect(); if (rr0.width > 0 && rr0.height > 0) { ui.push(rr0); if (TEXT96[q]) txt96.push(rr0); }
     }
-    document.querySelectorAll("#touch .tb").forEach(n => { const q = n.getBoundingClientRect(); if (q.width > 0 && n.offsetParent) ui.push(q); });
+    // W106: Touch-Knöpfe stehen fest – ihre Lagen höchstens 1×/s neu lesen (und sofort nach Größenwechsel)
+    if (!L106.tb || L106.tk !== innerWidth + "x" + innerHeight || j106 - L106.tt > 1000 || j106 < L106.tt) { L106.tb = []; L106.tk = innerWidth + "x" + innerHeight; L106.tt = j106;
+      document.querySelectorAll("#touch .tb").forEach(n => { const q = n.getBoundingClientRect(); if (q.width > 0 && n.offsetParent) L106.tb.push(q); }); }
+    for (const q of L106.tb) ui.push(q);
     /* worüber das Pop-up spricht (Gegenstände, Truhen, Rollen im Bild) soll man sehen: doppelt gewichtet */
     for (const p of Z.pickups || []) {
       if ((p.kind !== "item" && p.kind !== "chest" && p.kind !== "cursed" && p.kind !== "scroll") || !imBild(p.x, p.y, 0)) continue;
@@ -461,10 +469,13 @@
         return;
       }
       Q.halt = 0;
+      // W104: ein dringenderer Lern-Hinweis drängt vor (takt104.js) – unsichtbar warten, die Zeit steht
+      if (Z.takt104 && !Z.takt104.frage("k89", Q.cur)) { Q.el.classList.add("t104weg"); return; }
+      if (Q.el.classList.contains("t104weg")) Q.el.classList.remove("t104weg");
       const sig = sigVon(Q.cur);
       if (sig !== Q.sig) { Q.sig = sig; Q.el.innerHTML = html(Q.cur); }
       Q.legT = (Q.legT || 0) - dt;
-      if (Q.legT <= 0) { Q.legT = 0.06; Q.frei = lege(false); } /* Lage höchstens ≈ 16-mal je Sekunde prüfen (Layout-Abfragen) */
+      if (Q.legT <= 0) { Q.legT = Z.gq && Z.gq.lean ? 0.12 : 0.06; Q.frei = lege(false); } // W106: Handheld/Stufe 0 ≈ 8×/s /* Lage höchstens ≈ 16-mal je Sekunde prüfen (Layout-Abfragen) */
       const frei = Q.frei !== false && !Q.el.classList.contains("e99weg"); // W99: von ebenen99.js verdeckt/zurückgestellt – die Zeit steht
       if (frei) Q.t += dt; /* verdeckt ist es kaum zu sehen – dann steht die Zeit */
       const bar = Q.el.querySelector(".k89bar"); if (bar) bar.style.width = Math.max(0, 100 - Q.t / Q.dauer * 100).toFixed(1) + "%";
@@ -476,6 +487,7 @@
     const c = sehen().filter(id => !erledigt(id));
     if (!c.length) return;
     c.sort((a, b) => TIPP[b].prio - TIPP[a].prio);
+    if (Z.takt104 && Z.takt104.an()) { const w = Z.takt104.k89(c); if (w) zeige(w); return; } // W104: Reihenfolge nach Bedarf, nur wenn kein anderer Lern-Hinweis steht
     zeige(c[0]);
   }
 

@@ -97,7 +97,7 @@
     if (scharf()) neu();
   }, true);
   function padTick() {
-    if (!offen()) { padAlt = null; return; }
+    if (!offen()) { padAlt = null; if (knopf && !knopf.isConnected) knopf = null; /* W110: geschlossenes Todesfenster nicht festhalten (≈ 45 Elemente samt Siegelbild blieben bis zum nächsten Tod im Speicher) */ return; }
     { const k = taste(), el = knopf.querySelector(".f62-k"); if ((el ? el.textContent : "") !== k) { if (el) el.remove(); if (k) { const n = document.createElement("span"); n.className = "f62-k"; n.textContent = k; knopf.appendChild(n); } } } /* Gerät gewechselt: Tastenhinweis mitziehen */
     let ps = []; try { ps = navigator.getGamepads ? navigator.getGamepads() : []; } catch (_) {}
     const jetztGedrueckt = {};

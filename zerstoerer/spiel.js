@@ -22,14 +22,37 @@
   };
   const META0 = () => ({ v: 1, shards: 0, wlvl: {}, luck: {}, found: {}, up: { trank: 0, zaeh: 0, klingen: 0, haendler: 0 }, skulls: 0, skullSel: 0, endings: {}, runs: 0, wins: 0, best: { time: 0, kills: 0 }, seen: {}, bosses: {}, intro: false, tut: false, forge: {} });
   /* gegen kaputte Speicherstände absichern: Objektfelder nur als Objekt, Zahlen nur endlich */
+  // W107: abgeschnittenes JSON (Speicher voll beim Schreiben, Sync-Werkzeuge, Hand-Bearbeitung) – alles bis zum letzten
+  // vollständigen Eintrag retten statt den ganzen Stand zu verwerfen. Schnittstellen: nach „,“, nach einem geschlossenen
+  // inneren Wert und nach „{“/„[“ (leerer Behälter); offene Klammern werden geschlossen. Ergebnis nur, wenn es ein Objekt ist.
+  function retten107(raw) {
+    if (typeof raw !== "string") return null;
+    const t = raw.trim(); if (t[0] !== "{") return null;
+    const st = [], cut = []; let inS = false, esc = false;
+    for (let i = 0; i < t.length && i < 2000000; i++) {
+      const c = t[i];
+      if (inS) { if (esc) esc = false; else if (c === "\\") esc = true; else if (c === '"') inS = false; continue; }
+      if (c === '"') inS = true;
+      else if (c === "{" || c === "[") { st.push(c === "{" ? "}" : "]"); cut.push([i + 1, st.slice()]); }
+      else if (c === "}" || c === "]") { st.pop(); if (!st.length) break; cut.push([i + 1, st.slice()]); }
+      else if (c === ",") cut.push([i, st.slice()]);
+    }
+    for (let j = cut.length - 1, n = 0; j >= 0 && n < 400; j--, n++) {
+      const tx = t.slice(0, cut[j][0]).replace(/,\s*$/, "") + cut[j][1].slice().reverse().join("");
+      try { const o = JSON.parse(tx); if (o && typeof o === "object" && !Array.isArray(o)) return o; } catch (_) {}
+    }
+    return null;
+  }
+  const META_OK107 = s => s && typeof s === "object" && !Array.isArray(s) && (s.v === 1 || s.v === "1" || (s.v === undefined && ("shards" in s || "runs" in s || "found" in s)));
   function parseMeta(raw) {
-    let s = null; try { s = JSON.parse(raw || "null"); } catch (_) { s = null; }
+    let s = null; try { s = JSON.parse(raw || "null"); } catch (_) { s = retten107(raw); /* W107 */ }
     const m = META0();
-    if (!s || s.v !== 1) return m;
+    if (!META_OK107(s)) return m; /* W107: vorher nur s.v === 1 */
     for (const k in s) {
+      if (k === "v" || k === "__proto__" || k === "constructor" || k === "prototype") continue; /* W107 */
       const v = s[k], d = m[k];
       if (d && typeof d === "object") { if (v && typeof v === "object" && !Array.isArray(v)) m[k] = Object.assign(d, v); }
-      else if (typeof d === "number") { if (Number.isFinite(v)) m[k] = v; }
+      else if (typeof d === "number") { if (Number.isFinite(v)) m[k] = v; else if (typeof v === "string" && /^\s*-?\d+(\.\d+)?\s*$/.test(v)) m[k] = +v; /* W107: Zahl als Text */ }
       else if (typeof d === "boolean") m[k] = !!v;
       else if (v !== null && v !== undefined) m[k] = v;
     }
@@ -51,7 +74,15 @@
   /* W70: unlesbare Stände sichern, bevor sie überschrieben werden – auch abgeschnittenes JSON, das mit „{“ beginnt
      (vorher nur Stände ohne „{“; ein halb geschriebener Stand ging beim ersten Speichern verloren) */
   const sichereKaputt = n => { const raw = ls.get(SKEY(n)); if (!raw) return; let s0 = null; try { s0 = JSON.parse(raw); } catch (_) { s0 = null; }
-    if (!s0 || typeof s0 !== "object" || Array.isArray(s0) || s0.v !== 1) ls.set(SKEY(n) + "-kaputt", raw); };
+    if (!s0 || typeof s0 !== "object" || Array.isArray(s0) || s0.v !== 1) {
+      // W107: eine schon vorhandene (ältere) Kopie nie überschreiben – bis zu drei verschiedene Kopien (-kaputt, -kaputt2, -kaputt3);
+      // die Meldung an den Spieler (spielstand107.js) liest Z._w107kaputt
+      const ks = [SKEY(n) + "-kaputt", SKEY(n) + "-kaputt2", SKEY(n) + "-kaputt3"];
+      let key = ks.find(k => ls.get(k) === raw) || null, neu = false;
+      if (!key) { key = ks.find(k => !ls.get(k)) || null; if (key) neu = ls.set(key, raw); }
+      const r = s0 && META_OK107(s0) ? s0 : (s0 ? null : retten107(raw)), g = META_OK107(r) ? Object.keys(r).length : 0;
+      (Z._w107kaputt = Z._w107kaputt || {})[n] = { key, neu, gerettet: g, laenge: raw.length };
+    } };
   sichereKaputt(slot);
   Z.meta = parseMeta(ls.get(SKEY(slot)) || (ls.get(MIG) ? null : ls.get(KEY)));
   Z.saveMeta = () => {
@@ -134,7 +165,8 @@
       if (b === slot) Z.slots.use(b);
       return true;
     },
-    areaOf, parse: parseMeta, fresh: META0
+    areaOf, parse: parseMeta, fresh: META0,
+    retten: retten107 /* W107: Prüfhilfe für abgeschnittene Stände */
   };
   /* Spielzeit je Spielstand (nur solange ein Gebiet läuft, sichtbar und nicht pausiert) */
   setInterval(() => { if (Z.level && !Z.paused && !document.hidden && Z.meta) Z.meta.spielzeit = (+Z.meta.spielzeit || 0) + 5; }, 5000);

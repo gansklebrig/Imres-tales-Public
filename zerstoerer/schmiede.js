@@ -709,8 +709,10 @@
     const P = Z.player; if (!P || !Z.level) return;
     if (!hudEls) hudEls = hudInit(); if (!hudEls) return;
     const run = !!Z.run;
-    hudEls.gl.hidden = !run || !(P.glut > 0); hudEls.gl.textContent = P.glut || 0; /* Glut nur, wenn vorhanden (HUD schlank) */
-    hudEls.ky.hidden = !(P.keys > 0); hudEls.ky.textContent = P.keys || 0;
+    // W106: nur bei Änderung schreiben – hidden/textContent je Bild erzeugten DOM-Änderungen und Stil-Neuberechnung in jedem Bild
+    { const gh = !run || !(P.glut > 0), gt = String(P.glut || 0), kh = !(P.keys > 0), kt = String(P.keys || 0);
+      if (hudEls.gl.hidden !== gh) hudEls.gl.hidden = gh; if (hudEls.gl.textContent !== gt) hudEls.gl.textContent = gt; /* Glut nur, wenn vorhanden (HUD schlank) */
+      if (hudEls.ky.hidden !== kh) hudEls.ky.hidden = kh; if (hudEls.ky.textContent !== kt) hudEls.ky.textContent = kt; }
     /* Kill-Kette erst ab 3 – und sie verblasst, wenn die Kette abreißt (Herausforderungen: eigene Zeile, bilanz.js) */
     const now = Z.run ? Z.run.time || 0 : 0, age = now - chain.last;
     const ch = run && chain.n >= 3 && age < 3 ? chain.n : 0;
