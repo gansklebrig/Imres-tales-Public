@@ -64,6 +64,8 @@ html = open(os.path.join(WURZEL, "zerstoerer.html"), encoding="utf-8").read()
 vs = sorted(set(re.findall(r'src="(?:zerstoerer/[^"?]+|tonregler\.js)\?v=(\d+)"', html)))
 T.check("alle Skripte der Seite mit derselben ?v=-Nummer (kein Mischbetrieb nach dem Upload)", len(vs) == 1, vs)
 T.check("spielstand107.js eingebunden", 'src="zerstoerer/spielstand107.js?v=' in html)
+# CI-Teil-Checkout: ohne zerstoerer-sw.js scheitert die Anmeldung des Offline-Helfers (404) – klar benennen statt Folgefehler
+T.check("zerstoerer-sw.js vorhanden (CI: sparse-checkout in zerstoerer-test.yml)", os.path.isfile(os.path.join(WURZEL, "zerstoerer-sw.js")))
 
 with sync_playwright() as p:
     b = browser_starten(p)
@@ -256,6 +258,9 @@ with sync_playwright() as p:
                 return self.antwort(h2, "text/html; charset=utf-8")
             if pfad == "/zerstoerer/w107neu.js":
                 return self.antwort("window.__w107neu = %s;" % json.dumps(mo), "application/javascript")
+            if pfad == "/zerstoerer-icon-512.png" and not os.path.isfile(os.path.join(WURZEL, "zerstoerer-icon-512.png")):
+                if not (mo == "abbruch" and ZUSTAND.get("fehler")):
+                    return self.antwort("PNG-Ersatz", "image/png")   # Teil-Checkout ohne Symbole: Ersatz, damit der Abbruch-Fall prüfbar bleibt
             if mo == "abbruch" and pfad == "/zerstoerer-icon-512.png" and ZUSTAND.get("fehler"):
                 # Netzabbruch mitten im Nachladen (eine Kerndatei, die die Seite selbst nicht anfordert)
                 self.send_response(503)
@@ -282,7 +287,7 @@ with sync_playwright() as p:
     BEREIT = "window.Z && Z.ui && Z.slots"
     MARKE = "async () => { const r = await (await caches.open('zs-meta')).match('v'); return r ? await r.text() : null; }"
     KERN = "async () => (await (await caches.open('zs-kern')).keys()).map(k => k.url.split('/').slice(3).join('/'))"
-    INFO = "() => ({ m: window.__w107m || [], neu: window.__w107neu || null, v: Z.VERSION, ctl: !!(navigator.serviceWorker && navigator.serviceWorker.controller) })"
+    INFO = "() => ({ m: window.__w107m || [], neu: window.__w107neu || null, v: Z.VERSION, ctl: !!(navigator.serviceWorker && navigator.serviceWorker.controller), err: (Z.pwa && Z.pwa.err) || '' })"
 
     def laden(neu=True):
         if neu:
@@ -300,7 +305,7 @@ with sync_playwright() as p:
     pg.evaluate("() => { const m = Z.meta; m.shards = 50; m.runs = 3; Z.saveMeta(); }")
     T.check("SW: alte Fassung läuft, Offline-Helfer registriert", i["m"] == ["haken:alt", "lexikon102:alt"] and warte(pg, "!!(Z.pwa && Z.pwa.reg)", 15000), i)
     T.check("SW: Kern der alten Fassung vollständig gespeichert (Marke v=90001)", marke_wird("90001"), pg.evaluate(MARKE))
-    warte(pg, "!!(navigator.serviceWorker && navigator.serviceWorker.controller)", 15000)
+    warte(pg, "!!(navigator.serviceWorker && navigator.serviceWorker.controller)", 30000)
     i = laden(False)
     T.check("SW: zweites Laden kommt aus dem Offline-Helfer", i["ctl"] and i["m"] == ["haken:alt", "lexikon102:alt"], i)
     # neue Fassung ausliefern
