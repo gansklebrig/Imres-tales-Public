@@ -46708,7 +46708,18 @@ window.__hsLTEST={v:1};
      if(quer){if(ll&&foot&&ll.getBoundingClientRect().bottom>foot.getBoundingClientRect().top-2)return true;return false}
      let u=0;for(const e of bau.querySelectorAll('.atSk,.atRow,.row button')){const q=e.getBoundingClientRect();if(q.height&&q.bottom>u)u=q.bottom}return !!bar&&u>bar.getBoundingClientRect().top-2};
     for(let i=0;i<10&&zuViel();i++){const hh=v.getBoundingClientRect().height;if(hh>72){v.style.height=Math.max(70,hh*0.8)+'px';v.style.minHeight='0'}else if(!bau.classList.contains('eng'))bau.classList.add('eng');else{v.style.display='none';slFit();break}slFit()}if(v.getBoundingClientRect().height<125)v.classList.add('kurz')}catch(e){}}catch(e){console.error('heldformen',e)}}
- const sr=slRender;slRender=function(){const r=sr.apply(this,arguments);try{stage()}catch(e){}return r};
+ /* Vorschau beim Ansteuern/Überfahren (ohne Auswahl zu ändern): Bühne zeigt die angesteuerte Fähigkeit, sonst die gewählte */
+ const VM=new Map();let zeigt=null;
+ function zeig(id){try{if(SPL.view!=='nbau')return;const v=scr.querySelector('.atVid');if(!v||v.style.display==='none')return;const W=SPL.nw||{},h=W.h,H0=HEROES[h];if(!H0)return;id=id||W.bau.st;if(id===zeigt)return;const n=H0.tree.find(x=>x.id===id);if(!n)return;zeigt=id;
+   const br=H0.branches||[];let d='';try{d=String(n.d(1)).replace(/<[^>]*>/g,'').replace(/\s*\[[^\]]*\]\s*/g,' ')}catch(e){}
+   v.style.setProperty('--vc',typeof stCol==='function'?stCol(h,n.b):'#e5b454');const alt=v.querySelector('video,.fb');
+   let neu;if(SAVE.vorschau!==false&&location.protocol!=='file:'&&VCLIP.has(n.id)){neu=VC&&VC.id===n.id?VC.el:VM.get(n.id);if(!neu){neu=document.createElement('video');neu.muted=true;neu.loop=true;neu.playsInline=true;neu.setAttribute('playsinline','');neu.setAttribute('muted','');neu.preload='auto';neu.src='heldensturm-clips/'+n.id+'.webm';VM.set(n.id,neu)}const p=neu.play();if(p&&p.catch)p.catch(()=>{})}
+   else{neu=document.createElement('div');neu.className='fb';neu.innerHTML='<span>'+(skIco(n,'det')||esc(n.ic||'✦'))+'</span>'}
+   if(alt&&alt!==neu){if(alt.tagName==='VIDEO')try{alt.pause()}catch(e){}v.replaceChild(neu,alt)}
+   const cap=v.querySelector('.cap');if(cap)cap.innerHTML=`<b>${esc(n.name)}</b><i>${esc(br[n.b]||'')}${d?' – '+esc(d.slice(0,200)):''}</i>`}catch(e){}}
+ document.addEventListener('mouseover',ev=>{try{if(SPL.view!=='nbau'||!scr.contains(ev.target))return;const b=ev.target.closest&&ev.target.closest('.atSk');if(b)zeig(b.dataset.id);else if(!(ev.target.closest&&ev.target.closest('.atVid')))zeig(null)}catch(e){}});
+ if(typeof padMark==='function'){const pm=padMark;padMark=function(el){const r=pm.apply(this,arguments);try{if(SPL.view==='nbau'&&el&&el.classList){if(el.classList.contains('atSk'))zeig(el.dataset.id);else zeig(null)}}catch(e){}return r}}
+ const sr=slRender;slRender=function(){const r=sr.apply(this,arguments);try{zeigt=null;stage();const W=SPL.nw||{};zeigt=W.bau&&W.bau.st||null}catch(e){}return r};
  /* beim Verlassen des Schritts Video anhalten */
  setInterval(()=>{try{if(VC&&(!VC.el.isConnected)){VC.el.pause();if(SPL.view!=='nbau'){VC.el.removeAttribute('src');VC.el.load();VC=null}}}catch(e){}},1500);
 }catch(e){console.error('heldformen',e)}})();
