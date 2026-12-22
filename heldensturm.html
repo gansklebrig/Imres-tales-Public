@@ -4485,7 +4485,7 @@ function drawBanner(dt){try{heroScreen(dt);taktHud();tutTick(dt)}catch(e){}const
  const gr=cx.createLinearGradient(-W/2,0,W/2,0);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(0.5,'rgba(0,0,0,.6)');gr.addColorStop(1,'rgba(0,0,0,0)');cx.globalAlpha=a;cx.fillStyle=gr;cx.fillRect(-W/2,-fs*0.8,W,fs*(b.small?(sL&&sL.length>1?2.15+0.36*(sL.length-1):2.15):1.6));
  cx.globalCompositeOperation='lighter';glow(0,0,fs*2.4,b.col,0.32*a,true);cx.globalCompositeOperation='source-over';
  cx.globalAlpha=a;cx.font=`${Math.round(fs)}px 'IM Fell English SC','Palatino Linotype',Georgia,serif`;cx.lineWidth=5;cx.strokeStyle='rgba(0,0,0,.85)';cx.strokeText(b.big,0,0);cx.fillStyle=b.col;cx.fillText(b.big,0,0);
- const lw=Math.min(W*0.8,cx.measureText(b.big).width+70)*Math.min(1,b.t/0.6);cx.globalAlpha=0.85*a;cx.fillStyle=b.col;cx.fillRect(-lw/2,fs*0.52,lw,2);
+ const lw=Math.min(W*0.8,cx.measureText(b.big).width+70)*Math.min(1,b.t/0.6);cx.globalAlpha=0.85*a;cx.fillStyle=b.col;cx.fillRect(-lw/2,fs*0.52,lw,2);{/* Zier: Rauten an den Linienenden und in der Mitte */const yy=fs*0.52+1,ds=Math.max(3,fs*0.07);const dia=(x,s)=>{cx.beginPath();cx.moveTo(x,yy-s);cx.lineTo(x+s,yy);cx.lineTo(x,yy+s);cx.lineTo(x-s,yy);cx.closePath();cx.fill()};if(lw>20){dia(-lw/2,ds);dia(lw/2,ds);cx.fillStyle='#fff3d0';dia(0,ds*1.25);cx.fillStyle=b.col}cx.globalAlpha=0.85*a}
  if(b.small){cx.globalAlpha=a;cx.font=`800 ${Math.max(12,Math.round(fs*0.3))}px "Alegreya Sans",sans-serif`;cx.lineWidth=3;const L_=sL||[String(b.small).toUpperCase()],lh=Math.max(12,Math.round(fs*0.3))*1.2;L_.forEach((s,j)=>{cx.strokeText(s,0,fs*0.86+j*lh);cx.fillStyle='#f0e6d4';cx.fillText(s,0,fs*0.86+j*lh)})}
  cx.restore();cx.globalAlpha=1;cx.textBaseline='alphabetic'}
 
