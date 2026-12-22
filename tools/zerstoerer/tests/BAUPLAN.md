@@ -23,7 +23,7 @@ Zahlen in Dateinamen (`klar89.js`, `licht86.js`) sind nur die Nummer der Arbeits
 | Gaben des Wandlungsschreins | `mutationen.js` – Tafel `WIRKUNG`, je Gabe ein Block |
 | Geschosse und Bodengefahren | Rechnen: `geschosse.js` · Aussehen: `gefahrenbild.js` · Warnzeichen: `gefahr88.js`, `farbe103.js` |
 | Gegner | `gegner.js`, `gegner2.js`, `gegnerkunst.js`, `taktik66.js`; gemalt in `figuren.js`, `detail100.js`, `regung80.js`, `regung97.js` |
-| Bosse | Regeln: `bosse.js`, `bossphasen.js`, `demogorgon.js` · Aussehen: `bossgestalt.js` + `bossdrachen/bestien/riesen/magier/kleine.js` · Spannung: `herzklopfen.js` · Szenen und Texte: `erzaehlung67.js`, Auftritt: `uebergang.js` |
+| Bosse | Regeln: `bosse.js`, `bossphasen.js`, `demogorgon.js` · Aussehen: `bossgestalt.js` + `bossdrachen/bestien/riesen/magier/kleine.js` · Spuren und Bodenrisse: `bosswucht.js` (nur Bild und Ton) · Spannung: `herzklopfen.js` · Szenen und Texte: `erzaehlung67.js`, Auftritt: `uebergang.js` |
 | Nemesis, Zwischenbosse | `nemesis.js` |
 | Bild | `bild.js`, `bilderbuch.js`, `pracht.js`, `ausstattung.js`, `stimmung105.js`, `tageszeit.js`, `wetter.js`; schneller zeichnen: `schnell78/79/84/87.js`, `sprite85.js`, `licht86.js` |
 | Klang | `musik.js`, `klang.js`, `atmo56.js` |

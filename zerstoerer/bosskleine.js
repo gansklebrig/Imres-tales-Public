@@ -20,6 +20,7 @@
   const st = (M, g, a, b) => M.verlauf(g, 0, a, 0, b, Kk.stahl), hd = (M, g, a, b) => M.verlauf(g, 0, a, 0, b, Kk.haut), ld = (M, g, a, b) => M.verlauf(g, 0, a, 0, b, Kk.leder);
   const nagel = (g, l) => { for (const [x, y] of l) { g.fillStyle = "#0e0a0a"; g.beginPath(); g.arc(x, y + 0.4, 1.7, 0, PI * 2); g.fill(); g.fillStyle = "#c0b4a8"; g.beginPath(); g.arc(x, y, 1.1, 0, PI * 2); g.fill(); } };
   const wulst = (M, teil, l, w0, w1, f, extra) => teil(-w0 * 0.8, -w0 * 0.8 - 2, l + w1 * 0.8, w0 * 0.8 + 2, g => { M.form(g, [[-w0 * 0.5, 0], [-w0 * 0.1, -w0 * 0.54], [l * 0.4, -w0 * 0.48], [l * 0.9, -w1 * 0.5], [l + w1 * 0.4, 0], [l * 0.9, w1 * 0.5], [l * 0.4, w0 * 0.48], [-w0 * 0.1, w0 * 0.52]], { f: M.verlauf(g, 0, -w0 * 0.55, 0, w0 * 0.55, f), tief: 0.75, licht: Kk.licht, lb: 1.3, rand: 1.4, muster: () => poren(g, M, -w0 * 0.5, -w0 * 0.5, l + 4, w0 * 0.5, 22, Math.round(l + w0), "rgba(20,8,6,.3)", "rgba(255,230,210,.16)") }); extra && extra(g); });
+  const HAKEN = { boden: 30, kraft: 1, farbe: "#ffe0c0" }, SAEBEL = { boden: 0, farbe: "#e8ffd8" };
   BG.huene("mb_kerker", {
     gr: 0.7, hoehe: 116, breite: 100, stand: 34, tiefst: 18, bein: [19, 19], knoechel: 5, arm: [30, 30], schN: [-8, -42], schF: [15, -44], hals: [10, -50], huefte: [-10, 10], schritt: 46, fusshub: 8, wucht: 1.2, wipp: 2, pendel: 9, neig: 0.12, ruheN: [18, 40], ruheF: [26, 36], ruheW: 1.2, kauern: 16, kiefer: [0, 0, 0], blickK: [6, -8], wende: 0.18, totDauer: 0.6, kopfbild: { x: 14, y: -84, r: 34 },
     bau(M, teil) {
@@ -46,7 +47,7 @@
     },
     pose(B, H, m, ph, k) { if (m === "pull" || m === "kaefig") { if (ph === "pre") { H.neig = -0.3; H.hn = [-18, -30]; H.hf = [26, 10]; H.kreis = 1; H.maul = 0; } else if (ph === "act") { H.neig = 0.4; H.hn = [52, 2]; H.wn = 0; H.rate = 28; } } else hieb(H, ph, k, { a: [-16, -40], aw: -2.4, b: [46, 26], bw: 0.6 }); },
     tod: sack(16),
-    waffe(c, B, O, x, y, w) { const kr = O.H.kreis ? B.u * 14 : null, zx = kr != null ? x + Math.cos(kr) * 34 : x + 10, zy = kr != null ? y + Math.sin(kr) * 17 : Math.min(-26, y + 24), bx = B.feder("hx", zx, 120, 9), by = Math.min(-26, B.feder("hy", zy, 120, 9)); c.save(); const n = 6; for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, d = Math.sin(a * PI) * 5, e = Math.sin(b * PI) * 5; for (const [f, lw] of [["#0c0808", 3.4], [i % 2 ? "#6e6660" : "#a49a90", 1.8]]) { c.strokeStyle = f; c.lineWidth = lw; c.beginPath(); c.moveTo(B.lp(x, bx, a), B.lp(y, by, a) + d); c.lineTo(B.lp(x, bx, b), B.lp(y, by, b) + e); c.stroke(); } } c.restore(); B.an(c, O.T.haken, bx, by, Math.atan2(by - y, bx - x), false); },
+    waffe(c, B, O, x, y, w) { const kr = O.H.kreis ? B.u * 14 : null, zx = kr != null ? x + Math.cos(kr) * 34 : x + 10, zy = kr != null ? y + Math.sin(kr) * 17 : Math.min(-26, y + 24), bx = B.feder("hx", zx, 120, 9), by = Math.min(-26, B.feder("hy", zy, 120, 9)); c.save(); const n = 6; for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, d = Math.sin(a * PI) * 5, e = Math.sin(b * PI) * 5; for (const [f, lw] of [["#0c0808", 3.4], [i % 2 ? "#6e6660" : "#a49a90", 1.8]]) { c.strokeStyle = f; c.lineWidth = lw; c.beginPath(); c.moveTo(B.lp(x, bx, a), B.lp(y, by, a) + d); c.lineTo(B.lp(x, bx, b), B.lp(y, by, b) + e); c.stroke(); } } c.restore(); B.an(c, O.T.haken, bx, by, Math.atan2(by - y, bx - x), false); B.spur("haken", bx, by, 11, HAKEN); },
     augen(c, B) { const a = wach(B); B.danach(c, g => { lohe(B, g, 15, -17.4, 2.6, 1.3, 0, "rgba(255,120,40,.95)", "#ffe0a0", 10, a); lohe(B, g, 7, -17.8, 2, 1.1, 0, "rgba(255,120,40,.95)", "#ffe0a0", 7, a); }); },
     neben(B, O, k) { B.licht(k[0], k[1] - 14, 50, "#ff9a5a", 0.3); }
   });
@@ -67,6 +68,7 @@
      ===================================================================================================== */
   const Sb = { rock: ["#7a3228", "#3e1614", "#1a0808"], haut: ["#a8b490", "#66745a", "#2a3224"], kn: "#d8ccb0", gold: ["#f0cc78", "#a87a2a", "#4a3010"], licht: "rgba(230,240,190,.4)" };
   BG.huene("mb_salzbart", {
+    spitze: [30, 12, SAEBEL],
     gr: 0.62, hoehe: 112, breite: 96, stand: 42, tiefst: 16, bein: [21, 22], knoechel: 5, arm: [25, 26], schN: [-8, -36], schF: [12, -38], hals: [6, -45], huefte: [-6, 7], schritt: 46, fusshub: 8, wucht: 0, wipp: 2.4, pendel: 9, neig: 0.08, ruheN: [16, 34], ruheF: [26, 22], ruheW: 0.3, kauern: 18, kiefer: [2, 5, 0.6], blickK: [6, -3], wende: 0.16, totDauer: 0.6, stimme: 0.9, kopfbild: { x: 12, y: -90, r: 34 },
     bau(M, teil) {
       const T = {}, rk = (g, a, b) => M.verlauf(g, 0, a, 0, b, Sb.rock);
@@ -134,7 +136,7 @@
     dahinter(c, B, O) { const T = O.T; BG.gewand(c, B, O.am(-15, -14), O.am(12, -10), { w1: 26, y1: -7, dx: -12, zipfel: 13, n: 8, farben: T.mt, licht: "rgba(255,226,190,.16)", zug: 0.3 }); BG.gewand(c, B, O.am(-10, -42), O.am(-2, -44), { w1: 5, y1: -50 + 8 * Math.sin(B.u * 3), dx: -26, zipfel: 6, n: 3, farben: T.tu, zug: 0.34 }); },
     waffe(c, B, O, x, y, w) { const H = O.H, T = O.T;
       if (H.nah === 1) { B.an(c, T.klinge, x, y, w, false); return; } if (H.nah !== 2) { B.an(c, T.armbrust, x, y, w, false); return; }
-      const a = H.kreis ? B.u * 15 : -0.3, l = H.kreis ? 24 : 40, u = x + Math.cos(a) * l, v = y + Math.sin(a) * l * (H.kreis ? 0.5 : 1); M2(c, x, y, u, v); B.an(c, T.anker, u, v, Math.atan2(v - y, u - x), false); },
+      const a = H.kreis ? B.u * 15 : -0.3, l = H.kreis ? 24 : 40, u = x + Math.cos(a) * l, v = y + Math.sin(a) * l * (H.kreis ? 0.5 : 1); M2(c, x, y, u, v); B.an(c, T.anker, u, v, Math.atan2(v - y, u - x), false); B.spur("anker", u, v, 9, HAKEN); },
     augen(c, B) { const a = wach(B); B.danach(c, g => { lohe(B, g, 11.5, -4, 1.9, 1.2, 0.1, "rgba(255,190,90,.95)", "#fff4d8", 8, a); lohe(B, g, 5, -4.6, 1.5, 1, 0.05, "rgba(255,190,90,.95)", "#fff4d8", 6, a); }); },
     neben(B, O, k) { B.licht(k[0], k[1], 46, "#f0c890", 0.26); if (B.e.nmBandage && B.stufe >= 1 && !B.tot) B.funke(2, 4, O.HY - 10, { vx: 0, vy: 10, life: 0.8, size: 1.5, col: "#a01418", kind: "drop", g: 300 }); }
   });
@@ -145,6 +147,7 @@
      ===================================================================================================== */
   const Dv = { rinde: ["#7e6a44", "#42341f", "#191208"], moos: ["#6a7a34", "#3a4a1c", "#98a84c"], licht: "rgba(230,240,160,.38)", ader: "#b8e040" };
   BG.huene("mb_dornvater", {
+    faustR: 12, faustW: { boden: 28, kraft: 1.1, heiss: "#a0e050", farbe: "#d8ffa0" },
     gr: 0.76, hoehe: 134, breite: 120, stand: 38, tiefst: 22, bein: [21, 21], knoechel: 5, arm: [38, 40], schN: [-12, -52], schF: [18, -54], hals: [10, -56], huefte: [-12, 12], schritt: 54, fusshub: 8, wucht: 1.6, wipp: 2.4, pendel: 10, neig: 0.12, ruheN: [16, 62], ruheF: [32, 56], ruheW: 0, kauern: 20, kiefer: [0, 6, 0.5], blickK: [8, -6], wende: 0.26, totDauer: 0.8, stimme: 0.6, kopfbild: { x: 16, y: -98, r: 38 },
     bau(M, teil) {
       const T = {}, borke = (g, x0, y0, x1, y1, n, sd, w) => { const R = M.wuerfel(sd); for (let i = 0; i < n; i++) { const x = x0 + R() * (x1 - x0), y = y0 + R() * (y1 - y0), l = 8 + R() * 12, a = w + (R() - 0.5) * 0.4; M.linie(g, [[x, y], [x + Math.cos(a) * l * 0.5 + (R() - 0.5) * 3, y + Math.sin(a) * l * 0.5], [x + Math.cos(a) * l, y + Math.sin(a) * l]], 1 + R() * 1.4, R() < 0.62 ? "rgba(14,8,2,.6)" : "rgba(236,214,160,.2)"); } };

@@ -225,7 +225,24 @@
     setze(c, DING.pfeil(p.k.col, p.kind === "pfeil" && p.critAlways ? "#ffd27a" : "#a04030", bolzen ? 11 : 14), 0, 0);
   }
   const wurf = bombe => (c, p, t) => { c.rotate(p.rot); setze(c, DING.flasche(p.k.col, bombe), 0, 0); if (p.k.fuse || p.kind === "bombe") { c.translate(0, -6); schein(c, 0, 0, 4 + 2 * sin(t * 40), "rgba(255,190,90,1)", 1); c.fillStyle = "#fff4d0"; c.fillRect(-0.6, -0.6, 1.2, 1.2); } };
-  const welle = (c, p, t) => { c.globalAlpha = Math.min(1, (p.life - p.t) * 5); const s = p.owner === "p" ? 1 : 1.2; setze(c, brecher(wellenFarbe(p), Math.floor(t * 14) % N), 0, 6, p.vx < 0 ? -s : s); };
+  /* Bodenwelle aus Fels: Die Platten stehen fest in der Welt; läuft die Welle unter ihnen durch, schießen sie hoch, kippen nach
+     vorn und sinken hinter ihr zurück – darunter glüht der Riss. Wasser bricht weiter als Welle (brecher). */
+  function felswelle(c, p, f) {
+    const d = p.vx < 0 ? -1 : 1, H = (p.owner === "p" ? 17 : 23) * Math.min(1, p.t * 9 + 0.3) * Math.min(1, (p.life - p.t) * 5), fuss = 6, a = Math.floor((p.x - 34) / 6.5), n = lean() ? 2 : 1, glut = f === FEUER ? "#ff7a1e" : "#e8a04a";
+    c.lineJoin = "round";
+    c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.5; c.fillStyle = glut; c.beginPath(); c.ellipse(-d * 6, fuss, 22, 3, 0, 0, TAU); c.fill(); c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
+    for (let i = a; i < a + 12; i += n) {
+      const x = i * 6.5 + hash(i) * 4 - p.x, q = x * d, k = q > 0 ? 1 - q / 17 : Math.exp(q / 15); if (k < 0.08) continue;
+      const h = H * k * (0.62 + 0.55 * hash(i + 40)), b = 4.2 + 3 * hash(i + 9), kipp = d * (q > 0 ? 0.42 : 0.16) + (hash(i + 77) - 0.5) * 0.34;
+      c.save(); c.translate(x, fuss + 1); c.rotate(kipp);
+      c.fillStyle = f === FEUER ? "#3a1c12" : f[0]; c.beginPath(); c.moveTo(-b, 0); c.lineTo(-b * 0.5, -h * 0.72); c.lineTo(b * 0.12, -h); c.lineTo(b * 0.8, -h * 0.5); c.lineTo(b, 0); c.closePath(); c.strokeStyle = "#0c0606"; c.lineWidth = 1.4; c.stroke(); c.fill();
+      c.fillStyle = f === FEUER ? "#7a4428" : f[1]; c.beginPath(); c.moveTo(-b * 0.86, 0); c.lineTo(-b * 0.42, -h * 0.68); c.lineTo(b * 0.1, -h * 0.94); c.lineTo(b * 0.02, 0); c.closePath(); c.fill();
+      c.fillStyle = f === FEUER ? "#ffb060" : f[2]; c.beginPath(); c.moveTo(-b * 0.42, -h * 0.68); c.lineTo(b * 0.1, -h * 0.95); c.lineTo(-b * 0.02, -h * 0.6); c.closePath(); c.fill();
+      c.restore();
+    }
+    if (!Z.paused && Math.random() < (lean() ? 0.1 : 0.4)) Z.fx.p({ x: p.x - d * (6 + Math.random() * 14), y: p.y + 2, vx: -d * 14, vy: -14 - Math.random() * 26, life: 0.6, size: 4 + Math.random() * 3, col: Z.dustCol || "#8a7a70", kind: "smoke", g: -10, drag: 0.94 });
+  }
+  const welle = (c, p, t) => { const f0 = wellenFarbe(p); if (p.owner === "e" && f0 !== WASSER && p.k.ground) return felswelle(c, p, f0); c.globalAlpha = Math.min(1, (p.life - p.t) * 5); const s = p.owner === "p" ? 1 : 1.2; setze(c, brecher(wellenFarbe(p), Math.floor(t * 14) % N), 0, 6, p.vx < 0 ? -s : s); };
   const schall = (c, p) => { const a = 1 - p.t / p.life, s = 0.9 + 0.25 * (1 - a); c.globalAlpha = Math.min(1, a * 1.6); setze(c, sichel(farben(p.k.col)), 0, 0, p.vx < 0 ? -s : s, s); };
   /* Wurfanker mit Kette zur Hand */
   function anker(c, p) {

@@ -82,6 +82,7 @@
     return T;
   }
   const AUGEN = [[-6, -1, 3], [9.4, -1.6, 2.8], [-4, -8.6, 1.9], [8, -9, 1.8], [-2.4, -13.6, 1.3], [6.6, -13.8, 1.2], [-9.6, -6.4, 1.2], [12.6, -6.6, 1.1]];
+  const BEIN = { boden: 9, kraft: 1, heiss: "#ff3a58", farbe: "#ffb0bc" }, TALON = { boden: 0, farbe: "#ffd0b0" };
   function zeichneWeberin(c, B) {
     const T = B.g.teile, L = B.L, ph = L.ph, k = L.k, m = L.mv, u = B.u, S = B.S;
     const H = { hub: 0, neig: 0, tors: 0, spalt: B.wut ? 0.3 : 0.04, arme: 0, rate: 6, vorn: 0, hl: 0, glut: 0.35 + 0.16 * B.phase + (B.wut ? 0.3 : 0), zitt: 0, kopf: 0, spreiz: 1, ruck: 0 };
@@ -103,7 +104,7 @@
       const n = (fern ? "f" : "n") + i, hx = [26, 12, -10, -24][i], h = am(hx, fern ? -4 : 4), s = R[i][0] < 0 ? -1 : 1; let f = stehbein(B, n, (R[i][0] + (fern ? 12 : 0)) * spz, fern ? 3 - R[i][1] : R[i][1], { weite: 26, hub: 34, dauer: 0.17, laut: x => { if (Z.audio && Z.R() < 0.5) Z.audio.play("claw", { vol: 0.12, rate: 0.6, x, gap: 0.06 }); } });
       if (i === 0) { f = [f[0] + 18 * vorn, f[1] - vorn * (fern ? 74 : 96)]; } /* Vorderbeine drohend erhoben */
       if (tot > 0) f = [B.lp(f[0], h[0] + s * (26 + i * 3), tot), B.lp(f[1], h[1] + 16 - i * 3, tot)]; /* tote Spinnen ziehen die Beine an */
-      const q = B.knie(h[0], h[1], f[0], f[1], Fl[0], Fl[1], s > 0 ? -1 : 1);
+      const q = B.knie(h[0], h[1], f[0], f[1], Fl[0], Fl[1], s > 0 ? -1 : 1); if (i === 0) B.spur("bein" + n, q[2], q[3], 7, BEIN);
       B.glied(c, T.schenkel, Fl[0], h[0], h[1], q[0], q[1], fern); if (s > 0) B.glied(c, T.schiene, Fl[1], q[0], q[1], q[2], q[3], fern); else { c.save(); const dx = q[2] - q[0], dy = q[3] - q[1]; c.translate(q[0], q[1]); c.rotate(Math.atan2(dy, dx)); c.scale(Math.hypot(dx, dy) / Fl[1], -1); B.teil(c, T.schiene, fern); c.restore(); }
     } };
     const TB = am(20, -20), th = -0.02 + tors + neig, tc = Math.cos(th), ts = Math.sin(th), an = (x, y) => [TB[0] + x * tc - y * ts, TB[1] + x * ts + y * tc];
@@ -220,12 +221,22 @@
     }, g => { g.globalCompositeOperation = "lighter"; for (const [x, y, r] of [[16, 4, 7], [9, 12, 5], [18, -10, 5], [10, -4, 4]]) { const v = g.createRadialGradient(x, y, 0.5, x, y, r); v.addColorStop(0, "rgba(220,240,90,.9)"); v.addColorStop(1, "rgba(180,200,40,0)"); g.fillStyle = v; g.beginPath(); g.arc(x, y, r, 0, PI * 2); g.fill(); } });
     T.kragen = teil(-26, -16, 24, 22, g => { const R = M.wuerfel(9); for (let i = 0; i < 26; i++) { const a = -0.5 + i / 25 * 3.4, l = 12 + R() * 9; M.horn(g, Math.cos(a) * 7, Math.sin(a) * 6 - 2, Math.cos(a) * l * 0.9 - 2, Math.sin(a) * l * 0.8 - 2, Math.cos(a + 0.2) * l * 1.15 - 3, Math.sin(a + 0.2) * l - 1, 6, { f: i % 3 ? Vf.mittel : "#8a766a", rand: 0.7, licht: Vf.licht }); } });
     T.hals = teil(-7, -9, 17, 9, g => { M.form(g, [[-5, -7], [6, -6.6], [15, -5], [15, 5], [6, 6.6], [-5, 7]], { f: M.verlauf(g, 0, -7, 0, 7, [Vf.hautH, Vf.haut, Vf.hautD]), tief: 0.45, licht: "rgba(255,220,190,.35)", lb: 1, rand: 1.1, muster: () => { g.strokeStyle = "rgba(60,10,10,.6)"; g.lineWidth = 1; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(-3 + i * 4.4, -7); g.quadraticCurveTo(0 + i * 4.4, 0, -3 + i * 4.4, 7); g.stroke(); } } }); });
-    T.schnabelU = teil(-8, -4, 30, 12, g => { M.form(g, [[-6, -2], [10, -1], [26, 0, 1], [18, 5], [4, 8], [-6, 6]], { f: M.verlauf(g, 0, 0, 26, 0, [Vf.hautD, "#7a6238", "#2a1c10"]), tief: 0.4, licht: "rgba(255,230,170,.4)", lb: 0.9, rand: 1.1 }); });
-    T.kopf = teil(-22, -22, 40, 16, g => {
-      for (const [x, y, a, b, u, v] of [[-8, -10, -18, -16, -21, -8], [-4, -13, -10, -21, -18, -18]]) M.horn(g, x, y, a, b, u, v, 5, { f: Vf.mittel, rand: 0.7 });
-      M.form(g, [[8, -9], [20, -11], [32, -6], [38, 4], [36, 14, 1], [30, 6], [20, 3], [6, 4]], { f: M.verlauf(g, 8, 0, 38, 6, ["#c89a50", "#8a6428", "#2a1a0c"]), tief: 0.5, licht: "rgba(255,240,190,.6)", lb: 1.2, rand: 1.3 });
-      M.form(g, [[-13, 2], [-13, -9], [-2, -16], [10, -13], [15, -5], [12, 4], [0, 9]], { f: M.verlauf(g, 0, -15, 0, 9, [Vf.hautH, Vf.haut, Vf.hautD]), tief: 0.7, licht: "rgba(255,220,190,.4)", lb: 1.2, rand: 1.3, muster: () => { for (const p of [[[-10, -4], [-4, -8], [2, -7]], [[-9, 1], [-3, -2], [3, 2]]]) M.linie(g, p, 1, "rgba(60,10,10,.6)"); const v = g.createRadialGradient(5, -4, 0.5, 5, -4, 7); v.addColorStop(0, "rgba(10,2,2,.95)"); v.addColorStop(1, "rgba(10,2,2,0)"); g.fillStyle = v; g.fillRect(-4, -12, 18, 16); } });
-      M.form(g, [[-3, -11], [8, -11], [14, -5, 1], [6, -7]], { f: Vf.hautD, tief: 0, rand: 0.9 }); g.fillStyle = "#1a0c06"; g.beginPath(); g.ellipse(18, -5.6, 2.4, 1, 0.2, 0, PI * 2); g.fill();
+    T.schnabelU = teil(-8, -6, 38, 14, g => { M.form(g, [[-6, -2], [10, -1], [15, -3.4, 1], [18, 0], [23, -2.6, 1], [26, 0.6], [34, 3, 1], [22, 7], [6, 9], [-6, 6]], { f: M.verlauf(g, 0, 0, 34, 0, [Vf.hautD, "#6a5230", "#1c110a"]), tief: 0.4, licht: "rgba(255,230,170,.35)", lb: 0.9, rand: 1.2 }); });
+    /* Aasgeierschädel: Haut wie nasses Leder über Knochen, ein Knochenkamm als Braue, der Schnabel gesägt und blutig */
+    T.kopf = teil(-36, -34, 52, 26, g => {
+      for (const [x, y, a, b, u, v, w] of [[-10, -4, -24, -4, -32, 5, 5], [-11, -8, -26, -14, -33, -9, 5.6], [-8, -12, -20, -24, -30, -22, 5.6], [-3, -14, -10, -28, -20, -31, 5], [3, -14, 2, -27, -6, -33, 4]]) M.horn(g, x, y, a, b, u, v, w, { f: M.verlauf(g, x, y, u, v, [Vf.mittel, "#120a0c"]), rand: 0.8, licht: Vf.licht });
+      /* hängende Hautlappen */
+      for (const [x, l, w] of [[-4, 13, 6], [2, 17, 6.4], [7, 11, 5]]) M.horn(g, x, 4, x - 2, 4 + l * 0.6, x + 1.4, 4 + l, w, { f: M.verlauf(g, 0, 4, 0, 4 + l, [Vf.haut, Vf.hautD]), rand: 0.9, w1: 2.4 });
+      M.form(g, [[9, -11], [24, -13.4], [38, -7], [46, 4], [43.4, 19, 1], [37, 9], [34, 12, 1], [31, 7.4], [28, 10.4, 1], [25, 6.4], [21, 8.8, 1], [18, 5], [7, 5.4]], { f: M.verlauf(g, 8, -6, 45, 10, ["#b08844", "#6e4e22", "#1c110a"]), tief: 0.7, licht: "rgba(255,240,190,.5)", lb: 1.3, rand: 1.4, muster: () => {
+        for (const q of [[[16, -10], [27, -7], [38, 1]], [[18, -4], [28, -1], [36, 6]]]) M.linie(g, q, 1, "rgba(30,14,4,.6)"); M.riss(g, 24, -12, 30, 2, 0.9, "rgba(16,6,2,.85)", 31, 3);
+        const v = g.createRadialGradient(43, 14, 1, 40, 10, 15); v.addColorStop(0, "rgba(150,10,14,.9)"); v.addColorStop(1, "rgba(120,8,12,0)"); g.fillStyle = v; g.fillRect(24, -6, 24, 28);
+      } });
+      M.form(g, [[-14, 4], [-17, -6], [-9, -15], [5, -17], [16, -12], [19, -4], [14, 4], [3, 9], [-7, 10]], { f: M.verlauf(g, 0, -17, 0, 10, [Vf.hautH, Vf.haut, Vf.hautD]), tief: 1, licht: "rgba(255,220,190,.4)", lb: 1.4, rand: 1.5, muster: () => {
+        for (const q of [[[-13, -4], [-6, -9], [0, -9]], [[-12, 1], [-6, -2], [-1, 2]], [[-7, 7], [-1, 4], [6, 6]]]) M.linie(g, q, 1.1, "rgba(60,10,10,.65)");
+        const v = g.createRadialGradient(8, -4, 1, 8, -4, 11); v.addColorStop(0, "rgba(6,1,1,1)"); v.addColorStop(0.55, "rgba(8,1,1,.85)"); v.addColorStop(1, "rgba(10,2,2,0)"); g.fillStyle = v; g.fillRect(-6, -16, 26, 24);
+      } });
+      M.form(g, [[-6, -13], [4, -18], [15, -15], [24, -8], [25, -4.6, 1], [15, -8], [5, -10]], { f: M.verlauf(g, 0, -18, 0, -5, ["#e0ccb0", "#94785c", "#3a241c"]), tief: 0.5, licht: "rgba(255,246,224,.55)", lb: 1, rand: 1.2, muster: () => M.riss(g, 2, -17, 10, -8, 0.8, "rgba(40,16,10,.8)", 33, 2) });
+      g.fillStyle = "#100604"; g.beginPath(); g.ellipse(25, -6.4, 3.2, 1.2, 0.3, 0, PI * 2); g.fill();
     });
     const gl = (l, w0, w1, haut) => teil(-6, -w0 - 2, l + 6, w0 + 2, g => M.form(g, [[-4, 0], [2, -w0], [l * 0.6, -(w0 + w1) * 0.5], [l + 3, 0], [l * 0.6, (w0 + w1) * 0.5], [2, w0]], { f: M.verlauf(g, 0, -w0, 0, w0, haut ? [Vf.hautH, Vf.haut, Vf.hautD] : [Vf.hell, Vf.mittel, Vf.dunkel]), tief: 0.45, licht: Vf.licht, lb: 1.1, rand: 1.2 }));
     T.keule = gl(24, 10, 6); T.lauf = gl(24, 4, 3, true); T.arm1 = gl(22, 5.4, 4, true); T.arm2 = gl(24, 4.4, 3, true);
@@ -250,12 +261,12 @@
     const schwinge = hinten => { const sx = hinten ? 2 : -10, sy = hinten ? -26 : -22, a1 = f1 + (hinten ? 0.28 : 0), a2 = a1 + f2, ex = sx + Math.cos(a1) * 46, ey = sy + Math.sin(a1) * 46, bx = ex + Math.cos(a2) * 52, by = ey + Math.sin(a2) * 52, n = 11;
       for (let i = 0; i < n; i++) { const t = i / (n - 1), am = t < 0.55 ? [B.lp(sx, ex, 0.35 + t), B.lp(sy, ey, 0.35 + t)] : [B.lp(ex, bx, (t - 0.55) / 0.45), B.lp(ey, by, (t - 0.55) / 0.45)], fw = B.lp(a1 - 1.05, a2 - 0.35, t) - (1 - t) * spr * 2.2 + (t - 0.5) * spr * 5 + Math.sin(u * fr - 0.9 - t) * 0.09; B.an(c, T.feder[t > 0.6 ? 0 : t > 0.3 ? 1 : 2], am[0], am[1], fw, hinten); }
       B.glied(c, T.knochen, 46, sx, sy, ex, ey, hinten); B.glied(c, T.knochen2, 52, ex, ey, bx, by, hinten); };
-    const beine = hinten => { const wg = Math.sin(u * 3 + (hinten ? 1 : 0)) * 3, q = B.knie(hinten ? 2 : -6, 22, B.lp(-8, 34, bein) + wg, B.lp(62, 48, bein), 24, 24, B.lp(1, -1, bein) > 0 ? -1 : 1); B.glied(c, T.lauf, 24, q[0], q[1], q[2], q[3], hinten); B.glied(c, T.keule, 24, hinten ? 2 : -6, 22, q[0], q[1], hinten); B.an(c, T.kralle, q[2], q[3], B.lp(1.1, 0.1, bein), hinten); };
+    const beine = hinten => { const wg = Math.sin(u * 3 + (hinten ? 1 : 0)) * 3, q = B.knie(hinten ? 2 : -6, 22, B.lp(-8, 34, bein) + wg, B.lp(62, 48, bein), 24, 24, B.lp(1, -1, bein) > 0 ? -1 : 1); B.glied(c, T.lauf, 24, q[0], q[1], q[2], q[3], hinten); B.glied(c, T.keule, 24, hinten ? 2 : -6, 22, q[0], q[1], hinten); B.an(c, T.kralle, q[2], q[3], B.lp(1.1, 0.1, bein), hinten); B.spur("talon" + (hinten ? 1 : 0), q[2] + 6, MY + q[3] + 8, 10, TALON); };
     const armT = hinten => { const s = [hinten ? 20 : 14, -18], wg = Math.sin(u * 2.6 + (hinten ? 1.4 : 0)) * 2, q = B.knie(s[0], s[1], s[0] + B.lp(22, 34, arm) + wg, s[1] + B.lp(26, -14, arm) + wg, 22, 24, 1); B.glied(c, T.arm1, 22, s[0], s[1], q[0], q[1], hinten); B.glied(c, T.arm2, 24, q[0], q[1], q[2], q[3], hinten); B.an(c, T.kralle, q[2], q[3], B.lp(0.5, -0.5, arm), hinten, 0, 0.8); };
     schwinge(true); beine(true); armT(true); B.teil(c, T.leib, false, glut * (0.7 + 0.3 * Math.sin(u * 5)));
     /* Hals und Kopf */
     { const hw = B.cl(Math.atan2(B.py - (MY + hy), Math.max(30, B.px - hx)) * 0.6, -0.5, 0.8) + H.kw * maul - neig * 0.7 - B.treffer * 0.3, q = B.bogen(16, -30, 30, -34, hx - 14, hy + 6, hx, hy, 5); for (let i = 0; i < 5; i++) B.glied(c, T.hals, 11, q[i][0], q[i][1], q[i + 1][0], q[i + 1][1]); B.an(c, T.kragen, 13, -30, 0.1, false); c.save(); c.translate(hx, hy - 2); c.rotate(hw); B.an(c, T.schnabelU, 8, 3, maul * 0.6, false); B.teil(c, T.kopf, false);
-      const an = B.tot ? Math.max(0, 1 - B.totT * 1.2) : 1; B.danach(c, g => { Z.draw.glow(g, 5, -4.4, 9, "rgba(255,40,20,.95)", 0.8 * an); g.globalAlpha *= an; g.fillStyle = "#ffb060"; g.beginPath(); g.ellipse(5.4, -4.2, 2.3, 1.3, 0.35, 0, PI * 2); g.fill(); g.fillStyle = "#1a0204"; g.beginPath(); g.arc(6, -4, 0.7, 0, PI * 2); g.fill(); }); c.restore(); B.merkKopf(hx + 8, MY + hy); }
+      const an = B.tot ? Math.max(0, 1 - B.totT * 1.2) : 1; B.danach(c, g => { Z.draw.glow(g, 9, -4, 11, "rgba(255,40,16,.95)", (0.72 + 0.14 * Math.sin(u * 9)) * an); g.globalAlpha *= an; g.fillStyle = "#ff6a1c"; g.beginPath(); g.moveTo(3.4, -6.6); g.quadraticCurveTo(9, -7.2, 14.4, -2.8); g.quadraticCurveTo(8.6, -1, 3.4, -6.6); g.fill(); g.fillStyle = "#ffe8b0"; g.beginPath(); g.ellipse(9.2, -4.3, 2.2, 1, 0.38, 0, PI * 2); g.fill(); }); c.restore(); B.merkKopf(hx + 8, MY + hy); }
     beine(false); schwinge(false); armT(false);
     if (B.still) return; B.licht(hx, MY + hy, 60, "#ff5030", 0.25); B.licht(10, MY, 60, "#c8d050", 0.15 + 0.2 * glut);
     if (B.stufe >= 1 && !B.tot) { B.funke(3 + (ph === "act" ? 10 : 0), (Z.R() - 0.5) * 120, MY - 20 + (Z.R() - 0.5) * 50, { vx: (Z.R() - 0.5) * 30, vy: 10, life: 2, size: 2.8, col: Z.R() < 0.6 ? "#2a2020" : "#5a4a42", kind: "leaf", g: 12, drag: 0.98 }); B.funke(6 * glut, 14, MY + 4, { vx: 10, vy: -10, life: 1.2, size: 1.6, col: "#c8d860", kind: "glow", add: true, g: -8 }); }

@@ -90,6 +90,8 @@ with sync_playwright() as pw:
         lauf_starten(pg)
         if touch: pg.evaluate(TOUCH)
         pg.evaluate(RUHE); warte(pg, "!!Z.player.onGround", 3000)
+        # auf langsamen Rechnern (CI) steht der Gebietsname länger; solange tritt die Karte hochkant zurück
+        warte(pg, "(() => { const n = document.getElementById('banner'); return !n || n.hidden || !n.classList.contains('an'); })()", 15000)
         m = szene(pg, kurz, "Fundkarte", FUND, 1700)
         ks = [e["k"] for e in m["eb"]]
         T.check("%s Fundkarte: Karte und Aufheben-Hinweis sichtbar, Ebenen gemeldet" % kurz, "card" in ks and "e64" in ks and m["gemeldet"] >= 2, ks)

@@ -25,7 +25,7 @@ weiterarbeiten. Einen Lauf von Hand starten: Reiter **Actions** → **Zerstörer
 | Schritt | Datei | Was |
 |---|---|---|
 | Schnelltests | `schnell.py` | Syntax aller `zerstoerer/*.js` (`node --check`), ES2019 für alte Handheld-Browser (`tools/zerstoerer/es2019check.js`, z. B. kein `?.`/`??`), Update-Dateiliste (`manifest_pruefen.py`), Update-Logik des PC-Programms (`desktop-zerstoerer/test/inhalt.test.js`) |
-| Browser | `t_haken.py` | Schnittstelle `Z.haken` (haken.js): Außenschichten bleiben außen und wirken genau einmal; Schattenblock, Lager-Schichten; flache Listen `Z.dazu`/`Z.zuvor`: Reihenfolge, Ergebnis, ein kaputter Schritt reißt keinen anderen mit; Vorgänge `Z.treffer`/`Z.tod`/`Z.wunde` (Reihenfolge, Abbruch, Aufräumen, Folgetreffer) |
+| Browser | `t_haken.py` | Schnittstelle `Z.haken` (haken.js), dazu: gleicher Samen → gleiche Karte: Außenschichten bleiben außen und wirken genau einmal; Schattenblock, Lager-Schichten; flache Listen `Z.dazu`/`Z.zuvor`: Reihenfolge, Ergebnis, ein kaputter Schritt reißt keinen anderen mit; Vorgänge `Z.treffer`/`Z.tod`/`Z.wunde` (Reihenfolge, Abbruch, Aufräumen, Folgetreffer) |
 | Browser | `t_bosse.py` | Bossgestalten: jeder Boss, Wächter, Zwischenboss und Kopfgeldjäger zeichnet jede Bewegung in jeder Phase ohne Fehler; Bildnisse; Auftritt, Phasenwechsel, Tod; Kopftreffer und Trefferzonen am sichtbaren Kopf; Bedrohung und Herzschlag (herzklopfen.js); Balken der Zwischenbosse über dem Kopf |
 | Browser | `t_gesamt.py` | Titel → Lager → Lauf, sechs Gebiete laden und spielen, Pausenmenü, Bild wird gezeichnet |
 | Browser | `t_werkzeuge.py` | 24 Werkzeuge und 10 Schilde in einer Testkammer |

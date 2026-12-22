@@ -78,6 +78,12 @@ with sync_playwright() as p:
     T.check("Schattenschild blockt von vorn (×0,6)", abs(s["schatten"] - s["normal"] * 0.6) < 0.01, s)
     T.check("nach spätem Einhüllen weiter genau ×0,6 (kein Doppelabzug)", abs(s["schatten2"] - s["normal2"] * 0.6) < 0.01, (s["normal2"], s["schatten2"]))
     T.check("Treffer innerhalb der Kette auf denselben Schatten wird nicht erneut geblockt", s["innen"] == s["normal"] and abs(s["schatten3"] - s["normal"] * 1.6) < 0.01, (s["innen"], s["schatten3"]))
+    # gleicher Samen → gleiche Karte, auch nach vielen anderen Karten (ein gewürfelter Vergleich in sort() verriet sich erst nach ~50 Karten)
+    k = pg.evaluate("""() => { const h = lv => { let h = 2166136261; const m = v => { h ^= v; h = Math.imul(h, 16777619); }; for (let y = 0; y < lv.H; y++) for (let x = 0; x < lv.W; x++) m(lv.get(x, y) | 0); for (const f of (lv.feats || []).concat(lv.rewards || [])) { m(f.x | 0); m(f.y | 0); } return h >>> 0; };
+      const run = Z.run; Z.run = null; const M = new Map(), anders = []; let n = 0; /* ohne Lauf: sonst zählen die schon benutzten Vorlagen mit */
+      try { for (let r = 0; r < 4; r++) for (const id of ["sturm", "see", "glut", "stollen", "schmiede"]) for (let s = 1; s < 6; s++) { const a = h(Z.genLevel(id, s * 101 + 7, {})), q = id + s; n++; if (!M.has(q)) M.set(q, a); else if (M.get(q) !== a) anders.push(r + ":" + q); } } finally { Z.run = run; }
+      return { n, anders: anders.slice(0, 6), wieviel: anders.length }; }""")
+    T.check("gleicher Samen ergibt immer dieselbe Karte", k["n"] == 100 and not k["anders"], k)
     T.keine_seitenfehler()
     b.close()
 T.ende()

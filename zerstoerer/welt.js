@@ -1853,7 +1853,10 @@
       if (!sp || !sp.length) return null;
       const cs = conns(c), ox = c.x * CW, oy = c.y * CH;
       const score = ([x, y]) => { let v = 0; for (const s2 of cs) v += s2 === "L" ? x - ox : s2 === "R" ? ox + CW - x : s2 === "U" ? y - oy : oy + CH - y; return v + R() * 6; };
-      return sp.slice().sort((a, b) => score(b) - score(a))[0];
+      /* jeden Platz genau einmal würfeln: Als Vergleich im sort() verbrauchte das je nach Sortierverfahren verschieden viele
+         Zufallszahlen – derselbe Samen ergab dann in einem anderen Browser (und selbst später im selben) eine andere Karte */
+      let best = null, bv = -1e9; for (const p of sp) { const v = score(p); if (v > bv) { bv = v; best = p; } }
+      return best;
     };
     const take = p => { if (p) used.push(p); return p; };
     /* Wert eines Raums: Tiefe im Zweig, Geheimnis, Höhe/Tiefe gegenüber dem Hauptweg */
@@ -2987,7 +2990,6 @@
      oder es ist sichtbar eine Bodenfalle (Stachelgrube, Lavarinne, Wasserbecken), sodass Schaden einen Grund hat. */
   const ABYSS = (Z.ABYSS = { schlund: 1, zinnen: 1 });
   const PIT_TRAP = (Z.PIT_TRAP = { schmiede: 5, glut: 5, hafen: 6, see: 6 }); /* sonst Stacheln (3) */
-  const PIT_LAVA_ONLY = {}; /* (früher Glutgassen: nur Lavarinnen – zu viel Gefahrenschaden; jetzt auch dort Schächte) */
   const PIT_DROP = 9; /* Fallschaden ab 12 Kacheln (ebenen.js): Schächte bleiben mit Luft für einen Sprung darunter, sonst ein Zwischenpodest */
   function grubenUnten(lv, g, W, H, cells) {
     /* Gruben ganz unten reichen bis in den Kartenrand: der bleibt Fels */
@@ -3011,123 +3013,126 @@
     }
     return comps;
   }
+  /* Ein Loch vermessen: Spalten mit Ober-/Unterkante, Steg darüber, Stehzeile daneben – dazu Umbau mit Rücknahme */
+  function grubeMessen(lv, tiles, { cellAt, rockV }) {
+    const g = lv.get, cols = new Map();
+    for (const [x, y] of tiles) { const c = cols.get(x); if (!c) cols.set(x, [y, y]); else { c[0] = Math.min(c[0], y); c[1] = Math.max(c[1], y); } }
+    const xs = [...cols.keys()].sort((a, b) => a - b), x0 = xs[0], x1 = xs[xs.length - 1], top = Math.min(...xs.map(x => cols.get(x)[0]));
+    const crumble = xs.some(x => g(x, cols.get(x)[0] - 1) === 10);
+    /* Stehzeile neben dem Loch: höchste Bodenkante links oder rechts davon (Parcoursräume haben Luft über der Grube) */
+    let stand = (crumble ? top - 1 : top) - 1;
+    for (const sx of [x0 - 1, x1 + 1]) for (let y = top - 1; y >= top - 5; y--) if (g(sx, y) === 0 && rockV(g(sx, y + 1))) { stand = Math.min(stand, y); break; }
+    const carved = tiles.every(([x, y]) => lv.carved && lv.carved.has(y * lv.W + x)), up = cellAt(x0, top), u = umbau(lv);
+    const rec = { x0, x1, y: top, w: xs.length, cell: up ? up.x + "," + up.y : null, carved };
+    return { tiles, cols, xs, x0, x1, top, crumble, stand, carved, up, rec, setU: u.setT, undo: () => { u.undo(); u.ch.length = 0; } };
+  }
+  /* Fall wie im Prüfer: bis die nächste Kachel nicht mehr Luft ist; Rückgabe Stehzeile oder -1 bei Gefahr darunter (die steht in M.gefahr) */
+  const grubenFall = (lv, M, x, y) => { const g = lv.get, H = lv.H; let yy = y; while (yy < H - 2 && g(x, yy + 1) === 0) yy++; const v = g(x, yy + 1); if (v === 1 || v === 2 || v === 4 || v === 7 || v === 8 || v === 10 || v === 11) return yy; /* auch bröckelnde Stege und Fährstrecken */ M.gefahr = v * 100 + ((yy + 1) % CH); return -1; };
+  /* Leiter in der Mitte, freie Spalten bekommen bei zu tiefem Fall ein Zwischenpodest (Steg) */
+  function grubenLeiter(lv, M) {
+    const g = lv.get, { xs, top, stand, setU, rec } = M, fallTo = (x, y) => grubenFall(lv, M, x, y);
+    const lx = xs[(xs.length - 1) >> 1], lb = fallTo(lx, top);
+    if (lb < 0) return false;
+    for (let yy = lb; yy >= top; yy--) { const v = g(lx, yy); if (v === 0 || v === 2) setU(lx, yy, 4); else if (v !== 4) break; }
+    const free = xs.filter(x => x !== lx);
+    let s = stand, maxD = 0;
+    for (let k = 0; k < 8 && free.length; k++) {
+      let D = 0, bad = false;
+      for (const x of free) {
+        /* ein bröckelnder Steg über dem Loch zählt nicht (er bricht weg), ebenso das eben gesetzte Podest (man lässt sich durchfallen) */
+        const s1 = g(x, s + 1) === 10 || (k && g(x, s + 1) === 2) ? s + 1 : s, L = fallTo(x, s1);
+        if (L < 0) { bad = true; break; } D = Math.max(D, L - s);
+      }
+      if (bad) return false;
+      if (!k) maxD = D;
+      rec.rest = D;
+      if (D <= PIT_DROP) break;
+      /* Podest möglichst in der Mitte, sonst etwas höher, wo der Schacht frei ist */
+      let p = s + 1 + Math.min(PIT_DROP, Math.ceil(D / 2));
+      const okRow = y => free.every(x => g(x, y) === 0 || g(x, y) === 4) && free.some(x => g(x, y) === 0);
+      while (p > s + 3 && !okRow(p)) p--;
+      if (!okRow(p)) break;
+      for (const x of free) if (g(x, p) === 0) setU(x, p, 2);
+      rec.podest = (rec.podest || 0) + 1; s = p - 1;
+    }
+    rec.drop = Math.max(maxD, lb - stand); return true;
+  }
+  /* 1) Schacht: Loch und Fels darunter öffnen, bis ein Raum kommt (nicht in Geheimräume, nicht durch den Kartenrand) */
+  function grubeSchacht(lv, M, { cellAt, rockV }) {
+    const g = lv.get, H = lv.H, { xs, cols, setU, rec } = M;
+    let ok = true;
+    for (const x of xs) {
+      let yy = cols.get(x)[0];
+      while (g(x, yy) === 9) { setU(x, yy, 0); yy++; }
+      let n = 0;
+      while (rockV(g(x, yy))) { const c = cellAt(x, yy); if (n >= 12 || yy >= H - 2 || (c && c.kind === "secret")) { ok = false; rec.why = yy >= H - 2 ? "rand" : c && c.kind === "secret" ? "geheim" : "dick"; break; } setU(x, yy, 0); yy++; n++; }
+      if (!ok) break;
+      const v = g(x, yy), c = cellAt(x, yy);
+      if (!(v === 0 || v === 2 || v === 4 || v === 8 || v === 10 || v === 11) || !c || c.kind === "secret") { ok = false; rec.why = !c ? "leer" : c.kind === "secret" ? "geheim" : "ziel" + v; break; }
+    }
+    if (ok && grubenLeiter(lv, M)) return true;
+    if (ok) rec.why = "gefahr" + M.gefahr;
+    M.undo(); return false;
+  }
+  /* 2) Grubenkeller: leerer Rasterplatz darunter → eine kleine Kammer mit Leiter zurück (wird zur Sackgasse mit Lohn) */
+  function grubeKeller(lv, M, R) {
+    const { cells } = lv, { xs, cols, x0, x1, top, stand, up, setU } = M, cx = Math.floor(x0 / CW), cy = Math.floor(top / CH) + 1;
+    if (!(up && Math.floor(x1 / CW) === cx && cy < lv.gh && !cells[cx + "," + cy] && up.kind !== "secret")) return false;
+    const ox = cx * CW, oy = cy * CH;
+    const Ls = U.clamp(stand + PIT_DROP, oy + 5, oy + 10), t0 = Math.max(oy + 1, Ls - 5);
+    const mid = Math.round((x0 + x1) / 2), half = R.int(6, 8);
+    const a = U.clamp(Math.min(x0 - 2, mid - half), ox + 2, ox + CW - 3), b = U.clamp(Math.max(x1 + 2, mid + half), ox + 2, ox + CW - 3);
+    for (const x of xs) for (let yy = cols.get(x)[0]; yy < t0; yy++) setU(x, yy, 0);
+    for (let yy = t0; yy <= Ls; yy++) for (let x = a; x <= b; x++) setU(x, yy, 0);
+    /* abgerundete Ecken und eine Nische, damit es nicht wie ein Kasten aussieht */
+    for (const [x, y] of [[a, t0], [b, t0], [a, t0 + 1], [b, t0 + 1]]) if (!xs.includes(x)) setU(x, y, 1);
+    if (R.chance(0.5)) { const nx = R.chance(0.5) ? a - 1 : b + 1; if (nx > ox + 1 && nx < ox + CW - 2) for (let yy = Ls - 2; yy <= Ls; yy++) setU(nx, yy, 0); }
+    if (!grubenLeiter(lv, M)) { M.undo(); return false; }
+    const nc = { x: cx, y: cy, need: { U: "P" }, kind: "side", depth: (up.depth || 0) + 1, dist: (up.dist != null ? up.dist : 0) + 1, root: up.root || (up.kind === "path" ? up : null), tpl: "grubenkeller", dead: true, pit: true };
+    if (!nc.root) delete nc.root;
+    cells[cx + "," + cy] = nc; up.need.D = up.need.D || "P";
+    return true;
+  }
+  /* zuschütten: gefräste Gruben im Torhof und mit etwas Glück auch sonst */
+  function grubeZu(lv, { tiles, xs, top, crumble }) {
+    const g = lv.get;
+    for (const [x, y] of tiles) lv.set(x, y, 1);
+    if (crumble) for (const x of xs) if (g(x, top - 1) === 10) lv.set(x, top - 1, 1);
+  }
+  /* harmlose Mulde (eine Kachel tief) statt Stacheln – man steigt einfach wieder heraus */
+  function grubeMulde(lv, { xs, cols, crumble }) {
+    for (const x of xs) { const [t, b] = cols.get(x); for (let yy = t; yy <= b; yy++) lv.set(x, yy, 1); if (!crumble) lv.set(x, t, 0); else lv.set(x, t - 1, 0); }
+  }
+  /* sichtbare Bodenfalle – flach, mit Fels darunter */
+  function grubeFalle(lv, { xs, cols, crumble, rec }, trapTile, rockV) {
+    const g = lv.get, W = lv.W;
+    for (const x of xs) {
+      const [t, b] = cols.get(x), deep = b > t && !crumble;
+      for (let yy = t; yy <= b; yy++) lv.set(x, yy, 1);
+      const ty = deep ? t + 1 : t;
+      if (deep) lv.set(x, t, 0);
+      lv.set(x, ty, trapTile); (rec.trapTiles = rec.trapTiles || []).push(ty * W + x);
+      if (trapTile !== 3 && deep) lv.set(x, t, trapTile === 6 ? 6 : 0); /* Becken: Wasser bis zum Rand, Lava etwas tiefer */
+      if (!rockV(g(x, ty + 1))) lv.set(x, ty + 1, 1);
+    }
+  }
   function resolvePits(lv, R, B) {
-    const g = lv.get, W = lv.W, H = lv.H, id = lv.biome, cells = lv.cells;
-    const log = [];
+    const g = lv.get, W = lv.W, H = lv.H, id = lv.biome, log = [];
     if (ABYSS[id]) return log;
-    const trapTile = PIT_TRAP[id] || 3, gentle = !(B.tier || 0);
-    const { cellAt, rockV } = grubenUnten(lv, g, W, H, cells);
-    const comps = grubenSammeln(g, W, H);
-    /* Fall wie im Prüfer: bis die nächste Kachel nicht mehr Luft ist; Rückgabe Stehzeile oder -1 bei Gefahr darunter */
-    let lastHaz = 0;
-    const fallTo = (x, y) => { let yy = y; while (yy < H - 2 && g(x, yy + 1) === 0) yy++; const v = g(x, yy + 1); if (v === 1 || v === 2 || v === 4 || v === 7 || v === 8 || v === 10 || v === 11) return yy; /* auch bröckelnde Stege und Fährstrecken */ lastHaz = v * 100 + ((yy + 1) % CH); return -1; };
+    const trapTile = PIT_TRAP[id] || 3, gentle = !(B.tier || 0), U0 = grubenUnten(lv, g, W, H, lv.cells), comps = grubenSammeln(g, W, H);
     /* von unten nach oben: tiefere Löcher sind schon aufgelöst, wenn ein Schacht darüber in sie hineinführt */
     comps.sort((a, b) => Math.min(...b.map(p => p[1])) - Math.min(...a.map(p => p[1])));
     for (const tiles of comps) {
-      const cols = new Map();
-      for (const [x, y] of tiles) { const c = cols.get(x); if (!c) cols.set(x, [y, y]); else { c[0] = Math.min(c[0], y); c[1] = Math.max(c[1], y); } }
-      const xs = [...cols.keys()].sort((a, b) => a - b), x0 = xs[0], x1 = xs[xs.length - 1];
-      const top = Math.min(...xs.map(x => cols.get(x)[0])), bot = Math.max(...xs.map(x => cols.get(x)[1]));
-      const crumble = xs.some(x => g(x, cols.get(x)[0] - 1) === 10);
-      /* Stehzeile neben dem Loch: höchste Bodenkante links oder rechts davon (Parcoursräume haben Luft über der Grube) */
-      let stand = (crumble ? top - 1 : top) - 1;
-      for (const sx of [x0 - 1, x1 + 1]) for (let y = top - 1; y >= top - 5; y--) if (g(sx, y) === 0 && rockV(g(sx, y + 1))) { stand = Math.min(stand, y); break; }
-      const carvedPit = tiles.every(([x, y]) => lv.carved && lv.carved.has(y * W + x));
-      const up = cellAt(x0, top);
-      const undo = [], setU = (x, y, v) => { undo.push([x, y, g(x, y)]); lv.set(x, y, v); };
-      const rollback = () => { for (let k = undo.length - 1; k >= 0; k--) lv.set(undo[k][0], undo[k][1], undo[k][2]); undo.length = 0; };
-      const rec = { x0, x1, y: top, w: xs.length, cell: up ? up.x + "," + up.y : null, carved: carvedPit };
-      /* Leiter in der Mitte, freie Spalten bekommen bei zu tiefem Fall ein Zwischenpodest (Steg) */
-      const finishShaft = () => {
-        const lx = xs[(xs.length - 1) >> 1], lb = fallTo(lx, top);
-        if (lb < 0) return false;
-        for (let yy = lb; yy >= top; yy--) { const v = g(lx, yy); if (v === 0 || v === 2) setU(lx, yy, 4); else if (v !== 4) break; }
-        const free = xs.filter(x => x !== lx);
-        let s = stand, maxD = 0;
-        for (let k = 0; k < 8 && free.length; k++) {
-          let D = 0, bad = false;
-          for (const x of free) {
-            /* ein bröckelnder Steg über dem Loch zählt nicht (er bricht weg), ebenso das eben gesetzte Podest (man lässt sich durchfallen) */
-            const s1 = g(x, s + 1) === 10 || (k && g(x, s + 1) === 2) ? s + 1 : s, L = fallTo(x, s1);
-            if (L < 0) { bad = true; break; } D = Math.max(D, L - s);
-          }
-          if (bad) return false;
-          if (!k) maxD = D;
-          rec.rest = D;
-          if (D <= PIT_DROP) break;
-          /* Podest möglichst in der Mitte, sonst etwas höher, wo der Schacht frei ist */
-          let p = s + 1 + Math.min(PIT_DROP, Math.ceil(D / 2));
-          const okRow = y => free.every(x => g(x, y) === 0 || g(x, y) === 4) && free.some(x => g(x, y) === 0);
-          while (p > s + 3 && !okRow(p)) p--;
-          if (!okRow(p)) break;
-          for (const x of free) if (g(x, p) === 0) setU(x, p, 2);
-          rec.podest = (rec.podest || 0) + 1; s = p - 1;
-        }
-        rec.drop = Math.max(maxD, lb - stand); return true;
-      };
-      if (!PIT_LAVA_ONLY[id]) {
-        /* 1) Schacht: Loch und Fels darunter öffnen, bis ein Raum kommt (nicht in Geheimräume, nicht durch den Kartenrand) */
-        let ok = true;
-        for (const x of xs) {
-          let yy = cols.get(x)[0];
-          while (g(x, yy) === 9) { setU(x, yy, 0); yy++; }
-          let n = 0;
-          while (rockV(g(x, yy))) { const c = cellAt(x, yy); if (n >= 12 || yy >= H - 2 || (c && c.kind === "secret")) { ok = false; rec.why = yy >= H - 2 ? "rand" : c && c.kind === "secret" ? "geheim" : "dick"; break; } setU(x, yy, 0); yy++; n++; }
-          if (!ok) break;
-          const v = g(x, yy), c = cellAt(x, yy);
-          if (!(v === 0 || v === 2 || v === 4 || v === 8 || v === 10 || v === 11) || !c || c.kind === "secret") { ok = false; rec.why = !c ? "leer" : c.kind === "secret" ? "geheim" : "ziel" + v; break; }
-        }
-        if (ok && finishShaft()) { rec.how = "schacht"; log.push(rec); continue; }
-        if (ok) rec.why = "gefahr" + lastHaz;
-        rollback();
-        /* 2) Grubenkeller: leerer Rasterplatz darunter → eine kleine Kammer mit Leiter zurück (wird zur Sackgasse mit Lohn) */
-        const cx = Math.floor(x0 / CW), cy = Math.floor(top / CH) + 1;
-        if (up && Math.floor(x1 / CW) === cx && cy < lv.gh && !cells[cx + "," + cy] && up.kind !== "secret") {
-          const ox = cx * CW, oy = cy * CH;
-          const Ls = U.clamp(stand + PIT_DROP, oy + 5, oy + 10), t0 = Math.max(oy + 1, Ls - 5);
-          const mid = Math.round((x0 + x1) / 2), half = R.int(6, 8);
-          const a = U.clamp(Math.min(x0 - 2, mid - half), ox + 2, ox + CW - 3), b = U.clamp(Math.max(x1 + 2, mid + half), ox + 2, ox + CW - 3);
-          for (const x of xs) for (let yy = cols.get(x)[0]; yy < t0; yy++) setU(x, yy, 0);
-          for (let yy = t0; yy <= Ls; yy++) for (let x = a; x <= b; x++) setU(x, yy, 0);
-          /* abgerundete Ecken und eine Nische, damit es nicht wie ein Kasten aussieht */
-          for (const [x, y] of [[a, t0], [b, t0], [a, t0 + 1], [b, t0 + 1]]) if (!xs.includes(x)) setU(x, y, 1);
-          if (R.chance(0.5)) { const nx = R.chance(0.5) ? a - 1 : b + 1; if (nx > ox + 1 && nx < ox + CW - 2) for (let yy = Ls - 2; yy <= Ls; yy++) setU(nx, yy, 0); }
-          if (finishShaft()) {
-            const nc = { x: cx, y: cy, need: { U: "P" }, kind: "side", depth: (up.depth || 0) + 1, dist: (up.dist != null ? up.dist : 0) + 1, root: up.root || (up.kind === "path" ? up : null), tpl: "grubenkeller", dead: true, pit: true };
-            if (!nc.root) delete nc.root;
-            cells[cx + "," + cy] = nc; up.need.D = up.need.D || "P";
-            rec.how = "keller"; log.push(rec); continue;
-          }
-          rollback();
-        }
-      }
-      /* 3) kein Weg nach unten: gefräste Gruben im Torhof (und mit etwas Glück auch sonst) einfach zuschütten,
-            sonst sichtbare Bodenfalle – flach, mit Fels darunter */
-      if (carvedPit && !PIT_LAVA_ONLY[id] && (gentle || !R.chance(Math.min(0.8, 0.2 + trapDens(B) * 0.6)))) {
-        for (const [x, y] of tiles) lv.set(x, y, 1);
-        if (crumble) for (const x of xs) if (g(x, top - 1) === 10) lv.set(x, top - 1, 1);
-        rec.how = "zu"; log.push(rec); continue;
-      }
+      const M = grubeMessen(lv, tiles, U0), onPath = M.up && M.up.kind === "path";
       /* Fairness: Gruben gleich hinter einem Raumdurchgang (Randspalten) und im Torhof werden harmlose Mulden;
          Wasserbecken (Hafen, See) nur jedes zweite Mal, auf dem Hauptweg höchstens jedes dritte Mal eine Falle */
-      const rel0 = x0 - Math.floor(x0 / CW) * CW, rel1 = x1 - Math.floor(x0 / CW) * CW;
-      const atEdge = rel0 < 3 || rel1 > CW - 4;
-      const onPath = up && up.kind === "path";
-      if (gentle || atEdge || (trapTile === 6 && R.chance(0.5)) || (onPath && carvedPit) || (onPath && R.chance(0.35))) {
-        /* Torhof: eine harmlose Mulde (eine Kachel tief) statt Stacheln – man steigt einfach wieder heraus */
-        for (const x of xs) { const [t, b] = cols.get(x); for (let yy = t; yy <= b; yy++) lv.set(x, yy, 1); if (!crumble) lv.set(x, t, 0); else lv.set(x, t - 1, 0); }
-        rec.how = "mulde"; log.push(rec); continue;
-      }
-      for (const x of xs) {
-        const [t, b] = cols.get(x), deep = b > t && !crumble;
-        for (let yy = t; yy <= b; yy++) lv.set(x, yy, 1);
-        const ty = deep ? t + 1 : t;
-        if (deep) lv.set(x, t, 0);
-        lv.set(x, ty, trapTile); (rec.trapTiles = rec.trapTiles || []).push(ty * W + x);
-        if (trapTile !== 3 && deep) lv.set(x, t, trapTile === 6 ? 6 : 0); /* Becken: Wasser bis zum Rand, Lava etwas tiefer */
-        if (!rockV(g(x, ty + 1))) lv.set(x, ty + 1, 1);
-      }
-      rec.how = trapTile === 3 ? "stacheln" : trapTile === 5 ? "lava" : "wasser"; log.push(rec);
+      const rand = Math.floor(M.x0 / CW) * CW, atEdge = M.x0 - rand < 3 || M.x1 - rand > CW - 4;
+      if (grubeSchacht(lv, M, U0)) M.rec.how = "schacht";
+      else if (grubeKeller(lv, M, R)) M.rec.how = "keller";
+      else if (M.carved && (gentle || !R.chance(Math.min(0.8, 0.2 + trapDens(B) * 0.6)))) { grubeZu(lv, M); M.rec.how = "zu"; }
+      else if (gentle || atEdge || (trapTile === 6 && R.chance(0.5)) || (onPath && M.carved) || (onPath && R.chance(0.35))) { grubeMulde(lv, M); M.rec.how = "mulde"; }
+      else { grubeFalle(lv, M, trapTile, U0.rockV); M.rec.how = trapTile === 3 ? "stacheln" : trapTile === 5 ? "lava" : "wasser"; }
+      log.push(M.rec);
     }
     return log;
   }

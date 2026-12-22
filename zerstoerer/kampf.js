@@ -993,6 +993,7 @@
     A.play("rock", { vol: 0.6 });
   }
   function plungeLand(P) {
+    if (Z.bossWucht) Z.bossWucht.einschlag(P.x + P.w / 2, P.y + P.h, 0.62, { ruhig: true });
     if (Z.diveLand && Z.diveLand(P)) { P.plunge = false; return; }
     P.plunge = false;
     const it = P.plungeItem, dmg = dmgOf(P, it, 26);

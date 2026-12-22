@@ -212,7 +212,7 @@
   }
   /* ======================= 4. TECHNIKEN ======================= */
   function impactFx(e, x, big) {
-    const d = e.dg, FY = d.FY;
+    const d = e.dg, FY = d.FY; if (Z.bossWucht) Z.bossWucht.einschlag(x, FY, big ? 1.7 : 1.15, { heiss: "#70d8a0", leise: true });
     FX.addShake(big ? 10 : 7); A.play("quake", { vol: big ? 0.8 : 0.55, x }); A.play("hitHeavy", { vol: 0.6, x }); A.play("splash", { vol: 0.6, x, gap: 0.05 });
     FX.burst(x, FY - 2, big ? 26 : 16, { col: [Z.dustCol || "#8a7a70", "#c8b8a0", "#3a3030"], sp: 170, ang: -Math.PI / 2, spread: 2.6, life: 0.6, size: 3.4, kind: "smoke" });
     FX.burst(x, FY - 4, 14, { col: ["#1a2a20", COL.foam, "#5a7a64"], sp: 210, ang: -Math.PI / 2, spread: 1.4, life: 0.7, size: 1.8, kind: "drop", g: 560 });

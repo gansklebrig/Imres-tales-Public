@@ -691,6 +691,24 @@
   };
   /* W41 Leistung: FX.draw zeichnet nur Partikel im Kamerabild (Rand 80 px + Größe) und setzt Mischmodus/Farbe nur bei Wechsel –
      gleiches Bild, deutlich weniger Zustandswechsel und Zeichenaufrufe bei vollen Kämpfen */
+  /* Rauch und Staub: weiche Ballen statt runder Scheiben – je Farbe drei Formen, einmal gemalt (oben etwas heller) */
+  const RAUCH = new Map(); (Z._cachesNeu = Z._cachesNeu || []).push(() => RAUCH.clear());
+  function rauch(p) {
+    let r = RAUCH.get(p.col);
+    if (!r) {
+      if (RAUCH.size > 90) RAUCH.clear(); /* Farben sind meist fest; die Grenze schützt vor gemischten Farbtönen */
+      r = [];
+      for (let i = 0; i < 3; i++) {
+        const cv = document.createElement("canvas"); cv.width = cv.height = 48; const c = cv.getContext("2d");
+        for (let j = 0; j < 11; j++) { const a = j * 2.4 + i * 1.7, d = 3 + ((j * 37 + i * 53) % 10), x = 24 + Math.cos(a) * d, y = 25 + Math.sin(a) * d * 0.85, q = 8 + ((j * 29 + i * 17) % 7), v = c.createRadialGradient(x, y, 0, x, y, q); v.addColorStop(0, "rgba(0,0,0,.42)"); v.addColorStop(0.55, "rgba(0,0,0,.2)"); v.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = v; c.fillRect(x - q, y - q, q * 2, q * 2); }
+        c.globalCompositeOperation = "source-in"; c.fillStyle = p.col; c.fillRect(0, 0, 48, 48);
+        c.globalCompositeOperation = "source-atop"; const h = c.createLinearGradient(0, 6, 0, 44); h.addColorStop(0, "rgba(255,240,220,.22)"); h.addColorStop(0.5, "rgba(255,240,220,0)"); h.addColorStop(1, "rgba(10,4,6,.3)"); c.fillStyle = h; c.fillRect(0, 0, 48, 48);
+        r.push(cv);
+      }
+      RAUCH.set(p.col, r);
+    }
+    return r[p.i3 === undefined ? (p.i3 = Math.floor(Math.random() * 3)) : p.i3];
+  }
   FX.draw = (c, front) => {
     const off = !!Z.w41aus, cm = Z.cam, cx0 = off ? -1e9 : cm.x - 80, cx1 = off ? 1e9 : cm.x + cm.w + 80, cy0 = off ? -1e9 : cm.y - 80, cy1 = off ? 1e9 : cm.y + cm.h + 80; /* Z.w41aus: Vergleichsschalter für Messungen */
     let add = false, fs = null;
@@ -706,7 +724,7 @@
         case "spark": {
           c.strokeStyle = p.col; c.lineWidth = p.size * 0.6; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03); c.stroke(); break;
         }
-        case "smoke": { const r = p.size * (1 + (1 - k) * 1.8); c.globalAlpha = a * 0.45; c.beginPath(); c.arc(p.x, p.y, r, 0, 6.283); c.fill(); break; }
+        case "smoke": { const r = p.size * (1 + (1 - k) * 1.8) * 1.5; c.globalAlpha = Math.min(1, a * 0.72); c.drawImage(rauch(p), p.x - r, p.y - r, r * 2, r * 2); break; }
         case "glow": { const r = p.size * (0.6 + k * 0.6); if (Z.glowSprite) c.drawImage(Z.glowSprite(p.col), p.x - r, p.y - r, r * 2, r * 2); break; }
         case "shard": { c.save(); c.translate(p.x, p.y); c.rotate(p.rot); c.fillRect(-p.size, -p.size * 0.35, p.size * 2, p.size * 0.7); c.restore(); break; }
         case "leaf": { c.save(); c.translate(p.x, p.y); c.rotate(p.rot); c.beginPath(); c.ellipse(0, 0, p.size, p.size * 0.45, 0, 0, 6.283); c.fill(); c.restore(); break; }
@@ -725,6 +743,12 @@
     }
     c.globalAlpha = 1;
   };
+  /* Schlagspur: außen der Bogen der Klinge, innen läuft sie an beiden Enden spitz zu – am dicksten kurz hinter der Klinge */
+  function sichel(c, r, a0, a1, th) {
+    c.beginPath(); c.arc(0, 0, r, a0, a1, a1 < a0);
+    for (let i = 7; i > 0; i--) { const u = i / 8, w = a0 + (a1 - a0) * u, q = Math.max(1, r - th * Math.pow(Math.sin(Math.PI * Math.pow(u, 1.5)), 0.7)); c.lineTo(Math.cos(w) * q, Math.sin(w) * q); }
+    c.closePath(); c.fill();
+  }
   FX.drawSmears = c => {
     c.globalCompositeOperation = "lighter";
     for (const s of FX.smears) {
@@ -734,8 +758,8 @@
       const a0 = s.a0, a1 = U.lerp(s.a0, s.a1, Math.min(1, k * 3.5 + 0.35));
       c.globalAlpha = a;
       c.fillStyle = s.col;
-      c.beginPath(); c.arc(0, 0, r, a0, a1, s.a1 < s.a0); c.arc(0, 0, Math.max(1, r - th * (1 - k * 0.5)), a1, a0, !(s.a1 < s.a0)); c.closePath(); c.fill();
-      if (s.core) { c.globalAlpha = a * 0.9; c.fillStyle = s.core; c.beginPath(); c.arc(0, 0, r - 0.5, a0, a1, s.a1 < s.a0); c.arc(0, 0, r - th * 0.35, a1, a0, !(s.a1 < s.a0)); c.closePath(); c.fill(); }
+      sichel(c, r, a0, a1, th * (1 - k * 0.5));
+      if (s.core) { c.globalAlpha = a * 0.9; c.fillStyle = s.core; sichel(c, r - 0.5, a0, a1, th * 0.35); }
       c.restore();
     }
     c.globalAlpha = 1; c.globalCompositeOperation = "source-over";

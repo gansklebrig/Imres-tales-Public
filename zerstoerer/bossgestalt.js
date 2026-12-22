@@ -203,6 +203,9 @@
     leucht(c, x, y, r, col, a) { if (B.still) { Z.draw.glow(c, x, y, r, col, a); return; } const m = c.getTransform(); LEUCHT.push({ x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f, r: r * Math.hypot(m.a, m.b), col, a: (a == null ? 1 : a) * c.globalAlpha }); },
     danach(c, fn) { if (B.still) { c.save(); fn(c); c.restore(); return; } LEUCHT.push({ m: c.getTransform(), fn, a: c.globalAlpha }); },
     merkKopf(x, y) { B.S.kopf = B.welt(x, y); },
+    /* Faust, Waffe, Kralle, Schweif melden (bosswucht.js): schnelle Bewegung zieht eine Spur, Aufprall am Boden schlägt ein.
+       o: { boden: so nah über dem Boden zählt es als Aufprall, kraft, heiss, farbe, stumm: keine Spur } */
+    spur(n, x, y, r, o) { if (Z.bossWucht) Z.bossWucht.spur(B, n, x, y, r, o); },
     merkQuelle(x, y) { B.S.quelle = B.welt(x, y); B.S.quelleT = B.t; }, /* woraus Zauber und Würfe kommen: Hand, Stabspitze (sonst der Kopf) */
     welt(x, y) { return [B.cx + x * B.f * B.gr, B.fy + y * B.gr]; },
     licht(x, y, r, col, a) { if (Z.addLight && !B.still) { const p = B.welt(x, y); Z.addLight(p[0], p[1], r * B.gr, col, a); } },
@@ -275,6 +278,7 @@
     c.save(); c.translate(B.cx, B.fy); c.globalAlpha *= B.al; c.scale(B.f * B.gr, B.gr);
     if (B.blitz > 0) blitzOrt(c, e);
     try { g.zeichne(c, B); } finally { c.restore(); }
+    if (Z.bossWucht && !still) { Z.bossWucht.spurenZeichnen(c, B); Z.bossWucht.landung(B); }
     if (B.blitz > 0 && e.tref && !still) B.leucht(c, e.tref[0], e.tref[1], 30 + 16 * B.blitz, "#ffd9a0", 0.5 * B.blitz * B.al);
     grundlicht(e, g, d);
     /* Zerfall: Asche und Glut steigen auf, bevor die Gestalt vergeht */

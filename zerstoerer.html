@@ -11,7 +11,7 @@
 <link rel="icon" href="favicon.svg">
 <link rel="stylesheet" href="schriften/schriften.css">
 <title>Glut und Asche</title>
-<script src="zerstoerer/altcss.js?v=261"></script> <!-- W39 Alt (Kopie im Spielordner, damit das PC-Programm sie per Update laden darf): CSS-Ersatz für alte Engines (Chromium 77 auf Handhelds); neue Browser unberührt -->
+<script src="zerstoerer/altcss.js?v=262"></script> <!-- W39 Alt (Kopie im Spielordner, damit das PC-Programm sie per Update laden darf): CSS-Ersatz für alte Engines (Chromium 77 auf Handhelds); neue Browser unberührt -->
 <style>
 /* ======================================================================
    Stil „Pergament & Schmiedeeisen“ – EIN Stil für das ganze Spiel.
@@ -638,140 +638,141 @@ button:disabled{opacity:.45;cursor:default}
 <div id="modal" hidden></div>
 <div id="title"></div>
 <div id="fade"></div>
-<script src="tonregler.js?v=261"></script>
-<script src="zerstoerer/kern.js?v=261"></script>
-<script src="zerstoerer/haken.js?v=261"></script> <!-- W48 Ordnung: Außenschichten (Z.haken) -->
-<script src="zerstoerer/platz.js?v=261"></script>
-<script src="zerstoerer/welt.js?v=261"></script>
-<script src="zerstoerer/daten.js?v=261"></script>
-<script src="zerstoerer/kampf.js?v=261"></script>
-<script src="zerstoerer/steuerung.js?v=261"></script>
-<script src="zerstoerer/geschosse.js?v=261"></script>
-<script src="zerstoerer/gefahrenbild.js?v=261"></script> <!-- Gefahrenbild: wie Geschosse und Bodengefahren aussehen (Flammen, Säulen, Blitze, Kometen …), je Art eine Malfunktion -->
-<script src="zerstoerer/gegner.js?v=261"></script>
-<script src="zerstoerer/bosse.js?v=261"></script>
-<script src="zerstoerer/bossphasen.js?v=261"></script>
-<script src="zerstoerer/figuren.js?v=261"></script>
-<script src="zerstoerer/werkzeuge.js?v=261"></script>
-<script src="zerstoerer/bild.js?v=261"></script>
-<script src="zerstoerer/pracht.js?v=261"></script>
-<script src="zerstoerer/grafik.js?v=261"></script>
-<script src="zerstoerer/musik.js?v=261"></script>
-<script src="zerstoerer/klang.js?v=261"></script>
-<script src="zerstoerer/spiel.js?v=261"></script>
-<script src="zerstoerer/lager.js?v=261"></script>
-<script src="zerstoerer/parcours.js?v=261"></script>
-<script src="zerstoerer/fallen.js?v=261"></script>
-<script src="zerstoerer/bilanz.js?v=261"></script>
-<script src="zerstoerer/kampfkunst.js?v=261"></script>
-<script src="zerstoerer/hintergrund.js?v=261"></script>
-<script src="zerstoerer/bilderbuch.js?v=261"></script>
-<script src="zerstoerer/tageszeit.js?v=261"></script>
-<script src="zerstoerer/abenteuer.js?v=261"></script>
-<script src="zerstoerer/fluch.js?v=261"></script>
-<script src="zerstoerer/fluchkraft.js?v=261"></script>
-<script src="zerstoerer/ebenen.js?v=261"></script>
-<script src="zerstoerer/erkundung.js?v=261"></script>
-<script src="zerstoerer/spuren.js?v=261"></script>
-<script src="zerstoerer/effekte.js?v=261"></script>
-<script src="zerstoerer/hinterhalt.js?v=261"></script>
-<script src="zerstoerer/leben.js?v=261"></script>
-<script src="zerstoerer/gegnerkunst.js?v=261"></script>
-<script src="zerstoerer/bossgestalt.js?v=261"></script> <!-- Bossgestalten: Werkzeugkasten (Teile malen, Skelett bewegen) und einziger Zeichenweg für alle Bosse -->
-<script src="zerstoerer/demogorgon.js?v=261"></script>
-<script src="zerstoerer/nemesis.js?v=261"></script>
-<script src="zerstoerer/wetter.js?v=261"></script>
-<script src="zerstoerer/wunder.js?v=261"></script>
-<script src="zerstoerer/ausstattung.js?v=261"></script>
-<script src="zerstoerer/ausgleich.js?v=261"></script>
-<script src="zerstoerer/ui.js?v=261"></script>
-<script src="zerstoerer/menuezeilen.js?v=261"></script> <!-- Menüzeilen: Einstellungen werden angemeldet statt Fenster umhüllt -->
-<script src="zerstoerer/praesentation.js?v=261"></script>
-<script src="zerstoerer/schmiede.js?v=261"></script>
-<script src="zerstoerer/runen.js?v=261"></script>
-<script src="zerstoerer/tagebuch.js?v=261"></script>
-<script src="zerstoerer/schilder.js?v=261"></script>
-<script src="zerstoerer/weltspuren.js?v=261"></script>
-<script src="zerstoerer/uebergang.js?v=261"></script>
-<script src="zerstoerer/rueckweg.js?v=261"></script>
-<script src="zerstoerer/haerte.js?v=261"></script> <!-- W9 Härte -->
-<script src="zerstoerer/weltkarte.js?v=261"></script> <!-- W21 -->
-<script src="zerstoerer/rueckblick.js?v=261"></script> <!-- W21 -->
-<script src="zerstoerer/bossrausch.js?v=261"></script> <!-- W21 -->
-<script src="zerstoerer/bericht.js?v=261"></script> <!-- W31 -->
-<script src="zerstoerer/sicherung.js?v=261"></script> <!-- W39 Sicherung: Spielstand sichern/übertragen -->
-<script src="zerstoerer/lerntipps.js?v=261"></script> <!-- W31 -->
-<script src="zerstoerer/zugang.js?v=261"></script> <!-- W31 -->
-<script src="zerstoerer/mutationen.js?v=261"></script> <!-- W29 Mutationen -->
-<script src="zerstoerer/koop.js?v=261"></script> <!-- W27 Koop (zuletzt laden) -->
-<script src="zerstoerer/auftraege.js?v=261"></script> <!-- W28 Lager -->
-<script src="zerstoerer/lagerwelt.js?v=261"></script> <!-- W28 Lager -->
-<script src="zerstoerer/online.js?v=261"></script> <!-- W32 Online (nach koop.js) -->
-<script src="zerstoerer/optik2.js?v=261"></script> <!-- W35 Optik -->
-<script src="zerstoerer/randblick.js?v=261"></script> <!-- W37 Randblick -->
-<script src="zerstoerer/abwechslung.js?v=261"></script> <!-- W38 Abwechslung -->
-<script src="zerstoerer/einstieg.js?v=261"></script> <!-- W38 Einstieg -->
-<script src="zerstoerer/ziele.js?v=261"></script> <!-- W38 Meta -->
-<script src="zerstoerer/optik3.js?v=261"></script> <!-- W38 Optik -->
-<script src="zerstoerer/tiefe.js?v=261"></script> <!-- W38 Endspiel -->
-<script src="zerstoerer/gegner2.js?v=261"></script> <!-- W38 Gegner -->
-<script src="zerstoerer/frei.js?v=261"></script> <!-- W38 Frei -->
-<script src="zerstoerer/waffen38.js?v=261"></script> <!-- W38 Waffen -->
-<script src="zerstoerer/begegnung38.js?v=261"></script> <!-- W38 Begegnung -->
-<script src="zerstoerer/pwa.js?v=261"></script> <!-- W39 PWA: Manifest, Offline-Helfer, App installieren -->
-<script src="zerstoerer/teilen.js?v=261"></script> <!-- W39 Teilen: Ergebniskarte, Vergleichscode -->
-<script src="zerstoerer/hilfen.js?v=261"></script> <!-- W39 Zugang: Spieltempo, Ausweich-/Zielhilfe, große Vorwarnung -->
-<script src="zerstoerer/stollen.js?v=261"></script> <!-- W49 Kapitel: Buppidos Stollen (Gegner, Wächter Buppido, Schrumpf-/Wachspilze) -->
-<script src="zerstoerer/grauen.js?v=261"></script> <!-- W53 Grauen: Bosse, Wächter, Zwischenbosse und Elite bedrohlicher (nur Darstellung) -->
-<script src="zerstoerer/welt55.js?v=261"></script> <!-- W55 Welt: Raumdetails und Leben je Gebiet (Boden, Wand, Decke; nur Darstellung) -->
-<script src="zerstoerer/fairness.js?v=261"></script> <!-- W52 Fairness: ganze Rolle geschützt, kein Umgebungs-Stapelschaden, Treffer-Quelle und „Getötet von …“, Sichtausschnitt für Fernangriffe -->
-<script src="zerstoerer/atmo56.js?v=261"></script> <!-- W56 Atmo: Barradins Chronik, Ezekiels wenige Worte, Gegnerrufe, ferne Klänge, Atem/Tropfen/Hitze -->
-<script src="zerstoerer/auftritt59.js?v=261"></script> <!-- W59 Auftritt: Ladebild-Überblendung, Titel-Auftritt, Glut-Fokus, Strichzeichen statt Emoji, Tod/Sieg-Auftritt (nur Darstellung) -->
-<script src="zerstoerer/gefuehl58.js?v=261"></script> <!-- W58 Gefühl: Trefferpause je Waffengewicht, Kamera-Impuls in Schlagrichtung, Todesschlag-Akzent, Wendestaub, Landestoß -->
-<script src="zerstoerer/vielfalt61.js?v=261"></script> <!-- W61 Vielfalt: Begegnungen der Kampagne (Rex, Barradins Lied, Duergar-Patrouille, Drow-Späher, Buppidos Gabe), Omen je Lauf -->
-<script src="zerstoerer/fluss62.js?v=261"></script> <!-- W62 Fluss: Sofort neu aufbrechen im Todesfenster (R/Y), Boss-Lebensbalken mit Nachlauf und Einblenden -->
-<script src="zerstoerer/lager65.js?v=261"></script> <!-- W65 Lager: wächst Schritt für Schritt – Gefährten im Durchgang finden, Ankunft mit Aufbau, Fortschritt im Pausenmenü -->
-<script src="zerstoerer/einstieg64.js?v=261"></script> <!-- W64 Einstieg: Führung im Lauf für Neulinge (ein Hinweis im Moment des Bedarfs mit Taste je Gerät, Schimmer an der ersten Waffe, erster Tod: was bleibt), Einstellung „Einstiegshilfen“ -->
-<script src="zerstoerer/taktik66.js?v=261"></script> <!-- W66 Taktik: Gegner kämpfen als Gruppe – Angriffs-Reigen (höchstens 1–3 Nahkämpfer je Volk zugleich, die übrigen halten Ringplätze), Flanke, Goblin-Flucht mit Hilferuf, Fernkämpfer-Sprung aus der Ecke, Volks-Eigenarten -->
-<script src="zerstoerer/erzaehlung67.js?v=261"></script> <!-- W67 Erzaehlung: erste Begegnung je Boss als kurze Szene, Nachszene nach dem ersten Sieg, Barradins Chronik (16 Seiten), Abspann nach dem ersten Ende -->
-<script src="zerstoerer/koop68.js?v=261"></script> <!-- W68 Koop: Spieler 2 am selben Gerät – eigene Hinweise am Rand mit seinen Tasten, darf Rex/Lied/Buppidos Gabe auslösen (online aus) -->
-<script src="zerstoerer/synergie69.js?v=261"></script> <!-- W69 Synergie: „Passt zu …“ auf Fundkarte/Ausrüstung/Schriftrolle/Schrein, Reaktionen Splitterbruch/Giftbrand/Aderlass, Gaben Zunder/Alchemist/Fallensteller/Hetzjagd -->
-<script src="zerstoerer/wieder71.js?v=261"></script> <!-- W71 Wiederspielwert: Glutschwüre (stapelbare Erschwernisse nach dem ersten Ende, Glutwert-Bestwert je Held, Splitter als Lohn), Lauf-Rückblick mit Glut und „Nächstes Ziel“, „Gleich wieder los“ -->
-<script src="zerstoerer/fluss73.js?v=261"></script> <!-- W73 Fluss: Arena-Vorbau in der Überblendung (kein Ruckler beim Betreten), Meldungen warten, solange der Einstiegshinweis darunter liegt -->
-<script src="zerstoerer/tempo76.js?v=261"></script> <!-- W76 Tempo: Menüs und Pause stromsparend zeichnen (Welt steht still → höchstens 20 Bilder/s statt voller Rate), Schalter in Grafik & Leistung -->
-<script src="zerstoerer/glanz75.js?v=261"></script> <!-- W75 Glanz: ab Grafikstufe Hoch warmer Schein an Lichtquellen (Bloom erst auf Ultra), Farbstimmung je Gebiet, nahe Glutflocken, Lichthof um Figuren; Stufe 0/Mittel unverändert, Schalter in Grafik & Leistung -->
-<script src="zerstoerer/steuer74.js?v=261"></script> <!-- W74 Steuerung: Eingaben vormerken (Angriff/Sprung/Rolle während Schlag, Taumel, Rollenende), Controller-Feinabfrage zwischen den Bildern und Rolle in Stick-Richtung, Nahkampf-Zielhilfe für Touch/Controller (drehen, kurzer Ausfallschritt), Schalter „Steuergefühl“ in den Einstellungen -->
-<script src="zerstoerer/schnell78.js?v=261"></script> <!-- W78 Schnell: schneller zeichnen ohne sichtbaren Unterschied (deckende Ebenen ohne Alphakanal, Leuchtflecken vorvergrößert), Schalter in Grafik & Leistung -->
-<script src="zerstoerer/wucht77.js?v=261"></script> <!-- W77 Wucht: Schlussschlag (letzter Gegner einer Gruppe/Elite: Zeitlupen-Zucken, Glutzerfall, Musik duckt), Krit-Glanzstern mit Schnitt, Zoom-Puls bei Boss-Treffern; Schalter „Kampfwucht“ in den Einstellungen -->
-<script src="zerstoerer/regung80.js?v=261"></script> <!-- W80 Regung: lebendigere Figuren – weiches Umdrehen (Ezekiel und Gegner), atmende Gegner im Stand, Gefallene sacken zusammen statt zu verschwinden, Staub bei mittleren Landungen; Schalter in Grafik & Leistung -->
-<script src="zerstoerer/schnell79.js?v=261"></script> <!-- W79 Schnell: Hintergrund zwischenspeichern (Bilderbuchseite samt Belebung höchstens 15-mal je Sekunde neu, dazwischen verschoben kopiert), Schalter gemeinsam mit „Schneller zeichnen“ -->
-<script src="zerstoerer/hud83.js?v=261"></script> <!-- W83 HUD: ruhiger und klarer – Lebensbalken glüht bei wenig Leben, Nebensachen treten in Ruhe zurück, Zahlen gleich breit auf dunkler Plakette, Touch: Ton-Knöpfe nicht mehr auf ▦/⏸, kompakter bei kleiner Höhe; Schalter „Ruhiges HUD“ in den Einstellungen -->
-<script src="zerstoerer/schnell84.js?v=261"></script> <!-- W84 Schnell: Hintergrund nur dort malen, wo er durch Mauer und Fels zu sehen ist (Torhof: fast alles verdeckt), Schalter gemeinsam mit „Schneller zeichnen“ -->
-<script src="zerstoerer/sprite85.js?v=261"></script> <!-- W85 Sprite: Gegner auf Hoch/Mittel aus dem Sprite-Zwischenspeicher (Gestalt je Art, Zustand und Bildstufe einmal gemalt, danach nur gesetzt; Bewegung, Blitz, Leuchten und Balken bleiben frei), Schalter gemeinsam mit „Schneller zeichnen“ -->
-<script src="zerstoerer/licht86.js?v=261"></script> <!-- W86 Licht: Lichtkarte zweistufig hochskaliert, feste Licht-Überlagerungen vorgerechnet, Schein zwischengespeichert, kleinere Clip-Masken der Strahlenschatten – gleiches Bild, weniger Zeichenzeit; Schalter gemeinsam mit „Schneller zeichnen“ -->
-<script src="zerstoerer/schnell87.js?v=261"></script> <!-- W87 Schnell: Vordergrundstücke in Bildschirmgröße vorgerechnet, Ultra-Leuchten halb aufgelöst und pixelgenau ×2, Sichtnebel höchstens 20-mal je Sekunde neu, Hitzeschleier als einfarbige Streifen – gleiches Bild, weniger Zeichenzeit; Schalter gemeinsam mit „Schneller zeichnen“ -->
-<script src="zerstoerer/schwung91.js?v=261"></script> <!-- W91 Schwung: Barradin, Friedrich und Echo im vollen Bewegungs-Gerüst (Lauf, Sprung, Rolle, Waffen-Schwung, Treffer, Tod) mit eigenem Kopf, Kleidung und Erkennungsstück, eigene Gesten (Spottlied mit Laute, Tanz, Gleiten, Ausschau), Leerlauf mit Charakter; neue Waffe wird kurz über dem Kopf geschwungen; besiegte Bosse zerbersten in Glut; Schalter „Gefährten voll animiert, Aufheben- und Boss-Momente“ -->
-<script src="zerstoerer/pracht92.js?v=261"></script> <!-- W92 Pracht: klare Spielfläche – Rückwand gedämpft (Dunst je Gebiet), Felskörper dunkler mit Kanten- und Randlicht, Schlagschatten auf die Wand, Lichtkante zu Fackeln/Kohlebecken, Saum im Glockenturm (einmal je Kachel-Chunk, alle Stufen, 0 ms je Bild); Glimmkante auf Laufflächen und Stegen nach dem Licht (< 0,2 ms); Schalter „Klare Spielfläche“ in Grafik & Leistung -->
-<script src="zerstoerer/gefaehrten93.js?v=261"></script> <!-- W93 Gefährten: Spieler 2 (Koop am Gerät und online) als Friedrich/Echo im vollen Bewegungs-Gerüst wie W91 (Lauf, Sprung, Salto, Rolle, Bogen spannen in Zielrichtung, Messerstoß, Peitschen-Kombo, Treffer, zu Boden gehen), Bodenring in Figurenfarbe; Gesten mit Aufbau und Auslösen für Echos Blitz, Rex fass, Pfeilhagel, Rankengriff, Heilblüte; Schalter gemeinsam mit „Gefährten voll animiert“ -->
-<script src="zerstoerer/gefahr88.js?v=261"></script> <!-- W88 Gefahr: Gefahren lesbar – feindliche Geschosse, Boden-Vorwarnungen, Boss-Telegraphe, Fallen und Ausholen der Gegner nach dem Licht in einheitlicher Gefahrensprache (dunkle Kontur, rotoranger Saum, heller Kern, kurze Spur; Bodenklammern Rot→Weiß), nur Darstellung; Einstellung „Gefahren hervorheben“ aus/an/stark -->
-<script src="zerstoerer/klar89.js?v=261"></script> <!-- W89 Klar: Erstspielende verstehen sofort, was zu tun ist – liegende Waffen leuchten mit Tastensymbol fürs aktuelle Gerät, kurze Pop-ups in Barradins Stimme für die ersten Male (Ziel, Waffe, Gegner, Schütze, Falle, Truhe, Schrein, Händlerin, Fähigkeit, Schriftrolle, „was bleibt“ nach dem ersten Tod; nie über Gefahren, nie im Bosskampf), Schild-Lupe am Handy, klareres Todesfenster; Schalter „Klarere Hinweise“, Pop-ups folgen „Hinweise im Spiel“, Knopf „Hinweise zurücksetzen“ -->
-<script src="zerstoerer/bewegungsnetz.js?v=261"></script> <!-- Bewegungsnetz: hält Ezekiel nach jedem Schritt aus Fels und Kanten (Kante, Leiter, Greifer, Tentakel) -->
-<script src="zerstoerer/regung97.js?v=261"></script> <!-- W97 Regung: ausdrucksstärkere Gegner und Bosse – Wischspur bei Nahkampfhieben (Bogen/Stoß/Stampfen nach dem Trefferbereich, erst ab dem Schlag), Ausholen mit Gewicht und Nachschwung, Schützen spannen/Rückstoß, Werfer mit Wurfbewegung, Zurückzucken je Gewicht, Boss-Auftritt (ducken, aufrichten, brüllen, Staub), Phasenwechsel (zusammenziehen, aufbäumen, Glutfunken, Glut-Aura); nur Zeichnen; Schalter „Ausdrucksstarke Gegner-Animation“ in Grafik & Leistung -->
-<script src="zerstoerer/detail100.js?v=261"></script> <!-- W100 Detail: Gegner mit Details – glimmende Augen je Art nach dem Licht (verraten Gegner im Dunkeln, wachsam heller, blinzeln, schlafend/versteckt/verkleidet keine), nachschwingende Ohren, Schwänze, Umhangzipfel und Haare (Feder je Gegner), Tod: Aufglühen und Zerfall zu Glut und Asche (Asche unter Beute/Geschossen, Glutfunken additiv unter den Warnzeichen), Leerlauf mit Gewichtsverlagerung und Gesten je Art; nur Zeichnen; Schalter „Gegner-Details“ in Grafik & Leistung -->
-<script src="zerstoerer/ebenen99.js?v=261"></script> <!-- W99 Ebenen: nichts liegt über etwas Wichtigem – Rangfolge aller Hinweis-Ebenen (Touch-Knöpfe und HUD nie verdeckt · Titelkarte · Fundkarte · Einstiegshinweis · Erste-Male-Pop-up · Koop-Hinweis · Sprechblase · Lagerkarte · Meldungen · Chronik); Unwichtigeres rückt um das kleinste Stück daneben oder tritt zurück, über naher Gefahr durchscheinend; Spieler 2 und Rex ohne Ezekiels Verzerrungen; Fenster über Fenster behält onClose; Schalter „Hinweise weichen aus“ in Komfort -->
-<script src="zerstoerer/blende.js?v=261"></script> <!-- Blende: solange das Bild dunkel ist, trifft ihn nichts und er löst nichts aus -->
-<script src="zerstoerer/lexikon102.js?v=261"></script> <!-- W102 Lexikon: die Welt erklärt sich selbst – Erklärschilder in Lager (Waffenständer: „Waffen der Gefallenen – nimm, was du tragen kannst“) und Torhof (Tiefer hinein, Waffen der Gefallenen), Lexikon „Was ist das?“ im Pausemenü (13 Einträge mit Bild in Barradins Ton, Freischalten bei Begegnung, Neu-Marke, alte Spielstände erweitert), Zielzeile oben links („Finde einen Ausgang“) bis drei Gebiete geschafft sind; Schalter „Die Welt erklärt sich“ und „Zielzeile“ in Komfort -->
-<script src="zerstoerer/farbe103.js?v=261"></script> <!-- W103 Farbe: Gefahren erkennbar auch bei Farbsehschwäche und schwierigem Licht – Formen-Kanal (feindliche runde Geschosse gezackt, längliche mit breiter Spitze, schädliche Flächen mit Zackenkante, eigene harmlose Flächen mit Punktreihe), Einstellung „Farbsehschwäche“ (aus / Rot-Grün / Blau-Gelb / Hoher Kontrast, kein Blau) für die Farben der Gefahrensprache; Schalter „Farbsehschwäche“ und „Gefahren-Formen“ in Komfort -->
-<script src="zerstoerer/stimmung105.js?v=261"></script> <!-- W105 Stimmung: jedes Gebiet mit eigener Stimmung hinter der Spielfläche – Farbton der Rückwand je Gebiet (Helligkeit bleibt) (alle Stufen, im Kachel-Chunk), ferne Silhouetten in Parallaxe (Türme, Ketten, Zahnräder, Essen, Masten, Netze, Kristalle, Wasserfälle …), ziehender Nebel, Lichtschächte, Staub/Glut/Sporen/Asche je Gebiet (ab Stufe 1, maskiert auf Luft), sparsamer unscharfer Vordergrund-Rahmen am Bildrand (Stufe 2, blendet bei Figuren/Geschossen aus); Handheld nur statische Ebene; Schalter „Gebiets-Atmosphäre“ in Grafik & Leistung -->
-<script src="zerstoerer/takt104.js?v=261"></script> <!-- W104 Takt: Hinweis-Dramaturgie – in den ersten Läufen steht immer nur EIN Lern-Hinweis (Einstiegshinweis, Erste-Male-Pop-up, Koop-Hinweis, „📖 Neu“), der gerade gebrauchte zuerst (Gefahr/Gegner nah > Waffe aufheben > Ziel > Rest), Wartende unsichtbar mit stehender Zeit, ≈ 0,9 s Ruhe dazwischen, Dringendes drängelt vor; beiläufige Meldungen (Omen, Rex, Gold …) warten im ersten Lauf (erste 60 s), solange ein Lern-Hinweis steht; Gebiet betreten: Gebietsname → Ruhe → Zielzeile mit Glimmen → erster Hinweis; Wiederkehrende merken nichts; Schalter „Hinweise nacheinander“ in Komfort -->
-<script src="zerstoerer/spielstand107.js?v=261"></script> <!-- W107 Spielstand: beschädigte Spielstände werden bis zur kaputten Stelle gerettet, das Original bleibt als Kopie (nie überschrieben) und eine Meldung bietet „Kopie als Datei sichern“; kurzer Hinweis „Neue Fassung geladen“ nach einem Update (Schalter in Komfort) -->
-<script src="zerstoerer/schliff113.js?v=261"></script> <!-- W113 Schliff: Touch-Geräte zeigen von Anfang an Touch-Knöpfe und -Hinweise (Hybrid-Laptops nicht; erste Tastatur-/Maus-/Pad-Eingabe stellt zurück), „Farbsehschwäche“ und „Ganzes Bild umfärben“ (früher Farbenblind-Modus) zusammen unter Lesbarkeit und gekoppelt, Waffennamen nach Fund über den Plätzen statt abgeschnitten am Bildrand, Boss-Porträt zählt zur Boss-Leiste (Phasenband darunter), Gebietstitel tritt hinter Kampfzahlen zurück, Sprachwechsel beschriftet Bossname und Herausforderungstafel sofort neu; Schalter Z.settings.schliff113 -->
-<script src="zerstoerer/wucht115.js?v=261"></script> <!-- W115 Wucht: Ezekiels Treffer fühlen sich wuchtig an – waffentypische Wischspuren (schwer: breiter Bogen mit Glut-Saum, schnell: zwei dünne helle Sicheln, Stich: Keil, Schild-Stoß: Druckbogen), Aufprall je Waffe und Material (Fleisch, Knochen, Rüstung, Geist), Glut-Aufleuchten der Waffe beim Kritischen, Schnittblitz beim Todesstoß, dosierter Trefferstopp und Zoom-Puls nur bei Krit/Todesstoß, weiche Spur für eigene Pfeile und Messer; unter den Warnzeichen (gefahr88), ≤ 0,25 s, Handheld stark reduziert; Schalter „Wuchtige Treffer“ und „Trefferstopp & Zoom bei Krit/Todesstoß“ in Grafik & Leistung -->
-<script src="zerstoerer/bossdrachen.js?v=261"></script> <!-- Bossgestalt Drache: Themberchaud, Venomfang -->
-<script src="zerstoerer/bossbestien.js?v=261"></script> <!-- Bossgestalten Bestien: die Weberin, Vrock, Chasme -->
-<script src="zerstoerer/bossriesen.js?v=261"></script> <!-- Bossgestalten Hünen: rasender Riese, Wächter der Schmiede, Bugbear -->
-<script src="zerstoerer/bossmagier.js?v=261"></script> <!-- Bossgestalten: Wraith, Erzpriesterin, Glasstab, Ilvara, Nezna, Buppido -->
-<script src="zerstoerer/bosskleine.js?v=261"></script> <!-- Bossgestalten der Zwischenbosse -->
-<script src="zerstoerer/herzklopfen.js?v=261"></script> <!-- Bosskampf: Herzschlag, dunkler Rand, Knurren, Kopftreffer -->
+<script src="tonregler.js?v=262"></script>
+<script src="zerstoerer/kern.js?v=262"></script>
+<script src="zerstoerer/haken.js?v=262"></script> <!-- W48 Ordnung: Außenschichten (Z.haken) -->
+<script src="zerstoerer/platz.js?v=262"></script>
+<script src="zerstoerer/welt.js?v=262"></script>
+<script src="zerstoerer/daten.js?v=262"></script>
+<script src="zerstoerer/kampf.js?v=262"></script>
+<script src="zerstoerer/steuerung.js?v=262"></script>
+<script src="zerstoerer/geschosse.js?v=262"></script>
+<script src="zerstoerer/gefahrenbild.js?v=262"></script> <!-- Gefahrenbild: wie Geschosse und Bodengefahren aussehen (Flammen, Säulen, Blitze, Kometen …), je Art eine Malfunktion -->
+<script src="zerstoerer/gegner.js?v=262"></script>
+<script src="zerstoerer/bosse.js?v=262"></script>
+<script src="zerstoerer/bossphasen.js?v=262"></script>
+<script src="zerstoerer/figuren.js?v=262"></script>
+<script src="zerstoerer/werkzeuge.js?v=262"></script>
+<script src="zerstoerer/bild.js?v=262"></script>
+<script src="zerstoerer/pracht.js?v=262"></script>
+<script src="zerstoerer/grafik.js?v=262"></script>
+<script src="zerstoerer/musik.js?v=262"></script>
+<script src="zerstoerer/klang.js?v=262"></script>
+<script src="zerstoerer/spiel.js?v=262"></script>
+<script src="zerstoerer/lager.js?v=262"></script>
+<script src="zerstoerer/parcours.js?v=262"></script>
+<script src="zerstoerer/fallen.js?v=262"></script>
+<script src="zerstoerer/bilanz.js?v=262"></script>
+<script src="zerstoerer/kampfkunst.js?v=262"></script>
+<script src="zerstoerer/hintergrund.js?v=262"></script>
+<script src="zerstoerer/bilderbuch.js?v=262"></script>
+<script src="zerstoerer/tageszeit.js?v=262"></script>
+<script src="zerstoerer/abenteuer.js?v=262"></script>
+<script src="zerstoerer/fluch.js?v=262"></script>
+<script src="zerstoerer/fluchkraft.js?v=262"></script>
+<script src="zerstoerer/ebenen.js?v=262"></script>
+<script src="zerstoerer/erkundung.js?v=262"></script>
+<script src="zerstoerer/spuren.js?v=262"></script>
+<script src="zerstoerer/effekte.js?v=262"></script>
+<script src="zerstoerer/hinterhalt.js?v=262"></script>
+<script src="zerstoerer/leben.js?v=262"></script>
+<script src="zerstoerer/gegnerkunst.js?v=262"></script>
+<script src="zerstoerer/bossgestalt.js?v=262"></script> <!-- Bossgestalten: Werkzeugkasten (Teile malen, Skelett bewegen) und einziger Zeichenweg für alle Bosse -->
+<script src="zerstoerer/demogorgon.js?v=262"></script>
+<script src="zerstoerer/nemesis.js?v=262"></script>
+<script src="zerstoerer/wetter.js?v=262"></script>
+<script src="zerstoerer/wunder.js?v=262"></script>
+<script src="zerstoerer/ausstattung.js?v=262"></script>
+<script src="zerstoerer/ausgleich.js?v=262"></script>
+<script src="zerstoerer/ui.js?v=262"></script>
+<script src="zerstoerer/menuezeilen.js?v=262"></script> <!-- Menüzeilen: Einstellungen werden angemeldet statt Fenster umhüllt -->
+<script src="zerstoerer/praesentation.js?v=262"></script>
+<script src="zerstoerer/schmiede.js?v=262"></script>
+<script src="zerstoerer/runen.js?v=262"></script>
+<script src="zerstoerer/tagebuch.js?v=262"></script>
+<script src="zerstoerer/schilder.js?v=262"></script>
+<script src="zerstoerer/weltspuren.js?v=262"></script>
+<script src="zerstoerer/uebergang.js?v=262"></script>
+<script src="zerstoerer/rueckweg.js?v=262"></script>
+<script src="zerstoerer/haerte.js?v=262"></script> <!-- W9 Härte -->
+<script src="zerstoerer/weltkarte.js?v=262"></script> <!-- W21 -->
+<script src="zerstoerer/rueckblick.js?v=262"></script> <!-- W21 -->
+<script src="zerstoerer/bossrausch.js?v=262"></script> <!-- W21 -->
+<script src="zerstoerer/bericht.js?v=262"></script> <!-- W31 -->
+<script src="zerstoerer/sicherung.js?v=262"></script> <!-- W39 Sicherung: Spielstand sichern/übertragen -->
+<script src="zerstoerer/lerntipps.js?v=262"></script> <!-- W31 -->
+<script src="zerstoerer/zugang.js?v=262"></script> <!-- W31 -->
+<script src="zerstoerer/mutationen.js?v=262"></script> <!-- W29 Mutationen -->
+<script src="zerstoerer/koop.js?v=262"></script> <!-- W27 Koop (zuletzt laden) -->
+<script src="zerstoerer/auftraege.js?v=262"></script> <!-- W28 Lager -->
+<script src="zerstoerer/lagerwelt.js?v=262"></script> <!-- W28 Lager -->
+<script src="zerstoerer/online.js?v=262"></script> <!-- W32 Online (nach koop.js) -->
+<script src="zerstoerer/optik2.js?v=262"></script> <!-- W35 Optik -->
+<script src="zerstoerer/randblick.js?v=262"></script> <!-- W37 Randblick -->
+<script src="zerstoerer/abwechslung.js?v=262"></script> <!-- W38 Abwechslung -->
+<script src="zerstoerer/einstieg.js?v=262"></script> <!-- W38 Einstieg -->
+<script src="zerstoerer/ziele.js?v=262"></script> <!-- W38 Meta -->
+<script src="zerstoerer/optik3.js?v=262"></script> <!-- W38 Optik -->
+<script src="zerstoerer/tiefe.js?v=262"></script> <!-- W38 Endspiel -->
+<script src="zerstoerer/gegner2.js?v=262"></script> <!-- W38 Gegner -->
+<script src="zerstoerer/frei.js?v=262"></script> <!-- W38 Frei -->
+<script src="zerstoerer/waffen38.js?v=262"></script> <!-- W38 Waffen -->
+<script src="zerstoerer/begegnung38.js?v=262"></script> <!-- W38 Begegnung -->
+<script src="zerstoerer/pwa.js?v=262"></script> <!-- W39 PWA: Manifest, Offline-Helfer, App installieren -->
+<script src="zerstoerer/teilen.js?v=262"></script> <!-- W39 Teilen: Ergebniskarte, Vergleichscode -->
+<script src="zerstoerer/hilfen.js?v=262"></script> <!-- W39 Zugang: Spieltempo, Ausweich-/Zielhilfe, große Vorwarnung -->
+<script src="zerstoerer/stollen.js?v=262"></script> <!-- W49 Kapitel: Buppidos Stollen (Gegner, Wächter Buppido, Schrumpf-/Wachspilze) -->
+<script src="zerstoerer/grauen.js?v=262"></script> <!-- W53 Grauen: Bosse, Wächter, Zwischenbosse und Elite bedrohlicher (nur Darstellung) -->
+<script src="zerstoerer/welt55.js?v=262"></script> <!-- W55 Welt: Raumdetails und Leben je Gebiet (Boden, Wand, Decke; nur Darstellung) -->
+<script src="zerstoerer/fairness.js?v=262"></script> <!-- W52 Fairness: ganze Rolle geschützt, kein Umgebungs-Stapelschaden, Treffer-Quelle und „Getötet von …“, Sichtausschnitt für Fernangriffe -->
+<script src="zerstoerer/atmo56.js?v=262"></script> <!-- W56 Atmo: Barradins Chronik, Ezekiels wenige Worte, Gegnerrufe, ferne Klänge, Atem/Tropfen/Hitze -->
+<script src="zerstoerer/auftritt59.js?v=262"></script> <!-- W59 Auftritt: Ladebild-Überblendung, Titel-Auftritt, Glut-Fokus, Strichzeichen statt Emoji, Tod/Sieg-Auftritt (nur Darstellung) -->
+<script src="zerstoerer/gefuehl58.js?v=262"></script> <!-- W58 Gefühl: Trefferpause je Waffengewicht, Kamera-Impuls in Schlagrichtung, Todesschlag-Akzent, Wendestaub, Landestoß -->
+<script src="zerstoerer/vielfalt61.js?v=262"></script> <!-- W61 Vielfalt: Begegnungen der Kampagne (Rex, Barradins Lied, Duergar-Patrouille, Drow-Späher, Buppidos Gabe), Omen je Lauf -->
+<script src="zerstoerer/fluss62.js?v=262"></script> <!-- W62 Fluss: Sofort neu aufbrechen im Todesfenster (R/Y), Boss-Lebensbalken mit Nachlauf und Einblenden -->
+<script src="zerstoerer/lager65.js?v=262"></script> <!-- W65 Lager: wächst Schritt für Schritt – Gefährten im Durchgang finden, Ankunft mit Aufbau, Fortschritt im Pausenmenü -->
+<script src="zerstoerer/einstieg64.js?v=262"></script> <!-- W64 Einstieg: Führung im Lauf für Neulinge (ein Hinweis im Moment des Bedarfs mit Taste je Gerät, Schimmer an der ersten Waffe, erster Tod: was bleibt), Einstellung „Einstiegshilfen“ -->
+<script src="zerstoerer/taktik66.js?v=262"></script> <!-- W66 Taktik: Gegner kämpfen als Gruppe – Angriffs-Reigen (höchstens 1–3 Nahkämpfer je Volk zugleich, die übrigen halten Ringplätze), Flanke, Goblin-Flucht mit Hilferuf, Fernkämpfer-Sprung aus der Ecke, Volks-Eigenarten -->
+<script src="zerstoerer/erzaehlung67.js?v=262"></script> <!-- W67 Erzaehlung: erste Begegnung je Boss als kurze Szene, Nachszene nach dem ersten Sieg, Barradins Chronik (16 Seiten), Abspann nach dem ersten Ende -->
+<script src="zerstoerer/koop68.js?v=262"></script> <!-- W68 Koop: Spieler 2 am selben Gerät – eigene Hinweise am Rand mit seinen Tasten, darf Rex/Lied/Buppidos Gabe auslösen (online aus) -->
+<script src="zerstoerer/synergie69.js?v=262"></script> <!-- W69 Synergie: „Passt zu …“ auf Fundkarte/Ausrüstung/Schriftrolle/Schrein, Reaktionen Splitterbruch/Giftbrand/Aderlass, Gaben Zunder/Alchemist/Fallensteller/Hetzjagd -->
+<script src="zerstoerer/wieder71.js?v=262"></script> <!-- W71 Wiederspielwert: Glutschwüre (stapelbare Erschwernisse nach dem ersten Ende, Glutwert-Bestwert je Held, Splitter als Lohn), Lauf-Rückblick mit Glut und „Nächstes Ziel“, „Gleich wieder los“ -->
+<script src="zerstoerer/fluss73.js?v=262"></script> <!-- W73 Fluss: Arena-Vorbau in der Überblendung (kein Ruckler beim Betreten), Meldungen warten, solange der Einstiegshinweis darunter liegt -->
+<script src="zerstoerer/tempo76.js?v=262"></script> <!-- W76 Tempo: Menüs und Pause stromsparend zeichnen (Welt steht still → höchstens 20 Bilder/s statt voller Rate), Schalter in Grafik & Leistung -->
+<script src="zerstoerer/glanz75.js?v=262"></script> <!-- W75 Glanz: ab Grafikstufe Hoch warmer Schein an Lichtquellen (Bloom erst auf Ultra), Farbstimmung je Gebiet, nahe Glutflocken, Lichthof um Figuren; Stufe 0/Mittel unverändert, Schalter in Grafik & Leistung -->
+<script src="zerstoerer/steuer74.js?v=262"></script> <!-- W74 Steuerung: Eingaben vormerken (Angriff/Sprung/Rolle während Schlag, Taumel, Rollenende), Controller-Feinabfrage zwischen den Bildern und Rolle in Stick-Richtung, Nahkampf-Zielhilfe für Touch/Controller (drehen, kurzer Ausfallschritt), Schalter „Steuergefühl“ in den Einstellungen -->
+<script src="zerstoerer/schnell78.js?v=262"></script> <!-- W78 Schnell: schneller zeichnen ohne sichtbaren Unterschied (deckende Ebenen ohne Alphakanal, Leuchtflecken vorvergrößert), Schalter in Grafik & Leistung -->
+<script src="zerstoerer/wucht77.js?v=262"></script> <!-- W77 Wucht: Schlussschlag (letzter Gegner einer Gruppe/Elite: Zeitlupen-Zucken, Glutzerfall, Musik duckt), Krit-Glanzstern mit Schnitt, Zoom-Puls bei Boss-Treffern; Schalter „Kampfwucht“ in den Einstellungen -->
+<script src="zerstoerer/regung80.js?v=262"></script> <!-- W80 Regung: lebendigere Figuren – weiches Umdrehen (Ezekiel und Gegner), atmende Gegner im Stand, Gefallene sacken zusammen statt zu verschwinden, Staub bei mittleren Landungen; Schalter in Grafik & Leistung -->
+<script src="zerstoerer/schnell79.js?v=262"></script> <!-- W79 Schnell: Hintergrund zwischenspeichern (Bilderbuchseite samt Belebung höchstens 15-mal je Sekunde neu, dazwischen verschoben kopiert), Schalter gemeinsam mit „Schneller zeichnen“ -->
+<script src="zerstoerer/hud83.js?v=262"></script> <!-- W83 HUD: ruhiger und klarer – Lebensbalken glüht bei wenig Leben, Nebensachen treten in Ruhe zurück, Zahlen gleich breit auf dunkler Plakette, Touch: Ton-Knöpfe nicht mehr auf ▦/⏸, kompakter bei kleiner Höhe; Schalter „Ruhiges HUD“ in den Einstellungen -->
+<script src="zerstoerer/schnell84.js?v=262"></script> <!-- W84 Schnell: Hintergrund nur dort malen, wo er durch Mauer und Fels zu sehen ist (Torhof: fast alles verdeckt), Schalter gemeinsam mit „Schneller zeichnen“ -->
+<script src="zerstoerer/sprite85.js?v=262"></script> <!-- W85 Sprite: Gegner auf Hoch/Mittel aus dem Sprite-Zwischenspeicher (Gestalt je Art, Zustand und Bildstufe einmal gemalt, danach nur gesetzt; Bewegung, Blitz, Leuchten und Balken bleiben frei), Schalter gemeinsam mit „Schneller zeichnen“ -->
+<script src="zerstoerer/licht86.js?v=262"></script> <!-- W86 Licht: Lichtkarte zweistufig hochskaliert, feste Licht-Überlagerungen vorgerechnet, Schein zwischengespeichert, kleinere Clip-Masken der Strahlenschatten – gleiches Bild, weniger Zeichenzeit; Schalter gemeinsam mit „Schneller zeichnen“ -->
+<script src="zerstoerer/schnell87.js?v=262"></script> <!-- W87 Schnell: Vordergrundstücke in Bildschirmgröße vorgerechnet, Ultra-Leuchten halb aufgelöst und pixelgenau ×2, Sichtnebel höchstens 20-mal je Sekunde neu, Hitzeschleier als einfarbige Streifen – gleiches Bild, weniger Zeichenzeit; Schalter gemeinsam mit „Schneller zeichnen“ -->
+<script src="zerstoerer/schwung91.js?v=262"></script> <!-- W91 Schwung: Barradin, Friedrich und Echo im vollen Bewegungs-Gerüst (Lauf, Sprung, Rolle, Waffen-Schwung, Treffer, Tod) mit eigenem Kopf, Kleidung und Erkennungsstück, eigene Gesten (Spottlied mit Laute, Tanz, Gleiten, Ausschau), Leerlauf mit Charakter; neue Waffe wird kurz über dem Kopf geschwungen; besiegte Bosse zerbersten in Glut; Schalter „Gefährten voll animiert, Aufheben- und Boss-Momente“ -->
+<script src="zerstoerer/pracht92.js?v=262"></script> <!-- W92 Pracht: klare Spielfläche – Rückwand gedämpft (Dunst je Gebiet), Felskörper dunkler mit Kanten- und Randlicht, Schlagschatten auf die Wand, Lichtkante zu Fackeln/Kohlebecken, Saum im Glockenturm (einmal je Kachel-Chunk, alle Stufen, 0 ms je Bild); Glimmkante auf Laufflächen und Stegen nach dem Licht (< 0,2 ms); Schalter „Klare Spielfläche“ in Grafik & Leistung -->
+<script src="zerstoerer/gefaehrten93.js?v=262"></script> <!-- W93 Gefährten: Spieler 2 (Koop am Gerät und online) als Friedrich/Echo im vollen Bewegungs-Gerüst wie W91 (Lauf, Sprung, Salto, Rolle, Bogen spannen in Zielrichtung, Messerstoß, Peitschen-Kombo, Treffer, zu Boden gehen), Bodenring in Figurenfarbe; Gesten mit Aufbau und Auslösen für Echos Blitz, Rex fass, Pfeilhagel, Rankengriff, Heilblüte; Schalter gemeinsam mit „Gefährten voll animiert“ -->
+<script src="zerstoerer/gefahr88.js?v=262"></script> <!-- W88 Gefahr: Gefahren lesbar – feindliche Geschosse, Boden-Vorwarnungen, Boss-Telegraphe, Fallen und Ausholen der Gegner nach dem Licht in einheitlicher Gefahrensprache (dunkle Kontur, rotoranger Saum, heller Kern, kurze Spur; Bodenklammern Rot→Weiß), nur Darstellung; Einstellung „Gefahren hervorheben“ aus/an/stark -->
+<script src="zerstoerer/klar89.js?v=262"></script> <!-- W89 Klar: Erstspielende verstehen sofort, was zu tun ist – liegende Waffen leuchten mit Tastensymbol fürs aktuelle Gerät, kurze Pop-ups in Barradins Stimme für die ersten Male (Ziel, Waffe, Gegner, Schütze, Falle, Truhe, Schrein, Händlerin, Fähigkeit, Schriftrolle, „was bleibt“ nach dem ersten Tod; nie über Gefahren, nie im Bosskampf), Schild-Lupe am Handy, klareres Todesfenster; Schalter „Klarere Hinweise“, Pop-ups folgen „Hinweise im Spiel“, Knopf „Hinweise zurücksetzen“ -->
+<script src="zerstoerer/bewegungsnetz.js?v=262"></script> <!-- Bewegungsnetz: hält Ezekiel nach jedem Schritt aus Fels und Kanten (Kante, Leiter, Greifer, Tentakel) -->
+<script src="zerstoerer/regung97.js?v=262"></script> <!-- W97 Regung: ausdrucksstärkere Gegner und Bosse – Wischspur bei Nahkampfhieben (Bogen/Stoß/Stampfen nach dem Trefferbereich, erst ab dem Schlag), Ausholen mit Gewicht und Nachschwung, Schützen spannen/Rückstoß, Werfer mit Wurfbewegung, Zurückzucken je Gewicht, Boss-Auftritt (ducken, aufrichten, brüllen, Staub), Phasenwechsel (zusammenziehen, aufbäumen, Glutfunken, Glut-Aura); nur Zeichnen; Schalter „Ausdrucksstarke Gegner-Animation“ in Grafik & Leistung -->
+<script src="zerstoerer/detail100.js?v=262"></script> <!-- W100 Detail: Gegner mit Details – glimmende Augen je Art nach dem Licht (verraten Gegner im Dunkeln, wachsam heller, blinzeln, schlafend/versteckt/verkleidet keine), nachschwingende Ohren, Schwänze, Umhangzipfel und Haare (Feder je Gegner), Tod: Aufglühen und Zerfall zu Glut und Asche (Asche unter Beute/Geschossen, Glutfunken additiv unter den Warnzeichen), Leerlauf mit Gewichtsverlagerung und Gesten je Art; nur Zeichnen; Schalter „Gegner-Details“ in Grafik & Leistung -->
+<script src="zerstoerer/ebenen99.js?v=262"></script> <!-- W99 Ebenen: nichts liegt über etwas Wichtigem – Rangfolge aller Hinweis-Ebenen (Touch-Knöpfe und HUD nie verdeckt · Titelkarte · Fundkarte · Einstiegshinweis · Erste-Male-Pop-up · Koop-Hinweis · Sprechblase · Lagerkarte · Meldungen · Chronik); Unwichtigeres rückt um das kleinste Stück daneben oder tritt zurück, über naher Gefahr durchscheinend; Spieler 2 und Rex ohne Ezekiels Verzerrungen; Fenster über Fenster behält onClose; Schalter „Hinweise weichen aus“ in Komfort -->
+<script src="zerstoerer/blende.js?v=262"></script> <!-- Blende: solange das Bild dunkel ist, trifft ihn nichts und er löst nichts aus -->
+<script src="zerstoerer/lexikon102.js?v=262"></script> <!-- W102 Lexikon: die Welt erklärt sich selbst – Erklärschilder in Lager (Waffenständer: „Waffen der Gefallenen – nimm, was du tragen kannst“) und Torhof (Tiefer hinein, Waffen der Gefallenen), Lexikon „Was ist das?“ im Pausemenü (13 Einträge mit Bild in Barradins Ton, Freischalten bei Begegnung, Neu-Marke, alte Spielstände erweitert), Zielzeile oben links („Finde einen Ausgang“) bis drei Gebiete geschafft sind; Schalter „Die Welt erklärt sich“ und „Zielzeile“ in Komfort -->
+<script src="zerstoerer/farbe103.js?v=262"></script> <!-- W103 Farbe: Gefahren erkennbar auch bei Farbsehschwäche und schwierigem Licht – Formen-Kanal (feindliche runde Geschosse gezackt, längliche mit breiter Spitze, schädliche Flächen mit Zackenkante, eigene harmlose Flächen mit Punktreihe), Einstellung „Farbsehschwäche“ (aus / Rot-Grün / Blau-Gelb / Hoher Kontrast, kein Blau) für die Farben der Gefahrensprache; Schalter „Farbsehschwäche“ und „Gefahren-Formen“ in Komfort -->
+<script src="zerstoerer/stimmung105.js?v=262"></script> <!-- W105 Stimmung: jedes Gebiet mit eigener Stimmung hinter der Spielfläche – Farbton der Rückwand je Gebiet (Helligkeit bleibt) (alle Stufen, im Kachel-Chunk), ferne Silhouetten in Parallaxe (Türme, Ketten, Zahnräder, Essen, Masten, Netze, Kristalle, Wasserfälle …), ziehender Nebel, Lichtschächte, Staub/Glut/Sporen/Asche je Gebiet (ab Stufe 1, maskiert auf Luft), sparsamer unscharfer Vordergrund-Rahmen am Bildrand (Stufe 2, blendet bei Figuren/Geschossen aus); Handheld nur statische Ebene; Schalter „Gebiets-Atmosphäre“ in Grafik & Leistung -->
+<script src="zerstoerer/takt104.js?v=262"></script> <!-- W104 Takt: Hinweis-Dramaturgie – in den ersten Läufen steht immer nur EIN Lern-Hinweis (Einstiegshinweis, Erste-Male-Pop-up, Koop-Hinweis, „📖 Neu“), der gerade gebrauchte zuerst (Gefahr/Gegner nah > Waffe aufheben > Ziel > Rest), Wartende unsichtbar mit stehender Zeit, ≈ 0,9 s Ruhe dazwischen, Dringendes drängelt vor; beiläufige Meldungen (Omen, Rex, Gold …) warten im ersten Lauf (erste 60 s), solange ein Lern-Hinweis steht; Gebiet betreten: Gebietsname → Ruhe → Zielzeile mit Glimmen → erster Hinweis; Wiederkehrende merken nichts; Schalter „Hinweise nacheinander“ in Komfort -->
+<script src="zerstoerer/spielstand107.js?v=262"></script> <!-- W107 Spielstand: beschädigte Spielstände werden bis zur kaputten Stelle gerettet, das Original bleibt als Kopie (nie überschrieben) und eine Meldung bietet „Kopie als Datei sichern“; kurzer Hinweis „Neue Fassung geladen“ nach einem Update (Schalter in Komfort) -->
+<script src="zerstoerer/schliff113.js?v=262"></script> <!-- W113 Schliff: Touch-Geräte zeigen von Anfang an Touch-Knöpfe und -Hinweise (Hybrid-Laptops nicht; erste Tastatur-/Maus-/Pad-Eingabe stellt zurück), „Farbsehschwäche“ und „Ganzes Bild umfärben“ (früher Farbenblind-Modus) zusammen unter Lesbarkeit und gekoppelt, Waffennamen nach Fund über den Plätzen statt abgeschnitten am Bildrand, Boss-Porträt zählt zur Boss-Leiste (Phasenband darunter), Gebietstitel tritt hinter Kampfzahlen zurück, Sprachwechsel beschriftet Bossname und Herausforderungstafel sofort neu; Schalter Z.settings.schliff113 -->
+<script src="zerstoerer/wucht115.js?v=262"></script> <!-- W115 Wucht: Ezekiels Treffer fühlen sich wuchtig an – waffentypische Wischspuren (schwer: breiter Bogen mit Glut-Saum, schnell: zwei dünne helle Sicheln, Stich: Keil, Schild-Stoß: Druckbogen), Aufprall je Waffe und Material (Fleisch, Knochen, Rüstung, Geist), Glut-Aufleuchten der Waffe beim Kritischen, Schnittblitz beim Todesstoß, dosierter Trefferstopp und Zoom-Puls nur bei Krit/Todesstoß, weiche Spur für eigene Pfeile und Messer; unter den Warnzeichen (gefahr88), ≤ 0,25 s, Handheld stark reduziert; Schalter „Wuchtige Treffer“ und „Trefferstopp & Zoom bei Krit/Todesstoß“ in Grafik & Leistung -->
+<script src="zerstoerer/bosswucht.js?v=262"></script> <!-- Wucht der Bosse: Spuren schneller Glieder, Einschläge mit Rissen, Platten, Brocken, Staub -->
+<script src="zerstoerer/bossdrachen.js?v=262"></script> <!-- Bossgestalt Drache: Themberchaud, Venomfang -->
+<script src="zerstoerer/bossbestien.js?v=262"></script> <!-- Bossgestalten Bestien: die Weberin, Vrock, Chasme -->
+<script src="zerstoerer/bossriesen.js?v=262"></script> <!-- Bossgestalten Hünen: rasender Riese, Wächter der Schmiede, Bugbear -->
+<script src="zerstoerer/bossmagier.js?v=262"></script> <!-- Bossgestalten: Wraith, Erzpriesterin, Glasstab, Ilvara, Nezna, Buppido -->
+<script src="zerstoerer/bosskleine.js?v=262"></script> <!-- Bossgestalten der Zwischenbosse -->
+<script src="zerstoerer/herzklopfen.js?v=262"></script> <!-- Bosskampf: Herzschlag, dunkler Rand, Knurren, Kopftreffer -->
 </body>
 </html>

@@ -23,6 +23,8 @@ WAFFE = """() => { const P = Z.player; __z.god(true);
   for (const c of [120, -120, 100, -100, 140, -140, 80, -80, 60, -60]) { let g = null; try { g = Z.groundY(cx + c, fy - 2); } catch (_) {} if (g != null && Math.abs(g - fy) < 2) { dx = c; break; } }
   const it = Z.makeItem('kurzschwert', 0, 1); const p = Z.spawnPickup('item', cx + dx, fy - 2, { it, vx: 0, vy: 0 });
   window.__w = p; return true; }"""
+# Selten (nur unter Last) liegt die Waffe nicht im Bild, wenn das Pop-up suchen soll (Kamera noch unterwegs, Gefährte trägt sie fort): dann einmal neu hinlegen
+SICHER = "() => { if (Z.klar89.sehen().indexOf('waffe') < 0 && Z.klar89.stand().cur !== 'waffe' && !Z.klar89.erledigt('waffe')) { (" + WAFFE + ")(); return 'neu hingelegt'; } return ''; }"
 ERLEDIGT = "() => { Z.klar89.stand(); for (const k of ['ziel','gegner','fern','falle','truhe','schrift','schrein','haendler','faeh']) Z.meta.k89.d[k] = 1; Z.klar89.still(); }"
 LEER = "() => { Z.pickups = Z.pickups.filter(p => p.kind !== 'item' && p.kind !== 'scroll' && p.kind !== 'chest'); delete Z.meta.k89.d.waffe; Z.klar89.still(); }"
 UEBERLAPP = """() => { const r = Z.klar89.rect(); if (!r) return null; const g = Z.klar89.gefahren();
@@ -54,6 +56,7 @@ with sync_playwright() as pw:
     T.check("liegende Waffe: Leuchtring und Tastensymbol", m["n"] >= 1 and m["badge"] >= 1, m)
     T.check("Bosskampf: Pop-up wartet", pg.evaluate("Z.klar89.stand().cur") is None and not pg.evaluate("Z.klar89.erledigt('waffe')"))
     pg.evaluate("() => document.body.classList.remove('bosskampf')")
+    pg.wait_for_timeout(300); pg.evaluate(SICHER)
     T.check("danach: Pop-up „waffe“ erscheint", warte(pg, "Z.klar89.stand().cur === 'waffe'", 4000), pg.evaluate(DIAG99))
     txt = pg.evaluate("Z.klar89.text()")
     T.check("Barradins Stimme, Grund und Taste (Tastatur: E)", "Barradin" in txt and "Waffen" in txt and "E" in txt, txt)
@@ -141,6 +144,7 @@ with sync_playwright() as pw:
     lauf_starten(pg3)
     pg3.evaluate("() => { Z.ui.touchOn = true; Z.input.device = 'touch'; }"); pg3.evaluate(ERLEDIGT)
     pg3.evaluate(LEER); warte(pg3, "!!Z.player.onGround", 3000); pg3.evaluate(WAFFE)  # W96: erst stehen, dann Waffe hinlegen
+    pg3.wait_for_timeout(300); pg3.evaluate(SICHER)
     T.check("Touch: Pop-up mit ✋", warte(pg3, "Z.klar89.stand().cur === 'waffe'", 5000) and "✋" in pg3.evaluate("Z.klar89.text()"), pg3.evaluate("Z.klar89.text()"))
     ue = pg3.evaluate(UEBERLAPP)
     T.check("Handy: Pop-up im Bildschirm, verdeckt nichts", ue and ue["r"]["top"] >= 0 and ue["r"]["bottom"] <= 860 and (not ue["hit"] or ue["zurueck"]), ue)

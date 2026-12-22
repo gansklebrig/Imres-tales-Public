@@ -23,6 +23,8 @@
 
   function drache(id, F) {
     const f = F.farben;
+    /* Wucht (bosswucht.js): Pranken schlagen ein, Schweif und Rachen ziehen Spuren */
+    const W = { pranke: { boden: 20, kraft: 1.4, heiss: f.licht2, farbe: "#ffe0b8", krallen: 3 }, schweif: { boden: 0, farbe: "#ffe0b8" }, maul: { boden: 0, farbe: f.licht2 } };
     const TEILE = {
       /* ---------- Rumpf: Ursprung = Mitte, steht F.stand über dem Boden ---------- */
       bau(M, teil) {
@@ -148,8 +150,9 @@
         else if (ph === "act") { H.kx = F.maulX - 46; H.ky = -40; H.kw = 0.16 + Math.sin(u * 5) * 0.04; H.maul = 1; H.glut = 1.5; H.neig = 0.07; H.fl = "weit"; H.flk = 0.9; H.zitter = 1.3; H.rate = 15; H.blick = 0; }
         else { H.maul = 0.5 * (1 - k); H.ky += 40 * (1 - k); H.glut = 0.7; }
       } else if (/^(klauen)$/.test(m)) {
-        if (ph === "pre") { H.neig = -0.26; H.hub = -12; H.pranke = 1; H.prankeX = -6; H.kx -= 14; H.ky -= 14; H.maul = 0.45; H.fl = "hoch"; H.flk = 0.5; H.rate = 8; }
-        else if (ph === "act") { const w = (L.t % F.klaueT) / F.klaueT; H.neig = 0.06; H.pranke = w < 0.4 ? 0 : 0.55; H.prankeX = w < 0.4 ? 40 : 16; H.kx += 18; H.ky += 34; H.maul = 0.9; H.rate = 26; }
+        /* bäumt sich auf und schlägt abwechselnd mit beiden Vorderpranken zu – jeder Hieb kommt von oben und trifft den Boden */
+        if (ph === "pre") { H.neig = -0.34; H.hub = -16; H.pranke = 1.75; H.prankeX = 4; H.pranke2 = 0.7; H.prankeX2 = -4; H.kx -= 20; H.ky -= 20; H.maul = 0.45 + 0.3 * k; H.fl = "hoch"; H.flk = 0.8; H.rate = 8; }
+        else if (ph === "act") { const w = (L.t % F.klaueT) / F.klaueT, nah = Math.floor(L.t / F.klaueT) % 2 === 0, ab = w < 0.5; H.neig = ab ? 0.09 : -0.08; H[nah ? "pranke" : "pranke2"] = ab ? 0 : 0.5; H[nah ? "prankeX" : "prankeX2"] = ab ? 50 : 34; H[nah ? "pranke2" : "pranke"] = ab ? 1.2 : 1.6; H[nah ? "prankeX2" : "prankeX"] = 10; H.kx += 22; H.ky += ab ? 40 : 18; H.maul = 0.95; H.rate = 26; }
         else { H.prankeX = 14 * (1 - k); H.ky += 16; }
       } else if (/^(schwanz|schwanzfeger|goldlawine)$/.test(m)) {
         if (ph === "pre") { H.sx = -120; H.sy = -150; H.neig = 0.07; H.ky += 22; H.peit = 2; H.rate = 7; H.maul = 0.3; }
@@ -178,7 +181,7 @@
       const T = B.g.teile, H = haltung(B), z = B.ruhig ? 0 : H.zitter, R = B.still ? 0 : 1;
       const w = n => B.folge(n, H[n], H.rate), jit = () => (z && R ? (Z.R() - 0.5) * z : 0);
       const kx = w("kx") + jit(), ky = w("ky") + jit(), kw = B.feder("kw", H.kw, 90, 15), maul = B.folge("maul", H.maul, H.rate * 2.2), glut = B.folge("glut", H.glut, 6), hub = B.feder("hub", H.hub, 60, 11), neig = B.feder("neig", H.neig, 70, 13);
-      const vorn = B.folge("vorn", H.vorn, 8), hint = B.folge("hinten", H.hinten, 8), pr = B.folge("pranke", H.pranke, H.rate * 1.3), prx = B.folge("prankeX", H.prankeX, H.rate * 1.3);
+      const vorn = B.folge("vorn", H.vorn, 8), hint = B.folge("hinten", H.hinten, 8), pr = B.folge("pranke", H.pranke, H.rate * 1.3), prx = B.folge("prankeX", H.prankeX, H.rate * 1.3), pr2 = B.folge("pranke2", H.pranke2 || 0, H.rate * 1.3), prx2 = B.folge("prankeX2", H.prankeX2 || 0, H.rate * 1.3);
       const Zf = mische(FL[H.fl2], FL[H.fl], H.flk), P = B.S.fl || (B.S.fl = Zf.slice()); { const k = B.S.neu ? 1 : 1 - Math.exp(-H.rate * 1.1 * B.dt), q = mische(P, Zf, k); for (let i = 0; i < 7; i++) P[i] = q[i]; }
       const sxz = w("sx"), syz = w("sy");
       const bob = B.gang > 0.05 ? Math.abs(Math.sin(B.S.weg / F.schritt * PI * 2)) * 2.6 * B.gang : B.atem * 1.3, mx = 0, my = -F.stand + hub + bob, co = Math.cos(neig), si = Math.sin(neig);
@@ -190,15 +193,15 @@
         fx = B.lp(fx, S[0] + (b > 0 ? 6 : -26), hoch); fy = B.lp(fy, S[1] + (b > 0 ? 40 : 34), hoch);
         const q = B.knie(S[0], S[1], fx, fy, F.bein[0], F.bein[1], b);
         B.glied(c, T.schiene, F.bein[1], q[0], q[1], q[2], q[3], hinten); B.glied(c, T.schenkel, F.bein[0], S[0], S[1], q[0], q[1], hinten);
-        B.an(c, T.pranke, q[2], q[3] + 4, B.lp(0, 0.7, hoch) + (extraY ? B.lp(0, -0.5, Math.min(1, -extraY / 40)) : 0), hinten);
+        B.an(c, T.pranke, q[2], q[3] + 4, B.lp(0, 0.7, hoch) + (extraY ? B.lp(0, -0.5, Math.min(1, -extraY / 40)) : 0), hinten); if (hoch < 0.3) B.spur("pranke" + n, q[2] + 8, q[3] + 6, 11, W.pranke);
       };
       /* --- hinten: ferner Flügel, ferne Beine, Schwanz --- */
       const PF = P.slice(); PF[0] += 9; PF[1] += 7; for (let i = 2; i < 6; i++) PF[i] += 7; PF[6] *= 0.94;
       fluegel(c, B, T, SCH[0] + 13, SCH[1] - 3, PF, true);
-      bein("hf", [HS[0] + 4, HS[1] - 2], 0.5, hint, true, 1); bein("vf", [VS[0] + 5, VS[1] - 2], 0.25, vorn, true, -1);
+      bein("hf", [HS[0] + 4, HS[1] - 2], 0.5, hint, true, 1); bein("vf", [VS[0] + 5, VS[1] - 2], 0.25, vorn, true, -1, prx2, -pr2 * 46);
       /* Schwanz: Kurve mit laufender Welle */
       { const n = F.schwanz.n, q = B.bogen(SB[0], SB[1], SB[0] - 52 * co, SB[1] - 52 * si + 26, (SB[0] + sxz) / 2 - 20, Math.min(-7, syz * 0.4 - 4), sxz, syz, n); for (let i = 1; i <= n; i++) { const a = (i / n) * (i / n) * 9 * H.peit; q[i][0] += Math.cos(B.u * 1.9 - i * 0.5) * a * 0.5; q[i][1] = Math.min(-3.5, q[i][1] + Math.sin(B.u * 2.1 - i * 0.55) * a); }
-        const e = q[n], v = q[n - 1]; B.an(c, T.schweif, e[0], e[1], Math.atan2(e[1] - v[1], e[0] - v[0])); for (let i = n - 1; i >= 0; i--) { c.save(); c.scale(1, 1); const a = q[i], b = q[i + 1]; glied(c, B, T.schwanz[i], F.schwanz.l / n, a, b, true, glut * 0.4); c.restore(); } }
+        const e = q[n], v = q[n - 1]; B.an(c, T.schweif, e[0], e[1], Math.atan2(e[1] - v[1], e[0] - v[0])); B.spur("schweif", e[0], e[1], 9, W.schweif); for (let i = n - 1; i >= 0; i--) { c.save(); c.scale(1, 1); const a = q[i], b = q[i + 1]; glied(c, B, T.schwanz[i], F.schwanz.l / n, a, b, true, glut * 0.4); c.restore(); } }
       /* --- Mitte: Rumpf --- */
       bein("hn", HS, 0, hint, false, 1);
       c.save(); c.translate(mx, my); c.rotate(neig); c.scale(1 + B.atem * 0.008, 1 + B.atem * 0.012); B.teil(c, T.leib, false, glut * (0.75 + 0.25 * Math.sin(B.u * 3.4))); c.restore();
@@ -206,7 +209,7 @@
       const hr = F.halsw + neig, n = F.hals.n, hl = F.hals.l, gx = kx - Math.cos(kw) * 4, gy = ky - Math.sin(kw) * 4;
       const q = B.bogen(HB[0], HB[1], HB[0] + Math.cos(hr) * hl * 0.5, HB[1] + Math.sin(hr) * hl * 0.5, gx - Math.cos(kw) * hl * 0.36, gy - Math.sin(kw) * hl * 0.36 - 4, gx, gy, n);
       for (let i = 0; i < n; i++) { const wv = glut * (0.6 + 0.6 * Math.max(0, Math.sin(B.u * 5 - i * 0.7))) * (H.glut > 0.9 ? 1.15 : 0.7); glied(c, B, T.hals[i], hl / n, q[i], q[i + 1], false, wv); }
-      kopf(c, B, T, kx, ky, kw, maul, glut); B.merkKopf(kx + Math.cos(kw) * 24, ky + Math.sin(kw) * 24 - 8);
+      kopf(c, B, T, kx, ky, kw, maul, glut); B.merkKopf(kx + Math.cos(kw) * 24, ky + Math.sin(kw) * 24 - 8); if (!/^(odem|giftatem)$/.test(B.L.mv)) B.spur("maul", kx + Math.cos(kw) * 46, ky + Math.sin(kw) * 46, 15, W.maul);
       /* --- vorn: nahes Vorderbein, naher Flügel --- */
       fluegel(c, B, T, SCH[0], SCH[1], P, false);
       bein("vn", VS, 0.75, vorn, false, -1, prx, -pr * 46);
@@ -262,7 +265,7 @@
       }
       if (H.fl2 === "weit" && !B.luft === false && B.S.f["hub'"] > 40) B.funke(26, (Z.R() - 0.5) * 160, -4, { vx: (Z.R() - 0.5) * 160, vy: -14, life: 0.7, size: 3.4, col: Z.dustCol || "#8a7a70", kind: "smoke", a: 0.5, drag: 0.93 });
     }
-    BG.reg(id, { bau: TEILE.bau, zeichne, hoehe: F.hoehe, breite: F.breite, mitte: 6, wende: 0.34, totDauer: 0, kopfR: 26, zonen: [[-60, -104, 60, -70]], kopf: { x: F.ruhe[0] + 16, y: F.ruhe[1] + 12, r: 46 } });
+    BG.reg(id, { wucht: { heiss: f.licht2 }, bau: TEILE.bau, zeichne, hoehe: F.hoehe, breite: F.breite, mitte: 6, wende: 0.34, totDauer: 0, kopfR: 26, zonen: [[-60, -104, 60, -70]], kopf: { x: F.ruhe[0] + 16, y: F.ruhe[1] + 12, r: 46 } });
   }
 
   /* ======================= Die beiden Tiere ======================= */
