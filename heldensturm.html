@@ -14184,7 +14184,7 @@ function wlMiniBau(){const S=260,k=S/WORLD,cv=document.createElement('canvas');c
  for(const b of G.blk){const nat=b.k==='baum'||b.k==='hecke'||b.k==='pilz';g.fillStyle=nat?'#2a5a2a':b.k==='fels'||b.k==='felswand'||b.k==='stalag'||b.k==='schutt'?bT(base,0.6):'#d8ccb0';
   if(b.t==='c'){g.beginPath();g.arc(b.x*k,b.y*k,Math.max(1.2,b.r*k),0,TAU);g.fill()}else g.fillRect(b.x*k,b.y*k,Math.max(1.5,b.w*k),Math.max(1.5,b.h*k))}
  return cv}
-function wlMiniNebel(neu){const n=52,Z=WORLD/n;if(neu||!WLMM.fog){WLMM.fog=document.createElement('canvas');WLMM.fog.width=WLMM.fog.height=n;const g=WLMM.fog.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,n,n);WLMM.rev=new Uint8Array(n*n)}
+function wlMiniNebel(neu){const n=52,Z=WORLD/n;if(neu||!WLMM.fog){WLMM.fog=document.createElement('canvas');WLMM.fog.width=WLMM.fog.height=n;const g=WLMM.fog.getContext('2d');g.fillStyle='#160e0b';g.fillRect(0,0,n,n);WLMM.rev=new Uint8Array(n*n)}
  const g=WLMM.fog.getContext('2d'),R=Math.ceil(470/Z);const L=(typeof fovZuschauer==='function'?fovZuschauer():[P]).filter(Boolean);
  for(const q of L){const ci=Math.floor(q.x/Z),cj=Math.floor(q.y/Z);for(let j=cj-R;j<=cj+R;j++)for(let i=ci-R;i<=ci+R;i++){if(i<0||j<0||i>=n||j>=n)continue;if((i-ci)**2+(j-cj)**2>R*R)continue;const k=j*n+i;if(WLMM.rev[k])continue;WLMM.rev[k]=1;g.clearRect(i,j,1,1)}}}
 function wlMiniOrt(){const now=performance.now();if(WLMM.box&&now-WLMM.boxT<1000)return WLMM.box;WLMM.boxT=now;const mob=W<700,S=mob?100:146;let top=74;try{const el=document.querySelector('#hud .top');if(el){const r=el.getBoundingClientRect();if(r.height>0)top=r.bottom+(mob?52:10)}}catch(er){}
