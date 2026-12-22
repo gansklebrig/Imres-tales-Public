@@ -19,12 +19,15 @@
       „Bewegung reduzieren“/Wackeln aus: Ausschlag auf ein Drittel, stärker gedämpft. Stufe 0: keine.
    3. Tod: kurzes Aufglühen (die Gestalt noch einmal in Glutfarbe darüber, 0,35 s; Bosse 0,9 s und heller), danach zerbröselt
       der Körper in Glutfunken und Asche, die nach oben treiben (Bosse: dichter, länger, Glutsäule). Teilchen eigene, kleine
-      Liste: Asche UNTER Beute, Geschossen, Gegnern und Warnzeichen (mit den Welt-Requisiten), Glutfunken additiv nach dem
+      Liste: Asche UNTER Beute, Geschossen, Gegnern und Warnzeichen (mit den Welt-Requisiten), Glutfunken nach dem
       Licht (glimmen im Dunkeln, decken nichts zu; gefahr88 zeichnet darüber). Stufe 0: keine Teilchen.
    4. Leerlauf: leichte Gewichtsverlagerung mit eigenem Takt je Art und je Gegner (keine Gleichtakt-Reihen) und gelegentliche
       Gesten je Art – umsehen (schmale Drehpose, Augen wandern nach hinten), Waffe zurechtrücken (Schulterzucken), schnüffeln
       (Tiere), schweben (Flieger). Klein gehalten, ohne Glühen – nie zu verwechseln mit Ausholen. Stufe 0: aus (wie W80).
    Nur Zeichnen: keine Spielwerte, Zeiten oder Trefferzonen. Kein Math.random in der Spiel-Folge (eigener Zufall).
+   W100b: Augen (Punkt + Lichthof) und Glutfunken als vorgezeichnete Bildchen in Bildschirmauflösung (einmal je Farbe und
+   Größe, ½-Pixel-Stufen, höchstens 400), danach nur drawImage 1:1 auf ganze Pixel – kein Verlauf, kein Mischmodus-Wechsel
+   je Bild. Eigene Zeit getrennt gemessen: Z.detail100.stand().msJeBild (Gegner-Teil, Welt-Teil, Nach-Licht-Teil).
    Abschalten: Grafik & Leistung → „Gegner-Details“ (Z.settings.detail100); folgt „Lebendige Figuren-Animation“ (regung80).
    Prüfhilfe: Z.detail100.stand(). Farbregel: kein Blau. */
 (function () {
@@ -37,7 +40,7 @@
   const ruhig = () => !!(mq && mq.matches) || !!(Z.settings && Z.settings.shake === 0);
   const low = () => !!(Z.gq && (Z.gq.lean || Z.gq.level === 0));
   const cl = (v, a, b) => (v < a ? a : v > b ? b : v), lp = (a, b, k) => a + (b - a) * k;
-  const stat = { augen: 0, augenBild: 0, schwing: 0, direkt: 0, zerfall: 0, teilchen: 0, gesten: 0, f: 0 };
+  const stat = { augen: 0, augenBild: 0, schwing: 0, direkt: 0, zerfall: 0, teilchen: 0, gesten: 0, f: 0, bilder: 0, msLicht: 0, msGegner: 0, msWelt: 0 }; /* W100b: eigene Zeit je Abschnitt */
   /* eigener Zufall (die Spiel-Zufallsfolge bleibt unberührt) */
   let seed = 0x2f6b1d;
   const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return (seed >>> 8) / 16777216; };
@@ -197,14 +200,19 @@
     }
     stat.augen++;
   }
-  const HOF = new Map();
-  function hof(col) {
-    let g = HOF.get(col); if (g) return g;
-    g = document.createElement("canvas"); g.width = g.height = 32; const x = g.getContext("2d");
-    const n = parseInt(col.slice(1), 16), r = n >> 16 & 255, gg = n >> 8 & 255, b = n & 255;
-    const gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
-    gr.addColorStop(0, "rgba(" + r + "," + gg + "," + b + ",1)"); gr.addColorStop(0.35, "rgba(" + r + "," + gg + "," + b + ",.45)"); gr.addColorStop(1, "rgba(" + r + "," + gg + "," + b + ",0)");
-    x.fillStyle = gr; x.fillRect(0, 0, 32, 32); HOF.set(col, g); return g;
+  /* W100b: vorgezeichnete Bildchen in Bildschirmauflösung (einmal je Farbe + Größe, danach nur drawImage 1:1, ohne
+     Verläufe und ohne Mischmodus-Wechsel je Bild – im Software-Renderer ohne Grafikkarte waren Lichthöfe sonst teuer) */
+  const BILD = new Map(); let bildN = 0;
+  function bildchen(col, rPx, hof, hell) {
+    const rb = Math.max(1, Math.round(rPx * 2) / 2), key = col + "|" + rb + "|" + (hof ? 1 : 0) + (hell ? 1 : 0);
+    let g = BILD.get(key); if (g) return g;
+    if (bildN > 400) { BILD.clear(); bildN = 0; } /* Obergrenze (Größenwechsel, Zoom) */
+    const R = hof ? Math.ceil(rb * 7.6) : Math.ceil(rb) + 1, cv = document.createElement("canvas"); cv.width = cv.height = R * 2;
+    const x = cv.getContext("2d"), n = parseInt(col.slice(1), 16), r = n >> 16 & 255, gg = n >> 8 & 255, b = n & 255, rgb = r + "," + gg + "," + b;
+    if (hof) { const gr = x.createRadialGradient(R, R, 0, R, R, R); gr.addColorStop(0, "rgba(" + rgb + ",.55)"); gr.addColorStop(0.35, "rgba(" + rgb + ",.25)"); gr.addColorStop(1, "rgba(" + rgb + ",0)"); x.fillStyle = gr; x.fillRect(0, 0, R * 2, R * 2); }
+    x.fillStyle = col; x.fillRect(R - rb, R - rb, rb * 2, rb * 2);
+    if (hell) { x.fillStyle = "#fff6e0"; x.fillRect(R - rb * 0.5, R - rb * 0.5, rb, rb); }
+    g = { cv, R }; BILD.set(key, g); bildN++; return g;
   }
   function augenZeichnen(c) {
     if (augenFrame !== frame() || !AUGEN.length) { if (pruef.an) pruef.augen = []; return; }
@@ -214,10 +222,9 @@
     for (let i = 0; i < AUGEN.length; i += 5) {
       const X = AUGEN[i], Y = AUGEN[i + 1], sc = AUGEN[i + 2], I = AUGEN[i + 3], col = AUGEN[i + 4];
       if (X < -20 || Y < -20 || X > W + 20 || Y > H + 20) continue;
-      const r = Math.max(1, sc * 0.42);
-      if (!lo) { const R = sc * 3.2; c.globalCompositeOperation = "lighter"; c.globalAlpha = Math.min(1, 0.55 * I); c.drawImage(hof(col), X - R, Y - R, R * 2, R * 2); c.globalCompositeOperation = "source-over"; }
-      c.globalAlpha = Math.min(1, 0.55 + 0.45 * I); c.fillStyle = col; c.fillRect(X - r, Y - r, r * 2, r * 2);
-      if (!lo && I > 0.7) { c.globalAlpha = (I - 0.7) * 2; c.fillStyle = "#fff6e0"; c.fillRect(X - r * 0.5, Y - r * 0.5, r, r); }
+      const B = bildchen(col, Math.max(1, sc * 0.42), !lo, !lo && I > 0.7);
+      c.globalAlpha = Math.min(1, 0.55 + 0.45 * I);
+      c.drawImage(B.cv, Math.round(X) - B.R, Math.round(Y) - B.R);
       stat.augenBild++;
     }
     c.restore();
@@ -263,7 +270,7 @@
     stat.teilchen++;
   }
   /* Asche: Weltkoordinaten, mit den Welt-Requisiten (vor Beute, Geschossen, Gegnern, Spieler, Warnzeichen);
-     Glutfunken: dieselbe Liste, nach dem Licht additiv (glimmen im Dunkeln, decken nichts zu – gefahr88 liegt darüber) */
+     Glutfunken: dieselbe Liste, nach dem Licht als Bildchen (glimmen im Dunkeln, decken nichts zu – gefahr88 liegt darüber) */
   let weltM = null;
   function teilchenZeichnen(c, time) {
     const dt = teilT == null ? 0 : cl(time - teilT, 0, 0.1); teilT = time;
@@ -288,15 +295,16 @@
   }
   function glutZeichnen(c) {
     if (!TEIL.length || !weltM) return;
-    const lo = Z.gq && Z.gq.level === 1;
-    c.save(); c.setTransform(weltM); c.globalCompositeOperation = "lighter";
+    const lo = Z.gq && Z.gq.level === 1, m = weltM, k = Math.hypot(m.a, m.b);
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
     for (let i = 0; i < TEIL.length; i += 8) {
       if (!TEIL[i + 6]) continue;
       const t = TEIL[i + 4], life = TEIL[i + 5]; if (t <= 0) continue;
       const u = t / life, a = u < 0.15 ? u / 0.15 : 1 - (u - 0.15) / 0.85, s = TEIL[i + 7] * (1 - u * 0.4);
       const col = u < 0.35 ? "#ffd27a" : u < 0.7 ? "#ff8a3a" : "#c8441a";
-      if (!lo) { const R = s * 2.2; c.globalAlpha = a * 0.5; c.drawImage(hof(col), TEIL[i] - R, TEIL[i + 1] - R, R * 2, R * 2); }
-      const k = s * 0.7; c.globalAlpha = a * 0.95; c.fillStyle = col; c.fillRect(TEIL[i] - k / 2, TEIL[i + 1] - k / 2, k, k);
+      const x = m.a * TEIL[i] + m.c * TEIL[i + 1] + m.e, y = m.b * TEIL[i] + m.d * TEIL[i + 1] + m.f;
+      const B = bildchen(col, Math.max(0.5, Math.round(s * k * 0.35 * 2) / 2), !lo, false);
+      c.globalAlpha = Math.min(1, a * 0.95); c.drawImage(B.cv, Math.round(x) - B.R, Math.round(y) - B.R);
     }
     c.restore();
   }
@@ -306,13 +314,14 @@
     const c = a[0], e = a[1], time = a[2];
     if (!c || !e || !e.def || typeof time !== "number" || !an() || !c.canvas || c.canvas.id !== "cv") return weiter(a);
     const d = e.def;
-    let s, T = null;
+    let s, T = null; const t0 = performance.now();
     try {
       s = st(e);
       const dt = s.lt == null ? 0 : cl(time - s.lt, 0, 0.1); s.lt = time; s.dt = dt;
       if (e.dead) { if (s.tot < 0) { s.tot = time; zerfallStart(e, d); } }
       else if (!low()) { if (hatTeile(d)) { feder(e, d, s, dt); if (s.aktiv) stat.schwing++; } T = leerlauf(e, d, s, dt, time); } /* Stufe 0: nur Augen (wie W80: kein Atmen) */
     } catch (err) { if (!stat.f++) console.error("W100", err); T = null; }
+    stat.msGegner += performance.now() - t0;
     if (T && (T[0] || T[1] !== 1 || T[2] !== 1 || T[3] || T[4])) {
       const cx = e.x + e.w / 2, fy = e.y + e.h, piv = d.fly ? -e.h * 0.5 : 0;
       c.save(); c.translate(cx + T[3] * (e.face || 1), fy + T[4] + piv); if (T[0]) c.rotate(T[0] * (e.face || 1)); c.scale(T[1], T[2]); c.translate(-cx, -fy - piv);
@@ -323,11 +332,13 @@
   /* figuren.js (W100-Zeile nach dem Zeichnen der Gestalt, in deren Transformation): Augen merken, Aufglühen */
   function nach(c, e, d, k, fn, tA, phase, time, alpha) {
     if (!an() || !c || !c.canvas || c.canvas.id !== "cv") return;
+    const t0 = performance.now();
     try {
       const s = ES.get(e); if (!s) return;
       augenMerken(c, e, d, s, alpha == null ? 1 : alpha, time);
       if (e.dead && fn) aufgluehen(c, e, d, s, fn, [tA, phase, time]);
     } catch (err) { if (!stat.f++) console.error("W100", err); }
+    finally { stat.msGegner += performance.now() - t0; }
   }
   /* Sprite-Zwischenspeicher: schwingt eine Feder, direkt zeichnen (der Speicher bleibt unberührt) */
   function spriteHaken() {
@@ -344,8 +355,8 @@
   /* Nach dem Licht: ganz innen (nach glanz75/pracht92/gefahr88 angemeldet → unter deren Schichten, vor Nebel/Übergängen) */
   function anbringen() {
     if (!Z.haken || typeof Z.drawAfterLight !== "function" || typeof Z.drawWorldProps !== "function") return setTimeout(anbringen, 50);
-    Z.haken.vor("drawAfterLight", "w100-augen", function (a) { try { if (an()) { glutZeichnen(a[0]); augenZeichnen(a[0]); } else { AUGEN.length = 0; if (pruef.an) pruef.augen = []; } } catch (err) { if (!stat.f++) console.error("W100", err); } });
-    Z.haken.nach("drawWorldProps", "w100-asche", function (r, a) { try { if (pruef.an && a[0] && a[0].getTransform) { const m = a[0].getTransform(); pruef.welt = [m.a, m.b, m.c, m.d, m.e, m.f]; } if (an()) teilchenZeichnen(a[0], typeof a[1] === "number" ? a[1] : (Z.gfx && Z.gfx.time) || 0); else TEIL.length = 0; } catch (err) { if (!stat.f++) console.error("W100", err); TEIL.length = 0; } });
+    Z.haken.vor("drawAfterLight", "w100-augen", function (a) { try { if (an()) { const t0 = performance.now(); glutZeichnen(a[0]); augenZeichnen(a[0]); stat.msLicht += performance.now() - t0; stat.bilder++; } else { AUGEN.length = 0; if (pruef.an) pruef.augen = []; } } catch (err) { if (!stat.f++) console.error("W100", err); } });
+    Z.haken.nach("drawWorldProps", "w100-asche", function (r, a) { try { if (pruef.an && a[0] && a[0].getTransform) { const m = a[0].getTransform(); pruef.welt = [m.a, m.b, m.c, m.d, m.e, m.f]; } if (an()) { const t0 = performance.now(); teilchenZeichnen(a[0], typeof a[1] === "number" ? a[1] : (Z.gfx && Z.gfx.time) || 0); stat.msWelt += performance.now() - t0; } else TEIL.length = 0; } catch (err) { if (!stat.f++) console.error("W100", err); TEIL.length = 0; } });
   }
   if (document.readyState === "complete") setTimeout(anbringen, 0); else window.addEventListener("load", () => setTimeout(anbringen, 0));
 
@@ -373,7 +384,8 @@
 
   Z.detail100 = {
     nach: nach, schwing: schwing,
-    stand: () => Object.assign({ an: an(), ruhig: ruhig(), low: low(), teile: TEIL.length / 8 }, stat),
+    stand: () => Object.assign({ an: an(), ruhig: ruhig(), low: low(), teile: TEIL.length / 8, bildchen: bildN,
+      msJeBild: stat.bilder ? +((stat.msLicht + stat.msGegner + stat.msWelt) / stat.bilder).toFixed(3) : 0, msLichtJeBild: stat.bilder ? +(stat.msLicht / stat.bilder).toFixed(3) : 0 }, stat),
     feder: e => { const s = ES.get(e); return s ? { x: s.x, y: s.y, aktiv: s.aktiv, geste: s.ga } : null; },
     pruef: pruef, /* Tests: pruef.an = true → pruef.augen = [x, y, Maßstab, Helligkeit, Farbe, …] des letzten Bildes (Leinwand-Pixel), pruef.welt = Welt→Leinwand */
     tabelle: EY,

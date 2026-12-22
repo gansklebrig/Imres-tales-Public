@@ -28,7 +28,7 @@
   const lean = () => !!(Z.gq && (Z.gq.lean || Z.gq.mini));
   const TAU = Math.PI * 2;
   /* Farben der Gefahrensprache */
-  const DUNKEL = "#1a0805", ROT = "#ff4a1e", ORANGE = "#ff8a2a", WEISS = "#fff4e2";
+  let DUNKEL = "#1a0805", ROT = "#ff4a1e", ORANGE = "#ff8a2a", WEISS = "#fff4e2"; // W103: veränderlich – farbe103.js stellt sie je „Farbsehschwäche“ um
   const ZEITEN = new Float32Array(31).fill(-1);
   const median = () => { const a = Array.prototype.filter.call(ZEITEN, v => v >= 0).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : 0; };
   const st = { bilder: 0, ms: 0, letzt: 0, geschosse: 0, marken: 0, ausholen: 0, flaechen: 0, klingen: 0, aus: "" };
@@ -65,7 +65,7 @@
   function klammer(c, x, y, w, k, t, hoch) {
     const x0 = x - w / 2, x1 = x + w / 2, m = K.marke, hh = (hoch || 6) * m;
     const pl = reduziert() ? 1 : 0.5 + 0.5 * Math.sin(t * (12 + k * 22));
-    const a = Math.min(1, 0.45 + 0.4 * k + 0.15 * pl);
+    const a = Math.min(1, Math.max(K.aMin || 0, 0.45 + 0.4 * k + 0.15 * pl)); // W103: Mindestdeckkraft je Palette
     const col = k > 0.8 ? WEISS : k > 0.45 ? ORANGE : ROT;
     c.lineCap = "butt"; c.lineJoin = "miter";
     for (let L2 = 0; L2 < 2; L2++) {
@@ -80,7 +80,7 @@
   }
   /* hohe Säule: Seitenkanten mit dunkler Unterlage */
   function kanten(c, x, y, w, hgt, k) {
-    const x0 = x - w / 2, x1 = x + w / 2, a = 0.35 + 0.5 * k;
+    const x0 = x - w / 2, x1 = x + w / 2, a = Math.max(K.aMin || 0, 0.35 + 0.5 * k); // W103
     for (let L2 = 0; L2 < 2; L2++) {
       c.globalAlpha = a * (L2 ? 1 : 0.7); c.strokeStyle = L2 ? (k > 0.8 ? WEISS : ROT) : DUNKEL; c.lineWidth = L2 ? K.hk : K.dk;
       c.beginPath(); c.moveTo(x0, y - hgt); c.lineTo(x0, y); c.moveTo(x1, y - hgt); c.lineTo(x1, y); c.stroke();
@@ -91,8 +91,9 @@
     if (x1 - x0 < 2) return;
     c.lineCap = "butt";
     c.globalAlpha = 0.6; c.strokeStyle = DUNKEL; c.lineWidth = K.dk; c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke();
+    if (K.form) Z.farbe103.zickzack(c, x0, x1, y, col || ORANGE, DUNKEL, K, t, reduziert()); else { // W103: Zackenkante statt Strichellinie (Formen-Kanal)
     c.globalAlpha = 0.9; c.strokeStyle = col || ORANGE; c.lineWidth = K.hk; if (c.setLineDash) { c.setLineDash([3, 2]); c.lineDashOffset = reduziert() ? 0 : -(t * 8) % 5; }
-    c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke(); if (c.setLineDash) { c.setLineDash([]); c.lineDashOffset = 0; }
+    c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke(); if (c.setLineDash) { c.setLineDash([]); c.lineDashOffset = 0; } } // W103
     /* Endmarken */
     c.globalAlpha = 0.9; c.fillStyle = col || ORANGE; c.fillRect(x0 - 0.6, y - 3, 1.2, 3); c.fillRect(x1 - 0.6, y - 3, 1.2, 3);
     st.flaechen++;
@@ -116,7 +117,7 @@
   const B96 = { m: new Map(), sig: "", an: false, n: 0 };
   const bildAn = () => !!(!(Z.settings && Z.settings.schnell78 === false) && !(Z.gfx && Z.gfx.off && Z.gfx.off.g96bild));
   function bild96(c, key, R, x, y, malen) {
-    const S = Math.max(0.2, (Z.gfx && Z.gfx.scale) || 1), sig = S + "|" + K.dk + "|" + K.hk + "|" + K.hofB + "|" + K.hof;
+    const S = Math.max(0.2, (Z.gfx && Z.gfx.scale) || 1), sig = S + "|" + K.dk + "|" + K.hk + "|" + K.hofB + "|" + K.hof + "|" + (K.f103 ? K.f103.id + K.form : ""); // W103: Palette/Formen
     if (sig !== B96.sig || B96.m.size > 1500) { B96.m.clear(); B96.sig = sig; }
     let b = B96.m.get(key);
     if (!b) {
@@ -135,6 +136,7 @@
     const R = Math.max(r + 2.2, K.rmin), Rq = Math.round(R * 4) / 4, rk = Math.round(Math.max(0.9, r * 0.35) * 4) / 4, dkr = DUNKELKERN[kind] ? 1 : 0;
     bild96(c, "g|" + dkr + "|" + Rq + "|" + rk, Rq + 3.2 + K.hofB, x, y, g => {
       hof(g, 0, 0, Rq + 3.2); ring(g, 0, 0, Rq, dkr ? WEISS : ROT);
+      if (K.form) Z.farbe103.zacken(g, 0, 0, Rq, dkr ? WEISS : ROT, DUNKEL, K); // W103: gezackter Kranz
       if (dkr) { g.globalAlpha = 0.9; g.strokeStyle = ROT; g.lineWidth = 0.7; g.beginPath(); g.arc(0, 0, Rq - K.hk, 0, TAU); g.stroke(); }
       g.globalAlpha = 1; g.fillStyle = WEISS; g.beginPath(); g.arc(0, 0, rk, 0, TAU); g.fill();
     });
@@ -152,6 +154,7 @@
       c.globalAlpha = 0.9; c.strokeStyle = DUNKEL; c.lineWidth = K.dk + 1.2; c.beginPath(); c.moveTo(tx, ty); c.lineTo(x + dx * 2, y + dy * 2); c.stroke();
       c.globalAlpha = 1; c.strokeStyle = WEISS; c.lineWidth = K.hk; c.beginPath(); c.moveTo(tx, ty); c.lineTo(x, y); c.stroke();
       c.fillStyle = ROT; c.beginPath(); c.arc(x, y, 1.3 + K.hk * 0.6, 0, TAU); c.fill();
+      if (K.form) Z.farbe103.spitze(c, x + dx * 1.5, y + dy * 1.5, dx, dy, ROT, DUNKEL, K); // W103: breite Spitze
       if (K.puls) pulsRing(c, x, y, 2, t);
       return;
     }
@@ -165,6 +168,7 @@
     hof(c, x, y, R + 3.2);
     if (K.spur && sp > 60) { const sl = Math.min(16, sp * 0.045); c.globalAlpha = 0.4; c.strokeStyle = ORANGE; c.lineWidth = Math.max(1, r * 0.9); c.lineCap = "round"; c.beginPath(); c.moveTo(x - dx * R, y - dy * R); c.lineTo(x - dx * (R + sl), y - dy * (R + sl)); c.stroke(); }
     ring(c, x, y, R, DUNKELKERN[kind] ? WEISS : ROT);
+    if (K.form) Z.farbe103.zacken(c, x, y, R, DUNKELKERN[kind] ? WEISS : ROT, DUNKEL, K); // W103
     if (DUNKELKERN[kind]) { c.globalAlpha = 0.9; c.strokeStyle = ROT; c.lineWidth = 0.7; c.beginPath(); c.arc(x, y, R - K.hk, 0, TAU); c.stroke(); }
     c.globalAlpha = 1; c.fillStyle = WEISS; c.beginPath(); c.arc(x, y, Math.max(0.9, r * 0.35), 0, TAU); c.fill();
     pulsRing(c, x, y, R, t);
@@ -202,8 +206,8 @@
       const at = h.t - (h.warn || 0);
       switch (h.kind) {
         case "fire": case "lava": flaeche(c, h.x - w / 2, h.x + w / 2, h.y - 0.8, ORANGE, t); break;
-        case "poisonpool": flaeche(c, h.x - w / 2, h.x + w / 2, h.y - 0.8, "#c8e040", t); break;
-        case "poisoncloud": flaeche(c, h.x - w / 2, h.x + w / 2, h.y - 0.8, "#c8e040", t); break;
+        case "poisonpool": flaeche(c, h.x - w / 2, h.x + w / 2, h.y - 0.8, K.f103 ? K.f103.gift : "#c8e040", t); break; // W103
+        case "poisoncloud": flaeche(c, h.x - w / 2, h.x + w / 2, h.y - 0.8, K.f103 ? K.f103.gift : "#c8e040", t); break; // W103
         case "breath": { const x0 = h.dir > 0 ? h.x : h.x - w; flaeche(c, x0, x0 + w, h.y + 14, ORANGE, t); break; }
         case "column": if (at < h.life) kanten(c, h.x, h.y, w, Math.min(h.hgt || 200, 260), 0.6); break;
         default: break;
@@ -214,7 +218,7 @@
       const k = Math.max(0, Math.min(1, b.t / (b.dur || 0.8)));
       if (b.k === "floor") { if (sicht(cam, b.x, b.y, b.w / 2 + 20)) klammer(c, b.x, b.y, b.w, k, t, 10); }
       else if (b.k === "band") { const w = b.x1 - b.x0; klammer(c, b.x0 + w / 2, b.y, w, k, t, Math.min(b.h || 20, 30)); c.globalAlpha = 0.4 + 0.4 * k; c.strokeStyle = DUNKEL; c.lineWidth = K.dk; c.beginPath(); c.moveTo(b.x0, b.y - b.h); c.lineTo(b.x1, b.y - b.h); c.stroke(); c.strokeStyle = k > 0.8 ? WEISS : ROT; c.lineWidth = K.hk; c.beginPath(); c.moveTo(b.x0, b.y - b.h); c.lineTo(b.x1, b.y - b.h); c.stroke(); }
-      else if (b.k === "ring") { c.globalAlpha = 0.5 + 0.4 * k; c.strokeStyle = DUNKEL; c.lineWidth = K.dk + 0.6; c.beginPath(); c.arc(b.x, b.y, b.r, 0, TAU); c.stroke(); c.strokeStyle = k > 0.8 ? WEISS : ROT; c.lineWidth = K.hk + 0.3; c.beginPath(); c.arc(b.x, b.y, b.r, 0, TAU); c.stroke(); st.marken++; }
+      else if (b.k === "ring") { c.globalAlpha = Math.max(K.aMin || 0, 0.5 + 0.4 * k); /* W103 */ c.strokeStyle = DUNKEL; c.lineWidth = K.dk + 0.6; c.beginPath(); c.arc(b.x, b.y, b.r, 0, TAU); c.stroke(); c.strokeStyle = k > 0.8 ? WEISS : ROT; c.lineWidth = K.hk + 0.3; c.beginPath(); c.arc(b.x, b.y, b.r, 0, TAU); c.stroke(); st.marken++; }
     }
   }
 
@@ -318,6 +322,9 @@
        sonst Haarlinien, die beim Hochskalieren verschwimmen */
     const px = 1 / Math.max(0.2, S); K.px = px;
     K.dk = Math.max(K.dk, (K.stark ? 3 : 2.3) * px); K.hk = Math.max(K.hk, (K.stark ? 1.8 : 1.3) * px); K.rmin = 4.5 * px; K.hofB = Math.max(4.5, 4 * px);
+    // W103: Farben und Formen-Kanal aus farbe103.js (Farbsehschwäche: andere Palette, dickere Kontur, dunklerer Hof)
+    const F103 = Z.farbe103 ? Z.farbe103.farben() : null;
+    if (F103) { DUNKEL = F103.dunkel; ROT = F103.rot; ORANGE = F103.orange; WEISS = F103.weiss; K.f103 = F103; K.form = Z.farbe103.formen(); K.dk += F103.dk; K.hof = Math.min(0.7, K.hof + F103.hof); K.aMin = F103.aMin; }
     const ox = Math.round((-cam.x + (FX.shakeX || 0)) * S) / S, oy = Math.round((-cam.y + (FX.shakeY || 0)) * S) / S;
     c.save();
     try {

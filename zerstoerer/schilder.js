@@ -697,7 +697,11 @@
     if (!lv || lv.arena || lv.passage || !lv.get || !Z.standable) return;
     try { gatherObstacles(lv); } catch (e) { console.error(e); S.obst = []; }
     try { if (lv.hub) setupHub(lv); else { if (lv.biome === "torhof") setupTorhof(lv); setupOrte(lv); } } catch (e) { console.error(e); }
+    // W102: Zusatzschilder anderer Module (lexikon102.js: Waffenkammer, Aushang am Tor, Torhof-Erklärtafeln) – nach den eigenen
+    for (const f of (Z.schilder && Z.schilder.zusatz) || []) { try { f(lv, W102API); } catch (e) { console.error(e); } }
   }
+  // W102: Bausteine für Zusatzschilder (place/placeAt wie oben, Inhalte mit Tasten K, kleine Zeilen sm, Bildzeichen IC)
+  const W102API = { place: (lv, def, ax, ay, o) => place(lv, def, ax, ay, o), placeAt: (def, x, by, gy, o) => placeAt(def, x, by, gy, o), K: k => ({ k }), sm: r => { r.sm = true; return r; }, IC: i => ({ ico: i }), BIOME, liste: () => S.list, groesse: s => { let w = 0, h = 0; for (const dv of ["keys", "pad", "touch"]) { const l = layout(s, dv); w = Math.max(w, l.w); h = Math.max(h, l.h); } return [w, h]; }, signRect: (x, by, gy, w, h, m) => signRect(x, by, gy, w, h, m) };
   function lern(id, keys, content) { return { id, kind: "lern", learn: keys, content }; }
   function setupHub(lv) {
     const gy = 12, st = lv.start || { x: 60, y: 11 };
@@ -936,6 +940,7 @@
     aktiv: () => hl() < 3,
     liste: () => S.list,
     neu: () => { S.lv = null; },
+    zusatz: [], // W102: Funktionen (lv, api) – werden beim Aufbau jedes Gebiets nach den eigenen Schildern gerufen
     /* Musterbild für Tests: Stil, Bewuchs, Halterung, Inhalt (Kennung aus TX/TXK oder Funktion) */
     _muster: (style, grow, mount, inhalt, extra) => { const s = Object.assign({ id: "muster", kind: "ort", style, grow, mount, seed: 12345, x: 0, by: 0, gy: mount === "pfosten" ? 16 : mount === "gestell" ? 3 : 0, content: typeof inhalt === "function" ? inhalt : TX[inhalt] || TXK[inhalt] }, extra || {}); kScale = 3; gsig = globalSig(); build(s); return s.spr.hell; },
     /* W89: Schild-Lupe (klar89.js) – dasselbe Schild in höherer Auflösung malen, ohne das Weltbild zu verändern */

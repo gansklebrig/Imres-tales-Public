@@ -60,6 +60,9 @@ with sync_playwright() as pw:
     # W96: kein zufälliges Lauf-Omen – dessen Ansage kommt 2,6 s nach Laufbeginn (40 %) und fiel unter Last genau in die
     #      Wartezeit unten: 3 statt 2 Meldungen bzw. ersetzte die Probe-Meldung („Omen: Spinnenaugen“)
     pg2.evaluate("() => { Z.v61omenChance = 0; }")
+    # W99b: kein Erste-Male-Pop-up „Waffe“ (klar89) in der Prüfung – es steht über den Meldungen (Rang), sie warten dann
+    #       (ebenen99, höchstens 4 s); die 6-s-Frist unten war im schnellen CI zu knapp. Gemessen werden hier nur Hinweis ↔ Meldungen.
+    pg2.evaluate("() => { if (Z.klar89) { Z.klar89.stand(); Z.meta.k89.d.waffe = 1; Z.klar89.still(); } }")
     lauf_starten(pg2)
     pg2.evaluate("""() => { __z.god(true); Z.einstieg64.reset(); Z.enemies.length = 0; const P = Z.player;
       const it = Z.makeItem('kampfstab', 0, 1); it.cursed = 0; delete it.curseN;

@@ -50,7 +50,8 @@
     ["meldungen", "#meldungen", 50, "meld"],
     ["chronik", "#w56-chronik", 40, "text"],
     ["lupe", "#k89lupe", 35, "klein"],
-    ["marke", "#k89marke", 30, "klein"]
+    ["marke", "#k89marke", 30, "klein"],
+    ["ziel102", "#lx102ziel", 20, "klein"] // W102: Zielzeile (lexikon102.js) unter den Vorräten – tritt hinter allem anderen zurück
   ];
   const ZU = {}; /* Schlüssel → { el, dx, dy, weg, durch, frei (Zeitpunkt seit frei), bis } */
   const stat = { laeufe: 0, verschoben: 0, weg: 0, durch: 0, ms: 0, p2: 0 };
@@ -60,7 +61,7 @@
 
   function aktiv(k, el) {
     if (!el || el.hidden || !el.isConnected) return false;
-    if (k === "banner") return (el.classList.contains("an") && document.body.classList.contains("banner-an")) || +getComputedStyle(el).opacity > 0.15; /* auch beim Ausblenden (0,8 s) – dort legten sich Pop-ups schon darüber */
+    if (k === "banner") return (el.classList.contains("an") && document.body.classList.contains("banner-an")) || +getComputedStyle(el).opacity > 0.05; /* auch beim Ausblenden (0,8 s) – dort legten sich Pop-ups schon darüber */ // W99b: bis fast unsichtbar (CI: Einstiegshinweis lag über der ausblendenden Titelkarte, Deckkraft 0,1–0,15)
     if (k === "e64" || k === "k89" || k === "k68" || k === "chronik" || k === "lagerkarte" || k === "lupe") return el.classList.contains("an");
     if (k === "meldungen") return el.children.length > 0 && !el.classList.contains("w73warte");
     return true;
@@ -231,7 +232,10 @@
       const q = el.getBoundingClientRect(), w = q.width > 1 && trifft(platz, R(q.left, q.top, q.right, q.bottom));
       if (el.classList.contains("e99weg") !== w) { el.classList.toggle("e99weg", w); if (w) stat.weg++; }
     });
-    { const mw = !!(ZU.meldungen && ZU.meldungen.weg); if (Z.ui && !!Z.ui.w99warte !== mw) Z.ui.w99warte = mw; } /* Meldungen warten, solange sie zurückstehen */
+    { const zm = ZU.meldungen; let mw = !!(zm && zm.weg);
+      // W99b: höchstens 4 s am Stück warten – liegt dauerhaft Wichtigeres im Meldungsbereich, verfallen sie wie früher (sonst blieben sie ewig)
+      if (mw) { if (!zm.wartet0) zm.wartet0 = jetzt; if (jetzt - zm.wartet0 > 4000) mw = false; } else if (zm) zm.wartet0 = 0;
+      if (Z.ui && !!Z.ui.w99warte !== mw) Z.ui.w99warte = mw; } /* Meldungen warten, solange sie zurückstehen */
     { const z = ZU.banner; if (z && z.el && z.weg !== titelWeg) { z.weg = titelWeg; klasse(z, "e99weg", titelWeg); if (titelWeg) stat.weg++; } }
     stat.ms += performance.now() - t0;
   }

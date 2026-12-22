@@ -30,6 +30,13 @@ UEBERLAPP = """() => { const r = Z.klar89.rect(); if (!r) return null; const g =
   const k = (document.getElementById('k89') || {}).className || '';
   return { r, hit: g.some(q => r.left + t < q.right && r.right - t > q.left && r.top + t < q.bottom && r.bottom - t > q.top), zurueck: Z.klar89.stand().zurueck || /e99(durch|weg)/.test(k) }; }"""
 
+# W99b: bei Fehlschlag (nur im CI gesehen) den ganzen Sperr-Zustand mitschreiben – lokal nicht nachstellbar
+DIAG99 = """() => { const ui = Z.ui, P = Z.player, w = window.__w, bn = document.getElementById('banner'), k = document.getElementById('k89');
+  return { st: Z.klar89.stand(), sehen: Z.klar89.sehen(), paused: !!Z.paused, modal: !!ui.modalOpen, wahl: !!ui.choiceActive, verdeckt: !!ui.verdeckt,
+    body: document.body.className, banner: bn && [bn.className, bn.hidden], lock: !!(Z.cam && Z.cam.lock), arena: Z.level && Z.level.arena, boss: !!Z.boss,
+    k89: k && k.className, waffe: w && [Math.round(w.x - P.x), Math.round(w.y - P.y), Z.pickups.indexOf(w) >= 0, !!w.held], cam: Z.cam && [Math.round(Z.cam.x), Math.round(Z.cam.y), Z.cam.w, Z.cam.h],
+    gq: Z.gq && Z.gq.level, e99: Z.ebenen99 && Z.ebenen99.stand(), stapel: (ui._w99stapel || []).length }; }"""
+
 with sync_playwright() as pw:
     b = browser_starten(pw)
 
@@ -47,7 +54,7 @@ with sync_playwright() as pw:
     T.check("liegende Waffe: Leuchtring und Tastensymbol", m["n"] >= 1 and m["badge"] >= 1, m)
     T.check("Bosskampf: Pop-up wartet", pg.evaluate("Z.klar89.stand().cur") is None and not pg.evaluate("Z.klar89.erledigt('waffe')"))
     pg.evaluate("() => document.body.classList.remove('bosskampf')")
-    T.check("danach: Pop-up „waffe“ erscheint", warte(pg, "Z.klar89.stand().cur === 'waffe'", 4000), pg.evaluate("Z.klar89.stand()"))
+    T.check("danach: Pop-up „waffe“ erscheint", warte(pg, "Z.klar89.stand().cur === 'waffe'", 4000), pg.evaluate(DIAG99))
     txt = pg.evaluate("Z.klar89.text()")
     T.check("Barradins Stimme, Grund und Taste (Tastatur: E)", "Barradin" in txt and "Waffen" in txt and "E" in txt, txt)
     T.check("gemerkt im Spielstand", pg.evaluate("Z.meta.k89.d.waffe === 1"))
