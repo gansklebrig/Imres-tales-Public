@@ -78,20 +78,40 @@ SZENE = """(o) => { __z.god(true); Z.ui.modalOpen && Z.ui.close(); Z.enemies.len
   (o.eigen || []).forEach((k, i) => { const x = cam.x + cam.w * (0.1 + i * 0.15), y = cam.y + cam.h * 0.42;
     const p = Z.spawnProj(k, x, y, 1, { vx: 120, vy: 0.001, dmg: 0, life: 999 }); p.vx = 120; p.vy = 0; p.g = 0; p.t = 0.3; res.eigen.push([k, (x - cam.x) * S, (y - cam.y) * S]); });
   const gy = P.y + P.h;
+  /* Flächen nur auf festem Boden (neben Kanten kürzt spawnHazard sie auf 6 px): Boden in Fußhöhe links/rechts suchen */
+  const boden = (dxs) => { for (const d of dxs) { let g = null; try { g = Z.groundY(P.x + P.w / 2 + d, gy - 2); } catch (_) {} if (g != null && Math.abs(g - gy) < 2) return P.x + P.w / 2 + d; } return P.x + P.w / 2 + dxs[0]; };
   const hz = q => { const h = Z.spawnHazard(q); if (h) h.t = 0.5; };
-  if (o.flaechen) { hz({ kind: 'poisonpool', x: P.x - 50, y: gy, w: 60, life: 999, dmg: 0, owner: 'e', eff: {} });
-    hz({ kind: 'poisoncloud', x: P.x + 70, y: gy, w: 60, life: 999, dmg: 0, owner: 'p', eff: {} }); }
+  if (o.flaechen) { hz({ kind: 'poisonpool', x: boden([-50, -40, -30, -60, -20]), y: gy, w: 60, life: 999, dmg: 0, owner: 'e', eff: {} });
+    hz({ kind: 'poisoncloud', x: boden([60, 50, 40, 70, 30, 20]), y: gy, w: 60, life: 999, dmg: 0, owner: 'p', eff: {} }); }
   if (o.ring && Z.bossTeleList) { Z.bossTeleList.push({ k: 'ring', x: cam.x + cam.w * 0.5, y: cam.y + cam.h * 0.62, r: 30, t: 0.2, dur: 0.9 }); res.ring = [cam.w * 0.5 * S, cam.h * 0.62 * S, 30 * S]; }
   Z.paused = true; return res; }"""
-# Bild mit und ohne Gefahren (gleicher Zufall); als PNG zurück
-PAAR = """() => { const cv = document.getElementById('cv'), c = cv.getContext('2d'); const keep = { p: Z.projs.slice(), h: Z.hazards.slice(), b: (Z.bossTeleList || []).slice() };
-  const Rnd = Math.random, PN = performance.now, DN = Date.now, GT = Z.gfx.time; performance.now = () => 123456; Date.now = () => 1.7e12; let seed = 5; Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; let a, b;
-  try { seed = 5; Z.gfx.time = GT; Z.gfx.render(c, cv.width, cv.height, 0); a = cv.toDataURL('image/png');
-    Z.projs.length = 0; Z.hazards.length = 0; if (Z.bossTeleList) Z.bossTeleList.length = 0; seed = 5; Z.gfx.time = GT; Z.gfx.render(c, cv.width, cv.height, 0); b = cv.toDataURL('image/png'); }
-  finally { Math.random = Rnd; performance.now = PN; Date.now = DN; Z.projs.push.apply(Z.projs, keep.p); Z.hazards.push.apply(Z.hazards, keep.h); if (Z.bossTeleList) Z.bossTeleList.push.apply(Z.bossTeleList, keep.b); }
-  return [a, b]; }"""
-EIN = """() => { const cv = document.getElementById('cv'), c = cv.getContext('2d'); const Rnd = Math.random, PN = performance.now, DN = Date.now, GT = Z.gfx.time; performance.now = () => 123456; Date.now = () => 1.7e12; let seed = 5; Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  try { Z.gfx.time = GT; Z.gfx.render(c, cv.width, cv.height, 0); } finally { Math.random = Rnd; performance.now = PN; Date.now = DN; Z.gfx.time = GT; } return cv.toDataURL('image/png'); }"""
+# W103 (deterministisch): ALLE Bilder eines Vergleichs in EINEM evaluate – dazwischen läuft keine Spielschleife (die zeichnet
+# auch angehalten weiter und bewegt dabei Federn, Spuren, Teilchen, Kamera, Licht). Je Bild eingefroren wie VERGLEICH in t_qa96:
+# Math.random (fester Samen), performance.now, Date.now, Z.gfx.time, Z.gfx.frame, Kamera, Teilchenzahl; jedes Bild zweimal
+# gezeichnet (das erste baut Zwischenspeicher), genommen wird das zweite. Varianten: {formen, pal, ohne (keine Gefahren), f103null}
+SNAP = """(vs) => { const cv = document.getElementById('cv'), c = cv.getContext('2d'), G = Z.gfx, cam = Z.cam;
+  const R0 = Math.random, PN = performance.now.bind(performance), DN = Date.now, PN0 = PN(), f0 = G.frame, t0 = G.time, cx = cam.x, cy = cam.y;
+  const np = Z.fx && Z.fx.parts ? Z.fx.parts.length : 0, F = Z.farbe103, fo0 = Z.settings.formen103, pa0 = Z.settings.farbe103;
+  const keep = { p: Z.projs.slice(), h: Z.hazards.slice(), b: (Z.bossTeleList || []).slice() }, out = [];
+  try {
+    for (const v of vs) {
+      Z.settings.formen103 = v.formen !== false; Z.settings.farbe103 = v.pal || 0; if (v.f103null) Z.farbe103 = null;
+      if (v.ohne) { Z.projs.length = 0; Z.hazards.length = 0; if (Z.bossTeleList) Z.bossTeleList.length = 0; }
+      let st = null;
+      for (let i = 0; i < 2; i++) { let s = 4711; Math.random = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x80000000; };
+        performance.now = () => PN0; Date.now = () => 1700000000000;
+        try { G.time = 50; G.frame = f0; cam.x = cx; cam.y = cy; G.render(c, cv.width, cv.height, 0); if (Z.fx && Z.fx.parts) Z.fx.parts.length = Math.min(Z.fx.parts.length, np); }
+        finally { Math.random = R0; performance.now = PN; Date.now = DN; } }
+      st = F.stand(); Z.farbe103 = F;
+      out.push({ img: cv.toDataURL('image/png'), st });
+      if (v.ohne) { Z.projs.push.apply(Z.projs, keep.p); Z.hazards.push.apply(Z.hazards, keep.h); if (Z.bossTeleList) Z.bossTeleList.push.apply(Z.bossTeleList, keep.b); }
+    }
+  } finally { Z.farbe103 = F; Z.settings.formen103 = fo0; Z.settings.farbe103 = pa0; G.time = t0; G.frame = f0; cam.x = cx; cam.y = cy; Math.random = R0; performance.now = PN; Date.now = DN; }
+  return out; }"""
+
+
+def snap(pg, *vs):
+    return [(bild(o["img"]), o["st"]) for o in pg.evaluate(SNAP, list(vs))]
 
 
 def spitze(A, B, x, y, R, n):
@@ -144,56 +164,47 @@ with sync_playwright() as pw:
     pg.evaluate("() => { Z.run.skulls = 0; Z.setGfx('preset', 0); __z.area('keller'); }"); pg.wait_for_timeout(900)
     r = pg.evaluate(SZENE, {"feind": FEIND, "eigen": EIGEN, "flaechen": True})
     S = r["S"]
-    st0 = pg.evaluate("Z.farbe103.stand()")
-    A, B = [bild(x) for x in pg.evaluate(PAAR)]
-    st1 = pg.evaluate("Z.farbe103.stand()")
-    pg.evaluate("() => { Z.settings.formen103 = false; }")
-    A0, B0 = [bild(x) for x in pg.evaluate(PAAR)]
-    pg.evaluate("() => { Z.settings.formen103 = true; }")
-    pg.evaluate(EIN); st1 = pg.evaluate("Z.farbe103.stand()")  # letztes Bild mit allen Gefahren
+    # gleiche Szene, gleiches eingefrorenes Bild: Formen an (mit/ohne Gefahren), Formen aus (mit/ohne Gefahren)
+    (A, st1), (B, _s), (A0, _s0), (B0, _s1) = snap(pg, {"formen": True}, {"formen": True, "ohne": True}, {"formen": False}, {"formen": False, "ohne": True})
+    st0 = _s1
     hz = pg.evaluate("() => Z.hazards.map(h => [h.kind, h.owner, Math.round(h.x), Math.round(h.y), h.w])")
-    T.check("Spitzen, Zackenkanten und Punktreihe gezeichnet (Formen an)", st1["spitzen"] > st0["spitzen"] and st1["kanten"] > st0["kanten"] and (st1["punkte"] >= 1 or not any(h[1] == "p" for h in hz)), (st0, st1, hz))
+    T.check("Spitzen, Zackenkanten und Punktreihe gezeichnet (Formen an)", st1["spitzen"] > 0 and st1["kanten"] > 0 and st1["punkte"] >= 1, (st1, hz))
     zr = {k: round(anteil(A, A0, x, y, 9 * S)) for k, x, y in r["feind"] if k in ("e_feuerball", "e_kugel", "e_stein", "e_bombe", "e_pfeil", "e_nadel")}
     T.check("feindliche Geschosse sehen mit Formen anders aus (Zackenkranz / Spitze)", min(zr.values()) >= 15, zr)
-    for _v in range(3):  # CI/Last: selten weicht ein ganzes Bild ab (Szene neu aufgebaut) – dann Vergleich neu aufnehmen
-        A0b = bild(pg.evaluate(EIN.replace("() => {", "() => { Z.settings.formen103 = false;", 1))); pg.evaluate("() => { Z.settings.formen103 = true; }")
-        A1b = bild(pg.evaluate(EIN))
-        er = {k: (round(anteil(A1b, A0b, x, y, 6 * S), 1), round(anteil(A1b, A, x, y, 6 * S), 1)) for k, x, y in r["eigen"]}
-        if all(v[0] <= v[1] + 3 for v in er.values()):
-            break
-    T.check("eigene Geschosse bleiben unverändert (rund und weich, ohne Zacken)", all(v[0] <= v[1] + 3 for v in er.values()), er)
+    # eigene Geschosse allein (ohne Gefahren daneben, deren Hof/Kante sonst in den Umkreis reichen kann); Restrauschen = gleiches Bild zweimal
+    re = pg.evaluate(SZENE, {"eigen": EIGEN})
+    (E1, _), (E2, _), (E0, _) = snap(pg, {"formen": True}, {"formen": True}, {"formen": False})
+    er = {k: (round(anteil(E1, E0, x, y, 6 * S), 1), round(anteil(E1, E2, x, y, 6 * S), 1)) for k, x, y in re["eigen"]}
+    T.check("eigene Geschosse bleiben unverändert (rund und weich, ohne Zacken; an↔aus, Rauschen)", all(v[0] <= v[1] + 2 for v in er.values()), er)
+    r = pg.evaluate(SZENE, {"feind": FEIND, "eigen": EIGEN, "flaechen": True})
+    (A, st1), (B, _s), (A0, _s0), (B0, _s1) = snap(pg, {"formen": True}, {"formen": True, "ohne": True}, {"formen": False}, {"formen": False, "ohne": True})
     sims = ("normal", "prot", "deut", "trit", "grau")
     kon = {n: min(spitze(A, B, x, y, 10 * S, n) for k, x, y in r["feind"]) for n in sims}
     je = {k: round(min(spitze(A, B, x, y, 10 * S, n) for n in sims)) for k, x, y in r["feind"]}
-    T.check("Simulation: kleinster Spitzen-Luminanzkontrast feindlicher Geschosse ≥ 85 in allen Sichten (Keller, Handheld; Szene streut ±20)", min(kon.values()) >= 85, ({k: round(v) for k, v in kon.items()}, je))
-    # Median über alle Arten (ein einzelnes Bild kann unter Last eine Lage später gezeichnet sein)
-    med = lambda AA, BB, n: float(np.median([spitze(AA, BB, x, y, 10 * S, n) for k, x, y in r["feind"]]))
-    kon1, kon0 = {n: med(A, B, n) for n in sims}, {n: med(A0, B0, n) for n in sims}
-    je0 = {k: (round(spitze(A, B, x, y, 10 * S, "deut")), round(spitze(A0, B0, x, y, 10 * S, "deut"))) for k, x, y in r["feind"]}
-    T.check("Formen senken den Kontrast nicht (Median über alle Arten)", all(kon1[n] >= kon0[n] - 15 for n in sims), {"an": {k: round(v) for k, v in kon1.items()}, "aus": {k: round(v) for k, v in kon0.items()}, "je Art deut an/aus": je0})
+    T.check("Simulation: kleinster Spitzen-Luminanzkontrast feindlicher Geschosse ≥ 100 in allen Sichten (Keller, Handheld)", min(kon.values()) >= 100, ({k: round(v) for k, v in kon.items()}, je))
+    kon0 = {n: min(spitze(A0, B0, x, y, 10 * S, n) for k, x, y in r["feind"]) for n in sims}
+    je0 = {k: [(round(spitze(A, B, x, y, 10 * S, n)), round(spitze(A0, B0, x, y, 10 * S, n))) for n in ("prot", "deut")] for k, x, y in r["feind"]}
+    T.check("Formen senken den Kontrast keiner Art (gleiches Bild an/aus, ±8)", all(spitze(A, B, x, y, 10 * S, n) >= spitze(A0, B0, x, y, 10 * S, n) - 8 for k, x, y in r["feind"] for n in sims),
+            {"an": {k: round(v) for k, v in kon.items()}, "aus": {k: round(v) for k, v in kon0.items()}, "je Art prot/deut an,aus": je0})
 
-    # frühe Vorwarnung (Boss-Ring, k ≈ 0,2) – Standard gegen Rot-Grün in Protanopie
+    # frühe Vorwarnung (Boss-Ring, k ≈ 0,2) – Standard gegen Rot-Grün in Protanopie/Deuteranopie, gleiches Bild
     pg.evaluate(SZENE, {"ring": True}); rr = pg.evaluate("() => { const cv = document.getElementById('cv'); return [Z.cam.w * 0.5 * cv.width / Z.cam.w, Z.cam.h * 0.62 * cv.width / Z.cam.w, 30 * cv.width / Z.cam.w]; }")
-    def ringwert():
-        A2, B2 = [bild(x) for x in pg.evaluate(PAAR)]
-        return {n: spitze(A2, B2, rr[0] + rr[2], rr[1], 5 * S, n) for n in ("prot", "deut")}
-    w0 = ringwert(); pg.evaluate("Z.farbe103.setzen(1)"); w1 = ringwert(); pg.evaluate("Z.farbe103.setzen(0)")
+    (R0a, _), (R0b, _), (R1a, _), (R1b, _) = snap(pg, {"pal": 0}, {"pal": 0, "ohne": True}, {"pal": 1}, {"pal": 1, "ohne": True})
+    w0 = {n: spitze(R0a, R0b, rr[0] + rr[2], rr[1], 5 * S, n) for n in ("prot", "deut")}
+    w1 = {n: spitze(R1a, R1b, rr[0] + rr[2], rr[1], 5 * S, n) for n in ("prot", "deut")}
     T.check("frühe Bodenmarke mit Rot-Grün-Palette heller abgehoben (Protanopie/Deuteranopie)", w1["prot"] >= w0["prot"] + 10 and w1["deut"] >= w0["deut"] + 20,
             {"Standard": {k: round(v) for k, v in w0.items()}, "Rot-Grün": {k: round(v) for k, v in w1.items()}})
 
     # ---------- 5) Palettenwechsel, aus = wie ohne Schicht ----------
     pg.evaluate(SZENE, {"feind": ["e_feuerball", "e_kugel"]})
-    a0 = bild(pg.evaluate(EIN)); pg.evaluate("Z.farbe103.setzen(3)"); a3 = bild(pg.evaluate(EIN)); pg.evaluate("Z.farbe103.setzen(0)")
+    (a0, _), (a3, _) = snap(pg, {"pal": 0}, {"pal": 3})
     T.check("Palettenwechsel greift sofort (Bildchen neu)", float((np.abs(a0.astype(int) - a3.astype(int)).sum(-1) > 40).mean()) > 0.0005)
-    pg.evaluate(SZENE, {"eigen": EIGEN, "flaechen": True})
-    pg.evaluate("() => { Z.settings.formen103 = false; }"); n0 = pg.evaluate("Z.farbe103.stand().bilder"); x1 = bild(pg.evaluate(EIN))
-    T.check("Formen aus: eigene Schicht zeichnet nichts", pg.evaluate("Z.farbe103.stand().bilder") == n0)
-    # ohne farbe103 (gefahr88 überspringt dann den W103-Block) – je ein Bild davor und danach: das Spiel läuft im Hintergrund weiter
-    # (Tageszeit/Licht), deshalb zählt das ruhigere der beiden Paare
-    x2 = bild(pg.evaluate(EIN.replace("() => {", "() => { window.__f103 = Z.farbe103; Z.farbe103 = null;", 1).replace("return cv.toDataURL", "Z.farbe103 = window.__f103; return cv.toDataURL")))
-    x3 = bild(pg.evaluate(EIN))
-    unt = lambda p, q: float((np.abs(p.astype(int) - q.astype(int)).sum(-1) > 24).mean())
-    T.check("Farbsehschwäche aus + Formen aus: Gefahrensprache genau wie ohne farbe103", min(unt(x1, x2), unt(x2, x3)) < 0.0005, (unt(x1, x2), unt(x2, x3)))
+    pg.evaluate(SZENE, {"eigen": EIGEN, "feind": ["e_feuerball", "e_pfeil"], "flaechen": True})
+    (x1, sa), (x1b, sb), (x2, _) = snap(pg, {"formen": False}, {"formen": False}, {"formen": False, "f103null": True})
+    T.check("Formen aus: eigene Schicht zeichnet nichts", sb["bilder"] == sa["bilder"], (sa, sb))
+    unt = lambda p, q: float((np.abs(p.astype(int) - q.astype(int)).sum(-1) > 0).mean())
+    # Restrauschen (gleiche Variante zweimal) liegt bei höchstens ~0,05 % – „ohne farbe103“ darf nicht mehr abweichen
+    T.check("Farbsehschwäche aus + Formen aus: Gefahrensprache wie ohne farbe103 (Abweichung ≤ Restrauschen)", unt(x1, x2) <= unt(x1, x1b) + 0.0002 and unt(x1, x2) < 0.001, (unt(x1, x1b), unt(x1, x2)))
     pg.evaluate("() => { Z.settings.formen103 = true; }")
 
     # ---------- 6) Leistung ----------
@@ -207,14 +218,25 @@ with sync_playwright() as pw:
 
     # ---------- 8) HUD-Heiltränke ----------
     pg.evaluate("() => { Z.ui.modalOpen && Z.ui.close(); const P = Z.player; P.potMax = Math.max(2, P.potMax); P.potions = 1; Z.paused = false; }"); pg.wait_for_timeout(800)
+    # W103 (deterministisch): die Trankleiste kurz in eine feste Ablage auf gleichbleibend dunklem Grund heben (sonst scheint durch
+    # den hohlen leeren Trank das wechselnde Spielbild bzw. das ruhige HUD blendet ein/aus), ohne Übergänge
+    HEBEN = """() => { const p = document.getElementById('pots'); if (!p || p.querySelectorAll('i').length < 2) return null;
+      const d = document.createElement('div'); d.id = 't103ablage'; d.style.cssText = 'position:fixed;left:0;top:0;padding:8px;background:#160c0e;z-index:2147483647;opacity:1;filter:none;transform:none';
+      window.__t103 = { p, par: p.parentNode, nach: p.nextSibling, d }; document.body.appendChild(d); d.appendChild(p);
+      const css = document.createElement('style'); css.id = 't103css'; css.textContent = '#t103ablage *{transition:none!important;animation:none!important}'; document.head.appendChild(css);
+      const e = p.querySelectorAll('i'), a = e[0].getBoundingClientRect(), b = e[e.length - 1].getBoundingClientRect(); return [a.x, a.y, a.width, a.height, b.x, b.y]; }"""
+    ZURUECK = """() => { const t = window.__t103; if (!t) return; t.par.insertBefore(t.p, t.nach); t.d.remove(); const c = document.getElementById('t103css'); c && c.remove(); window.__t103 = null; }"""
     def trank():
-        box = pg.evaluate("() => { const e = document.querySelectorAll('#pots i'); if (e.length < 2) return null; const a = e[0].getBoundingClientRect(), b = e[e.length - 1].getBoundingClientRect(); return [a.x, a.y, a.width, a.height, b.x, b.y]; }")
+        box = pg.evaluate(HEBEN)
         if not box: return None
-        im = np.asarray(Image.open(io.BytesIO(pg.screenshot(clip={"x": box[0], "y": box[1], "width": box[4] - box[0] + box[2], "height": box[3]}))).convert("RGB"))
+        try:
+            im = np.asarray(Image.open(io.BytesIO(pg.screenshot(clip={"x": box[0], "y": box[1], "width": box[4] - box[0] + box[2], "height": box[3]}, animations="disabled"))).convert("RGB"))
+        finally:
+            pg.evaluate(ZURUECK)
         w = int(round(box[2]))
         voll, leer = luma(sim(im[:, 1:w - 1], "deut")).mean(), luma(sim(im[:, -w + 1:-1], "deut")).mean()
         return voll - leer
-    t1 = trank(); pg.evaluate("() => { Z.settings.formen103 = false; document.body.classList.remove('f103f'); }"); pg.wait_for_timeout(400); t0 = trank()
+    t1 = trank(); pg.evaluate("() => { Z.settings.formen103 = false; document.body.classList.remove('f103f'); }"); pg.wait_for_timeout(100); t0 = trank()
     pg.evaluate("() => { Z.settings.formen103 = true; document.body.classList.add('f103f'); }")
     T.check("Heiltränke: voll/leer in Deuteranopie heller getrennt als ohne Formen", t1 is not None and t0 is not None and t1 >= t0 + 8, (t0, t1))
     T.check("leere Tränke hohl (durchsichtig)", pg.evaluate("getComputedStyle(document.querySelector('#pots i:not(.voll)')).backgroundColor") in ("rgba(0, 0, 0, 0)", "transparent"))

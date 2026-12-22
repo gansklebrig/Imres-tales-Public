@@ -86,9 +86,9 @@
       const r = Math.max(1.1, 1.3 * px), rd = r + Math.max(0.7, px);
       for (const h of Z.hazards) {
         if (h.owner !== "p" || !FREUND[h.kind] || (h.warn && h.t < h.warn) || n > 12) continue;
-        const w = h.w || 0; if (w < 8) continue;
+        const w = h.w || 0; if (w < 2) continue; /* W103: auch schmale Flächen (spawnHazard kürzt sie neben Kanten auf 6 px) bekommen einen Punkt */
         if (h.x + w / 2 < cam.x - 10 || h.x - w / 2 > cam.x + cam.w + 10 || h.y < cam.y - 20 || h.y > cam.y + cam.h + 60) continue;
-        const y = h.y - 2.5, x0 = h.x - w / 2 + 3, x1 = h.x + w / 2 - 3, step = 7;
+        const y = h.y - 2.5, x0 = w >= 8 ? h.x - w / 2 + 3 : h.x, x1 = w >= 8 ? h.x + w / 2 - 3 : h.x, step = 7;
         c.globalAlpha = 0.35; c.fillStyle = "#000"; c.beginPath();
         for (let x = x0; x <= x1 + 0.1; x += step) { c.moveTo(x + rd, y); c.arc(x, y, rd, 0, TAU); }
         c.fill();
