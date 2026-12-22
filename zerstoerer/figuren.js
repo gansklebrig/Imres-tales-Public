@@ -3539,7 +3539,8 @@
       const dive = Q.kind === "dive" && (Q.ph === "act" || Q.ph === "pre"), fl = dive && Q.ph === "act" ? -3 : Math.sin(t * 22) * 4;
       if (dive) c.rotate(Q.ph === "act" ? 0.6 : -0.3 * eo(Q.pre));
       poly(c, [-1, -9, -6, -15 + fl, -11, -11 + fl, -7, -9 + fl * 0.3, -4, -6.6], k(shade(d.c, 0.6)));
-      line(c, [-2, -5, -6, -3, -7.4, -5 + Math.sin(t * 5) * 1.2], 0.8, k(d.c)); poly(c, [-7.4, -6, -9, -4.6, -7.2, -4.2], k(d.t));
+      const qx = Q.sw * 2.2, qy = -Q.sw * 2.4 + Q.swy * 2; /* W108: Schwanz schwingt nach */
+      line(c, [-2, -5, -6 + Q.sw * 0.9, -3 - Q.sw * 1.1 + Q.swy * 0.9, -7.4 + qx, -5 + Math.sin(t * 5) * 1.2 + qy], 0.8, k(d.c)); poly(c, [-7.4 + qx, -6 + qy, -9 + qx, -4.6 + qy, -7.2 + qx, -4.2 + qy], k(d.t));
       ell(c, -0.6, -6.6, 3.2, 3.6, k(d.c)); limb(c, -1, -3.6, -1.6, -0.6, 0.9, k(shade(d.c, 0.7))); limb(c, 0.8, -3.6, 1.4, -0.6, 0.9, k(d.c));
       c.save(); c.translate(1.4, -11); ell(c, 0, 0, 2.8, 2.5, k(d.c)); poly(c, [-1.4, -1.8, -3, -4.4, -0.2, -2.2], k("#e8d8b0")); poly(c, [1, -2, 1.6, -4.6, 2.2, -1.8], k("#e8d8b0"));
       circ(c, 1.4, -0.4, 0.8, k(d.t)); if (!flashOf(k)) glow(c, 1.4, -0.4, 2.2, "rgba(255,140,60,.6)");
@@ -3574,7 +3575,8 @@
       const cr = Q.ph === "pre" ? eo(Q.pre) : 0, bob = Math.sin(t * 2.4) * 0.6 + (mv ? Math.abs(Math.sin(ph)) * 0.8 : 0);
       for (let i = 0; i < 6; i++) {
         const bx = -5 + i * 2, w1 = Math.sin(t * 4 + i * 1.1 + (mv ? ph : 0)) * 2;
-        line(c, [bx, -6 - bob, bx + w1 - 1.4, -3, bx + w1 * 1.5 + (i % 2 ? 2 : -2), 0], 1.4 - i * 0.05, k(i % 2 ? d.c : shade(d.c, 0.7)));
+        const gx = Q.sw * (2.2 + (i % 3) * 0.5), gs = Q.swy * (i - 2.5) * 0.7; /* W108: Fangarme schwingen nach (hinten nach, beim Landen gespreizt) */
+        line(c, [bx, -6 - bob, bx + w1 - 1.4 + gx * 0.5 + gs * 0.4, -3 + Q.swy * 0.8, bx + w1 * 1.5 + (i % 2 ? 2 : -2) + gx + gs, -Math.abs(Q.sw) * 1.4 - Math.abs(Q.swy) * 0.6], 1.4 - i * 0.05, k(i % 2 ? d.c : shade(d.c, 0.7)));
       }
       ell(c, 0, -8 - bob, 5.4, 4.2, k(d.c)); for (let i = 0; i < 4; i++) circ(c, -3 + i * 2, -6 - bob, 0.6, k(d.t));
       c.save(); c.translate(1.6, -13.4 - bob + cr * 0.8); c.rotate(-Q.hurt * 0.3);

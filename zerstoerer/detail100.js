@@ -13,7 +13,7 @@
    2. Nachschwingende Teile: je Gegner eine einfache Feder (waagerecht + senkrecht), angestoßen durch Anfahren/Bremsen,
       Umdrehen, Sprung/Landung, Schlag (W97-Vorschnellen) und Treffer. figuren.js liest sie über Q.sw/Q.swy (W100-Zeilen):
       Goblin-Ohren, Rattenschwanz, Wolfsschwanz und -ohren, Umhangzipfel, Kobold- und Salamander-Schwanz,
-      Harpyien- und Drow-Haar, Saum der Schatten. Nur Gestalten mit solchen Teilen rechnen die Feder. Schwingt sie sichtbar, wird
+      Harpyien- und Drow-Haar, Saum der Schatten, W108: Grindylow-Fangarme, Quasit-Schwanz. Nur Gestalten mit solchen Teilen rechnen die Feder. Schwingt sie sichtbar, wird
       der Gegner kurz direkt gezeichnet (nicht aus dem Sprite-Zwischenspeicher); in Ruhe und bei kleinem Rest liefert sie genau 0 –
       der Speicher bleibt gültig und wird nicht neu gebaut.
       „Bewegung reduzieren“/Wackeln aus: Ausschlag auf ein Drittel, stärker gedämpft. Stufe 0: keine.
@@ -64,6 +64,17 @@
     /* Bosse (nur die mit klar sitzendem Kopf; die übrigen leuchten ohnehin) */
     bugbear: ["#ffd23a", [6, -29.05]], vulture: ["#ff4a3a", [8.25, -26.75]], dragon: ["#ffd84a", [19.9, -20.2]], giant: ["#ffb060", [5.3, -33.3]]
   };
+  /* W108: Bosse, deren Gestalt anders aussieht als die gleichnamige Grundgestalt oder die noch keine Augen hatten
+     (vermessen aus den Gestalt-Zeichnungen, Ruhehaltung; gilt nur für d.boss). Die Erzpriesterin (kuotoa) und Glasstab
+     (human) sitzen schon richtig. Demogorgon bewusst ohne: demogorgon.js zeichnet ihn in der Arena selbst (nicht über diese
+     Gestalt) und lässt seine Augen schon im eigenen Leuchtdurchgang nach dem Licht glühen. */
+  const EYB = {
+    spider: ["#ff3a3a", [4.74, -8.2], [3.69, -9.16], [2.23, -9.37]], /* Weberin: Augenkranz über dem Kopfbruststück */
+    wasp: ["#ff4a3a", [8.6, -9]], /* Chasme: Facettenauge */
+    druidin: ["#c8f06a", [2.85, -21.35]], /* Ilvara */
+    golem: ["#ffb040", [1.9, -27.65], [3.6, -27.65]], /* Schmiedewächter: Visierschlitz */
+    w49buppido: ["#ffe86a", [3.46, -19.76], [0.55, -19.9]] /* Buppido: große Glotzaugen */
+  };
   /* Arten mit eigener Farbe */
   const EYDEF = { magmaHund: "#ff9a3a", glutling: "#ffb040", glutlingKlein: "#ffb040", leichenskelett: "#e8ff9a" };
   /* Gestalten, die erst „wach“ Augen zeigen */
@@ -112,7 +123,7 @@
   }
   const NULL2 = [0, 0];
   /* nur Gestalten, deren Zeichnung Q.sw/Q.swy liest, schwingen (alle anderen bleiben im Sprite-Zwischenspeicher) */
-  const TEILE = { goblin: 1, rat: 1, wolf: 1, wolfrider: 1, kobold: 1, salamander: 1, harpy: 1, wraith: 1 };
+  const TEILE = { goblin: 1, rat: 1, wolf: 1, wolfrider: 1, kobold: 1, salamander: 1, harpy: 1, wraith: 1, grindylow: 1, quasit: 1 }; /* W108: Grindylow-Fangarme, Quasit-Schwanz */
   const TM = new WeakMap();
   function hatTeile(d) {
     let r = TM.get(d); if (r != null) return r;
@@ -170,7 +181,7 @@
   const AUGEN = []; let augenFrame = -1;
   function frame() { return Z.gfx ? Z.gfx.frame : 0; }
   function augenMerken(c, e, d, s, alpha, time) {
-    const sh = d.shape, E = EY[sh]; if (!E) return;
+    const sh = d.shape, E = (d.boss && EYB[sh]) || EY[sh]; if (!E) return; /* W108: Boss-Augen */
     if (e.sleep || e.disguise || e.hidden > 0 || (NURWACH[sh] && !e.revealed)) return;
     const fr = frame(); if (fr !== augenFrame) { AUGEN.length = 0; augenFrame = fr; }
     /* Helligkeit: ahnungslos matt, wachsam heller, Angriff am hellsten; Tod: aufflackern, erlöschen */
@@ -194,9 +205,10 @@
     if (a && a.phase === "pre" && a.a) { const p = cl(a.t / Math.max(0.01, a.a.pre || 0.3), 0, 1); dy += (1 - (1 - p) * (1 - p)) * 1.2; }
     const dx = (s.auge || 0) * 1.4;
     const col = EYDEF[d.id] || (sh === "human" && d.skin === "#4a3e5e" ? "#ff6a7a" : E[0]);
+    const scA = Math.min(sc, ((Z.gfx && Z.gfx.scale) || sc) * 1.8); /* W108: riesig skalierte Gestalten (Weberin ×3,1) – Augen nicht klotzig */
     for (let i = 1; i < E.length; i++) {
       const p = E[i], x = p[0] + dx, y = p[1] + dy;
-      AUGEN.push(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, sc, I * (i > 1 ? 0.8 : 1), col);
+      AUGEN.push(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, scA, I * (i > 1 ? 0.8 : 1), col);
     }
     stat.augen++;
   }
@@ -265,7 +277,8 @@
   function teilchen(e, d, verz) {
     const max = Z.gq && Z.gq.level === 1 ? 180 : 420; if (TEIL.length >= max * 8) return;
     const glut = rnd() < (d.boss ? 0.55 : 0.45);
-    const x = e.x + e.w * (0.1 + rnd() * 0.8), y = e.y + e.h * (0.15 + rnd() * 0.8);
+    /* W108: Bosse zerfallen aus Rumpf und Kopf (obere ~70 %) – der Boden, auf den gleich die Beute fällt, bleibt frei */
+    const x = e.x + e.w * (0.1 + rnd() * 0.8), y = e.y + e.h * (d.boss ? 0.08 + rnd() * 0.62 : 0.15 + rnd() * 0.8);
     TEIL.push(x, y, (rnd() - 0.5) * 22, -(24 + rnd() * (d.boss ? 60 : 36)), -verz, (glut ? 0.8 : 1.1) + rnd() * (d.boss ? 1.3 : 0.7), glut ? 1 : 0, (glut ? 1.1 : 1) + rnd() * (d.boss ? 1.6 : 1));
     stat.teilchen++;
   }
@@ -388,7 +401,8 @@
       msJeBild: stat.bilder ? +((stat.msLicht + stat.msGegner + stat.msWelt) / stat.bilder).toFixed(3) : 0, msLichtJeBild: stat.bilder ? +(stat.msLicht / stat.bilder).toFixed(3) : 0 }, stat),
     feder: e => { const s = ES.get(e); return s ? { x: s.x, y: s.y, aktiv: s.aktiv, geste: s.ga } : null; },
     pruef: pruef, /* Tests: pruef.an = true → pruef.augen = [x, y, Maßstab, Helligkeit, Farbe, …] des letzten Bildes (Leinwand-Pixel), pruef.welt = Welt→Leinwand */
-    tabelle: EY,
+    tabelle: EY, bossTabelle: EYB, /* W108 */
+    teilchen: () => TEIL.slice(), /* W108 Prüfhilfe: [x, y, vx, vy, t, Leben, Glut?, Größe, …] */
     reset: () => { for (const k in stat) stat[k] = 0; TEIL.length = 0; }
   };
 })();

@@ -1333,14 +1333,19 @@
       }
     }
   }
+  /* W108: Spieler 2 (auch alte Zeichnung/Bär/Fuchs), Heilblüten, Ranken, Band und Kennungen mit der reinen Weltlage – vor
+     Ezekiel gemerkt (drawBeforePlayer); sonst erbten sie Ezekiels Verzerrungen (Umdrehen, Stollen-Größe, Treppe). Schalter wie W99. */
+  let w108M = null;
+  (function w108Haken() { if (!Z.haken || typeof Z.drawBeforePlayer !== "function") return setTimeout(w108Haken, 60); Z.haken.vor("drawBeforePlayer", "w108-koop", a => { const c = a[0]; w108M = K.p2 && c && c.canvas && c.canvas.id === "cv" && c.getTransform ? c.getTransform() : null; }); })();
+  const w108rein = (c, fn) => { if (!w108M || (Z.settings && Z.settings.ebenen99 === false)) return fn(); c.save(); try { c.setTransform(w108M); fn(); } finally { c.restore(); } };
   const dp0 = Z.drawPlayer;
   Z.drawPlayer = function (c, P, t) {
     if (!K.p2 || P !== Z.player || !c || !c.canvas || c.canvas.id !== "cv") return dp0.apply(this, arguments);
-    try { drawP2(c, t); } catch (e) { console.error("koop draw", e); }
+    try { w108rein(c, () => drawP2(c, t)); } catch (e) { console.error("koop draw", e); } // W108: reine Weltlage
     let r;
     if (P.koopDown) { const d = P.dead; P.dead = true; try { r = dp0.apply(this, arguments); } finally { P.dead = d; } }
     else r = dp0.apply(this, arguments);
-    try { drawBand(c, t); drawOverlay(c, t); } catch (e) { console.error("koop draw", e); }
+    try { w108rein(c, () => { drawBand(c, t); drawOverlay(c, t); }); } catch (e) { console.error("koop draw", e); } // W108: reine Weltlage
     return r;
   };
 
