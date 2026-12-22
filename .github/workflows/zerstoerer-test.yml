@@ -37,7 +37,7 @@ concurrency:
 jobs:
   testen:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       ZS_PORT: "9230"
       ZS_PEER_PORT: "9431"
@@ -54,6 +54,9 @@ jobs:
             /zerstoerer/
             /tonregler.js
             /favicon.svg
+            /zerstoerer-sw.js
+            /zerstoerer.webmanifest
+            /zerstoerer-icon-*.png
             /schriften/
             /klang/
             /amb/

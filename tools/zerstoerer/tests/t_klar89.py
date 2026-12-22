@@ -68,8 +68,9 @@ with sync_playwright() as pw:
     # W96: sichtbaren Bodengegner nehmen (nicht versteckt/getarnt/fliegend) und auf Ezekiels Bodenhöhe stellen – früher traf es
     #      gelegentlich einen Lauerer oder die Stelle lag über einer Kante: Gegner nie „im Bild“, Pop-up kam nicht (unter Last).
     pg.evaluate("""() => { delete Z.meta.k89.d.gegner; const P = Z.player, fy = P.y + P.h, cx = P.x + P.w / 2;
+      const fern = e => !!(e.def && (e.def.attacks || e.def.atk || []).some(a => ['shoot', 'lob', 'volley', 'beam'].includes(a.k)));  // Schützen weichen zurück – lieber Nahkämpfer
       const ok = e => !e.dead && !e.dummy && !e.hidden && !e.disguise && !(e.def && (e.def.boss || e.def.fly || e.def.ai === 'ceiling'));
-      const e = Z.enemies.find(ok) || Z.enemies.find(e => !e.dead && !(e.def && e.def.boss)); if (!e) return;
+      const e = Z.enemies.find(q => ok(q) && !fern(q)) || Z.enemies.find(ok) || Z.enemies.find(e => !e.dead && !(e.def && e.def.boss)); if (!e) return;
       let dx = 90; for (const c of [90, -90, 110, -110, 70, -70, 130, -130]) { let g = null; try { g = Z.groundY(cx + c, fy - 2); } catch (_) {} if (g != null && Math.abs(g - fy) < 2) { dx = c; break; } }
       e.hidden = 0; e.x = cx + dx - e.w / 2; e.y = fy - e.h; e.vx = 0; e.vy = 0; e.aware = true; window.__g96 = e; }""")
     T.check("Pop-up „gegner“ erscheint", warte(pg, "Z.klar89.stand().cur === 'gegner'", 8000),
