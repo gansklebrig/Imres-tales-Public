@@ -140,6 +140,7 @@
   function zoomStart(x, y, amp) {
     const cam = Z.cam; if (!cam || !cam.w) return;
     if (Z.wucht77 && Z.wucht77.stand && Z.wucht77.stand().zoomAktiv) return; /* Boss-Zoom läuft schon */
+    if (Z.settings && Z.settings.zoom77 === false) return; /* W115b: Schalter „Zoom-Puls“ (wucht77) aus → auch hier kein Zoom */
     if (uhr - Zm.last < 0.6) return;
     Zm.last = uhr; Zm.t = 0; Zm.amp = amp * Z.shakeK();
     Zm.ox = Math.max(10, Math.min(90, (x - cam.x) / cam.w * 100)); Zm.oy = Math.max(10, Math.min(90, (y - cam.y) / cam.h * 100));
