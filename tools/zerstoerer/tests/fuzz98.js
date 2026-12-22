@@ -103,7 +103,7 @@
       const prog2 = Q ? FZ.program(cfg.seed + 77, cfg.steps, null) : null;
       /* ---------- Takt-Prüfung ---------- */
       let prev = null, prevQ = null, air = 0, q2air = 0, ledgeT = 0, actT = 0, crouchStuck = 0, rollT = 0, cur = "", curLv = lv, grace = 0;
-      const ring = [], seen = {};
+      const ring = [], seen = {}; let w112void = P._voidT; /* W112 */
       const add = (t, extra) => { if (out.finds.length < 30) out.finds.push(Object.assign({ t, step: out.steps, tick: out.ticks, area: Z.level && Z.level.id, macro: cur, p: snap(P), ring: ring.slice(-14) }, extra || {})); };
       const once = (t, extra) => { if (seen[t]) return; seen[t] = 1; add(t, extra); };
       const neu = () => { prev = { x: P.x, y: P.y, w: P.w, h: P.h, g: P.onGround, pl: P.onPlat, inS: !!overlapSolid(P, 0.55) }; prevQ = Q ? { x: Q.x, y: Q.y, inS: !!overlapSolid(Q, 0.55) } : null; air = 0; q2air = 0; };
@@ -124,6 +124,7 @@
         /* Einweg-Planke: stand darauf, ist jetzt tiefer, ohne Runter/Fallen-lassen/Sturzangriff und die Planke ist noch da */
         if (prev.g && prev.pl && !jumpT && P.y + P.h > prev.y + prev.h + 3 && !(P.dropT > 0) && !P.plunge && !inp.held.down && !P.koopDown) {
           const ty = Math.round((prev.y + prev.h) / T); let still = false;
+          if (P.y + P.h > ty * T + 1) /* W112: Füße stehen jetzt AUF der Planke (Stufe herab auf sie) – kein Durchfallen */
           for (let tx = Math.floor((P.x + 0.5) / T); tx <= Math.floor((P.x + P.w - 0.5) / T); tx++) if (W.isPlat(tx, ty) && W.tile(tx, ty) !== 10) still = true; /* wie moveBody: 0,5 px Einzug, an der jetzigen Stelle (Kante verlassen ist kein Fund) */
           if (still) once("platFall", { from: [prev.x, prev.y + prev.h], to: [P.x, P.y + P.h], zust: zust(P), held: Object.keys(inp.held).filter(a => inp.held[a]).join("+") });
         }
@@ -131,9 +132,10 @@
         if (P.act) { actT += 1 / 120; if (actT > 8) once("actStuck", { a: P.act.type + ":" + P.act.phase }); } else actT = 0;
         if (P.rollT > 0) { rollT += 1 / 120; if (rollT > 3) once("rollLong"); } else rollT = 0;
         if (P.climbing) { const tcx = P.ladTx != null ? P.ladTx : Math.floor((P.x + P.w / 2) / T); if (!W.isLadder(tcx, Math.floor((P.y + P.h - 2) / T)) && !W.isLadder(tcx, Math.floor((P.y + P.h * 0.5) / T)) && !W.isLadder(tcx, Math.floor((P.y + 4) / T))) once("climbNoLadder"); }
-        if (P.crouch && !inp.held.down && P.h !== C.H) { const ny = P.y - (C.H - P.h); if (!overlapSolid({ x: P.x, y: ny, w: P.w, h: C.H })) { crouchStuck++; if (crouchStuck > 60) once("crouchStuck"); } else crouchStuck = 0; } else crouchStuck = 0;
+        if (P.crouch && !inp.held.down && P.h !== C.H && !P.koopDown) { /* W112: am Boden liegend (Koop) ist flach gewollt */ const ny = P.y - (C.H - P.h); if (!overlapSolid({ x: P.x, y: ny, w: P.w, h: C.H })) { crouchStuck++; if (crouchStuck > 60) once("crouchStuck"); } else crouchStuck = 0; } else crouchStuck = 0;
         const grounded = P.onGround || P.climbing || P.ledge || P.ringHang || P.grapple || P.dead || P.grabbed;
-        if (grounded) air = 0; else { air += 1 / 120; if (air > 6) once("endlessFall", { air, zust: zust(P) }); }
+        const w112rs = P._voidT !== w112void; w112void = P._voidT; /* W112: Abgrund-Rücksetzung (auch Schleife an einen vom Fuzzer gesetzten Startplatz über dem Abgrund) zählt als Bodenkontakt */
+        if (grounded || w112rs) air = 0; else { air += 1 / 120; if (air > 6) once("endlessFall", { air, zust: zust(P) }); }
         prev = { x: P.x, y: P.y, w: P.w, h: P.h, g: P.onGround, pl: P.onPlat, inS: !!inS };
         if (Q && K.p2 === Q) {
           if (!fin(Q.x) || !fin(Q.y)) { once("p2NaN"); return; }

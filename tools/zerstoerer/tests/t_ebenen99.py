@@ -62,7 +62,7 @@ P2 = """async ([an]) => {
   Z.haken.vor('drawPlayer', 't99', a => { if (a[1] === P2 && M && a[0].canvas && a[0].canvas.id === 'cv') { const t = a[0].getTransform();
     rec.push([t.a / M.a, t.d / M.d, t.b, t.c, t.e - M.e, t.f - M.f]); } });
   const iv = setInterval(() => { E.face = -E.face; }, 45);
-  await new Promise(r => setTimeout(r, 900));
+  await new Promise(r => setTimeout(r, 1800)); /* W99d: unter Last kamen in 0,9 s nur 9 Bilder */
   clearInterval(iv);
   Z.haken.vor('drawPlayer', 't99', () => {}); Z.haken.vor('drawBeforePlayer', 't99m', () => {});
   const schief = rec.filter(x => Math.abs(x[0] - 1) > 0.01 || Math.abs(x[1] - 1) > 0.01 || Math.abs(x[2]) > 0.01 || Math.abs(x[3]) > 0.01 || Math.abs(x[4]) > 0.5 || Math.abs(x[5]) > 0.5);

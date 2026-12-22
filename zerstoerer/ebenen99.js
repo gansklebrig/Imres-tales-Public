@@ -157,6 +157,7 @@
 
   function schnell106() { // W106
     if (Z.gfx && Z.gfx.off && Z.gfx.off.e106) return false;
+    // W106b: Grund steht in stat.nicht106 („zu:<Ebene>“ = noch verschoben/zurückgetreten – der volle Lauf gibt sie frei, sobald sie weg ist)
     for (const k in ZU) { const z = ZU[k]; if (z.dx || z.dy || z.weg || z.durch) { stat.nicht106 = "zu:" + k; return false; } }
     for (const e of EB) { if (e[3] === "fest") continue; const el = document.querySelector(e[1]); if (el && aktiv(e[0], el)) { stat.nicht106 = e[0]; return false; } }
     if (document.querySelector(".weltmeldung")) { stat.nicht106 = "welt"; return false; }
@@ -168,7 +169,7 @@
     stat.laeufe++;
     // W106: Schnellweg – keine bewegliche Ebene sichtbar, nichts verschoben/zurückgetreten, keine Weltmeldung: dann gibt es nichts
     //       abzulegen (Ergebnis wie der volle Lauf), und HUD-/Touch-Lagen, Deckkraft und Gefahren müssen nicht gelesen werden
-    if (schnell106()) { const zm = ZU.meldungen; if (zm) zm.wartet0 = 0; if (Z.ui && Z.ui.w99warte) Z.ui.w99warte = false; stat.schnell106 = (stat.schnell106 || 0) + 1; stat.ms += performance.now() - t0; return; }
+    if (schnell106()) { stat.nicht106 = ""; /* W106b: Grund zurücksetzen – sonst blieb der letzte Grund stehen und sah wie „Schnellweg nie wieder“ aus */ const zm = ZU.meldungen; if (zm) zm.wartet0 = 0; if (Z.ui && Z.ui.w99warte) Z.ui.w99warte = false; stat.schnell106 = (stat.schnell106 || 0) + 1; stat.ms += performance.now() - t0; return; }
     const fe = fest(jetzt), hart = fe.filter(x => x.k[0] === "t").map(x => x.r), hartN = hart.length; /* Touch-Knöpfe zuerst */
     for (const x of fe) if (x.k[0] !== "t") hart.push(x.r);
     const G = gefahrNah(), held = G ? G.held : null, gefN = G ? G.nah : [];
@@ -233,7 +234,7 @@
       const lage = schieb(basis, wahl[0], wahl[1]);
       platz.push(lage);
       /* Gefahr in Heldennähe darunter (oder ein guter Teil des Helden): durchscheinend */
-      const durch = trifft(gefN, lage) || heldAnteil(lage, held) > 0.35;
+      const durch = trifft(gefN, lage) || heldAnteil(lage, held) > 0.35 || (held && schneidet(lage, R(held.left + 3, held.top + 3, held.right - 3, held.bottom - 3))) /* W99d: jede echte Überdeckung des Helden (CI Hochformat: Pop-up nach dem Ausweichen halb über Ezekiel, voll deckend) */;
       if (durch && !z.durch) stat.durch++;
       z.durch = durch; klasse(z, "e99durch", durch);
     }
@@ -253,9 +254,26 @@
   let sigAlt = "", schub = 0, mikro = false;
   function sig99c() {
     let t = document.body.classList.contains("banner-an") ? "B" : "b";
-    for (const e of EB) { const el = document.querySelector(e[1]); t += el ? (el.hidden ? "h" : "s") + el.className.replace(/\s*e99\w+/g, "") + /* eigene Klassen nicht – sonst schaukelt es sich auf */ (e[3] === "meld" ? el.children.length : "") + "|" : "-|"; }
+    for (const e of EB) { const el = document.querySelector(e[1]), z = ZU[e[0]]; t += el && ((z && (z.dx || z.dy)) || e[0] === "banner") ? el.style.transform : ""; /* W99d: auch die Titelkarte selbst – frei.js schiebt sie unter neue Meldungen (nur per style, ohne Klassenwechsel) */ /* W99d: verschobene Ebene, die ihr Modul neu ablegt (Kamera, Neuplatzierung): sofort nachziehen – sonst lag die alte Verschiebung bis zu einem Takt falsch (CI: Sprechblase über der Titelkarte) */
+      t += el ? (el.hidden ? "h" : "s") + el.className.replace(/\s*e99\w+/g, "") + /* eigene Klassen nicht – sonst schaukelt es sich auf */ (e[3] === "meld" ? el.children.length : "") + "|" : "-|"; }
     return t;
   }
+  // W99d: Die Titelkarte ändert Lage/Zustand auch außerhalb des Zeichen-Takts (frei.js schiebt sie per Zeitgeber unter neue
+  //       Meldungen, ui.js nimmt „an“ per Zeitgeber weg, body.banner-an kippt im Meldungs-Takt). Bis zum nächsten Bild lag dann
+  //       eine schon ausgewichene Ebene (CI: Sprechblase) auf ihr. Ein MutationObserver nur auf Titelkarte und body (keine
+  //       Unterbäume – billig) prüft sofort als Mikroaufgabe, noch bevor jemand misst oder malt.
+  function beobachten99d() {
+    const bn = document.getElementById("banner"); if (!bn || !window.MutationObserver) return;
+    const mo = new MutationObserver(() => {
+      if (!an() || !Z.level || mikro) return;
+      const sg = sig99c(); if (sg === sigAlt) return;
+      sigAlt = sg; schub = 4;
+      try { letzt = performance.now(); lauf(letzt); } catch (e) { console.error("ebenen99", e); }
+    });
+    mo.observe(bn, { attributes: true, attributeFilter: ["class", "style", "hidden"] });
+    mo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", beobachten99d); else beobachten99d();
   function takt() {
     const jetzt = performance.now();
     if (!an() || !Z.level) { if (warAn) { allesFrei(); warAn = false; } return; }

@@ -1491,11 +1491,15 @@
   }
   function addSummary() {
     const s = K.summary(); if (!s || !s.figur || !CH[s.figur]) return; /* W40 Balance (Robust) */
+    const box0 = document.querySelector("#modal .mbox"); // W112: Fenster beim Aufruf merken
     setTimeout(() => {
       const box = document.querySelector("#modal .mbox"); if (!box || box.querySelector(".koop-rb")) return;
+      // W112: nur in das Todes-/Ergebnisfenster – wurde es binnen 60 ms durch ein anderes ersetzt (Pause, Einstellungen …), dort nichts
+      // einfügen (vorher: Koop-Zeile im falschen Fenster bzw. Seitenfehler „insertBefore“, wenn dessen .knoepfe tiefer liegt)
+      if (box !== box0 && !box.classList.contains("todfenster")) return;
       const d = document.createElement("p"); d.className = "hinweis koop-rb";
       d.innerHTML = "<b>" + L(["Koop · ", "Co-op · "]) + CH[s.figur].n + "</b>: " + Z.U.fmt(s.dmg) + L([" Schaden, ", " damage, "]) + s.kills + L([" besiegt, ", " defeated, "]) + s.revives + L([" × aufgeholfen, ", " × revived, "]) + s.downs + L([" × gefallen", " × fallen"]);
-      const k = box.querySelector(".knoepfe"); if (k) box.insertBefore(d, k); else box.appendChild(d);
+      const k = box.querySelector(".knoepfe"); if (k && k.parentNode) k.parentNode.insertBefore(d, k); else box.appendChild(d); // W112: .knoepfe kann verschachtelt liegen
     }, 60);
   }
 })();

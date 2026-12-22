@@ -58,7 +58,8 @@ if os.path.exists(os.path.join(WURZEL, "spielesaal.js")):  # im CI (Teil-Checkou
     T.check("Spielesaal: Stand 2026-12-21", re.search(r'stand: "(\d{4}-\d{2}-\d{2})"', eintrag) and re.search(r'stand: "(\d{4}-\d{2}-\d{2})"', eintrag).group(1) >= "2026-12-21", eintrag[-160:])
     vs = [int(m) for m in re.findall(r"zerstoerer-(?:1\.webp|2\.webp|3\.webp|clip\.mp4)\?v=(\d+)", eintrag)]  # W109: ?v=7
     T.check("Spielesaal: Standbilder und Clip mit ?v≥6 (alle gleich)", len(vs) == 4 and min(vs) >= 6 and len(set(vs)) == 1 and "?v=5" not in eintrag, eintrag[:260])
-    T.check("Spielesaal: englischer Text nennt die Startwaffen wie der deutsche", "with only a sword, shield or bow from the armoury" in saal and "without a weapon. Every weapon" not in saal)
+    # W113: Text folgt dem Spiel (Einführung „Ohne Waffe. Natürlich.“, Waffenständer im Lager) – DE und EN nennen den Ständer
+    T.check("Spielesaal: englischer Text nennt die Startwaffen wie der deutsche", "the rack at the camp before the gate holds only the sword, shield, bow and throwing knives" in saal and "am Ständer im Lager vor dem Tor hängen nur Schwert, Schild, Bogen und Wurfmesser" in saal and "without a weapon. Every weapon" not in saal)
     idx = open(os.path.join(WURZEL, "index.html"), encoding="utf-8").read()
     m = re.search(r"spielesaal\.js\?v=(\d{8}w\d+)", idx)
     T.check("index.html lädt spielesaal.js mit Marke 20261221w95", bool(m) and m.group(1) >= "20261221w95", m and m.group(1))

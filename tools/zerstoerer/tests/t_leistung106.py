@@ -4,7 +4,8 @@
    beschrieben – höchstens 0,05 DOM-Änderungen je Bild (vorher 1–2 je Element und Bild: hidden/textContent je Bild).
 2) Namensband (frei.js) ausgeblendet: keine Layout-Abfragen mehr für Hindernisse und Meldungen (vorher ≈ 30 je Sekunde).
 3) Hinweis-Ebenen (ebenen99.js) ohne bewegliche Ebene: Schnellweg – höchstens 1 Layout-Abfrage je Lauf (vorher ≈ 6);
-   erscheint eine Meldung, läuft wieder der volle Weg. (Ruhe abwarten: Gebietsname, Meldungen, Chronik-Zeile, „📖 Neu“/Zielzeile, Pop-up weg.)
+   erscheint eine Meldung, läuft wieder der volle Weg. W106b: Start mit liegender Waffe (Fundkarte, Marke, voller Weg) – nach dem
+   Wegräumen greift der Schnellweg wieder. (Ruhe abwarten: Gebietsname, Meldungen, Chronik-Zeile, „📖 Neu“/Zielzeile, Pop-up weg.)
 4) Erste-Male-Pop-up (klar89.js): Größe nur bei Inhalts-/Fensterwechsel neu gemessen (≤ 4 offsetWidth/-Height je s statt ≈ 27),
    Pop-up liegt im Bild; nach Größenwechsel (860×412) sofort neu gemessen und wieder im Bild.
 5) Grafik-Automatik unter 4× CPU-Drosselung: Stufe nur abwärts, höchstens 2 Meldungen „Grafik automatisch angepasst“ in 12 s.
@@ -43,16 +44,23 @@ with sync_playwright() as pw:
     pg.evaluate("() => { Z.ui.modalOpen && Z.ui.close(); __z.god(true); __z.area('glut'); }")
     warte(pg, "Z.level && Z.level.id === 'glut'", 10000)
     pg.wait_for_timeout(1500)
-    pg.evaluate("() => { Z.ui.modalOpen && Z.ui.close(); __z.god(true); Z.klar89.still(); Z.ui.clearNotes && Z.ui.clearNotes(); const P = Z.player; P.glut = 0; P.keys = 0; for (const e of Z.enemies) { e.x = P.x + 4000; e.aware = false; } }")
+    # W106b: wie im CI – eine Waffe liegt direkt neben Ezekiel (Fundkarte + Aufheben-Marke, voller Weg, Karte verschoben) …
+    pg.evaluate("() => { Z.ui.modalOpen && Z.ui.close(); const P = Z.player, it = Z.makeItem('kurzschwert', 0, 1); Z.spawnPickup('item', P.x + 16, P.y + P.h - 2, { it, vx: 0, vy: 0 }); }")
+    karte = warte(pg, "!document.getElementById('card').hidden || !!(document.getElementById('k89marke') && !document.getElementById('k89marke').hidden)", 5000)
+    pg.wait_for_timeout(600)
+    # … dann alles Aufsammelbare entfernen (verschieben reicht nicht: die Karte blieb) – danach muss der Schnellweg wieder greifen
+    pg.evaluate("() => { Z.ui.modalOpen && Z.ui.close(); __z.god(true); Z.klar89.still(); Z.ui.clearNotes && Z.ui.clearNotes(); const P = Z.player; P.glut = 0; P.keys = 0; for (const e of Z.enemies) { e.x = P.x + 4000; e.aware = false; } Z.pickups.splice(0, Z.pickups.length); }")
     # Namensband weg, keine Meldung, keine Weltmeldung
     ruhig = warte(pg, """(() => { const bn = document.getElementById('banner'); const m = document.getElementById('meldungen');
       const lz = document.getElementById('lx102ziel'), k = document.getElementById('k89');
       return (bn.hidden || (!bn.classList.contains('an') && +getComputedStyle(bn).opacity <= 0.02)) && (!m || !m.children.length) && !document.querySelector('.weltmeldung')
-        && (!lz || lz.hidden) && (!k || !k.classList.contains('an')) && !document.querySelector('#w56-chronik.an, #k89lupe.an, #e64.an, #k68.an'); })()""", 30000)
+        && (!lz || lz.hidden) && (!k || !k.classList.contains('an')) && !document.querySelector('#w56-chronik.an, #k89lupe.an, #e64.an, #k68.an')
+        && document.getElementById('card').hidden && (!document.getElementById('k89marke') || document.getElementById('k89marke').hidden); })()""", 30000)
     pg.wait_for_timeout(1600)  # Namensband-Übergang sicher vorbei (frei.js liest die Deckkraft nur 1,5 s nach dem Ausblenden)
     r = pg.evaluate(ZAEHLE, [2500, HUD])
     nb = max(1, r["bilder"])
-    T.check("Messung: ruhiges Bild (kein Namensband, keine Meldung), Bilder gezeichnet", ruhig and r["bilder"] >= 5, {k: r[k] for k in ("s", "bilder", "laeufe", "schnell")})
+    T.check("Start mit liegender Waffe: Fundkarte/Marke erschien", karte)
+    T.check("Messung: ruhiges Bild (kein Namensband, keine Meldung, Fundkarte/Marke weg), Bilder gezeichnet", ruhig and r["bilder"] >= 5, {k: r[k] for k in ("s", "bilder", "laeufe", "schnell")})
 
     # ---------- 1) HUD nur bei Änderung ----------
     for sel in HUD:
