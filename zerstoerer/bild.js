@@ -2464,39 +2464,55 @@
       for (let x = a0; x <= a1; x += 2) { const wx = x * T + (a1 - a0 >= 1 ? T : T / 2); pushL(wx, y, 78, C_LAVA, 0.5 * flick(5, t, x), 0); }
     }
   }
-  function gebietsLicht(t, vis, dark, P) {
+  /* Lichtquellen je Herkunft: See, Türen, Held, Geschosse, Gegner, Gefahren, Beute */
+  function seeLicht() {
     /* R41 See: weicher grün-türkiser Schein über der Wasseroberfläche (alle drei Kacheln) */
-    if (!dark && G.seeN) for (let i = 0; i < G.seeN; i += 3) { const a0 = G.see[i], a1 = G.see[i + 1], y = G.see[i + 2] * T + 10; for (let x = a0; x <= a1; x += 3) pushL(x * T + 8, y, 56, C_SEE, 0.3, 0); }
-    if (!dark && lv.doors) for (const d of lv.doors) {
+    for (let i = 0; i < G.seeN; i += 3) { const a0 = G.see[i], a1 = G.see[i + 1], y = G.see[i + 2] * T + 10; for (let x = a0; x <= a1; x += 3) pushL(x * T + 8, y, 56, C_SEE, 0.3, 0); }
+  }
+  function tuerLicht(t, vis) {
+    if (lv.doors) for (const d of lv.doors) {
       if (d.kind === "entry") continue; const x = d.x * T + 8, y = d.y * T - 4; if (!vis(x, y)) continue;
       if (d.kind === "gate") { pushL(x, y - 10, 96, C_WRATH, 0.32 * flick(4, t, d.x), 0); continue; }
       const dir = Z.exitDir ? Z.exitDir(null, d.to) : "side", locked = d.locked && !(Z.run && Z.run.doorsOpen);
       pushL(x, y - 8, 84, DOORC[dir] || DOORC.side, (locked ? 0.12 : 0.34) * flick(4, t, d.x), 0);
     }
-    if (P && !P.dead) {
-      /* Ezekiels Darkin-Glutadern: schwacher, pulsierender roter Schein; im Zorn lodernd */
-      const cx = P.x + P.w / 2, wr = P.wrath > 0, pu = 0.5 + 0.5 * Math.sin(t * 3);
-      pushL(cx, P.y + 13, wr ? 120 : 58, wr ? C_WRATH : C_DARKIN, (wr ? 0.55 + 0.1 * Math.sin(t * 10) : 0.2) * (0.82 + 0.18 * pu), 0);
-      const it = P.act && P.act.it ? P.act.it : P.slots && P.slots.a1, wg = weaponGlow(it);
-      if (wg) { const atk = P.act && P.act.phase === "act" ? 1.7 : P.act ? 1.25 : 1; pushL(cx + (P.face || 1) * 12, P.y + 14, 64 * Math.min(1.4, atk), wg, 0.26 * atk * flick(1, t, 3), atk > 1.5 ? 16 : 0); }
-    }
+  }
+  function heldLicht(t, P) {
+    if (!P || P.dead) return;
+    /* Ezekiels Darkin-Glutadern: schwacher, pulsierender roter Schein; im Zorn lodernd */
+    const cx = P.x + P.w / 2, wr = P.wrath > 0, pu = 0.5 + 0.5 * Math.sin(t * 3);
+    pushL(cx, P.y + 13, wr ? 120 : 58, wr ? C_WRATH : C_DARKIN, (wr ? 0.55 + 0.1 * Math.sin(t * 10) : 0.2) * (0.82 + 0.18 * pu), 0);
+    const it = P.act && P.act.it ? P.act.it : P.slots && P.slots.a1, wg = weaponGlow(it);
+    if (wg) { const atk = P.act && P.act.phase === "act" ? 1.7 : P.act ? 1.25 : 1; pushL(cx + (P.face || 1) * 12, P.y + 14, 64 * Math.min(1.4, atk), wg, 0.26 * atk * flick(1, t, 3), atk > 1.5 ? 16 : 0); }
+  }
+  function geschossLicht(t, vis) {
     for (const p of Z.projs) {
       const k = p.k; if (!k || !vis(p.x, p.y)) continue;
       if (k.glow || k.fire || k.wave || k.ground) pushL(p.x, p.y, k.wave ? 78 : 62, colRGB(k.glow || k.col), k.wave ? 0.5 : 0.55, k.glow || k.fire ? 12 : 0);
       else if (p.kind === "bombe" || p.kind === "e_bombe") pushL(p.x, p.y - 3, 26, C_FIRE, 0.4 * flick(1, t, p.x), 5);
     }
+  }
+  function gegnerLicht(t, vis) {
     for (const e of Z.enemies) {
       if (e.dead || e.hidden > 0 || !e.def) continue; const df = e.def;
       if (!(df.glow || df.shape === "wisp")) continue;
       const x = e.x + e.w / 2, y = e.y + e.h / 2; if (!vis(x, y)) continue;
       pushL(x, y, 70 + e.w, colRGB(typeof df.glow === "string" ? df.glow : df.c || "#ffb040"), 0.42 * flick(4, t, e.x * 0.1), 10);
     }
+  }
+  function gefahrenLicht(t, vis) {
     for (const h of Z.hazards) {
       const k = h.kind; if (k !== "fire" && k !== "column" && k !== "strike" && k !== "breath" && k !== "lava") continue; if (!vis(h.x, h.y)) continue;
       const rgb = h.col ? colRGB(h.col) : k === "strike" ? C_STRIKE : C_FIRE;
       pushL(h.x, h.y - 12, k === "column" || k === "strike" ? 96 : 76, rgb, 0.55 * flick(1, t, h.x), 0);
     }
+  }
+  function beuteLicht(t, vis) {
     for (const p of Z.pickups) if ((p.kind === "chest" || p.kind === "item" || p.kind === "scroll") && vis(p.x, p.y)) pushL(p.x, p.y - 8, 44, C_GOLD, 0.2 * flick(4, t, p.x), 0);
+  }
+  function gebietsLicht(t, vis, dark, P) {
+    if (!dark) { seeLicht(); tuerLicht(t, vis); }
+    heldLicht(t, P); geschossLicht(t, vis); gegnerLicht(t, vis); gefahrenLicht(t, vis); beuteLicht(t, vis);
   }
   function ringLicht(cam, t, lvl, dt, vis) {
     /* Ringe der Effekte (Explosionen, Zauber, schwere Treffer) leuchten kurz in ihrer Farbe */
@@ -2951,6 +2967,8 @@
     const S = G.scale;
     const ox = Math.round((-cam.x + FX.shakeX) * S) / S, oy = Math.round((-cam.y + FX.shakeY) * S) / S;
     const WT = () => c.setTransform(S, 0, 0, S, ox * S, oy * S);
+    /* eine Bildschicht: ein Fehler darin wird gemeldet und lässt die übrigen Schichten stehen; heil = danach aufräumen */
+    const schicht = (k, malen, heil) => { try { malen(); } catch (err) { rFail(c, k, err); WT(); if (heil) heil(); } };
     WT();
     const pf = Z.prof, tm = pf ? () => performance.now() : null; let t0 = pf ? tm() : 0;
     const mark = k => { if (pf) { c.getImageData(0, 0, 1, 1); const n = tm(); pf[k] = (pf[k] || 0) + n - t0; t0 = n; } };
@@ -2958,40 +2976,40 @@
     hintergrundMalen(c, dt, cam, WT, mark, lay);
     /* Riesen im Hintergrund (Demogorgon im Herz des Sees): hinter Boden und Plattformen */
     if (lv.arena === "demogorgon" && leanBack() && !Z.gq.mini) fangarmeLean(c, cam, t);
-    try { Z.drawBehindTiles && Z.drawBehindTiles(c, cam, t); } catch (err) { rFail(c, "dahinter", err); WT(); }
-    try { drawTiles(c, cam); } catch (err) { rFail(c, "kacheln", err); WT(); G.chunks.clear(); }
+    schicht("dahinter", () => Z.drawBehindTiles && Z.drawBehindTiles(c, cam, t));
+    schicht("kacheln", () => drawTiles(c, cam), () => G.chunks.clear());
     if (cam.y < 0 || cam.y + cam.h > lv.H * T) felsRand(c, cam);
     mark("tiles");
-    try { Z.nachKacheln105 && Z.nachKacheln105(c, cam, t); } catch (err) { rFail(c, "stimmung", err); WT(); } // W105: Gebiets-Atmosphäre (stimmung105.js) – hinter allem außer der Rückwand
-    try { drawLiquids(c, cam, t); } catch (err) { rFail(c, "fluessig", err); WT(); }
-    try { drawDecor(c, cam, t); } catch (err) { rFail(c, "deko", err); WT(); }
-    try { Z.drawMidLife && Z.drawMidLife(c, cam, t); } catch (err) { rFail(c, "mittelleben", err); WT(); }
+    schicht("stimmung", () => Z.nachKacheln105 && Z.nachKacheln105(c, cam, t)); // W105: Gebiets-Atmosphäre (stimmung105.js) – hinter allem außer der Rückwand
+    schicht("fluessig", () => drawLiquids(c, cam, t));
+    schicht("deko", () => drawDecor(c, cam, t));
+    schicht("mittelleben", () => Z.drawMidLife && Z.drawMidLife(c, cam, t));
     mark("decor");
-    try { drawDoors(c, t); } catch (err) { rFail(c, "tueren", err); WT(); }
-    try { Z.drawWorldProps && Z.drawWorldProps(c, t); } catch (err) { rFail(c, "requisiten", err); WT(); }
-    try { pickupBack(c, t); Z.drawPickups(c, t); pickupFront(c, t); } catch (err) { rFail(c, "beute", err); WT(); }
-    try { Z.drawHazards(c, t); } catch (err) { rFail(c, "gefahren", err); WT(); }
-    try { Z.drawParcours && Z.drawParcours(c, t); } catch (err) { rFail(c, "parcours", err); WT(); }
+    schicht("tueren", () => drawDoors(c, t));
+    schicht("requisiten", () => Z.drawWorldProps && Z.drawWorldProps(c, t));
+    schicht("beute", () => { pickupBack(c, t); Z.drawPickups(c, t); pickupFront(c, t); });
+    schicht("gefahren", () => Z.drawHazards(c, t));
+    schicht("parcours", () => Z.drawParcours && Z.drawParcours(c, t));
     mark("misc");
-    for (const e of Z.enemies) if (e.def.boss && e.def.shape === "demogorgon") { try { Z.drawEnemy(c, e, t); } catch (err) { rFail(c, "gegner:" + e.def.shape, err); WT(); } }
-    try { FX.draw(c, false); } catch (err) { rFail(c, "fx-hinten", err); WT(); }
-    for (const a of Z.allies) { try { Z.drawAlly(c, a, t); } catch (err) { rFail(c, "verbuendete", err); WT(); } }
-    for (const e of Z.enemies) if (!(e.def.boss && e.def.shape === "demogorgon")) { const rd = e.def.boss ? 300 : 80; if (e.x > cam.x - rd && e.x < cam.x + cam.w + rd && e.y > cam.y - 120 && e.y < cam.y + cam.h + rd) { try { Z.drawEnemy(c, e, t); } catch (err) { rFail(c, "gegner:" + (e.def.shape || e.def.id), err); WT(); } } }
+    for (const e of Z.enemies) if (e.def.boss && e.def.shape === "demogorgon") schicht("gegner:" + e.def.shape, () => Z.drawEnemy(c, e, t));
+    schicht("fx-hinten", () => FX.draw(c, false));
+    for (const a of Z.allies) schicht("verbuendete", () => Z.drawAlly(c, a, t));
+    for (const e of Z.enemies) if (!(e.def.boss && e.def.shape === "demogorgon")) { const rd = e.def.boss ? 300 : 80; if (e.x > cam.x - rd && e.x < cam.x + cam.w + rd && e.y > cam.y - 120 && e.y < cam.y + cam.h + rd) schicht("gegner:" + (e.def.shape || e.def.id), () => Z.drawEnemy(c, e, t)); }
     mark("enemies");
-    try { Z.drawBeforePlayer && Z.drawBeforePlayer(c); } catch (err) { rFail(c, "vor-spieler", err); WT(); }
+    schicht("vor-spieler", () => Z.drawBeforePlayer && Z.drawBeforePlayer(c));
     if (Z.player) {
       try { Z.drawPlayer(c, Z.player, t); if (pFail) pFail = 0; G.pDrawn = G.frame; }
       catch (err) { rFail(c, "spieler", err); WT(); try { notSpieler(c, Z.player); } catch (_) { ctxReset(c); } WT(); pHeal(); }
     }
-    try { Z.drawProjs(c); } catch (err) { rFail(c, "geschosse", err); WT(); }
-    try { Z.drawGadgets && Z.drawGadgets(c, t); } catch (err) { rFail(c, "werkzeuge", err); WT(); }
-    try { FX.drawSmears(c); FX.draw(c, true); } catch (err) { rFail(c, "fx-vorne", err); WT(); }
+    schicht("geschosse", () => Z.drawProjs(c));
+    schicht("werkzeuge", () => Z.drawGadgets && Z.drawGadgets(c, t));
+    schicht("fx-vorne", () => { FX.drawSmears(c); FX.draw(c, true); });
     mark("fx");
-    try { fog(c, cam); } catch (err) { rFail(c, "nebel", err); WT(); }
+    schicht("nebel", () => fog(c, cam));
     let merged = false;
-    try { merged = lightPass(c, cam, W, H, -ox, -oy); } catch (err) { rFail(c, "licht", err); WT(); }
+    schicht("licht", () => { merged = lightPass(c, cam, W, H, -ox, -oy); });
     mark("light");
-    try { Z.drawAfterLight && Z.drawAfterLight(c, cam, W, H, t); } catch (err) { rFail(c, "nach-licht", err); WT(); }
+    schicht("nach-licht", () => Z.drawAfterLight && Z.drawAfterLight(c, cam, W, H, t));
     try { if (pkFly.length) pkFlyDraw(c); else pkT = G.time; } catch (err) { rFail(c, "beuteflug", err); pkFly.length = 0; }
     /* Bildschirmblitz und Vignette */
     c.setTransform(1, 0, 0, 1, 0, 0);

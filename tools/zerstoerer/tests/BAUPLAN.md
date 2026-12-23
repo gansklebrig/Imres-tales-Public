@@ -16,7 +16,7 @@ Zahlen in Dateinamen (`klar89.js`, `licht86.js`) sind nur die Nummer der Arbeits
 
 | Aufgabe | Dateien |
 |---|---|
-| Grundlagen: Zufall, Eingabe, Ton, Partikel, Kamera, Helfer `Z.U` | `kern.js`, Listen an Spielfunktionen: `haken.js` |
+| Grundlagen: Zufall, Eingabe, Ton, Partikel, Kamera, Helfer `Z.U` (Farben `rgb/mische/toene/rgba`, Lichtfleck `fleck`, `zahnrad`, `flaemmchen`, Kachelprüfungen) | `kern.js`, Listen an Spielfunktionen: `haken.js` |
 | Welt bauen, Kollision, Orte | `welt.js`, Kachelabfragen `Z.world` in `kampf.js`, `parcours.js`, `ebenen.js`, `erkundung.js`, `platz.js` |
 | Ezekiel: Bewegung, Schläge, Schaden | `kampf.js`, `steuerung.js`, `steuer74.js`, `kampfkunst.js`; aus Fels und Kanten halten: `bewegungsnetz.js`; sicher in der Blende: `blende.js` |
 | Waffen, Fähigkeiten, Segen (Werte) | `daten.js`, `werkzeuge.js`, `waffen38.js`, `fluchkraft.js`, `runen.js`, `synergie69.js`, `ausgleich.js` (Zahlen-Feinabgleich) |
@@ -49,6 +49,9 @@ Zahlen in Dateinamen (`klar89.js`, `licht86.js`) sind nur die Nummer der Arbeits
 - **Neue Gabe**: Eintrag in der Liste `G` und ein Block in `WIRKUNG` (`mutationen.js`).
 - **Neues Geschoss / neue Bodengefahr**: Werte in `Z.PK` bzw. `spawnHazard`, Malfunktion in `Z.geschossBild` / `Z.gefahrBild`; das Ende eines Geschosses in `ENDE_ART`.
 - **Neuer Boss**: Regeln in `Z.BOSSDEF` + `extend(...)` (bossphasen.js), Gestalt mit `BG.reg(id, {...})`, Texte in `BOSS` (erzaehlung67.js: Begrüßung `b`, letzte Worte `l`, Sieg über Ezekiel `s`). Beim Malen hilft `pflege/atelier.py` (Boss groß, jede Pose); Hände, Gewänder, Fangarme gibt es fertig: `BG.klaue`, `BG.gewand`, `BG.tentakel`, `BG.kette`, Augen `BG.auge`.
+- **Neue Falle**: Platzbedarf in `TRAPPLACE`/`PLATZ` (welt.js), Verhalten und Bild in `D` (fallen.js).
+- **Neue Bildschicht**: in `G.render` (bild.js) eine Zeile `schicht("name", () => …)` – ein Fehler darin lässt alle anderen Schichten stehen.
+- **Neue Haltung des Helden**: Schläge in `stossPose`/`schwungPose`, Leerlaufgesten in `GESTEN` (figuren.js); `ablauf(act)` liefert den Fortschritt je Phase.
 - **Steckt etwas im Fels?** `Z.world.imFels(x, y, w, h, luft)`.
 
 ## Umbauen ohne Angst
@@ -58,6 +61,7 @@ Zahlen in Dateinamen (`klar89.js`, `licht86.js`) sind nur die Nummer der Arbeits
    Zustand **und** Bild müssen in jedem Schritt übereinstimmen.
    Für Kampfregeln zusätzlich `pflege/trefferprobe.py 9260 9230 10`: rund tausend ausgewürfelte Treffer und Verletzungen mit Runen, Paarungen,
    Gaben, Eliten und Zuständen – Schaden, Leben, Zustände und alle Statistiken müssen gleich sein.
+   Für Tod und Beute `pflege/todprobe.py 9260 9230` (jeder Gegner, jede Todesart), für das Zeichnen des Helden `pflege/haltungsprobe.py 9260 9230`.
 3. Die passenden Tests aus `LIESMICH.md`, vor dem Veröffentlichen alle (`alle.py`).
 
 Suchhilfen in `pflege/`: `komplex.js` (verschachteltste Funktionen), `wieder.js` (oft wiederholte Ausdrücke), `undef.js` (vergessene Namen).

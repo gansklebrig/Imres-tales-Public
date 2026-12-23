@@ -3193,22 +3193,22 @@
     /* keine Kombi-Fallen: Bodenfallen nicht direkt neben Gruben, Schachtöffnungen, Stacheln oder Flüssigkeit */
     const pitNear = (x0, x1, fy) => { for (let x = x0 - 2; x <= x1 + 2; x++) { const v = g(x, fy + 1), w = g(x, fy); if (v === 0 || v === 3 || v === 5 || v === 6 || v === 9 || w === 3 || w === 5 || w === 6) return true; } return false; };
     const runOf = (x, y, max) => { let x1 = x; while (x1 - x < max && standable(lv, x1 + 1, y, 3) && g(x1 + 1, y + 1) === 1) x1++; return x1; };
-    function tryPlace(kind, x, y) {
-      const pl = TRAPPLACE[kind] || "boden";
-      if (pl === "boden") {
+    /* Platzsuche je Bauart der Falle (TRAPPLACE): prüft Boden, Decke, Wand und Freiraum und setzt sie, wenn es passt */
+    const PLATZ = {
+      boden(kind, x, y, pl) {
         const fy = floorAt(x, y); if (fy < 0 || !free(x, fy)) return false;
         if (!(standable(lv, x, fy, 3) && standable(lv, x - 1, fy, 3) && standable(lv, x + 1, fy, 3) && g(x, fy + 1) === 1 && g(x - 1, fy + 1) !== 9 && g(x + 1, fy + 1) !== 9)) return false;
         if (pitNear(x, x, fy)) return false;
         add(kind, x, fy); return true;
-      }
-      if (pl === "tor") {
+      },
+      tor(kind, x, y, pl) {
         const fy = floorAt(x, y); if (fy < 0 || !free(x, fy)) return false;
         if (!(standable(lv, x - 1, fy, 3) && standable(lv, x + 1, fy, 3) && g(x, fy + 1) === 1) || pitNear(x, x, fy)) return false;
         let h = 0; while (h < 10 && g(x, fy - h - 1) === 0) h++;
         if (h < 2 || h > 9 || !solid(g(x, fy - h - 1))) return false; /* auch unter höheren Bögen (Torhof hat hohe Räume) */
         add(kind, x, fy, { h: h + 1 }); return true;
-      }
-      if (pl === "decke" || pl === "pendel") {
+      },
+      decke(kind, x, y, pl) {
         const cy = ceilAt(x, y); if (cy < 0) return false;
         const d = dropOf(x, cy, 13), fy = cy + d;
         if (pl === "decke" ? d < 3 || d > 9 : d < 7) return false;
@@ -3216,8 +3216,8 @@
         if (kind === "hammer" && d > 6) return false;
         if (!standable(lv, x, fy, 2) || !free(x, fy) || !free(x, cy)) return false;
         add(kind, x, cy, { d }); return true;
-      }
-      if (pl === "wand") {
+      },
+      wand(kind, x, y, pl) {
         let fy = floorAt(x, y); if (fy < 0) return false;
         /* am Boden entlang bis zur nächsten Wand gehen – dort sitzt die Falle */
         for (let s = 0, dd = x < (Math.floor(x / CW) * CW + CW / 2) ? -1 : 1; s < 12 && standable(lv, x + dd, fy, 2); s++) x += dd;
@@ -3228,8 +3228,8 @@
           if (run >= 6) { if (kind === "<") add(dir > 0 ? ">" : "<", x, fy - 1); else add(kind, x, fy, { dir, run }); return true; }
         }
         return false;
-      }
-      if (pl === "spann" || pl === "luft") {
+      },
+      spann(kind, x, y, pl) {
         const fy = floorAt(x, y); if (fy < 0 || !free(x, fy)) return false;
         while (standable(lv, x - 1, fy, 3) && g(x - 1, fy + 1) === 1 && x > Math.floor(x / CW) * CW + 1 && pl === "luft") x--;
         const x1 = runOf(x, fy, pl === "luft" ? 9 : 7), need = pl === "luft" ? 5 : 4;
@@ -3238,8 +3238,10 @@
         if (kind === "z") { for (let q = x; q <= x1; q++) lv.traps.push({ t: "z", x: q, y: fy }); taken.push([x, fy]); return true; }
         add(kind, x, fy, { x1 }); return true;
       }
-      return false;
-    }
+    };
+    PLATZ.pendel = PLATZ.decke;
+    PLATZ.luft = PLATZ.spann;
+    const tryPlace = (kind, x, y) => { const pl = TRAPPLACE[kind] || "boden"; return PLATZ[pl] ? PLATZ[pl](kind, x, y, pl) : false; };
     for (const k in lv.cells) {
       const c = lv.cells[k];
       if (c === lv.startCell || c.kind === "secret") continue;

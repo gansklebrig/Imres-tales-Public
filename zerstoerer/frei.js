@@ -65,6 +65,8 @@
     let y = top0;
     if (barOn) { /* liegt das Namensband (noch sichtbar) im Weg, auch darunter */
       let lim = bb.getBoundingClientRect().bottom;
+      const cv = document.getElementById("cv"), rc = boss && Z.boss && Z.bossLabelY && cv ? cv.getBoundingClientRect() : null;
+      if (rc && rc.height > 0) lim = Math.max(lim, rc.top + (Z.bossLabelY() - Z.cam.y + 7) * rc.height / Z.cam.h); /* auch unter den Namen des Boss-Angriffs */
       const bn = document.getElementById("banner");
       if (bn && !bn.hidden && +getComputedStyle(bn).opacity > 0.12) { const r = bn.getBoundingClientRect(); if (r.height > 0 && r.bottom < innerHeight * 0.6) lim = Math.max(lim, r.bottom); }
       if (top0 < lim + 4) y = lim + 6;

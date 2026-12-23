@@ -1173,27 +1173,37 @@
       if ((st === 3 && !mn) || (st === 6 && !ln)) playNote("pos", tone(0, p.root - 12), t, 0.11, beat * 0.6, M.busCmb);
     }
   }
+  /* Trommeln (Aufnahmen): Zurückgenommenes, Verschnaufpause oder voller Schlag aus tiefer, mittlerer und hoher Trommel, Wirbel und Sub-Trommel */
   function kTrommeln(s) {
-    const { p, t, beat, I, st, bar, hum, hi3, boss, kB, brk, build, drv, alt, half, bph, wut, fill, ln, mn } = s;
-    /* Trommeln (Aufnahmen) */
-    const [lo, mid, hi] = p.dr || [];
-    if (half) { if (lo && st === 0) hit(lo, t, 0.8, 0.94, undefined, false, true); if (mid && st === 4) hit(mid, t, 0.62, 0.9); if (st === 0) kick(t, 0.55); }
-    else if (brk) { if (lo && st === 0) hit(lo, t, kB % 2 ? 0.35 : 0.5, 0.95, undefined, false, true); if (st === 0 || st === 4) kick(t, st ? 0.25 : 0.4); }
-    else {
-      if (lo) { if (st === 0) hit(lo, t, 0.75, 1, undefined, false, true); if ((I > 0.35 || hi3 || drv) && (alt ? st === 5 : (st === 3 || st === 6))) hit(lo, t, 0.45, 1.06); }
-      if (mid) {
-        if (alt) { if (st === 2 || st === 6) hit(mid, t, 0.45); }
-        else if ((I > 0.5 || hi3 || drv) && st === 4) hit(mid, t, 0.5);
-        const fl = (bar % 4 === 3 && (I > 0.6 || hi3)) || (build && kB === 7) || (boss && bph >= 2 && bar % 2 === 1 && !mn); /* minimal: kein Zusatz-Fill in Phase 3 */
-        if (fl && st >= 5) { hit(mid, t, 0.3 + (st - 5) * 0.08, 1.15); if (!ln || st === 7) hit(mid, t + beat / 2, 0.25 + (st - 5) * 0.08, 1.2); }
-        if (build && kB === 7 && st < 5) hit(mid, t, 0.1 + st * 0.04, 1.2);
-        if (fill) { const k = st % 4 - 2; hit(mid, t, 0.3 + k * 0.12, 1.12); hit(mid, t + beat / 2, 0.36 + k * 0.12, 1.2); }
-      }
-      if (hi && (hi3 || I > 0.72 || M.rage > 0.3 || drv) && st % 2 === 1 && !(ln && (wut || bph >= 1 || mn) && st % 4 === 3) && !(mn && (wut || bph >= 1))) hit(hi, hum(), hi === "amboss" ? 0.12 : 0.22, 1 + rnd(-0.03, 0.03));
-      if ((bar % 8 === 7 && st === 4 && (I > 0.6 || hi3)) || (build && kB === 7 && st === 0) || (wut && st === 0 && bar % 4 === 3)) hit("timproll", t, 0.22);
-      /* Sub-Trommel: stützt die tiefe Trommel; im Boss und beim Treiben auf allen Vierteln */
-      if (st === 0 || ((boss || drv) && st % 2 === 0) || ((I > 0.35 || hi3) && (st === 3 || st === 6))) kick(t, st === 0 ? 0.5 : drv ? 0.42 : 0.34);
-    }
+    const { p, t, st, kB, brk, half } = s, [lo, mid] = p.dr || [];
+    if (half) { if (lo && st === 0) hit(lo, t, 0.8, 0.94, undefined, false, true); if (mid && st === 4) hit(mid, t, 0.62, 0.9); if (st === 0) kick(t, 0.55); return; }
+    if (brk) { if (lo && st === 0) hit(lo, t, kB % 2 ? 0.35 : 0.5, 0.95, undefined, false, true); if (st === 0 || st === 4) kick(t, st ? 0.25 : 0.4); return; }
+    tTief(s); tMitte(s); tHoch(s); tWirbel(s);
+  }
+  function tTief(s) {
+    const { p, t, I, st, hi3, drv, alt } = s, lo = (p.dr || [])[0]; if (!lo) return;
+    if (st === 0) hit(lo, t, 0.75, 1, undefined, false, true);
+    if ((I > 0.35 || hi3 || drv) && (alt ? st === 5 : (st === 3 || st === 6))) hit(lo, t, 0.45, 1.06);
+  }
+  function tMitte(s) {
+    const { p, t, beat, I, st, bar, hi3, boss, kB, build, drv, alt, bph, fill, ln, mn } = s, mid = (p.dr || [])[1]; if (!mid) return;
+    if (alt) { if (st === 2 || st === 6) hit(mid, t, 0.45); }
+    else if ((I > 0.5 || hi3 || drv) && st === 4) hit(mid, t, 0.5);
+    const fl = (bar % 4 === 3 && (I > 0.6 || hi3)) || (build && kB === 7) || (boss && bph >= 2 && bar % 2 === 1 && !mn); /* minimal: kein Zusatz-Fill in Phase 3 */
+    if (fl && st >= 5) { hit(mid, t, 0.3 + (st - 5) * 0.08, 1.15); if (!ln || st === 7) hit(mid, t + beat / 2, 0.25 + (st - 5) * 0.08, 1.2); }
+    if (build && kB === 7 && st < 5) hit(mid, t, 0.1 + st * 0.04, 1.2);
+    if (fill) { const k = st % 4 - 2; hit(mid, t, 0.3 + k * 0.12, 1.12); hit(mid, t + beat / 2, 0.36 + k * 0.12, 1.2); }
+  }
+  function tHoch(s) {
+    const { p, I, st, hum, hi3, drv, bph, wut, ln, mn } = s, hi = (p.dr || [])[2], druck = wut || bph >= 1; if (!hi || st % 2 !== 1) return;
+    if (!(hi3 || I > 0.72 || M.rage > 0.3 || drv) || (ln && (druck || mn) && st % 4 === 3) || (mn && druck)) return;
+    hit(hi, hum(), hi === "amboss" ? 0.12 : 0.22, 1 + rnd(-0.03, 0.03));
+  }
+  function tWirbel(s) {
+    const { t, I, st, bar, hi3, boss, kB, build, drv, wut } = s;
+    if ((bar % 8 === 7 && st === 4 && (I > 0.6 || hi3)) || (build && kB === 7 && st === 0) || (wut && st === 0 && bar % 4 === 3)) hit("timproll", t, 0.22);
+    /* Sub-Trommel: stützt die tiefe Trommel; im Boss und beim Treiben auf allen Vierteln */
+    if (st === 0 || ((boss || drv) && st % 2 === 0) || ((I > 0.35 || hi3) && (st === 3 || st === 6))) kick(t, st === 0 ? 0.5 : drv ? 0.42 : 0.34);
   }
   function kTicks(s) {
     const { p, t, beat, I, st, hi3, kB, brk, build, drv, half, wut } = s;

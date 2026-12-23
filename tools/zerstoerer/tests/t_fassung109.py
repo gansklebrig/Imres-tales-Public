@@ -4,8 +4,8 @@
 2) Kleine Funde aus dem Schluss-Rundgang:
    – Interaktions-Hinweis (#prompt) wird am Bildrand nicht mehr abgeschnitten (Handy hochkant, Lagertor „Die Feste der Fäden“).
    – Lauf-Rückblick/Kapitelende nennen den Ort mit richtigem Vorwort: „im Torhof“ statt „in Der Torhof“ (Z.areaIn aus nemesis.js).
-3) Spielesaal-Eintrag: Stand 2026-12-23, Vorschau-Marken ?v=8, Neuerungen 1.3 im deutschen und englischen Text, index.html lädt
-   spielesaal.js mit Marke 20261223w119; neuer Clip (640×400, 10–12,5 s, mp4 ≤ 720 KB, ohne Ton) und Standbilder 1000×625.
+3) Spielesaal-Eintrag: Stand 2026-12-23, Vorschau-Marken ?v=9, Neuerungen 1.3 im deutschen und englischen Text, index.html lädt
+   spielesaal.js mit Marke 20261223w120; neuer Clip (640×400, 10–12,5 s, mp4 ≤ 720 KB, ohne Ton) und Standbilder 1000×625.
    Seitendateien und vorschau/ fehlen im CI-Teil-Checkout – dann werden diese Prüfungen übersprungen.
 Keine Seitenfehler."""
 import json
@@ -102,7 +102,7 @@ if os.path.exists(os.path.join(WURZEL, "spielesaal.js")):  # im CI (Teil-Checkou
     T.check("Spielesaal: Neuerungen 1.3 deutsch und englisch", "Neu in Fassung 1.3" in saal and "New in version 1.3" in saal)
     idx = open(os.path.join(WURZEL, "index.html"), encoding="utf-8").read()
     m = re.search(r"spielesaal\.js\?v=(\d{8}w\d+)", idx)
-    T.check("index.html lädt spielesaal.js mit Marke ≥ 20261223w119", bool(m) and m.group(1) >= "20261223w119", m and m.group(1))
+    T.check("index.html lädt spielesaal.js mit Marke ≥ 20261223w120", bool(m) and m.group(1) >= "20261223w120", m and m.group(1))
 
 
 def webp_mass(pfad):

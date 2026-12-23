@@ -618,32 +618,81 @@
 
   /* ---- Wandkontakt und Leerlauf-Gesten ---- */
   function heldAny() { const h = Z.input && Z.input.held; if (!h) return false; for (const k in h) if (h[k]) return true; return false; }
+  /* Gesten im Leerlauf: u = Fortschritt 0–1, env = weiches Ein- und Ausblenden */
+  const GESTEN = {
+    shoulder(T, P, u, env) {
+      /* Waffe schultern (Einhänder) bzw. Zweihänder vor sich aufstützen */
+      if (WI.icon && W2H[WI.icon]) {
+        const tap = u > 0.35 && u < 0.5 ? Math.sin((u - 0.35) / 0.15 * PI) * 0.6 : 0; /* Waffe tippt auf den Boden */
+        const hFx = lp(T.hFx, 5.6, env), hFy = lp(T.hFy, 4.4 - tap, env);
+        T.hFx = hFx; T.hFy = hFy; WI.ang = angLp(WI.ang, PI / 2 - 0.12, env); WI.grip2 = lp(0, -2.5, env) || null;
+        T.lean = lp(T.lean, 0.16, env); T.hx = lp(T.hx, -0.6, env); T.fBx = lp(T.fBx, -4.2, env);
+      } else if (WI.icon) {
+        const sw = Math.sin(u * PI * 3) * 0.08 * env;
+        T.hFx = lp(T.hFx, 0.8, env); T.hFy = lp(T.hFy, -2.6, env); WI.ang = angLp(WI.ang, -2.75 + sw, env);
+        setH(T, "B", lp(PI / 2 + 0.22, PI / 2 - 0.5, env), lp(-0.3, -1.6, env)); /* andere Hand in die Hüfte */
+        T.lean = lp(T.lean, 0.0, env); T.head = lp(T.head, -0.12, env);
+      } else { T.hFx = lp(T.hFx, 2.5, env); T.hFy = lp(T.hFy, 4.5, env); }
+    },
+    look(T, P, u, env) {
+      /* umsehen: erst nach vorn in die Ferne, dann über die Schulter nach hinten */
+      const a = u < 0.4 ? Math.sin(u / 0.4 * PI) : 0, b = u > 0.38 ? cl(Math.min((u - 0.38) / 0.12, (0.95 - u) / 0.12), 0, 1) : 0;
+      T.head = lp(T.head, -0.22, a * env); T.lean = lp(T.lean, 0.0, env); T.hx += Math.sin(u * PI) * 0.4;
+      WI.headTurn = eio(b); /* 0 = nach vorn, 1 = nach hinten */
+      if (b > 0) { T.lean -= 0.04 * b; T.head += 0.08 * b; }
+    },
+    shake(T, P, u, env) {
+      /* Umhang zurechtschütteln: Schultern zucken, Umhang bekommt einen Ruck */
+      const s = Math.sin(u * PI * 4) * env;
+      T.hy += -Math.abs(s) * 0.7; T.lean += s * 0.05; T.hx += s * 0.5;
+      setH(T, "B", lp(PI / 2 + 0.22, PI / 2 + 1.1, env), -0.6 + s * 0.3);
+      if (!P.capeKick || P.capeKick < 0.2) P.capeKick = 1;
+    },
+    inspect(T, P, u, env) {
+      /* W30 Grafik: Waffe vor sich heben, drehen und die Schneide prüfen; ohne Waffe: Handschuh zurechtziehen */
+      const s2 = Math.sin(u * PI * 2) * 0.35;
+      if (WI.icon) { T.hFx = lp(T.hFx, 5.2, env); T.hFy = lp(T.hFy, -4.2, env); WI.ang = angLp(WI.ang, -0.6 + s2, env); T.head = lp(T.head, 0.12, env); T.lean = lp(T.lean, 0.06, env); WI.grip2 = null; setH(T, "B", lp(PI / 2 + 0.22, 0.4, env), lp(-0.3, -1.4, env)); }
+      else { setH(T, "F", lp(PI / 2 - 0.18, 0.9, env), -1.2 + s2 * 0.5); setH(T, "B", lp(PI / 2 + 0.22, 0.6, env), -1.6); T.head = lp(T.head, 0.25, env); }
+    },
+    stretch(T, P, u, env) {
+      /* W30 Grafik: Nacken kreisen, Schultern rollen */
+      const a = u * TAU; T.head = lp(T.head, Math.sin(a) * 0.32, env); T.hx += Math.cos(a) * 0.4 * env; T.hy -= Math.abs(Math.sin(a)) * 0.3 * env;
+      setH(T, "B", lp(PI / 2 + 0.22, PI / 2 + 0.5 + Math.sin(a + 1) * 0.2, env), -0.3);
+    },
+    breath(T, P, u, env) {
+      /* tief durchatmen: Brust hebt sich, Kopf in den Nacken */
+      const s = Math.sin(u * PI);
+      T.hy -= s * 0.6 * env; T.lean = lp(T.lean, -0.04, s * env); T.head = lp(T.head, -0.3, s * env);
+      setH(T, "F", lp(PI / 2 - 0.18, PI / 2 - 0.4, s * env), -0.4); setH(T, "B", lp(PI / 2 + 0.22, PI / 2 + 0.5, s * env), -0.3);
+      if (WI.icon && !W2H[WI.icon]) WI.ang = Math.atan2(T.hFy, T.hFx) + 0.55;
+    }
+  };
+  /* drückt er gerade gegen eine Wand? */
+  function anWand(P) {
+    const W = Z.world, h = Z.input && Z.input.held, push = h ? (h.right ? 1 : 0) - (h.left ? 1 : 0) : 0;
+    if (!W || !push || push !== P.face || Math.abs(P.vx) >= 25 || P.crouch || P.hurtT > 0 || P.drinkT > 0) return false;
+    const wx = P.face > 0 ? P.x + P.w + 1.5 : P.x - 1.5;
+    return !!(W.solidAt(wx, P.y + P.h * 0.35) && W.solidAt(wx, P.y + P.h * 0.75));
+  }
+  /* am Boden: anstemmen; in der Luft: Hand und Fuß streifen die Wand */
+  function wandPose(T, P, time, dt) {
+    const wl = P.w / 2 + 0.6; /* Wandfläche, lokal */
+    T.key = "wall"; T.blendD = 0.12;
+    if (P.onGround) {
+      const br = Math.sin(time * 5) * 0.25; /* angestrengtes Schieben */
+      T.lean = 0.38; T.hx = -1.6; T.hy = -11.6 + br * 0.3; T.head = 0.05; T.fFx = 1.4; T.fBx = -6.2; T.toeB = 0.9; T.toeF = 0.2; T.tab = -0.3;
+      T.handAbsF = [wl - 0.6, -17.2 + br * 0.4]; T.handAbsB = [wl - 0.9, -13.6 - br * 0.3]; WI.wallHands = true; if (WI.icon && !W2H[WI.icon]) WI.ang = -1.8; if (WI.icon2) WI.ang2 = -1.6;
+    } else {
+      const sl = cl(P.vy / 300, 0, 1);
+      T.lean = 0.12; T.head = -0.15; T.fFx = wl - 2.2; T.fFy = -5; T.toeF = -0.6; T.fBx = -2; T.fBy = -1; T.toeB = 0.6;
+      T.handAbsF = [wl - 0.6, -21 - sl * 1.5]; T.handAbsB = [-3, -9]; T.tab = 0.4; WI.wallHands = true; if (WI.icon && !W2H[WI.icon]) WI.ang = -1.3;
+      /* Funken/Staub beim Rutschen an der Wand */
+      if (P.vy > 120 && Math.random() < dt * 14 && !lowGfx()) Z.fx.p({ x: P.face > 0 ? P.x + P.w + 1 : P.x - 1, y: P.y + 5, vx: -P.face * 10, vy: -20, life: 0.4, size: 1.6, col: Z.dustCol || "#8a7a70", kind: "smoke", a: 0.6 });
+    }
+  }
   function poseExtras(T, P, time, S, run) {
     const dt = S.pdt || 0;
-    const W = Z.world, h = Z.input && Z.input.held;
-    const push = h ? (h.right ? 1 : 0) - (h.left ? 1 : 0) : 0;
-    /* Wand: gegen eine Wand drücken (am Boden: anstemmen; in der Luft: Hand und Fuß streifen die Wand) */
-    let wall = false;
-    if (W && push && push === P.face && Math.abs(P.vx) < 25 && !P.crouch && !(P.hurtT > 0) && !(P.drinkT > 0)) {
-      const wx = P.face > 0 ? P.x + P.w + 1.5 : P.x - 1.5;
-      if (W.solidAt(wx, P.y + P.h * 0.35) && W.solidAt(wx, P.y + P.h * 0.75)) wall = true;
-    }
-    if (wall) {
-      const wl = P.w / 2 + 0.6; /* Wandfläche, lokal */
-      T.key = "wall"; T.blendD = 0.12;
-      if (P.onGround) {
-        const br = Math.sin(time * 5) * 0.25; /* angestrengtes Schieben */
-        T.lean = 0.38; T.hx = -1.6; T.hy = -11.6 + br * 0.3; T.head = 0.05; T.fFx = 1.4; T.fBx = -6.2; T.toeB = 0.9; T.toeF = 0.2; T.tab = -0.3;
-        T.handAbsF = [wl - 0.6, -17.2 + br * 0.4]; T.handAbsB = [wl - 0.9, -13.6 - br * 0.3]; WI.wallHands = true; if (WI.icon && !W2H[WI.icon]) WI.ang = -1.8; if (WI.icon2) WI.ang2 = -1.6;
-      } else {
-        const sl = cl(P.vy / 300, 0, 1);
-        T.lean = 0.12; T.head = -0.15; T.fFx = wl - 2.2; T.fFy = -5; T.toeF = -0.6; T.fBx = -2; T.fBy = -1; T.toeB = 0.6;
-        T.handAbsF = [wl - 0.6, -21 - sl * 1.5]; T.handAbsB = [-3, -9]; T.tab = 0.4; WI.wallHands = true; if (WI.icon && !W2H[WI.icon]) WI.ang = -1.3;
-        /* Funken/Staub beim Rutschen an der Wand */
-        if (P.vy > 120 && Math.random() < dt * 14 && !lowGfx()) Z.fx.p({ x: P.face > 0 ? P.x + P.w + 1 : P.x - 1, y: P.y + 5, vx: -P.face * 10, vy: -20, life: 0.4, size: 1.6, col: Z.dustCol || "#8a7a70", kind: "smoke", a: 0.6 });
-      }
-      S.idleT = 0; S.gest = null; return;
-    }
+    if (anWand(P)) { wandPose(T, P, time, dt); S.idleT = 0; S.gest = null; return; }
     /* Leerlauf: nach einigen Sekunden Stillstand kleine Gesten */
     const still = P.onGround && !run && Math.abs(P.vx) < 5 && !P.crouch && !P.lookUp && !P.lookDown && !(P.hurtT > 0) && !(P.drinkT > 0) && T.key === "idle" && !heldAny();
     if (!still) { S.idleT = 0; S.gest = null; return; }
@@ -657,47 +706,7 @@
     G.t += dt;
     if (G.t >= G.d) { S.gest = null; S.idleT = 0; S.nextG = 4.5 + ((S.gi * 1.7) % 3); return; }
     const u = G.t / G.d, env = eio(cl(Math.min(u / 0.2, (1 - u) / 0.2), 0, 1));
-    if (G.k === "shoulder") {
-      /* Waffe schultern (Einhänder) bzw. Zweihänder vor sich aufstützen */
-      if (WI.icon && W2H[WI.icon]) {
-        const tap = u > 0.35 && u < 0.5 ? Math.sin((u - 0.35) / 0.15 * PI) * 0.6 : 0; /* Waffe tippt auf den Boden */
-        const hFx = lp(T.hFx, 5.6, env), hFy = lp(T.hFy, 4.4 - tap, env);
-        T.hFx = hFx; T.hFy = hFy; WI.ang = angLp(WI.ang, PI / 2 - 0.12, env); WI.grip2 = lp(0, -2.5, env) || null;
-        T.lean = lp(T.lean, 0.16, env); T.hx = lp(T.hx, -0.6, env); T.fBx = lp(T.fBx, -4.2, env);
-      } else if (WI.icon) {
-        const sw = Math.sin(u * PI * 3) * 0.08 * env;
-        T.hFx = lp(T.hFx, 0.8, env); T.hFy = lp(T.hFy, -2.6, env); WI.ang = angLp(WI.ang, -2.75 + sw, env);
-        setH(T, "B", lp(PI / 2 + 0.22, PI / 2 - 0.5, env), lp(-0.3, -1.6, env)); /* andere Hand in die Hüfte */
-        T.lean = lp(T.lean, 0.0, env); T.head = lp(T.head, -0.12, env);
-      } else { T.hFx = lp(T.hFx, 2.5, env); T.hFy = lp(T.hFy, 4.5, env); }
-    } else if (G.k === "look") {
-      /* umsehen: erst nach vorn in die Ferne, dann über die Schulter nach hinten */
-      const a = u < 0.4 ? Math.sin(u / 0.4 * PI) : 0, b = u > 0.38 ? cl(Math.min((u - 0.38) / 0.12, (0.95 - u) / 0.12), 0, 1) : 0;
-      T.head = lp(T.head, -0.22, a * env); T.lean = lp(T.lean, 0.0, env); T.hx += Math.sin(u * PI) * 0.4;
-      WI.headTurn = eio(b); /* 0 = nach vorn, 1 = nach hinten */
-      if (b > 0) { T.lean -= 0.04 * b; T.head += 0.08 * b; }
-    } else if (G.k === "shake") {
-      /* Umhang zurechtschütteln: Schultern zucken, Umhang bekommt einen Ruck */
-      const s = Math.sin(u * PI * 4) * env;
-      T.hy += -Math.abs(s) * 0.7; T.lean += s * 0.05; T.hx += s * 0.5;
-      setH(T, "B", lp(PI / 2 + 0.22, PI / 2 + 1.1, env), -0.6 + s * 0.3);
-      if (!P.capeKick || P.capeKick < 0.2) P.capeKick = 1;
-    } else if (G.k === "inspect") {
-      /* W30 Grafik: Waffe vor sich heben, drehen und die Schneide prüfen; ohne Waffe: Handschuh zurechtziehen */
-      const s2 = Math.sin(u * PI * 2) * 0.35;
-      if (WI.icon) { T.hFx = lp(T.hFx, 5.2, env); T.hFy = lp(T.hFy, -4.2, env); WI.ang = angLp(WI.ang, -0.6 + s2, env); T.head = lp(T.head, 0.12, env); T.lean = lp(T.lean, 0.06, env); WI.grip2 = null; setH(T, "B", lp(PI / 2 + 0.22, 0.4, env), lp(-0.3, -1.4, env)); }
-      else { setH(T, "F", lp(PI / 2 - 0.18, 0.9, env), -1.2 + s2 * 0.5); setH(T, "B", lp(PI / 2 + 0.22, 0.6, env), -1.6); T.head = lp(T.head, 0.25, env); }
-    } else if (G.k === "stretch") {
-      /* W30 Grafik: Nacken kreisen, Schultern rollen */
-      const a = u * TAU; T.head = lp(T.head, Math.sin(a) * 0.32, env); T.hx += Math.cos(a) * 0.4 * env; T.hy -= Math.abs(Math.sin(a)) * 0.3 * env;
-      setH(T, "B", lp(PI / 2 + 0.22, PI / 2 + 0.5 + Math.sin(a + 1) * 0.2, env), -0.3);
-    } else if (G.k === "breath") {
-      /* tief durchatmen: Brust hebt sich, Kopf in den Nacken */
-      const s = Math.sin(u * PI);
-      T.hy -= s * 0.6 * env; T.lean = lp(T.lean, -0.04, s * env); T.head = lp(T.head, -0.3, s * env);
-      setH(T, "F", lp(PI / 2 - 0.18, PI / 2 - 0.4, s * env), -0.4); setH(T, "B", lp(PI / 2 + 0.22, PI / 2 + 0.5, s * env), -0.3);
-      if (WI.icon && !W2H[WI.icon]) WI.ang = Math.atan2(T.hFy, T.hFx) + 0.55;
-    }
+    GESTEN[G.k](T, P, u, env);
   }
 
   /* Waffe in Ruhe: erste Waffe in der vorderen Hand, Schild auf dem Rücken */

@@ -1312,32 +1312,45 @@
     e.dead = true; e.deadT = 0; e.act = null; e.hidden = 0;
     if (P && P.grabbed === e) P.grabbed = null;
     const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
-    /* Zerfall in Asche und Glut statt Blut */
+    zuAsche(e, d, o, cx, cy); hinterlassen(e, d, P, cx, cy);
+    if (d.boss) return; /* Bosse kümmern sich selbst */
+    if (P && !o.self) abschuss(e, P); /* Selbstzerstörung (Bombengoblin) und aufgelöste Diener des Bosses zählen nicht als Kill */
+    if (!e.master) beute(e, d, cx, cy); /* beschworene Wesen tragen nichts bei sich */
+  }
+  /* Zerfall in Asche und Glut statt Blut */
+  function zuAsche(e, d, o, cx, cy) {
     FX.burst(cx, cy, 18 + Math.round(e.w), { col: [d.c || "#6a5a50", d.t || "#3a3030", "#2a2020"], sp: 90, life: 0.8, size: 2.5, kind: "smoke", g: -30, drag: 0.94 });
     FX.burst(cx, cy, 10, { col: ["#ff8a5a", "#ffd27a"], sp: 120, life: 0.5, size: 1.6, kind: "spark", add: true });
     if (!KG(e, "tod")) A.play(d.undead ? "undead" : d.snd || "die", { x: e.x, vol: 0.45 });
     if (!o.self) FX.stop(0.04);
+  }
+  /* was im Tod noch kommt: Giftwolke, Brut, Teilung, Glutaxt-Explosion, Nachschub des Beschwörers */
+  function hinterlassen(e, d, P, cx, cy) {
+    const brut = (id, x, vx, vy) => { const m = Z.spawnEnemy(id, x, e.y + e.h); if (m) { m.aware = true; if (vy) { m.vy = vy; m.vx = vx; } } };
     if (d.death === "gas") Z.spawnHazard({ kind: "poisoncloud", x: cx, y: e.y + e.h, w: 40, life: 2.5, dmg: e.dmgMul * 0.15, owner: "e", eff: { poison: 1 } });
-    if (d.death === "spiders") for (let i = 0; i < 3; i++) { const m = Z.spawnEnemy("spinnchen", cx + (i - 1) * 8, e.y + e.h); if (m) { m.aware = true; m.vy = -200; m.vx = (i - 1) * 80; } }
-    if (d.split) for (const s of [-1, 1]) { const m = Z.spawnEnemy(d.split, cx + s * 6, e.y + e.h); if (m) { m.aware = true; m.vy = -220; m.vx = s * 120; } }
+    if (d.death === "spiders") for (const s of [-1, 0, 1]) brut("spinnchen", cx + s * 8, s * 80, -200);
+    if (d.split) for (const s of [-1, 1]) brut(d.split, cx + s * 6, s * 120, -220);
     if (P && P.st && P.st.burn !== undefined && ["a1", "a2"].some(s => P.slots[s] && P.slots[s].id === "glutaxt") && Z.metaLvl("glutaxt") >= 3 && e.st.burn > 0) Z.explode(cx, cy, 36, Z.dmgOf(P, null, 14), "p");
-    if (e.elite === "beschwoerer") for (let i = 0; i < 2; i++) { const m = Z.spawnEnemy(e.id === "brutsack" ? "spinnchen" : e.id, cx + (i - 0.5) * 20, e.y + e.h); if (m) m.aware = true; }
-    if (d.boss) return; /* Bosse kümmern sich selbst */
-    if (e.master || o.self && !d.gold) { /* beschworene Wesen geben wenig */ }
-    if (P && !o.self) { /* Selbstzerstörung (Bombengoblin) und aufgelöste Diener des Bosses zählen nicht als Kill */
-      P.kills++;
-      Z.stats.kills = (Z.stats.kills || 0) + 1;
-      Z.meta && (Z.meta.seen = Z.meta.seen || {}, Z.meta.seen[e.id] = (Z.meta.seen[e.id] || 0) + 1);
-      if (Z.has("blutdurst")) Z.healPlayer(P.hpMax * 0.03);
-      if (Z.has("kopfgeld")) { P.bounty = Math.min(5, P.bounty + 1); P.bountyT = 6; }
-      if (P.curse > 0) { P.curse--; if (P.curse === 0) { FX.text(P.x + P.w / 2, P.y - 14, L(["Fluch gebrochen!", "Curse lifted!"]), "#c040ff", true); A.play("holy"); } }
-      for (const s of ["a1", "a2"]) { const it = P.slots[s]; if (it) { const wd = Z.WEAPONS[it.id]; if (wd.killHeal && P.act && P.act.slot === s) Z.healPlayer(P.hpMax * wd.killHeal); if (it.id === "dawnbringer" && Z.metaLvl("dawnbringer") >= 3 && P.act && P.act.slot === s) Z.healPlayer(P.hpMax * 0.03); } }
+    if (e.elite === "beschwoerer") for (const s of [-0.5, 0.5]) brut(e.id === "brutsack" ? "spinnchen" : e.id, cx + s * 20);
+  }
+  /* zählen, Segen und Waffen, die vom Töten zehren, Fluch abtragen */
+  function abschuss(e, P) {
+    P.kills++;
+    Z.stats.kills = (Z.stats.kills || 0) + 1;
+    if (Z.meta) { const g = (Z.meta.seen = Z.meta.seen || {}); g[e.id] = (g[e.id] || 0) + 1; }
+    if (Z.has("blutdurst")) Z.healPlayer(P.hpMax * 0.03);
+    if (Z.has("kopfgeld")) { P.bounty = Math.min(5, P.bounty + 1); P.bountyT = 6; }
+    if (P.curse > 0) { P.curse--; if (P.curse === 0) { FX.text(P.x + P.w / 2, P.y - 14, L(["Fluch gebrochen!", "Curse lifted!"]), "#c040ff", true); A.play("holy"); } }
+    for (const s of ["a1", "a2"]) {
+      const it = P.slots[s]; if (!it || !P.act || P.act.slot !== s) continue; const wd = Z.WEAPONS[it.id];
+      if (wd.killHeal) Z.healPlayer(P.hpMax * wd.killHeal);
+      if (it.id === "dawnbringer" && Z.metaLvl("dawnbringer") >= 3) Z.healPlayer(P.hpMax * 0.03);
     }
-    if (e.master) return;
+  }
+  function beute(e, d, cx, cy) {
     const run = Z.run || { tier: 0 };
     Z.dropGold(cx, cy, (d.gold || 3) * Z.BAL.goldMul(run.tier) * (e.elite ? 4 : 1) * (0.7 + Z.R() * 0.6));
-    const shardCh = e.elite ? 1 : 0.32;
-    if (Z.R() < shardCh) Z.dropShards(cx, cy, (e.elite ? 12 : 1 + Math.round(run.tier * 0.6)) * (1 + 0.2 * (run.skulls || 0)));
+    if (Z.R() < (e.elite ? 1 : 0.32)) Z.dropShards(cx, cy, (e.elite ? 12 : 1 + Math.round(run.tier * 0.6)) * (1 + 0.2 * (run.skulls || 0)));
     if (e.elite || Z.R() < 0.035) Z.dropItem(cx, e.y + e.h, { elite: !!e.elite });
     else if (d.disguise && e.id === "mimik" && Z.R() < 0.45) Z.dropItem(cx, e.y + e.h, {}); /* W10: eine Mimik schluckt gern Schätze */
     if (Z.R() < 0.025) Z.spawnPickup("food", cx, e.y + e.h, { food: Z.R.pick(Z.FOOD), drop: true });

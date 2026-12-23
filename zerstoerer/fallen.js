@@ -1537,16 +1537,8 @@
     }
     return out;
   };
-  Z.dazu("updateParcours", function (dt) {
-    clock += dt; toastCd = Math.max(0, toastCd - dt);
-    if (!Z.level) return;
-    const P = P0();
-    const cull = Z.fallenCull != null ? Z.fallenCull : !!(Z.gq && Z.gq.lean);
-    /* Wirkkasten je Falle zwischenspeichern, alle 8 Schritte neu (Fallen bewegen sich in 8 Schritten weit weniger als den Rand) */
-    for (const tr of list) { const d = D[tr.k]; if (!d) continue; if (cull) { if (!(tr._bxN-- > 0)) { tr._bxN = 7; tr._bx = trapBox(tr, tr._bx || [0, 0, 0, 0]); } foesBox = tr._bx; } else foesBox = null; try { d.upd(tr, dt, P); } catch (e) { console.error(tr.k, e); tr.k = "_x"; } }
-    foesBox = null;
-    for (let i = list.length - 1; i >= 0; i--) if (!D[list[i].k]) list.splice(i, 1);
-    /* Geschosse: Ballistenbolzen, Lava- und Schlackebrocken */
+  /* Geschosse: Ballistenbolzen, Lava- und Schlackebrocken */
+  function bolzenFlug(dt, P, cull) {
     for (let i = shots.length - 1; i >= 0; i--) {
       const s = shots[i]; s.life -= dt; s.vy += s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt;
       const b = box(s.x - 3, s.y - 3, 6, 6);
@@ -1561,7 +1553,9 @@
       }
       if (s.life <= 0) shots.splice(i, 1);
     }
-    /* Kleinzeug: Spinnlinge, Hagelkörner */
+  }
+  /* Kleinzeug: Spinnlinge, Hagelkörner */
+  function kleinzeug(dt, P, cull) {
     for (let i = minis.length - 1; i >= 0; i--) {
       const m = minis[i]; m.t += dt;
       if (m.k === "spinnling") {
@@ -1579,7 +1573,9 @@
       }
       if (m.t > m.life) minis.splice(i, 1);
     }
-    /* Lachen (Pech, Glut) und steckende Bolzen */
+  }
+  /* Lachen (Pech, Glut) und steckende Bolzen */
+  function lachen(dt, P, cull) {
     for (let i = pools.length - 1; i >= 0; i--) {
       const q = pools[i]; q.t += dt; if (q.t > q.life) { pools.splice(i, 1); continue; }
       if (q.k === "bolzen") continue;
@@ -1589,7 +1585,9 @@
       foes(e => ov(r, e), e => { Z.addStatus(e, "slow", 1); });
       if (q.hot && Math.random() < dt * 3) FX.p({ x: q.x + (Math.random() - 0.5) * q.w, y: q.y - 1, vx: 0, vy: -20, life: 0.6, size: 1.2, col: "#ff8a3a", kind: "ember", add: true });
     }
-    /* Schallwellen der Glocken */
+  }
+  /* Schallwellen der Glocken */
+  function schallwellen(dt, P, cull) {
     for (let i = waves.length - 1; i >= 0; i--) {
       const w = waves[i]; w.t += dt; w.r = 4 + (w.max - 4) * (w.t / w.life);
       if (P && !w.hitP) { const dd = Math.hypot(pcx(P) - w.x, P.y + P.h / 2 - w.y); if (Math.abs(dd - w.r) < 10) { w.hitP = true; if (hp(0.05, w.x, { kb: 260, kbUp: 160 })) Z.addStatus(P, "slow", 1.2, true); } }
@@ -1597,6 +1595,17 @@
       foes(e => Math.abs(Math.hypot(e.x + e.w / 2 - w.x, e.y + e.h / 2 - w.y) - w.r) < 10, e => he(w.src, e, 15, { kb: 200 }, { stun: 1 }));
       if (w.t > w.life) waves.splice(i, 1);
     }
+  }
+  Z.dazu("updateParcours", function (dt) {
+    clock += dt; toastCd = Math.max(0, toastCd - dt);
+    if (!Z.level) return;
+    const P = P0();
+    const cull = Z.fallenCull != null ? Z.fallenCull : !!(Z.gq && Z.gq.lean);
+    /* Wirkkasten je Falle zwischenspeichern, alle 8 Schritte neu (Fallen bewegen sich in 8 Schritten weit weniger als den Rand) */
+    for (const tr of list) { const d = D[tr.k]; if (!d) continue; if (cull) { if (!(tr._bxN-- > 0)) { tr._bxN = 7; tr._bx = trapBox(tr, tr._bx || [0, 0, 0, 0]); } foesBox = tr._bx; } else foesBox = null; try { d.upd(tr, dt, P); } catch (e) { console.error(tr.k, e); tr.k = "_x"; } }
+    foesBox = null;
+    for (let i = list.length - 1; i >= 0; i--) if (!D[list[i].k]) list.splice(i, 1);
+    bolzenFlug(dt, P, cull); kleinzeug(dt, P, cull); lachen(dt, P, cull); schallwellen(dt, P, cull);
     foesBox = null;
     /* Erstkontakt-Hinweis: einmal pro Bild genügt (lean) */
     if (fcTakt(dt)) firstContact();

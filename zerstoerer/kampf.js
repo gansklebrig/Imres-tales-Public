@@ -820,56 +820,54 @@
     A.play("block", { vol: 0.4, rate: 0.8 });
   }
   function endAct(P) { P.act = null; P.parryT = 0; }
+  /* Laufende Aktion des Helden, je Art ein Ablauf: Schild heben und senken, Bogen spannen, sonst Schlag oder Schuss mit Ausholen, Treffer und Nachschwung */
+  const blickHeld = P => { if (inp.held.left && !inp.held.right) P.face = -1; else if (inp.held.right && !inp.held.left) P.face = 1; };
+  const ABLAUF = {
+    shield(P, a, dt) {
+      P.parryT = Math.max(0, P.parryT - dt);
+      if (!inp.held[a.slot]) { if (a.t < 0.2 && !a.parried) { startBash(P, a.slot, a.it, a.d); return; } a.phase = "post"; a.type = "shieldDown"; a.t = 0; }
+      blickHeld(P);
+    },
+    shieldDown(P, a) { if (a.t > 0.08) endAct(P); },
+    charge(P, a, dt) {
+      if (a.phase !== "charge") { if (a.t > a.def.post) endAct(P); return; }
+      a.charge = Math.min(1, a.charge + dt / a.d.shoot.charge * (Z.hasRune && Z.hasRune(a.it, "tempo") ? 1.15 : 1));
+      a.upAim = !!inp.held.up; /* Zielrichtung folgt dem Stick/der Taste, solange gespannt wird */
+      blickHeld(P);
+      if (a.charge >= 1 && !a.full) { a.full = true; FX.ring(P.x + P.w / 2 + P.face * 10, P.y + 10, 10, "#ffd27a", 0.25); A.play("ui", { vol: 0.35, rate: 1.6 }); }
+      if (!inp.held[a.slot]) { fireBow(P, a); a.phase = "post"; a.t = 0; }
+    }
+  };
+  /* der Schlag beginnt: Ausfallschritt, Unverwundbarkeit beim Sturmstoß, Klang, Klingenbogen, Ankerwurf */
+  function schlagBeginn(P, a, c) {
+    a.lungeV = c.lunge || 0; a.lungeT = c.lunge ? (c.dash ? c.act : 0.09) : 0;
+    if (c.dash) { P.iframe = Math.max(P.iframe, c.act + 0.05); a.dash = true; }
+    if (a.upLift) { a.upLift = false; upLift(P, true); } /* W7: Aufwärts-Schwung hebt erst im Schlag an */
+    A.play(c.sw || "swing", { vol: 0.55, x: P.x, y: P.y, rate: c.heavy ? 0.85 : 1 });
+    const sm = c.smear;
+    if (sm) FX.smear({ x: P.x + P.w / 2 + (sm.stab ? P.face * 4 : 0) + P.face * (sm.ox || 0), y: P.y + P.h - 16 + (sm.oy || 0), dir: P.face, r: sm.r, a0: sm.a0, a1: sm.a1, th: sm.th, life: c.heavy ? 0.2 : 0.14, col: a.d.col || "#ff5a4e", core: "#fff6e0", a: 0.85, stab: sm.stab });
+    if (c.proj === "anker") Z.spawnProj("anker", P.x + P.w / 2, P.y + 10, P.face, { dmg: dmgOf(P, a.it, c.dmg), it: a.it });
+  }
+  /* der Schlag ist durch: Beben, Felsdornen, Lichtwelle, Glutsichel */
+  function schlagEnde(P, a, c) {
+    if (c.quake) quake(P, a);
+    if (c.spikes) rockSpikes(P, a);
+    if (c.proj === "lichtwelle") Z.spawnProj("lichtwelle", P.x + P.w / 2 + P.face * 14, P.y + 6, P.face, { dmg: dmgOf(P, a.it, c.dmg) * 0.7, it: a.it });
+    if (a.d === Z.WEAPONS.sicheln && Z.metaLvl("sicheln") >= 3 && a.step === 3) Z.spawnProj("glutsichel", P.x + P.w / 2, P.y + 10, P.face, { dmg: dmgOf(P, a.it, 10), it: a.it });
+  }
   function updateAct(P, dt) {
     const a = P.act; a.t += dt * (a.speed || 1);
     if (a.lungeT > 0) { a.lungeT -= dt; if (P.onGround || a.dash) P.vx = P.face * a.lungeV * (a.dash ? 1 : U.clamp(a.lungeT / 0.08, 0, 1)); }
-    if (a.type === "shield") {
-      P.parryT = Math.max(0, P.parryT - dt);
-      if (!inp.held[a.slot]) { if (a.t < 0.2 && !a.parried) { startBash(P, a.slot, a.it, a.d); return; } a.phase = "post"; a.type = "shieldDown"; a.t = 0; }
-      if (inp.held.left && !inp.held.right) P.face = -1; else if (inp.held.right && !inp.held.left) P.face = 1;
-      return;
-    }
-    if (a.type === "shieldDown") { if (a.t > 0.08) endAct(P); return; }
-    if (a.type === "charge") {
-      if (a.phase === "charge") {
-        a.charge = Math.min(1, a.charge + dt / a.d.shoot.charge * (Z.hasRune && Z.hasRune(a.it, "tempo") ? 1.15 : 1));
-        a.upAim = !!inp.held.up; /* Zielrichtung folgt dem Stick/der Taste, solange gespannt wird */
-        if (inp.held.left && !inp.held.right) P.face = -1; else if (inp.held.right && !inp.held.left) P.face = 1;
-        if (a.charge >= 1 && !a.full) { a.full = true; FX.ring(P.x + P.w / 2 + P.face * 10, P.y + 10, 10, "#ffd27a", 0.25); A.play("ui", { vol: 0.35, rate: 1.6 }); }
-        if (!inp.held[a.slot]) {
-          if (a.t >= a.d.shoot.minCharge || true) fireBow(P, a);
-          a.phase = "post"; a.t = 0;
-        }
-      } else if (a.t > a.def.post) endAct(P);
-      return;
-    }
-    const c = a.def;
+    if (ABLAUF[a.type]) { ABLAUF[a.type](P, a, dt); return; }
+    const c = a.def, schlag = a.type === "melee", salve = a.type === "shot" && a.d.shoot.burst ? a.d.shoot : null;
     if (a.phase === "pre" && a.t >= c.pre) {
       a.phase = "act"; a.t = 0;
-      if (a.type === "melee") {
-        a.lungeV = c.lunge || 0; a.lungeT = c.lunge ? (c.dash ? c.act : 0.09) : 0;
-        if (c.dash) { P.iframe = Math.max(P.iframe, c.act + 0.05); a.dash = true; }
-        if (a.upLift) { a.upLift = false; upLift(P, true); } /* W7: Aufwärts-Schwung hebt erst im Schlag an */
-        A.play(c.sw || "swing", { vol: 0.55, x: P.x, y: P.y, rate: c.heavy ? 0.85 : 1 });
-        const sm = c.smear;
-        if (sm) {
-          const col = a.d.col || "#ff5a4e";
-          FX.smear({ x: P.x + P.w / 2 + (sm.stab ? P.face * 4 : 0) + P.face * (sm.ox || 0), y: P.y + P.h - 16 + (sm.oy || 0), dir: P.face, r: sm.r, a0: sm.a0, a1: sm.a1, th: sm.th, life: c.heavy ? 0.2 : 0.14, col: col, core: "#fff6e0", a: 0.85, stab: sm.stab });
-        }
-        if (c.proj === "anker") Z.spawnProj("anker", P.x + P.w / 2, P.y + 10, P.face, { dmg: dmgOf(P, a.it, c.dmg), it: a.it });
-      }
-      if (a.type === "shot") fireShot(P, a);
+      if (schlag) schlagBeginn(P, a, c); else if (a.type === "shot") fireShot(P, a);
     }
     if (a.phase === "act") {
-      if (a.type === "melee") meleeHits(P, a);
-      if (a.type === "shot" && a.d.shoot.burst && a.fired < a.d.shoot.burst && a.t > a.fired * a.d.shoot.burstGap) fireShot(P, a);
-      if (a.t >= (c.act || 0.02) + (a.type === "shot" && a.d.shoot.burst ? a.d.shoot.burst * a.d.shoot.burstGap : 0)) {
-        a.phase = "post"; a.t = 0;
-        if (a.type === "melee" && c.quake) quake(P, a);
-        if (a.type === "melee" && c.spikes) rockSpikes(P, a);
-        if (a.type === "melee" && c.proj === "lichtwelle") Z.spawnProj("lichtwelle", P.x + P.w / 2 + P.face * 14, P.y + 6, P.face, { dmg: dmgOf(P, a.it, c.dmg) * 0.7, it: a.it });
-        if (a.type === "melee" && a.d === Z.WEAPONS.sicheln && Z.metaLvl("sicheln") >= 3 && a.step === 3) Z.spawnProj("glutsichel", P.x + P.w / 2, P.y + 10, P.face, { dmg: dmgOf(P, a.it, 10), it: a.it });
-      }
+      if (schlag) meleeHits(P, a);
+      if (salve && a.fired < salve.burst && a.t > a.fired * salve.burstGap) fireShot(P, a);
+      if (a.t >= (c.act || 0.02) + (salve ? salve.burst * salve.burstGap : 0)) { a.phase = "post"; a.t = 0; if (schlag) schlagEnde(P, a, c); }
     }
     if (a.phase === "post" && a.t >= c.post) endAct(P);
   }
