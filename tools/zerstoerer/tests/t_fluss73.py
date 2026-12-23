@@ -65,6 +65,8 @@ with sync_playwright() as pw:
     pg2.evaluate("() => { if (Z.klar89) { Z.klar89.stand(); Z.meta.k89.d.waffe = 1; Z.klar89.still(); } }")
     # Last: feste Grafikstufe statt „auto“ – sonst belegt „Grafik automatisch angepasst“ unter Last einen der beiden Meldungsplätze
     pg2.evaluate("() => { if (Z.settings.gfx && Z.settings.gfx.preset === 'auto') { Z.settings.gfx.preset = 2; Z.applyGfx(); } }")
+    # ebenso die Ansage der Fahrenden Händlerin (abenteuer.js, je nach Karte)
+    pg2.evaluate("() => { const n0 = Z.ui.notify; Z.ui.notify = function (h) { return /Händlerin/.test(String(h)) ? null : n0.apply(this, arguments); }; }")
     lauf_starten(pg2)
     pg2.evaluate("""() => { __z.god(true); Z.einstieg64.reset(); Z.enemies.length = 0; const P = Z.player;
       const it = Z.makeItem('kampfstab', 0, 1); it.cursed = 0; delete it.curseN;

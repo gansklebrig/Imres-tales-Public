@@ -39,9 +39,7 @@
 
   /* ---------- Farben (Tinte, Rubrik-Rot, Gold, Pergament – kein Blau) ---------- */
   const INK = "#2a1810", INK2 = "#4a3020", RED = "#8a1f14", RED2 = "#5a120c", GOLD = "#c8952e", GOLD2 = "#f0cf7a";
-  const hexRGB = h => { let s = String(h || "#000").replace("#", ""); if (s.length === 3) s = s.split("").map(x => x + x).join(""); const n = parseInt(s, 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
-  const toHex = (r, g, b) => "#" + ((1 << 24) | (clamp(Math.round(r), 0, 255) << 16) | (clamp(Math.round(g), 0, 255) << 8) | clamp(Math.round(b), 0, 255)).toString(16).slice(1);
-  const mix = (a, b, t) => { const A1 = hexRGB(a), B1 = hexRGB(b); return toHex(lerp(A1[0], B1[0], t), lerp(A1[1], B1[1], t), lerp(A1[2], B1[2], t)); };
+  const { rgb: hexRGB, hex: toHex, mische: mix } = Z.U;
   /* kein Blau: Blauanteil höchstens leicht über Rot/Grün (Lila bleibt erlaubt) */
   const nb = h => { const v = hexRGB(h), m = Math.max(v[0] * 1.2, v[1]); return v[2] > m ? toHex(v[0], v[1], m) : toHex(v[0], v[1], v[2]); };
   const rgba = (h, a) => { const v = hexRGB(h); return "rgba(" + v[0] + "," + v[1] + "," + v[2] + "," + clamp(a, 0, 1).toFixed(3) + ")"; };

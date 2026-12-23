@@ -75,9 +75,8 @@
 
   /* ---------- Zugvergabe (je Spieltakt, vor Z.updateEnemies) ---------- */
   const zahl = {}; /* Züge je Volk in diesem Takt (für die Ausnahme „direkt daneben“) */
-  function vergeben(dt) {
-    const P = Z.player;
-    if (!K.an || !P || P.dead || gast()) { for (const e of Z.enemies) if (e._t66) e._t66 = null; return; }
+  /* wer mitmacht, nach Volk geordnet; Abstand und Seite zu Ezekiel gemerkt */
+  function reigen(P) {
     const px = P.x + P.w / 2, py = P.y + P.h;
     const gruppen = {};
     for (const e of Z.enemies) {
@@ -91,61 +90,69 @@
       const v = volkVon(e); (gruppen[v] || (gruppen[v] = [])).push(e);
       s.adx = adx; s.seiteIst = U.sign(ex - px) || 1;
     }
-    for (const k in zahl) delete zahl[k];
-    for (const v in gruppen) {
-      const G = gruppen[v], cfg = VOLK[v] || VOLK.mensch;
-      /* Fliehende zählen nicht */
-      const C = G.filter(e => !(e._t66.flieh > 0));
-      /* behalten: wer gerade angreift, oder wer den Zug noch nicht zu lange hält */
-      let n = 0;
-      for (const e of C) {
-        const s = e._t66;
-        if (e.act && nah(e.act.a) && s.zug) s.schlug = true;
-        if (s.zug) {
-          s.seit += dt;
-          /* nach dem eigenen Angriff (Erholung vorbei) oder zu lange ohne Schlag: Zug abgeben */
-          /* kurz nach dem Schlag noch halten: kampfkunst.js kann direkt einen Ketten-Angriff anhängen (gehört zum selben Zug) */
-          s.ohne = e.act ? 0 : (s.ohne || 0) + dt;
-          const fertig = s.schlug && s.ohne > 0.1 && s.seit > 0.25;
-          if ((fertig && C.length > cfg.K) || (!e.act && s.seit > cfg.halt)) { s.zug = false; s.schlug = false; s.warte = 0; s.pause = 0.35 + Math.random() * 0.25; }
-          else n++;
-        }
-      }
-      /* Ezekiel geht auf einen Wartenden los (er ist ihm am nächsten): der bekommt den Zug eines Inhabers, der gerade nicht schlägt */
-      for (const w of C) {
-        const sw = w._t66; if (sw.zug || sw.adx > 46) continue;
-        let tausch = null;
-        for (const h of C) if (h._t66.zug && !h.act && h._t66.adx > sw.adx + 28 && (!tausch || h._t66.adx > tausch._t66.adx)) tausch = h;
-        if (tausch) { tausch._t66.zug = false; tausch._t66.warte = 0; sw.zug = true; sw.seit = 0; sw.schlug = false; sw.flanke = 0; stat.tausch = (stat.tausch || 0) + 1; }
-      }
-      /* frei gewordene Züge: wer am längsten wartet (und nah ist) zuerst */
-      if (n < cfg.K) {
-        const W8 = C.filter(e => !e._t66.zug && !(e._t66.pause > 0)).sort((a, b) => (b._t66.warte * 60 - b._t66.adx) - (a._t66.warte * 60 - a._t66.adx));
-        for (const e of W8) { if (n >= cfg.K) break; e._t66.zug = true; e._t66.seit = 0; e._t66.schlug = false; e._t66.flanke = 0; n++; stat.zuege++; }
-      }
-      /* Nahkampf-Angriff ohne Zug (Ketten-Angriff aus kampfkunst.js nach einem Wurf, Konter …): ist ein Zug frei, gehört er ihm;
-         sonst bricht er noch im Ausholen ab (wie eine Finte – kein Treffer, kurze Pause). Konter laufen weiter. */
-      for (const e of C) {
-        const s = e._t66; if (s.zug || !e.act || !nah(e.act.a)) continue;
-        if (n < cfg.K || e.act.phase !== "pre" || e.act.a.counter) { s.zug = true; s.seit = 0; s.schlug = true; n++; }
-        else { e.act = null; e.cd = Math.max(e.cd || 0, 0.4); stat.abbruch = (stat.abbruch || 0) + 1; }
-      }
-      zahl[v] = n;
-      /* Plätze im Ring je Seite verteilen (nach Abstand) */
-      const warten = C.filter(e => !e._t66.zug).sort((a, b) => a._t66.adx - b._t66.adx);
-      const proSeite = { "-1": 0, "1": 0 };
-      for (const e of C) if (e._t66.zug) proSeite[e._t66.seiteIst]++;
-      for (const e of warten) {
-        const s = e._t66;
-        s.warte += dt; if (s.pause > 0) s.pause -= dt;
-        let seite = s.flanke || s.seiteIst;
-        /* Flanke: steht die Gruppe auf einer Seite und ist die andere frei, geht ein Wartender hinüber */
-        if (cfg.flanke && !s.flanke && proSeite[seite] >= 1 && proSeite[-seite] === 0 && C.length >= 2 && P.onGround && frei(px, py, -seite)) { s.flanke = -seite; s.flankeT = 0; seite = -seite; stat.flanke++; }
-        if (s.flanke) { s.flankeT = (s.flankeT || 0) + dt; if (s.flankeT > 2.5) s.flanke = 0; }
-        s.platz = proSeite[seite]++;
-        s.seite = seite;
+    return gruppen;
+  }
+  /* Züge eines Volks: behalten, tauschen, neu vergeben; die Übrigen warten im Ring */
+  function zuegeVon(v, G, dt, P) {
+    const cfg = VOLK[v] || VOLK.mensch;
+    /* Fliehende zählen nicht */
+    const C = G.filter(e => !(e._t66.flieh > 0));
+    /* behalten: wer gerade angreift, oder wer den Zug noch nicht zu lange hält */
+    let n = 0;
+    for (const e of C) {
+      const s = e._t66;
+      if (e.act && nah(e.act.a) && s.zug) s.schlug = true;
+      if (s.zug) {
+        s.seit += dt;
+        /* nach dem eigenen Angriff (Erholung vorbei) oder zu lange ohne Schlag: Zug abgeben */
+        /* kurz nach dem Schlag noch halten: kampfkunst.js kann direkt einen Ketten-Angriff anhängen (gehört zum selben Zug) */
+        s.ohne = e.act ? 0 : (s.ohne || 0) + dt;
+        const fertig = s.schlug && s.ohne > 0.1 && s.seit > 0.25;
+        if ((fertig && C.length > cfg.K) || (!e.act && s.seit > cfg.halt)) { s.zug = false; s.schlug = false; s.warte = 0; s.pause = 0.35 + Math.random() * 0.25; }
+        else n++;
       }
     }
+    /* Ezekiel geht auf einen Wartenden los (er ist ihm am nächsten): der bekommt den Zug eines Inhabers, der gerade nicht schlägt */
+    for (const w of C) {
+      const sw = w._t66; if (sw.zug || sw.adx > 46) continue;
+      let tausch = null;
+      for (const h of C) if (h._t66.zug && !h.act && h._t66.adx > sw.adx + 28 && (!tausch || h._t66.adx > tausch._t66.adx)) tausch = h;
+      if (tausch) { tausch._t66.zug = false; tausch._t66.warte = 0; sw.zug = true; sw.seit = 0; sw.schlug = false; sw.flanke = 0; stat.tausch = (stat.tausch || 0) + 1; }
+    }
+    /* frei gewordene Züge: wer am längsten wartet (und nah ist) zuerst */
+    if (n < cfg.K) {
+      const W8 = C.filter(e => !e._t66.zug && !(e._t66.pause > 0)).sort((a, b) => (b._t66.warte * 60 - b._t66.adx) - (a._t66.warte * 60 - a._t66.adx));
+      for (const e of W8) { if (n >= cfg.K) break; e._t66.zug = true; e._t66.seit = 0; e._t66.schlug = false; e._t66.flanke = 0; n++; stat.zuege++; }
+    }
+    /* Nahkampf-Angriff ohne Zug (Ketten-Angriff aus kampfkunst.js nach einem Wurf, Konter …): ist ein Zug frei, gehört er ihm;
+       sonst bricht er noch im Ausholen ab (wie eine Finte – kein Treffer, kurze Pause). Konter laufen weiter. */
+    for (const e of C) {
+      const s = e._t66; if (s.zug || !e.act || !nah(e.act.a)) continue;
+      if (n < cfg.K || e.act.phase !== "pre" || e.act.a.counter) { s.zug = true; s.seit = 0; s.schlug = true; n++; }
+      else { e.act = null; e.cd = Math.max(e.cd || 0, 0.4); stat.abbruch = (stat.abbruch || 0) + 1; }
+    }
+    zahl[v] = n;
+    /* Plätze im Ring je Seite verteilen (nach Abstand) */
+    const warten = C.filter(e => !e._t66.zug).sort((a, b) => a._t66.adx - b._t66.adx);
+    const proSeite = { "-1": 0, "1": 0 };
+    for (const e of C) if (e._t66.zug) proSeite[e._t66.seiteIst]++;
+    for (const e of warten) {
+      const s = e._t66;
+      s.warte += dt; if (s.pause > 0) s.pause -= dt;
+      let seite = s.flanke || s.seiteIst;
+      /* Flanke: steht die Gruppe auf einer Seite und ist die andere frei, geht ein Wartender hinüber */
+      if (cfg.flanke && !s.flanke && proSeite[seite] >= 1 && proSeite[-seite] === 0 && C.length >= 2 && P.onGround && frei(P.x + P.w / 2, P.y + P.h, -seite)) { s.flanke = -seite; s.flankeT = 0; seite = -seite; stat.flanke++; }
+      if (s.flanke) { s.flankeT = (s.flankeT || 0) + dt; if (s.flankeT > 2.5) s.flanke = 0; }
+      s.platz = proSeite[seite]++;
+      s.seite = seite;
+    }
+  }
+  function vergeben(dt) {
+    const P = Z.player;
+    if (!K.an || !P || P.dead || gast()) { for (const e of Z.enemies) if (e._t66) e._t66 = null; return; }
+    const gruppen = reigen(P);
+    for (const k in zahl) delete zahl[k];
+    for (const v in gruppen) zuegeVon(v, gruppen[v], dt, P);
     for (const e of Z.enemies) if (e._t66) { const s = e._t66; if (s.flieh > 0) s.flieh -= dt; if (s.hopCd > 0) s.hopCd -= dt; }
   }
   /* Boden ohne Gefahr seitlich von Ezekiel (für Flanke und Sprung) */

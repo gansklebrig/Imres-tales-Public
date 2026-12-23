@@ -83,8 +83,10 @@
   addEventListener("resize", () => { FEST.r = null; for (const k in ZU) frei(ZU[k]); /* andere Fenstergröße = anderes --hud */ });
   addEventListener("orientationchange", () => { FEST.r = null; });
   function fest(jetzt) {
-    if (FEST.r && jetzt - FEST.t < 400 && jetzt >= FEST.t) return FEST.r;
-    const out = [];
+    const er = Z.nmBannerOrt ? Z.nmBannerOrt() : null; /* Tafel „Seltenes Ereignis“ (nemesis.js, im Bild gemalt) */
+    if (FEST.r && FEST.er === !!er && jetzt - FEST.t < 400 && jetzt >= FEST.t) return FEST.r;
+    const out = er ? [{ k: "ereignis", r: R(er.left - 3, er.top - 3, er.right + 3, er.bottom + 3) }] : [];
+    FEST.er = !!er;
     document.querySelectorAll("#touch .tb").forEach(n => {
       if (!n.offsetParent) return; const q = n.getBoundingClientRect(); if (q.width > 0 && q.height > 0) out.push({ k: "touch:" + n.id, r: R(q.left - 3, q.top - 3, q.right + 3, q.bottom + 3) });
     });
@@ -184,6 +186,33 @@
       if (z && z.el && z.weg !== titelWeg) { z.weg = titelWeg; klasse(z, "e99weg", titelWeg); if (titelWeg) stat.weg++; } }
     stat.ms += performance.now() - t0;
   }
+  const trifft = (L0, r) => L0.some(h => schneidet(h, r));
+  /* wohin mit dem Text? [dx, dy]; [0, 0] = eigener Platz; null = nirgends (tritt zurück). hind = harte, weich = weiche Hindernisse */
+  function platzWahl(z, basis, rang, hind, weich, jetzt) {
+    let wahl = null;
+    const hw = hind.concat(weich);
+    const alt = (z.dx || z.dy) ? schieb(basis, z.dx, z.dy) : null;
+    if (!trifft(hw, basis)) {
+      /* zurück an den eigenen Platz erst nach kurzer Ruhe (kein Hin und Her, wenn der Held läuft) */
+      if (alt && !trifft(hw, alt)) { if (!z.null0) z.null0 = jetzt; wahl = jetzt - z.null0 > 300 ? [0, 0] : [z.dx, z.dy]; }
+      else wahl = [0, 0];
+    } else {
+      z.null0 = 0;
+      if (alt && !trifft(hw, alt)) wahl = [z.dx, z.dy];
+      else wahl = ausweichen(basis, hw, innerWidth * 0.6, innerHeight * 0.45);
+      if (!wahl && rang < 60) { /* Nebensächliches (Meldungen, Chronik) legt sich nie über den Helden: tritt zurück */ }
+      else if (!wahl) { /* kein Platz neben Held und Gefahr: nur noch Wichtigerem ausweichen, dann durchscheinend */
+        if (!trifft(hind, basis)) wahl = [0, 0];
+        else if (alt && !trifft(hind, alt)) wahl = [z.dx, z.dy];
+        else wahl = ausweichen(basis, hind, innerWidth * 0.6, innerHeight * 0.45);
+      }
+    }
+    return wahl;
+  }
+  /* Gefahr in Heldennähe darunter (oder ein guter Teil des Helden): durchscheinend */
+  function ueberdeckt(lage, gefN, held) {
+    return trifft(gefN, lage) || heldAnteil(lage, held) > 0.35 || (held && schneidet(lage, R(held.left + 3, held.top + 3, held.right - 3, held.bottom - 3))) /* W99d: jede echte Überdeckung des Helden (CI Hochformat: Pop-up nach dem Ausweichen halb über Ezekiel, voll deckend) */;
+  }
   function lauf(jetzt) {
     const t0 = performance.now();
     stat.laeufe++;
@@ -196,7 +225,6 @@
     const weich = (held ? [held] : []).concat(gefN); /* weiche Hindernisse: lieber daneben, notfalls durchscheinend darüber */
     const platz = hart.slice(); /* alles, was schon liegt */
     const knopf = hart.slice(0, hartN), titel = [];
-    const trifft = (L0, r) => L0.some(h => schneidet(h, r));
     let titelWeg = false;
     for (const [k, sel, rang, art] of EB) {
       const el = document.querySelector(sel);
@@ -217,25 +245,7 @@
       let wahl = null, weg = false;
       const blass = k === "k89" && el.classList.contains("zurueck");
       if (nurWeg) { if (!trifft(hind, basis) && !(blass && trifft(weich, basis))) wahl = [0, 0]; } /* blasser Text über dem Helden: nur Rauschen */
-      else {
-        const hw = hind.concat(weich);
-        const alt = (z.dx || z.dy) ? schieb(basis, z.dx, z.dy) : null;
-        if (!trifft(hw, basis)) {
-          /* zurück an den eigenen Platz erst nach kurzer Ruhe (kein Hin und Her, wenn der Held läuft) */
-          if (alt && !trifft(hw, alt)) { if (!z.null0) z.null0 = jetzt; wahl = jetzt - z.null0 > 300 ? [0, 0] : [z.dx, z.dy]; }
-          else wahl = [0, 0];
-        } else {
-          z.null0 = 0;
-          if (alt && !trifft(hw, alt)) wahl = [z.dx, z.dy];
-          else wahl = ausweichen(basis, hw, innerWidth * 0.6, innerHeight * 0.45);
-          if (!wahl && rang < 60) { /* Nebensächliches (Meldungen, Chronik) legt sich nie über den Helden: tritt zurück */ }
-          else if (!wahl) { /* kein Platz neben Held und Gefahr: nur noch Wichtigerem ausweichen, dann durchscheinend */
-            if (!trifft(hind, basis)) wahl = [0, 0];
-            else if (alt && !trifft(hind, alt)) wahl = [z.dx, z.dy];
-            else wahl = ausweichen(basis, hind, innerWidth * 0.6, innerHeight * 0.45);
-          }
-        }
-      }
+      else wahl = platzWahl(z, basis, rang, hind, weich, jetzt);
       if (!wahl && art === "karte") { /* die Fundkarte verschwindet nie: notfalls nur den Touch-Knöpfen ausweichen, sonst bleibt sie */
         wahl = !trifft(knopf, basis) ? [0, 0] : ausweichen(basis, knopf, innerWidth * 0.6, innerHeight * 0.45) || [0, 0];
         if (trifft(titel, schieb(basis, wahl[0], wahl[1]))) titelWeg = true; /* dann tritt der Gebietsname zurück (er kommt ja nur kurz) */
@@ -253,8 +263,7 @@
       setze(z, wahl[0], wahl[1]); if (!z.dx && !z.dy) z.null0 = 0;
       const lage = schieb(basis, wahl[0], wahl[1]);
       platz.push(lage);
-      /* Gefahr in Heldennähe darunter (oder ein guter Teil des Helden): durchscheinend */
-      const durch = trifft(gefN, lage) || heldAnteil(lage, held) > 0.35 || (held && schneidet(lage, R(held.left + 3, held.top + 3, held.right - 3, held.bottom - 3))) /* W99d: jede echte Überdeckung des Helden (CI Hochformat: Pop-up nach dem Ausweichen halb über Ezekiel, voll deckend) */;
+      const durch = ueberdeckt(lage, gefN, held);
       if (durch && !z.durch) stat.durch++;
       z.durch = durch; klasse(z, "e99durch", durch);
     }

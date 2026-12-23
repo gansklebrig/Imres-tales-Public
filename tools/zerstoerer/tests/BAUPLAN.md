@@ -22,9 +22,11 @@ Zahlen in Dateinamen (`klar89.js`, `licht86.js`) sind nur die Nummer der Arbeits
 | Waffen, Fähigkeiten, Segen (Werte) | `daten.js`, `werkzeuge.js`, `waffen38.js`, `fluchkraft.js`, `runen.js`, `synergie69.js`, `ausgleich.js` (Zahlen-Feinabgleich) |
 | Gaben des Wandlungsschreins | `mutationen.js` – Tafel `WIRKUNG`, je Gabe ein Block |
 | Geschosse und Bodengefahren | Rechnen: `geschosse.js` · Aussehen: `gefahrenbild.js` · Warnzeichen: `gefahr88.js`, `farbe103.js` |
-| Gegner | `gegner.js`, `gegner2.js`, `gegnerkunst.js`, `taktik66.js`; gemalt in `figuren.js`, `detail100.js`, `regung80.js`, `regung97.js` |
+| Gegner | `gegner.js`, `gegner2.js`, `gegnerkunst.js`, `taktik66.js`; gemalt in `figuren.js` (Formen `glatt`, `hautfluegel`, `federfluegel`), Licht und Schatten darauf: `gegnerplastik.js`, `detail100.js`, `regung80.js`, `regung97.js` |
 | Bosse | Regeln: `bosse.js`, `bossphasen.js`, `demogorgon.js` · Aussehen: `bossgestalt.js` + `bossdrachen/bestien/riesen/magier/kleine.js` · Spuren und Bodenrisse: `bosswucht.js` (nur Bild und Ton) · Spannung: `herzklopfen.js` · Szenen und Texte: `erzaehlung67.js`, Auftritt: `uebergang.js` |
 | Nemesis, Zwischenbosse | `nemesis.js` |
+| Requisiten, Türen, Schreine, Funde | alle Bilder in `requisiten.js` (`Z.requisiten.arten`/`stationen`), gezeichnet mit `Z.gfx.requisite(c, art, x, y, t, zustand)`; Platzwahl in `bild.js` (`platz`) |
+| Symbole der Fähigkeiten | `zeichen.js` (`Z.zeichen(c, name)`, Maße ±10); Waffensymbole malt weiter `Z.drawIcon` aus den Waffenbildern; kleine Leinwand für Fenster: `Z.ui.symbolBild(icon, farbe)` |
 | Bild | `bild.js`, `bilderbuch.js`, `pracht.js`, `ausstattung.js`, `stimmung105.js`, `tageszeit.js`, `wetter.js`; schneller zeichnen: `schnell78/79/84/87.js`, `sprite85.js`, `licht86.js` |
 | Klang | `musik.js`, `klang.js`, `atmo56.js` |
 | Ablauf eines Laufs | `spiel.js`, `uebergang.js`, `rueckweg.js`, `rueckblick.js`, `bilanz.js` |
@@ -46,7 +48,7 @@ Zahlen in Dateinamen (`klar89.js`, `licht86.js`) sind nur die Nummer der Arbeits
 - **Neue Einstellung**: ein Aufruf `Z.menue.haken({...})`, `Z.menue.wahl({...})` oder `Z.menue.gruppe({...})`.
 - **Neue Gabe**: Eintrag in der Liste `G` und ein Block in `WIRKUNG` (`mutationen.js`).
 - **Neues Geschoss / neue Bodengefahr**: Werte in `Z.PK` bzw. `spawnHazard`, Malfunktion in `Z.geschossBild` / `Z.gefahrBild`; das Ende eines Geschosses in `ENDE_ART`.
-- **Neuer Boss**: Regeln in `Z.BOSSDEF` + `extend(...)` (bossphasen.js), Gestalt mit `BG.reg(id, {...})`, Texte in `BOSS` (erzaehlung67.js: Begrüßung `b`, letzte Worte `l`, Sieg über Ezekiel `s`).
+- **Neuer Boss**: Regeln in `Z.BOSSDEF` + `extend(...)` (bossphasen.js), Gestalt mit `BG.reg(id, {...})`, Texte in `BOSS` (erzaehlung67.js: Begrüßung `b`, letzte Worte `l`, Sieg über Ezekiel `s`). Beim Malen hilft `pflege/atelier.py` (Boss groß, jede Pose); Hände, Gewänder, Fangarme gibt es fertig: `BG.klaue`, `BG.gewand`, `BG.tentakel`, `BG.kette`, Augen `BG.auge`.
 - **Steckt etwas im Fels?** `Z.world.imFels(x, y, w, h, luft)`.
 
 ## Umbauen ohne Angst

@@ -9,6 +9,7 @@
   /* ---------------- Hilfen ----------------
      Gemeinsames Handwerkszeug aller Module (Z.U) – hier ergänzen statt in jedem Modul nachzubauen. */
   const mq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null, OS = () => Z.online && Z.online.S;
+  const RGB = new Map(), stufe = v => (v < 0 ? 0 : v > 255 ? 255 : Math.round(v));
   const U = (Z.U = {
     clamp: (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp: (a, b, t) => a + (b - a) * t,
@@ -24,6 +25,18 @@
     esc: s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]),
     wahl: l => l[(Math.random() * l.length) | 0],
     spaeter: (fn, ms) => (Z.bossLater ? Z.bossLater(fn, ms) : window.setTimeout(fn, ms)), /* Spielzeit: steht in der Pause still */
+    /* Farbkasten für alle Module: "#rgb"/"#rrggbb" → [r, g, b] (zwischengespeichert, nicht verändern), Mischen, Aufhellen/Abdunkeln, Deckkraft */
+    rgb: h => { let v = RGB.get(h); if (v) return v; let s = String(h || "#000").replace("#", ""); if (s.length === 3) s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2]; const n = parseInt(s, 16) || 0; v = [n >> 16 & 255, n >> 8 & 255, n & 255]; if (RGB.size > 4000) RGB.clear(); RGB.set(h, v); return v; },
+    hex: (r, g, b) => "#" + ((1 << 24) | (stufe(r) << 16) | (stufe(g) << 8) | stufe(b)).toString(16).slice(1),
+    mische: (a, b, t) => { const A = U.rgb(a), B = U.rgb(b); return U.hex(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t); },
+    toene: (h, k) => k >= 0 ? U.mische(h, "#ffffff", k) : U.mische(h, "#000000", -k),
+    rgba: (h, a) => { const v = U.rgb(h); return "rgba(" + v[0] + "," + v[1] + "," + v[2] + "," + a + ")"; },
+    /* weicher runder Fleck als kleines Bild (Schein, Nebel, Funke): n Punkte breit, Stufen [[Ort 0–1, Farbe], …] von innen nach außen */
+    fleck: (n, stufen) => { const cv = document.createElement("canvas"), h = n / 2; cv.width = cv.height = n; const g = cv.getContext("2d"), v = g.createRadialGradient(h, h, 0, h, h, h); for (const s of stufen) v.addColorStop(s[0], s[1]); g.fillStyle = v; g.fillRect(0, 0, n, n); return cv; },
+    /* Umriss eines Zahnrads: Radius r, n Zähne der Höhe th; b = halbe Schräge der Flanken als Anteil eines Zahns */
+    zahnrad: (c, x, y, r, n, th, b) => { const da = Math.PI * 2 / n; b = b || 0.15; c.beginPath(); for (let q = 0; q < n; q++) { const a = q * da; for (const [w, h] of [[0, 0], [b, th], [b + 0.3, th], [b * 2 + 0.3, 0]]) c.lineTo(x + Math.cos(a + da * w) * (r + h), y + Math.sin(a + da * w) * (r + h)); } c.closePath(); },
+    /* kleine Flamme (Kerze, Lampe): Fuß bei x|y, Größe s, eigener Takt ph */
+    flaemmchen: (c, x, y, s, t, ph) => { const k = 1 + 0.19 * Math.sin(t * 13 + ph) + 0.1 * Math.sin(t * 29 + ph * 2), sw = Math.sin(t * 6 + ph) * s; for (const [col, b, h, w] of [["rgba(255,120,40,.88)", 2.5, 7 * s * k, sw], ["rgba(255,217,125,.92)", 1.25, 4.3 * s * k, sw * 0.6]]) { c.fillStyle = col; c.beginPath(); c.moveTo(x - b * s, y); c.quadraticCurveTo(x - b * 1.08 * s, y - h * 0.5, x + w, y - h); c.quadraticCurveTo(x + b * 1.08 * s, y - h * 0.5, x + b * s, y); c.fill(); } },
     /* fester Zufall aus Koordinaten oder Nummer (Deko, die bei jedem Zeichnen gleich aussehen muss) */
     streu: i => { let h = Math.imul((i | 0) ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return (h >>> 0) / 4294967296; },
     streu2: (x, y) => { let h = (x * 374761393 + y * 668265263) ^ 0x5bd1e995; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; },
@@ -520,6 +533,39 @@
      sparte ~40 MB dekodiertes PCM (von 182 MB) und ~90 gleichzeitige Dekodierungen in der ersten Sekunde */
   A.lazy = A.lazy || {};
   A.allSfxPaths = () => { const s = new Set(); for (const k in A.SFX) if (!A.lazy[k]) A.SFX[k].forEach(p => s.add(p)); return [...s]; };
+  /* R13: Häufung desselben Geräuschs (z. B. 16 Splitter einer Nova, Glas im Sekundentakt): ab dem 4. Mal binnen 0,4 s
+     leiser, ab dem 9. still – der erste Schlag bleibt voll, die Kaskade wird zum Rieseln statt zum Dauerfeuer */
+  /* → Lautstärke-Faktor (0 nur bei Warnklängen), −1 = nicht spielen */
+  function haeufung(key, now, o) {
+    const hd = A.dense || (A.dense = {}), h = hd[key] && now - hd[key].t < 0.4 ? hd[key] : (hd[key] = { t: now, n: 0 });
+    h.n++; let dense = h.n <= 3 ? 1 : h.n <= 8 ? 0.55 : 0;
+    /* R19 Dauerfeuer über längere Zeit (Botlauf: „monster“ bis 60×/s, Netz 6×/s): mehr als 10 Aufrufe in einer Sekunde → für den Rest
+       der Sekunde höchstens alle 0,25 s und leiser; die ersten bleiben voll, Warnklänge ausgenommen */
+    const hs = A.denseS || (A.denseS = {}), w1 = hs[key] && now - hs[key].t < 1 ? hs[key] : (hs[key] = { t: now, n: 0, last: -9 });
+    w1.n++; if (w1.n > 10 && !o.must) { if (now - w1.last < 0.25) return -1; dense = Math.min(dense || 0.55, 0.55); }
+    w1.last = now;
+    return dense || (o.must ? 0 : -1);
+  }
+  /* Weltposition → [Lautstärke, Stereo]; null = zu weit weg oder ungültig */
+  function raumklang(o, vol) {
+    let pan = o.pan || 0;
+    if (o.x != null && Z.cam) {
+      const dx = o.x - (Z.cam.x + Z.cam.w / 2), dy = (o.y || 0) - (Z.cam.y + Z.cam.h / 2);
+      pan = U.clamp(dx / (Z.cam.w * 0.6), -0.9, 0.9);
+      vol *= U.clamp(1.25 - Math.hypot(dx, dy) / (Z.cam.w * 0.85), 0, 1);
+      if (vol < 0.02) return null;
+    }
+    /* ungültige Werte (z. B. NaN-Position eines Gegners) würden AudioParam-Fehler werfen */
+    if (!isFinite(vol)) return null;
+    return [vol, isFinite(pan) ? pan : 0];
+  }
+  function hallAnteil(g, o, mini) {
+    const vv = isFinite(o.verb) && o.verb ? o.verb : 0.6;
+    /* „Handheld minimal“: Hall über wenige gemeinsame Sende-Wege (gestuft) statt eines eigenen Gain-Knotens je Geräusch
+       (A.bundleVerb: Prüfschalter für Vorher/Nachher-Messungen, sonst nicht gesetzt) */
+    if (A.bundleVerb != null ? A.bundleVerb : mini) g.connect(verbSend(vv));
+    else { const vg = A.ctx.createGain(); vg.gain.value = vv; g.connect(vg); vg.connect((o.bus === A.amb ? A.verbA : o.bus === A.mus ? A.verbM : A.verbS) || A.verb); }
+  }
   /* spielt ein benanntes Geräusch: vol, rate (Tonhöhe), pan, verb (Hallanteil), wo (Weltposition für Stereo/Lautstärke) */
   A.play = (name, o) => {
     if (!A.ok || Z.quiet) return;
@@ -531,21 +577,12 @@
     const key = name + (o.tag || "");
     if (A.lastPlay[key] && now - A.lastPlay[key] < (o.gap != null ? o.gap : 0.035)) return; /* nicht zu oft dasselbe */
     A.lastPlay[key] = now;
-    /* R13: Häufung desselben Geräuschs (z. B. 16 Splitter einer Nova, Glas im Sekundentakt): ab dem 4. Mal binnen 0,4 s
-       leiser, ab dem 9. still – der erste Schlag bleibt voll, die Kaskade wird zum Rieseln statt zum Dauerfeuer */
     /* R19 Warnklänge (Telegrafie: Gegner-Ausholen, Boss-Großangriff im Ansatz, Fallen, Einsturz) kommen immer durch: keine Häufungs-/
        Gedränge-Dämpfung, keine Handheld-Grenze; beim Boss-Ansatz weicht die Musik kurz */
     const bmv = Z.boss && Z.boss.mv, warn = !!(o.warn || (bmv && bmv.stage === "pre" && (bmv.t || 0) < 0.05 && !o.tag));
     if (warn && bmv && bmv.stage === "pre" && Z.music && Z.music.duck && !(A.warnDuck > now - 0.5)) { A.warnDuck = now; Z.music.duck(0.35, 0.5); }
     if (warn) o = Object.assign({}, o, { must: true });
-    const hd = A.dense || (A.dense = {}), h = hd[key] && now - hd[key].t < 0.4 ? hd[key] : (hd[key] = { t: now, n: 0 });
-    h.n++; let dense = h.n <= 3 ? 1 : h.n <= 8 ? 0.55 : 0;
-    /* R19 Dauerfeuer über längere Zeit (Botlauf: „monster“ bis 60×/s, Netz 6×/s): mehr als 10 Aufrufe in einer Sekunde → für den Rest
-       der Sekunde höchstens alle 0,25 s und leiser; die ersten bleiben voll, Warnklänge ausgenommen */
-    const hs = A.denseS || (A.denseS = {}), w1 = hs[key] && now - hs[key].t < 1 ? hs[key] : (hs[key] = { t: now, n: 0, last: -9 });
-    w1.n++; if (w1.n > 10 && !o.must) { if (now - w1.last < 0.25) return; dense = Math.min(dense || 0.55, 0.55); }
-    w1.last = now;
-    if (!dense && !o.must) return;
+    const dense = haeufung(key, now, o); if (dense < 0) return;
     const path = list[Math.floor(Math.random() * list.length)];
     const b = A.buf[path];
     if (!b) { if (b === undefined) A.load(path); return; }
@@ -555,16 +592,8 @@
     /* R15: Gedränge – klingen schon mehr als 12 Effekte (Desktop ohne Stimmengrenze, späte Läufe mit Bogen/Wurfmessern/Krits:
        bis 32 gleichzeitig, Bugbear-Kampf -11 LUFS/0 dBFS), wird jeder neue Effekt um √(12/live) leiser; Handheld (Grenze 10/7) unberührt */
     const crowd = A.live > 12 && !o.must ? Math.sqrt(12 / A.live) : 1;
-    let vol = (o.vol == null ? 1 : o.vol) * (o.must ? 1 : dense) * crowd, pan = o.pan || 0;
-    if (o.x != null && Z.cam) {
-      const dx = o.x - (Z.cam.x + Z.cam.w / 2), dy = (o.y || 0) - (Z.cam.y + Z.cam.h / 2);
-      pan = U.clamp(dx / (Z.cam.w * 0.6), -0.9, 0.9);
-      vol *= U.clamp(1.25 - Math.hypot(dx, dy) / (Z.cam.w * 0.85), 0, 1);
-      if (vol < 0.02) return;
-    }
-    /* ungültige Werte (z. B. NaN-Position eines Gegners) würden AudioParam-Fehler werfen */
-    if (!isFinite(vol)) return;
-    if (!isFinite(pan)) pan = 0;
+    const ort = raumklang(o, (o.vol == null ? 1 : o.vol) * (o.must ? 1 : dense) * crowd); if (!ort) return;
+    const [vol, pan] = ort;
     let rate = (o.rate || 1) * (1 + (Math.random() - 0.5) * (o.vary == null ? 0.12 : o.vary));
     if (!isFinite(rate) || rate <= 0) rate = 1;
     const s = A.ctx.createBufferSource(); s.buffer = b;
@@ -572,13 +601,7 @@
     const g = A.ctx.createGain(); g.gain.value = vol;
     const p = A.ctx.createStereoPanner ? A.ctx.createStereoPanner() : null;
     s.connect(g); if (p) { p.pan.value = pan; g.connect(p); p.connect(o.bus || A.sfx); } else g.connect(o.bus || A.sfx);
-    if (o.verb !== 0) {
-      const vv = isFinite(o.verb) && o.verb ? o.verb : 0.6;
-      /* „Handheld minimal“: Hall über wenige gemeinsame Sende-Wege (gestuft) statt eines eigenen Gain-Knotens je Geräusch
-         (A.bundleVerb: Prüfschalter für Vorher/Nachher-Messungen, sonst nicht gesetzt) */
-      if (A.bundleVerb != null ? A.bundleVerb : q.mini) g.connect(verbSend(vv));
-      else { const vg = A.ctx.createGain(); vg.gain.value = vv; g.connect(vg); vg.connect((o.bus === A.amb ? A.verbA : o.bus === A.mus ? A.verbM : A.verbS) || A.verb); }
-    }
+    if (o.verb !== 0) hallAnteil(g, o, q.mini);
     const t0 = now + (isFinite(o.delay) ? Math.max(0, o.delay) : 0), off0 = isFinite(o.offset) ? Math.max(0, o.offset) : 0;
     /* W39 Klang/Leistung: Zahl klingender Effekte aus den Endzeiten statt aus onended – im 22-min-Lauf (mit erzwungener Speicherbereinigung)
        gingen Ende-Ereignisse verloren und A.live kroch auf 16 (Ruhe!): Handheld-Grenze 10 hätte alle normalen Effekte gesperrt, Fader −4 dB */

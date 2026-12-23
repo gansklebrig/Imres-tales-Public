@@ -28,6 +28,9 @@ with sync_playwright() as pw:
     pg.evaluate(ZU)
     f = pg.evaluate("""() => { Z.ui.open('<h2>X</h2><div class="knoepfe"><button data-act="close">zu</button></div>', {}); const vor = document.querySelector('#modal .mbox').innerHTML; Z.ui.pause(); return vor === document.querySelector('#modal .mbox').innerHTML; }""")
     T.check("Pause bei offenem anderem Fenster ändert dieses nicht", f)
+    pg.evaluate(ZU); pg.evaluate("Z.ui.codex(0)"); pg.wait_for_timeout(300)
+    c = pg.evaluate("() => { const b = document.querySelector('#modal .mbox'); return [Math.round(b.scrollTop), b.scrollHeight > b.clientHeight + 100, (document.activeElement.dataset || {}).act]; }")
+    T.check("Fundbuch beginnt oben beim Reiter, nicht am Ende der Liste", c[0] == 0 and c[1] and c[2] == "codexTab", c)
     pg.evaluate(ZU)
     e = pg.evaluate("""() => { const M = Z.meta, w0 = M.wins, o = {}; M.bonus.riss = 1; Z.level.riftPending = true; Z.level.rift = null;
       Z.ui.ending('tiefe'); o.riss = !!Z.level.rift; o.zu = !Z.ui.modalOpen; o.siege = M.wins - w0; Z.level.rift = null; Z.level.riftPending = false; delete M.bonus.riss;

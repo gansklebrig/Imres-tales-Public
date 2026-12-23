@@ -122,16 +122,8 @@
     const alt = explo; explo = { n: n };
     try { return weiter(a); } finally { explo = alt; }
   });
-  function quelle(o, P) {
-    o = o || {};
-    if (explo && !o.attacker && !o.proj && !o.hazard && !o.trap) return { n: explo.n, a: L(["Explosion", "Explosion"]), zeigen: true };
-    /* W60 Prüfung: geschosse.js reicht den Verursacher mit (quelleP/quelleH). Vorher wurde eine Fläche nur beim ersten Treffer erkannt
-       (_w52g) – jeder weitere Tick in Giftlache, Feuer, Lava oder Atem endete als „Unbekannt“. */
-    if (!o.attacker && (o.quelleP || o.quelleH)) {
-      const q = o.quelleP || o.quelleH, s = q._w52s || {}; q._w52g = 1;
-      return { n: s.n || "", a: L(o.quelleP ? PNAME[q.kind] || ["Geschoss", "Projectile"] : HNAME[q.kind] || ["Fläche", "Area"]), zeigen: true };
-    }
-    if (o.fass) return { n: "", a: L(["Rollendes Fass", "Rolling barrel"]), zeigen: true };
+  /* Bombe, die geschosse.js intern zündet, oder ein Gegner, der Ezekiel festhält */
+  function ausNaehe(o, P) {
     if (!o.attacker && !o.proj && o.unblockable === false && o.kb === 220 && !o.hazard && !o.trap) { /* Bombe, die geschosse.js intern zündet */
       let n = "";
       for (const q of Z.projs || []) if (q.owner === "e" && q.kind === "e_bombe" && Math.abs(q.x - (o.x || 0)) < 60) { n = (q._w52s && q._w52s.n) || ""; break; }
@@ -142,10 +134,10 @@
       if (!e) for (const q of Z.enemies || []) if (!q.dead && q.latchT > 0) { e = q; break; }
       if (e) return { n: nameGegner(e), a: P.grabbed === e ? (nameAngriff(e) || L(["Griff", "Grab"])) : L(["Blutsauger", "Bloodsucker"]), zeigen: true };
     }
-    if (o.attacker) {
-      const e = o.attacker, cx = e.x + e.w / 2, cy = e.y + e.h / 2;
-      return { n: nameGegner(e), a: nameAngriff(e), zeigen: !Z.fairSicht(cx, cy, P, -6) };
-    }
+    return null;
+  }
+  /* Geschoss oder Fläche, die Ezekiel gerade getroffen hat */
+  function ausFlug(o, P) {
     let p = o.proj || null;
     if (!p) for (const q of Z.projs || []) if (q.owner === "e" && q.hits && q.hits.has(P) && !q._w52g) { p = q; break; }
     if (p) { p._w52g = 1; const s = p._w52s || {}; return { n: s.n || "", a: L(PNAME[p.kind] || ["Geschoss", "Projectile"]), zeigen: true }; }
@@ -153,10 +145,26 @@
       if (h.owner === "p" || !h.hits || !h.hits.has(P) || h._w52g || Math.abs(h.x - (P.x + P.w / 2)) > (h.w || 40) + 30) continue;
       h._w52g = 1; const s = h._w52s || {}; return { n: s.n || "", a: L(HNAME[h.kind] || ["Fläche", "Area"]), zeigen: true };
     }
-    if (o.fall) return { n: "", a: L(["Absturz", "Fall"]), zeigen: false };
-    if (o.spike) return { n: "", a: L(["Stacheln", "Spikes"]), zeigen: true };
-    if (o.trap) return { n: "", a: L(["Falle", "Trap"]), zeigen: true };
-    if (o.hazard) return { n: "", a: L(["Gefahr der Umgebung", "Environmental hazard"]), zeigen: true };
+    return null;
+  }
+  const UMGEBUNG = [["fall", ["Absturz", "Fall"], false], ["spike", ["Stacheln", "Spikes"], true], ["trap", ["Falle", "Trap"], true], ["hazard", ["Gefahr der Umgebung", "Environmental hazard"], true]];
+  function quelle(o, P) {
+    o = o || {};
+    if (explo && !o.attacker && !o.proj && !o.hazard && !o.trap) return { n: explo.n, a: L(["Explosion", "Explosion"]), zeigen: true };
+    /* W60 Prüfung: geschosse.js reicht den Verursacher mit (quelleP/quelleH). Vorher wurde eine Fläche nur beim ersten Treffer erkannt
+       (_w52g) – jeder weitere Tick in Giftlache, Feuer, Lava oder Atem endete als „Unbekannt“. */
+    if (!o.attacker && (o.quelleP || o.quelleH)) {
+      const q = o.quelleP || o.quelleH, s = q._w52s || {}; q._w52g = 1;
+      return { n: s.n || "", a: L(o.quelleP ? PNAME[q.kind] || ["Geschoss", "Projectile"] : HNAME[q.kind] || ["Fläche", "Area"]), zeigen: true };
+    }
+    if (o.fass) return { n: "", a: L(["Rollendes Fass", "Rolling barrel"]), zeigen: true };
+    const nah = ausNaehe(o, P); if (nah) return nah;
+    if (o.attacker) {
+      const e = o.attacker, cx = e.x + e.w / 2, cy = e.y + e.h / 2;
+      return { n: nameGegner(e), a: nameAngriff(e), zeigen: !Z.fairSicht(cx, cy, P, -6) };
+    }
+    const flug = ausFlug(o, P); if (flug) return flug;
+    const u = UMGEBUNG.find(q => o[q[0]]); if (u) return { n: "", a: L(u[1]), zeigen: u[2] };
     const b = Z.boss && !Z.boss.dead && !Z.bossDefeated ? Z.boss : null;
     if (b) return { n: nameGegner(b), a: nameAngriff(b), zeigen: true };
     F.unbekannt = (F.unbekannt || 0) + 1; /* W60 Prüfung: Prüfhilfe – Aufrufer ohne Quelle (Stapel des letzten Falls) */

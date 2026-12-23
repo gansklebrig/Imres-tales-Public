@@ -6,8 +6,8 @@
       Haltung, die Waffe erschien nur im Schlag – ohne Arm, in zwei festen Winkeln. Jetzt laufen die Gefährten im vollen
       Bewegungs-Gerüst von Ezekiel (Laufzyklus mit Fußbahn, Absprung/Streckung/Landefeder, Rolle, Ausholen–Durchziehen–
       Nachschwung je Waffe mit Wischspur, Treffer-Zucken, Tod, Umhang-Physik, Blick zu Gegnern) – mit eigenem Kopf,
-      eigener Kleidung und Erkennungsstück: Barradin mit Federhut und Laute auf dem Rücken, Friedrich mit Kapuze, Bart und
-      Köcher, Echo mit Hörnern, Blätterranken, weißer Robe und Bernstein-Amulett. Ezekiels Glutadern, Dornen und Hornglut
+      eigener Kleidung und Erkennungsstück: nach den Bildern auf der Seite: Barradin mit kupferroten Locken und Laute auf dem
+      Rücken, Friedrich mit langem Haar, Bart, Pelzkragen und Köcher, Echo mit Geweih, weißem Haar und weißer Robe. Ezekiels Glutadern, Dornen und Hornglut
       bleiben Ezekiel vorbehalten.
    2. Eigene Haltungen der Gefährten: Barradin schlägt beim Spottlied die Laute vor der Brust an (0,75 s, Waffe kurz
       weggesteckt) und tanzt bei „Inspiration“ mit der Faust in der Luft; Echo gleitet mit weit ausgebreiteten Armen und
@@ -36,31 +36,26 @@
   const stat = { gefaehrte: 0, leerlauf: 0, aufheben: 0, lied: 0, gleiten: 0, tanz: 0, ausschau: 0, boss: 0, f: 0, ms: 0, n: 0 };
 
   /* ---------- Zeichenhilfen ---------- */
-  function limb(c, x1, y1, x2, y2, w, col) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = "round"; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
-  function circ(c, x, y, r, col) { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, PI * 2); c.fill(); }
-  function poly(c, p, col) { c.fillStyle = col; c.beginPath(); c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.closePath(); c.fill(); }
-  function ell(c, x, y, rx, ry, col, rot) { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, Math.max(0.01, rx), Math.max(0.01, ry), rot || 0, 0, PI * 2); c.fill(); }
+  const { limb, circ, poly, ell, glatt, gesicht } = Z.draw; /* mit Kontur und Schattierung wie Ezekiel (mitTusche um drawPlayer) */
   function glowDot(c, x, y, r, col, a) {
     const pa = c.globalAlpha; c.globalAlpha = pa * a;
     const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, "rgba(0,0,0,0)");
     c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, PI * 2); c.fill(); c.globalAlpha = pa;
   }
-  /* Augen: blinzeln, bei Treffer zusammengekniffen */
-  function auge(c, P, hurt, x, y, col) {
-    const bl = P && P.anim && P.anim.blink > 0, sq = hurt > 0.3 || (P && P.dead);
-    if (bl || sq) limb(c, x, y + 0.45, x + 1.1, y + (sq ? 0.2 : 0.45), 0.45, col);
-    else { c.fillStyle = col; c.fillRect(x, y, 1, 0.95); }
-  }
+  /* Miene aus dem Zustand: blinzeln, bei Treffer zusammengekniffen */
+  const miene = (P, hurt, o) => { const sq = hurt > 0.3 || !!(P && P.dead); return Object.assign({ blinzelt: sq || !!(P && P.anim && P.anim.blink > 0), braue: sq ? -0.5 : 0 }, o, sq ? { laechelt: false } : null); };
+  /* Ohr eines Elfen, spitz nach hinten */
+  const elfenohr = (c, haut) => glatt(c, [-0.6, 1, -0.6, 1, -1, -0.8, -2.8, -2.4, -5, -3.4, -5, -3.4, -3.4, -0.8, -1.6, 1], haut);
   /* Pendel der Kopfbedeckung (Feder, Kapuzenzipfel) aus der Gerüst-Sekundärbewegung */
   const pend = (S, rotW, base) => base + ((S && S.hd) || 0) - (rotW || 0);
 
   /* ---------- Gefährten-Häute ---------- */
   const HAUT = {
-    B: { id: "B", /* Barradin: Elf, Barde – Wams in Violett, Gold, Federhut, Laute auf dem Rücken */
-      ez: { plate: "#6a2a6a", plate2: "#7a3478", edge: "#e5b454", leg: "#3a2a40", leg2: "#4a3450", legB: "#2a1e30", legB2: "#33263c",
-        guard: "#2a1a1a", guardB: "#1e1414", belt: "#e5b454", cloth: "#6a2a6a", cloth2: "#4e1e4e", tabLine: "#e5b454",
-        armF1: "#6a2a6a", armF2: "#7a3478", armB1: "#4e1e4e", armB2: "#5a2458", bracer: "#e8d8c0", bracerB: "#b8a890",
-        hand: "#e8c8a8", handB: "#c8a888" },
+    B: { id: "B", /* Barradin, wie auf seinem Bild (barradin.jpg): Elf, Barde – wilde kupferrote Locken, schwarzes Leder mit Gold, Laute auf dem Rücken */
+      ez: { plate: "#2e2624", plate2: "#3e332e", edge: "#d8a648", leg: "#2a2226", leg2: "#372c2e", legB: "#1e181a", legB2: "#272022",
+        guard: "#4a3620", guardB: "#322416", belt: "#d8a648", cloth: "#2e2624", cloth2: "#1e1816", tabLine: "#d8a648",
+        armF1: "#2e2624", armF2: "#3e332e", armB1: "#1e1816", armB2: "#28201e", bracer: "#a87a32", bracerB: "#745220",
+        hand: "#e8c0a0", handB: "#c89c7c" },
       cape: ["#8a3a2a", "#5a2418"],
       rumpf(c, p, glowK, time, hurt, part) {
         if (part === 2) return;
@@ -68,54 +63,41 @@
         /* Laute auf dem Rücken (hinter dem Rumpf); beim Spottlied vor der Brust (nach dem Wams gezeichnet) */
         const vorn = HAUT.B.lauteVorn;
         if (!vorn) { c.save(); c.translate(-4.6, -5.2); c.rotate(-0.95 + Math.sin(time * 2.4) * 0.03); laute(c); c.restore(); }
-        /* Wams */
-        poly(c, [-4.2, 0.4, 3.8, 0.4, 5, -5.4, 5.2 - br, -9.6, 3.6, -12, -3.4, -12, -5, -10, -4.8, -5], EZ0().plate);
-        poly(c, [-4.2, 0.4, -1.4, 0.4, -1.6, -11.8, -3.4, -12, -5, -10, -4.8, -5], "#4e1e4e");
-        poly(c, [0.2, -4.6, 4.6, -5, 5.1 - br, -9.4, 3.4, -11.4, 0.6, -11.2], "#7a3478");
-        /* Knopfleiste und Gurt der Laute */
-        for (let i = 0; i < 3; i++) circ(c, 3.6, -4 - i * 2.6, 0.45, "#ffe08a");
-        limb(c, -3.2, -11.6, 4.4, -1.6, 0.9, "#a06a30");
-        /* Kragen */
-        poly(c, [-2.8, -11.6, 3.6, -11.8, 2.6, -13, -2, -12.8], "#e8d8c0");
+        /* Lederwams: Brust vorgewölbt, goldene Winkel, Ketten */
+        glatt(c, [-4.2, 0.6, -4.7, -4, -5.2, -9.4, -3.6, -12.2, 3.4, -12.2, 5.4 - br, -9.6, 5, -5, 3.9, 0.6], EZ0().plate);
+        glatt(c, [-1.8, 0.4, -4, 0.4, -4.5, -4.4, -5, -9.4, -3.4, -11.9, -1.8, -11.6, -2.2, -6], "#1e1816");
+        for (let i = 0; i < 3; i++) { limb(c, 0, -9.4 + i * 2.9, 2.6, -7.6 + i * 2.9, 0.6, "#d8a648"); limb(c, 2.6, -7.6 + i * 2.9, 4.9 - i * 0.3, -9.2 + i * 2.9, 0.6, "#d8a648"); }
+        limb(c, 2.5, -11.4, 2.7, -1.4, 0.35, "#8a6428"); circ(c, 2.6, -8.6, 0.75, "#ffd27a");
+        limb(c, -3.2, -11.6, 4.4, -1.6, 0.9, "#7a5228");
+        /* Stehkragen */
+        poly(c, [-3, -11.4, 3.8, -11.6, 4.2, -14, 2.2, -13, -1.6, -13.2, -3.4, -14.2], "#3e332e"); limb(c, 1, -12.2, 3.2, -11, 0.5, "#e5b454");
         /* Gürtel mit Goldschnalle */
-        limb(c, -4.4, -0.6, 4.2, -0.8, 1.6, "#3a2230"); ell(c, 3, -0.7, 1.1, 0.9, "#e5b454"); circ(c, 3, -0.7, 0.4, "#ffe08a");
+        limb(c, -4.4, -0.6, 4.2, -0.8, 1.6, "#4a3424"); ell(c, 3, -0.7, 1.1, 0.9, "#e5b454"); circ(c, 3, -0.7, 0.4, "#ffe08a");
         if (vorn) { c.save(); c.translate(2.2, -5); c.rotate(-0.62 + Math.sin(time * 14) * 0.04); laute(c); c.restore(); }
       },
       kopf(c, P, glowK, time, alpha, hurt, wrath, rotW, part, S) {
         if (part === 2 || part === 3) return;
         c.save(); c.translate(1, -4); c.scale(1.12, 1.12);
-        const sk = "#e8c8a8";
-        /* Haar hinten */
-        poly(c, [-3.6, 1.6, -3.4, -3.2, 1.8, -3.6, 2.4, -1.6, -0.6, -2, -1.4, 3.8, -2.8, 4.2], "#e8d090");
-        circ(c, 0, 0, 3.2, sk); poly(c, [2.6, -0.4, 3.9, 0.5, 2.8, 0.9], sk);
-        /* Elfenohr (nach hinten spitz) */
-        poly(c, [-1.4, -0.2, -4.6, -3.2, -2, 0.8], "#dcb898");
-        /* Stirnhaar */
-        poly(c, [-3, -2.4, -1.2, -3.6, 2.8, -3.4, 3.2, -1.8, 0.8, -2.4, -0.8, -1.4], "#e8d090");
-        auge(c, P, hurt, 1.7, -0.9, "#3a2a1a");
-        limb(c, 1.6, 1.7, 2.9, hurt > 0.3 ? 1.9 : 1.4, 0.5, "#a0604a");
-        /* Federhut mit Krempe; Feder schwingt nach */
-        poly(c, [-3.8, -3, 4.2, -3, 2.2, -6.6, -2.8, -6.2], "#4a2a5a"); limb(c, -4.6, -3, 4.8, -3, 1.1, "#3a1a4a");
-        limb(c, -3.2, -4, 3, -4, 0.6, "#e5b454");
-        const a = pend(S, rotW, -PI * 0.86);
-        const fx = -2.2 + Math.cos(a) * 3.6, fy = -5.4 + Math.sin(a) * 3.6, gx = fx + Math.cos(a - 0.5) * 3, gy = fy + Math.sin(a - 0.5) * 3;
-        c.strokeStyle = "#e04a4a"; c.lineWidth = 0.9; c.lineCap = "round"; c.beginPath(); c.moveTo(-2, -5.4); c.quadraticCurveTo(fx, fy, gx, gy); c.stroke();
-        c.strokeStyle = "#ff8a6a"; c.lineWidth = 0.35; c.beginPath(); c.moveTo(-2, -5.4); c.quadraticCurveTo(fx, fy - 0.3, gx, gy); c.stroke();
+        const w = Math.cos(pend(S, rotW, -PI * 0.5)) * 2.4, ROT = "#a8441a", HELL = "#d0702c";
+        locken(c, [[-3.4, 3.2, 1.9], [-4.4 + w * 0.3, 0.6, 2.1], [-4.6 + w * 0.5, -2.4, 2.2], [-3 + w * 0.6, -4.8, 2.3]], ROT);
+        gesicht(c, "#e8c0a0", miene(P, hurt, { laechelt: true, brauenfarbe: "#8a3a16", auge: "#3a5a26" }));
+        elfenohr(c, "#e2b494"); circ(c, -1.3, 1.3, 0.4, "#ffd27a");
+        locken(c, [[-1.8 + w * 0.4, -3.2, 1.8], [-0.6 + w * 0.7, -5 - Math.abs(w) * 0.1, 2.1], [1.6 + w * 0.8, -4.8, 1.9], [3 + w * 0.6, -3.5, 1.4]], ROT);
+        locken(c, [[-2.4 + w * 0.5, -4.4, 1.1], [0.4 + w * 0.8, -5.2, 1.2], [2.2 + w * 0.7, -4, 0.9]], HELL, true);
         c.restore();
       },
-      schulter(c, vorn) { if (!vorn) return; ell(c, 0, 0.2, 2.9, 2.3, "#7a3478", -0.2); ell(c, 0.4, -0.3, 1.8, 1.3, "#9a4a96", -0.2); limb(c, -2.2, 1.6, 2.4, 1.2, 0.5, "#e5b454"); },
+      schulter(c, vorn) { if (!vorn) return; ell(c, 0, 0.2, 2.9, 2.3, "#3e332e", -0.2); ell(c, 0.4, -0.3, 1.8, 1.3, "#5a4a40", -0.2); limb(c, -2.4, 1.5, 2.5, 1.2, 0.6, "#e5b454"); limb(c, -2, -0.9, 1.6, -1.7, 0.5, "#d8a648"); },
       rolle(c, alpha, k) {
-        poly(c, [-4.4, -4.6, 3, -7.6, 1.4, -10.6, -3.6, -9.4], "#4a2a5a"); limb(c, -5, -4.4, 4, -7.6, 1, "#3a1a4a");
-        c.strokeStyle = "#e04a4a"; c.lineWidth = 0.9; c.beginPath(); c.moveTo(-2.6, -9); c.quadraticCurveTo(-6, -12, -9, -10.6); c.stroke();
-        poly(c, [2.6, -5, 6.4, -3.4, 6, -0.4, 3, -1.2], "#e8c8a8"); c.fillStyle = "#3a2a1a"; c.fillRect(4.4, -3.6, 0.9, 0.8);
+        poly(c, [2.4, -6, 6.4, -4, 6, -0.4, 2.6, -1], "#e8c0a0"); circ(c, 4.9, -3.2, 0.55, "#2a1a10");
+        locken(c, [[-3, -6.6, 2.4], [0, -8, 2.6], [3, -7, 2.2], [-4.4, -4, 2]], "#a8441a"); locken(c, [[-1, -8.4, 1.2], [2, -7.8, 1.2]], "#d0702c", true);
       }
     },
-    G: { id: "G", /* Friedrich: Waldläufer – grüne Kapuze, Bart, Lederzeug, Köcher */
-      ez: { plate: "#3a5a2a", plate2: "#46683a", edge: "#6a4a2a", leg: "#3a3020", leg2: "#4a4028", legB: "#2a2418", legB2: "#332c1e",
-        guard: "#6a4a2a", guardB: "#4a3420", belt: "#6a4a2a", cloth: "#3a5a2a", cloth2: "#2a4220", tabLine: "#6a4a2a",
-        armF1: "#3a5a2a", armF2: "#46683a", armB1: "#2a4220", armB2: "#30482a", bracer: "#6a4a2a", bracerB: "#4a3420",
-        hand: "#e0b890", handB: "#c09870" },
-      cape: ["#2a4a20", "#1a3014"],
+    G: { id: "G", /* Friedrich, wie auf seinem Bild (friedrich.jpg): Waldläufer – langes braunes Haar, Bart, Pelzkragen, Lederweste, grüne Ärmel, Köcher */
+      ez: { plate: "#5e4128", plate2: "#745236", edge: "#c8a060", leg: "#3a3020", leg2: "#4a4028", legB: "#2a2418", legB2: "#332c1e",
+        guard: "#6a4a2a", guardB: "#4a3420", belt: "#6a4a2a", cloth: "#4a5a34", cloth2: "#33402a", tabLine: "#8a6a3a",
+        armF1: "#4a5c34", armF2: "#5a6e40", armB1: "#33402a", armB2: "#3c4a30", bracer: "#6a4424", bracerB: "#4a301a",
+        hand: "#e0b48c", handB: "#c0946c" },
+      cape: ["#2f4524", "#1e2e18"],
       rumpf(c, p, glowK, time, hurt, part) {
         if (part === 2) return;
         const br = Math.sin(time * 2.2) * 0.15;
@@ -124,98 +106,93 @@
         for (let i = 0; i < 3; i++) { limb(c, -0.8 + i * 0.8, -4, -1.2 + i * 1.1, -8.4, 0.5, "#c8a070"); poly(c, [-2 + i * 1.1, -8.2, -1.2 + i * 1.1, -10, -0.4 + i * 1.1, -8.2], i === 1 ? "#c03a2a" : "#e8e0d0"); }
         poly(c, [-1.7, -4.6, 1.7, -4.6, 1.4, 4.6, -1.4, 4.6], "#5a3a22"); limb(c, -1.7, -4.2, 1.7, -4.2, 0.7, "#7a5232");
         c.restore();
-        poly(c, [-4.2, 0.4, 3.8, 0.4, 5, -5.4, 5.3 - br, -9.6, 3.6, -12, -3.4, -12, -5, -10, -4.8, -5], "#3a5a2a");
-        poly(c, [-4.2, 0.4, -1.4, 0.4, -1.6, -11.8, -3.4, -12, -5, -10, -4.8, -5], "#2a4220");
-        poly(c, [0.2, -5, 4.6, -5.2, 5.2 - br, -9.4, 3.4, -11.4, 0.6, -11.2], "#46683a");
-        /* Schnürung und Köchergurt */
-        limb(c, 2.6, -10.6, 2.8, -6, 0.35, "#6a4a2a");
-        limb(c, -3.4, -11.6, 4.4, -1.4, 0.9, "#6a4a2a");
-        limb(c, -4.4, -0.6, 4.2, -0.8, 1.7, "#5a3a22"); ell(c, 3, -0.7, 1, 0.9, "#c8a060"); circ(c, -1.4, 0.6, 0.9, "#6a4a2a");
+        glatt(c, [-4.2, 0.6, -4.7, -4, -5.2, -9.4, -3.6, -12.2, 3.4, -12.2, 5.4 - br, -9.6, 5, -5, 3.9, 0.6], EZ0().plate);
+        glatt(c, [-1.8, 0.4, -4, 0.4, -4.5, -4.4, -5, -9.4, -3.4, -11.9, -1.8, -11.6, -2.2, -6], "#432d1b");
+        limb(c, 2.5, -10.6, 2.8, -1.6, 0.4, "#33210f"); for (let i = 0; i < 4; i++) limb(c, 1.7, -9.6 + i * 2.1, 3.5, -9.2 + i * 2.1, 0.4, "#c8a060"); /* Schnürung */
+        limb(c, -3.4, -11.6, 4.4, -1.4, 1, "#33210f"); circ(c, 0.4, -6.6, 0.6, "#c8a060");
+        limb(c, -4.4, -0.6, 4.2, -0.8, 1.7, "#4a2e18"); ell(c, 3, -0.7, 1, 0.9, "#c8a060"); circ(c, -1.4, 0.6, 0.9, "#6a4a2a");
+        /* Pelzkragen */
+        for (let i = 0; i < 7; i++) { const x = -4.6 + i * 1.6; poly(c, [x - 1.1, -12.4, x - 0.9, -9.4 - (i % 2) * 0.9, x, -10.6, x + 0.9, -9.2 + (i % 2) * 0.6, x + 1.2, -12.4], i % 2 ? "#8a7458" : "#a48c6c"); }
+        glatt(c, [-5.2, -11.6, -3.6, -13.6, 0, -13.4, 3.6, -13.6, 5.2, -11.4, 3, -11.2, -3, -11.2], "#96805f");
       },
       kopf(c, P, glowK, time, alpha, hurt, wrath, rotW, part, S) {
         if (part === 2 || part === 3) return;
-        /* Kapuzenzipfel als Pendel */
-        const a = pend(S, rotW, PI / 2 + 0.6), a2 = a + Math.max(-0.6, Math.min(0.6, ((S && S.hdv) || 0) * 0.04));
-        const x0 = -3.6, y0 = -2.2, x1 = x0 + Math.cos(a) * 2.6, y1 = y0 + Math.sin(a) * 2.6, x2 = x1 + Math.cos(a2) * 2.2, y2 = y1 + Math.sin(a2) * 2.2;
-        poly(c, [-4.4, -4.4, x1 - 0.9, y1, x2, y2, x1 + 0.9, y1 + 0.6, -3, 0.4], "#1e3816");
+        const w = Math.cos(pend(S, rotW, PI / 2)) * 1.8;
         c.save(); c.translate(1, -4); c.scale(1.12, 1.12);
-        const sk = "#e0b890";
-        circ(c, 0, 0, 3.2, sk); poly(c, [2.6, -0.4, 3.9, 0.5, 2.8, 0.9], sk);
-        poly(c, [-3.5, 1, -3.5, -3, 3, -4, 4, -1.2, 0, -1.6], "#6a4a2a");
-        /* Bart */
-        poly(c, [0.4, 1.4, 3.6, 1.4, 3.2, 3.4, 1.6, 3.9, 0, 3], "#7a5a3a");
-        auge(c, P, hurt, 1.6, -0.6, "#2a2014");
-        limb(c, 1.4, -1.5, 2.8, hurt > 0.3 ? -1.1 : -1.6, 0.4, "#4a3420");
-        /* Kapuze */
-        poly(c, [-5, 3, -4.2, -3.6, -1.6, -5.6, 2.4, -5.2, 4.8, -1.6, 2.6, -3, -2, -2.4, -3, 3.4], "#2a4a20");
-        limb(c, -1.6, -5.4, 2.4, -5, 0.5, "#3a6a2a");
+        glatt(c, [-1, -3.4, -3.6, -2.4, -4.4 - w * 0.2, 1, -4.6 - w * 0.6, 4.4, -3 - w * 0.8, 6, -1 - w * 0.5, 4.8, -0.6, 1], "#5a3a20"); /* Haar bis auf die Schultern */
+        gesicht(c, "#e0b48c", miene(P, hurt, { mund: false, brauenfarbe: "#4a2e18", auge: "#4a5a2a" }));
+        glatt(c, [-0.8, 0.8, 0.4, 1.5, 1.8, 1.3, 3.3, 1.5, 3.1, 3.2, 1.6, 4.3, -0.4, 3.4, -1.4, 1.8], "#6e4a2a"); limb(c, 2, 2.2, 3, 2 - (hurt > 0.3 ? -0.3 : 0.2), 0.45, "#3a2010"); /* Bart */
+        glatt(c, [-3.7, 1, -3.8, -2.2, -2.2, -4.2, 0.8, -4.6, 3.2, -3.2, 3.4, -1.9, 1.4, -3, -0.4, -2.2, -1.4, -0.2, -2.2, 2.8, -3.4, 3.4], "#6e4826"); limb(c, -2.8, -2.6, -2.6, 2, 0.4, "#8a5e34"); limb(c, -1, -3.8, -1.8, -0.8, 0.4, "#8a5e34");
         c.restore();
       },
-      schulter(c, vorn) { if (!vorn) return; ell(c, 0, 0.2, 2.8, 2.2, "#5a4028", -0.2); ell(c, 0.3, -0.3, 1.9, 1.3, "#7a5a3a", -0.2); },
+      schulter(c, vorn) { if (!vorn) return; ell(c, 0, 0.2, 2.9, 2.3, "#5a3c22", -0.2); ell(c, 0.3, -0.3, 1.9, 1.3, "#7a5634", -0.2); limb(c, -2.2, 1.5, 2.4, 1.2, 0.5, "#33210f"); circ(c, 0.6, 0.2, 0.4, "#c8a060"); },
       rolle(c, alpha, k) {
-        poly(c, [-5, -4, -2, -8.6, 3, -8.4, 5.4, -5, 2.6, -5.6], "#2a4a20");
-        poly(c, [2.6, -5, 6.4, -3.4, 6, -0.4, 3, -1.2], "#e0b890"); poly(c, [3, -1.4, 6, -0.6, 4.6, 1, 3, 0.4], "#7a5a3a");
-        c.fillStyle = "#2a2014"; c.fillRect(4.4, -3.6, 0.9, 0.8);
+        poly(c, [2.4, -6, 6.4, -4, 6, -0.4, 2.6, -1], "#e0b48c"); glatt(c, [3, -1.8, 5.8, -1.4, 5, 0.8, 3, 0.4], "#6e4a2a"); circ(c, 4.9, -3.2, 0.5, "#2a1a10");
+        glatt(c, [-5.4, -3.6, -3.6, -8, 1, -9, 5, -6.6, 5.4, -4.8, 2, -5.4, -1.6, -3], "#6e4826"); for (let i = 0; i < 4; i++) poly(c, [-5 + i * 1.8, -1.6, -4.4 + i * 1.8, 1.4, -3 + i * 1.8, -1.4], "#96805f");
       }
     },
-    E: { id: "E", /* Echo: gehörnte Druidin – weiße Robe, Rankengürtel, Bernstein-Amulett, Hörner mit Blättern */
-      ez: { plate: "#e8e0d0", plate2: "#f2ece0", edge: "#5a8a4a", leg: "#d8d0c0", leg2: "#e8e0d0", legB: "#b8b0a0", legB2: "#c8c0b0",
-        guard: "#a89880", guardB: "#8a7c68", belt: "#5a8a4a", cloth: "#e8e0d0", cloth2: "#c8c0b0", tabLine: "#5a8a4a",
-        armF1: "#e8e0d0", armF2: "#f2ece0", armB1: "#c0b8a8", armB2: "#ccc4b4", bracer: "#5a8a4a", bracerB: "#4a7040",
-        hand: "#c8a888", handB: "#a88868" },
-      cape: ["#5a7a3a", "#3a5228"],
+    E: { id: "E", /* Echo, wie auf seinem Bild (echo.jpg): gehörnter Druide – weißes langes Haar und Bart, dunkles Geweih, weiße Robe, Pelzkragen, Kristallanhänger */
+      ez: { plate: "#dcd8d0", plate2: "#ece8e0", edge: "#8a6a3a", leg: "#c4beb2", leg2: "#d8d2c6", legB: "#a09a8e", legB2: "#b2ac9e",
+        guard: "#4a3a2e", guardB: "#34281f", belt: "#4a3426", cloth: "#dcd8d0", cloth2: "#b4aea2", tabLine: "#8a6a3a",
+        armF1: "#dcd8d0", armF2: "#ece8e0", armB1: "#b0aa9e", armB2: "#beb8ac", bracer: "#4a3628", bracerB: "#34261c",
+        hand: "#d0b49c", handB: "#ac9078" },
+      cape: ["#cfc8bc", "#a8844e"],
       rumpf(c, p, glowK, time, hurt, part) {
         const pu = 0.6 + 0.4 * Math.sin(time * 2.6);
         if (part !== 2) {
           const br = Math.sin(time * 2.2) * 0.15, sw = Math.sin(time * 2.6) * 0.3 + (p && p.tab ? p.tab * 1.6 : 0);
           /* Robe mit Saum bis übers Knie */
-          poly(c, [-4.6, 0, 4.2, 0, 5 + sw, 6.4, 1.6 + sw, 7.2, -1.6 + sw * 0.6, 6.8, -5.4 + sw * 0.5, 6], "#d8d0c0");
-          poly(c, [-4.6, 0, -1.4, 0, -1.6 + sw * 0.6, 6.8, -5.4 + sw * 0.5, 6], "#c0b8a8");
-          poly(c, [-4.2, 0.4, 3.8, 0.4, 5, -5.4, 5.2 - br, -9.6, 3.6, -12, -3.4, -12, -5, -10, -4.8, -5], "#e8e0d0");
-          poly(c, [-4.2, 0.4, -1.4, 0.4, -1.6, -11.8, -3.4, -12, -5, -10, -4.8, -5], "#c8c0b0");
-          /* Rankengürtel mit Blättern */
-          limb(c, -4.4, -0.6, 4.2, -0.8, 1.2, "#4a7a3a");
-          for (let i = 0; i < 4; i++) ell(c, -3 + i * 2.2, -0.8 + (i % 2 ? 0.6 : -0.5), 0.9, 0.55, i % 2 ? "#7ab060" : "#5a9a4a", 0.6 - i * 0.3);
-          /* Ranke über der Brust */
-          c.strokeStyle = "#4a7a3a"; c.lineWidth = 0.55; c.beginPath(); c.moveTo(-3, -11.6); c.quadraticCurveTo(1.6, -9, 1.4, -6.6); c.stroke();
-          ell(c, -0.6, -10.2, 0.8, 0.45, "#7ab060", 0.5);
-          /* Bernstein-Amulett */
-          limb(c, -1.6, -11.8, 1.6, -8.4, 0.3, "#8a6a40"); limb(c, 3.6, -11.6, 1.6, -8.4, 0.3, "#8a6a40");
-          circ(c, 1.6, -8, 1, "#d89a3a"); circ(c, 1.4, -8.3, 0.4, "#ffe0a0");
+          glatt(c, [-4.4, -0.6, 4, -0.6, 4.8 + sw * 0.5, 3, 5.6 + sw, 7, 5.6 + sw, 7, 2.6 + sw, 6.2, 0.2 + sw * 0.8, 7.4, -2.4 + sw * 0.6, 6.4, -5.6 + sw * 0.5, 6.6, -5.6 + sw * 0.5, 6.6, -4.8, 3], "#d2cdc3");
+          for (const [a, b] of [[-3, -4], [-1, -1.4], [1.8, 2.4]]) limb(c, a, 0.8, b + sw * 0.7, 5.8, 0.45, "#a8a294");
+          limb(c, 3.4, 0.6, 4.6 + sw, 6, 0.5, "#8a6a3a");
+          glatt(c, [-4.2, 0.6, -4.7, -4, -5.2, -9.4, -3.6, -12.2, 3.4, -12.2, 5.4 - br, -9.6, 5, -5, 3.9, 0.6], EZ0().plate);
+          glatt(c, [-1.8, 0.4, -4, 0.4, -4.5, -4.4, -5, -9.4, -3.4, -11.9, -1.8, -11.6, -2.2, -6], "#b4aea2");
+          c.strokeStyle = "#8a6a3a"; c.lineWidth = 0.4; c.beginPath(); c.moveTo(3.6, -10.4); c.quadraticCurveTo(1.8, -7, 2.8, -1.6); c.stroke();
+          /* breiter Ledergürtel mit Beutel, eine Ranke mit Blättern */
+          limb(c, -4.4, -0.8, 4.2, -1, 2, "#4a3426"); circ(c, 2.8, -0.9, 0.95, "#a89a84"); ell(c, -2.6, 1.2, 1.1, 1.5, "#5e4430");
+          for (let i = 0; i < 3; i++) ell(c, -0.8 + i * 1.2, -0.2 + (i % 2 ? 0.5 : -0.4), 0.85, 0.5, i % 2 ? "#7ab060" : "#5a9a4a", 0.6 - i * 0.3);
+          /* Pelzkragen und Kristall */
+          for (let i = 0; i < 7; i++) { const x = -4.8 + i * 1.65; poly(c, [x - 1.1, -12.4, x - 1, -9 - (i % 2) * 1, x, -10.4, x + 0.9, -8.8 + (i % 2) * 0.7, x + 1.2, -12.4], i % 2 ? "#e8e4da" : "#f6f2ea"); }
+          glatt(c, [-5.4, -11.4, -3.6, -13.6, 0, -13.4, 3.6, -13.6, 5.4, -11.2, 3, -11, -3, -11], "#f0ece2");
+          limb(c, 0, -11, 2.2, -8, 0.3, "#8a8478"); poly(c, [2.2, -8.8, 3, -7.6, 2.2, -5.8, 1.4, -7.6], "#fff6e0");
         }
-        if (part !== 1 && glowK > 0.05) glowDot(c, 1.6, -8, 4.5, "rgba(255,200,110,.55)", glowK * pu);
+        if (part !== 1 && glowK > 0.05) glowDot(c, 2.2, -7.4, 4.5, "rgba(255,236,190,.6)", glowK * pu);
       },
       kopf(c, P, glowK, time, alpha, hurt, wrath, rotW, part, S) {
         if (part === 2) return;
         c.save(); c.translate(1, -4); c.scale(1.12, 1.12);
         if (part !== 3) {
-          const sk = "#c8a888";
-          /* Moos-Haar hinten */
-          poly(c, [-3.4, 2.6, -4, -2, -1.4, -3.6, 1.6, -3.2, -0.6, -1.4, -1.6, 3.6], "#5a7a3a");
-          circ(c, 0, 0, 3.3, sk); poly(c, [2.7, -0.4, 3.9, 0.5, 2.8, 0.9], sk);
-          poly(c, [-2.6, -2.2, -0.6, -3.5, 2.6, -3.2, 2.2, -2.2, 0, -2.4], "#4a6a30");
-          auge(c, P, hurt, 1.5, -1, "#3a6a2a");
-          limb(c, 1.2, 1.6, 2.6, hurt > 0.3 ? 1.9 : 1.6, 0.5, "#8a5a4a");
-          /* Hörner mit Sprossen */
-          c.strokeStyle = "#5a4a30"; c.lineWidth = 1.4; c.lineCap = "round"; c.beginPath();
-          c.moveTo(-1.6, -2.6); c.quadraticCurveTo(-5.4, -5, -6.6, -9.2); c.moveTo(1.4, -2.8); c.quadraticCurveTo(4.6, -5.6, 5.8, -9.4); c.stroke();
-          c.lineWidth = 0.9; c.beginPath(); c.moveTo(-4.6, -5.6); c.lineTo(-7.2, -5.8); c.moveTo(4, -6); c.lineTo(6.6, -6.4); c.stroke();
-          /* Blätter an den Hörnern wiegen sich */
-          const a = pend(S, rotW, 0) * 0.5 + Math.sin(time * 1.7) * 0.2;
-          ell(c, -6.8, -9.6, 1.1, 0.6, "#7ab060", 0.4 + a); ell(c, 6.2, -9.8, 1, 0.55, "#5a9a4a", -0.5 + a);
-          ell(c, -7.6, -6, 0.8, 0.45, "#7ab060", 0.9 + a);
+          const w = Math.cos(pend(S, rotW, PI / 2)) * 2, a = pend(S, rotW, 0) * 0.5 + Math.sin(time * 1.7) * 0.2, HAAR = "#ddd8ce", HORN = "#3e332c";
+          geweih(c, HORN, a, true);
+          glatt(c, [-0.8, -3.4, -3.8, -2.4, -5 - w * 0.2, 1.4, -5.6 - w * 0.7, 5, -4.4 - w, 7.4, -4.4 - w, 7.4, -2.8 - w * 0.6, 5.6, -1.4 - w * 0.4, 6.6, -0.6, 2], "#c4beb2"); /* langes Haar */
+          gesicht(c, "#d0b49c", miene(P, hurt, { mund: false, brauenfarbe: "#e6e2d8", auge: "#5a7a3a", braue: 0.1 })); elfenohr(c, "#c8a48c");
+          glatt(c, [-0.8, 1, 0.6, 1.6, 2, 1.3, 3.3, 1.5, 3.2, 3.6, 2.6, 6, 1.6, 7.4, 0.8, 5.6, -0.6, 3.8, -1.4, 2], HAAR); limb(c, 1.8, 3, 1.8, 6, 0.35, "#b4aea2"); limb(c, 2.1, 2.2, 3, 2, 0.45, "#8a5a4a"); /* Bart */
+          glatt(c, [-3.8, 2.4, -3.9, -1.8, -2.4, -4, 0.6, -4.4, 3, -3, 3.3, -1.8, 1, -2.8, -0.6, -1.8, -1.8, 0.6, -2.4, 3.6], HAAR); limb(c, -2.8, -2.4, -3, 2.4, 0.4, "#f4f0e8");
+          geweih(c, HORN, a, false);
         }
         if (part !== 1 && glowK > 0.05 && hurt < 0.3) glowDot(c, 2, -0.5, 2.6, "rgba(160,220,110,.45)", glowK * 0.6);
         c.restore();
       },
-      schulter(c, vorn) { if (!vorn) return; ell(c, 0, 0.2, 2.6, 2, "#e8e0d0", -0.2); ell(c, -0.6, -0.8, 1.2, 0.7, "#7ab060", 0.5); ell(c, 0.8, -1, 1, 0.55, "#5a9a4a", -0.4); },
+      schulter(c, vorn) { if (!vorn) return; ell(c, 0, 0.3, 2.8, 2.2, "#dcd8d0", -0.2); for (let i = 0; i < 5; i++) poly(c, [-2.6 + i * 1.1, -1.6 + Math.abs(i - 2) * 0.3, -2.4 + i * 1.1, 0.9 + (i % 2) * 0.7, -1.2 + i * 1.1, -1.4 + Math.abs(i - 2) * 0.3], i % 2 ? "#e4e0d6" : "#f6f2ea"); },
       rolle(c, alpha, k) {
-        c.strokeStyle = "#5a4a30"; c.lineWidth = 1.3; c.lineCap = "round"; c.beginPath(); c.moveTo(0, -6.4); c.quadraticCurveTo(-3, -10, -2, -13.4); c.moveTo(2.6, -6); c.quadraticCurveTo(6, -8.6, 7, -12); c.stroke();
-        ell(c, -2, -13.6, 1, 0.6, "#7ab060", 0.4);
-        poly(c, [2.6, -5, 6.4, -3.4, 6, -0.4, 3, -1.2], "#c8a888"); c.fillStyle = "#3a6a2a"; c.fillRect(4.4, -3.6, 0.9, 0.8);
+        c.save(); c.translate(1, -5); geweih(c, "#3e332c", 0, true); geweih(c, "#3e332c", 0, false); c.restore();
+        poly(c, [2.4, -6, 6.4, -4, 6, -0.4, 2.6, -1], "#d0b49c"); circ(c, 4.9, -3.2, 0.5, "#2a3a1a"); glatt(c, [3, -1.6, 5.8, -1.2, 4.6, 2.4, 2.6, 1], "#ddd8ce"); glatt(c, [-5, -3, -3.4, -7.6, 1, -8.4, 4.6, -6, 2, -5.2, -1, -2.6], "#ddd8ce");
       }
     }
   };
+  /* Lockenkopf aus Büscheln [x, y, r]: jedes ein kleiner Wirbel mit Spitze; ohne Rand = Glanzlichter */
+  function locken(c, L, col, glanz) {
+    for (const [x, y, r] of L) {
+      if (glanz) { c.strokeStyle = col; c.lineWidth = 0.55; c.lineCap = "round"; c.beginPath(); c.arc(x, y, r * 0.7, PI * 0.9, PI * 1.9); c.stroke(); continue; }
+      glatt(c, [x - r, y + r * 0.5, x - r * 1.2, y - r * 0.5, x - r * 0.4, y - r * 1.1, x - r * 0.5, y - r * 1.7, x - r * 0.5, y - r * 1.7, x + r * 0.6, y - r * 1.1, x + r * 1.2, y - r * 0.2, x + r * 0.6, y + r * 0.8], col);
+    }
+  }
+  /* Geweih: zwei Stangen mit Sprossen, Blätter wiegen sich (a); hinten = die abgewandte Stange */
+  function geweih(c, col, a, hinten) {
+    const P = hinten ? [[1.2, -3, 4.2, -5.4, 5.6, -9.8], [3.8, -5.6, 6.8, -6.2], [5, -7.6, 7.6, -9.2]] : [[-1.4, -3, -5.2, -5, -6.6, -10], [-4.6, -5.2, -7.8, -5.4], [-6, -7.4, -8.8, -8.8], [-3.2, -4, -3.4, -7.2]];
+    for (const [k, q] of P.entries()) { const w = k ? 0.85 : 1.5; if (q.length === 4) { limb(c, q[0], q[1], q[2], q[3], w, col); continue; } let x = q[0], y = q[1]; for (let i = 1; i <= 5; i++) { const u = i / 5, v = 1 - u, X = v * v * q[0] + 2 * u * v * q[2] + u * u * q[4], Y = v * v * q[1] + 2 * u * v * q[3] + u * u * q[5]; limb(c, x, y, X, Y, w * (1.1 - u * 0.4), col); x = X; y = Y; } }
+    if (hinten) ell(c, 6.2, -10.2, 1, 0.55, "#5a9a4a", -0.5 + a); else { ell(c, -7, -10.4, 1.1, 0.6, "#7ab060", 0.4 + a); ell(c, -8.4, -5.6, 0.8, 0.45, "#7ab060", 0.9 + a); }
+  }
   const EZ0 = () => Z.w91EZ || {};
   function laute(c) {
     limb(c, 2.4, 0, 12.4, 0, 1.3, "#6a4a2a"); limb(c, 11.6, 0, 13.6, 0, 1.8, "#4a2a1a");

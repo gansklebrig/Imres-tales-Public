@@ -78,9 +78,8 @@
   let SCH = null, SCH_G = null, SCH_L = null;
   function scheinSpr() {
     if (SCH) return;
-    const mkR = (stops) => { const cv = mk(64, 64), g = cv.getContext("2d"), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [o, col] of stops) r.addColorStop(o, col); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return cv; };
-    SCH = mkR([[0, "rgba(255,214,150,.95)"], [0.16, "rgba(255,170,80,.6)"], [0.45, "rgba(235,110,30,.2)"], [1, "rgba(180,60,10,0)"]]);
-    SCH_G = mkR([[0, "rgba(220,255,150,.85)"], [0.2, "rgba(170,230,90,.45)"], [0.5, "rgba(110,170,40,.15)"], [1, "rgba(70,120,20,0)"]]);
+    SCH = Z.U.fleck(64, [[0, "rgba(255,214,150,.95)"], [0.16, "rgba(255,170,80,.6)"], [0.45, "rgba(235,110,30,.2)"], [1, "rgba(180,60,10,0)"]]);
+    SCH_G = Z.U.fleck(64, [[0, "rgba(220,255,150,.85)"], [0.2, "rgba(170,230,90,.45)"], [0.5, "rgba(110,170,40,.15)"], [1, "rgba(70,120,20,0)"]]);
     /* Lava: breiter, flacher Schein (horizontal gestreckt) */
     const cv = mk(64, 32), g = cv.getContext("2d"), r = g.createLinearGradient(0, 0, 0, 32);
     r.addColorStop(0, "rgba(255,120,30,0)"); r.addColorStop(0.55, "rgba(255,140,50,.5)"); r.addColorStop(0.7, "rgba(255,190,90,.6)"); r.addColorStop(1, "rgba(255,120,30,0)");
@@ -131,14 +130,11 @@
   const SPR = {};
   function sprite(art) {
     if (SPR[art]) return SPR[art];
-    const s = mk(64, 64), g = s.getContext("2d"), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     const F = { glut: [[0, "rgba(255,236,190,1)"], [0.18, "rgba(255,170,70,.85)"], [0.5, "rgba(230,90,20,.28)"], [1, "rgba(160,40,0,0)"]],
       asche: [[0, "rgba(210,196,180,.75)"], [0.45, "rgba(170,156,140,.35)"], [1, "rgba(120,108,96,0)"]],
       staub: [[0, "rgba(255,226,180,.6)"], [0.4, "rgba(230,190,140,.25)"], [1, "rgba(200,150,100,0)"]],
       sporen: [[0, "rgba(230,240,170,.75)"], [0.35, "rgba(190,210,110,.3)"], [1, "rgba(150,170,60,0)"]] }[art] || [[0, "#fff"], [1, "rgba(255,255,255,0)"]];
-    for (const [o, col] of F) r.addColorStop(o, col);
-    g.fillStyle = r; g.fillRect(0, 0, 64, 64);
-    return (SPR[art] = s);
+    return (SPR[art] = Z.U.fleck(64, F));
   }
   const FL = []; let flLv = null, flCam = null, flT = 0;
   function flocken(c, W, H, s, dt, cam) {

@@ -64,8 +64,10 @@ def lernmax(z):
 
 
 def textmax(z):
-    # Systemmeldung „Grafik automatisch angepasst“ (kommt nur unter Last) und Weltschilder am Ort zählen nicht
-    return max([len([k for k in x.get("k", []) if not k.startswith("meld:Grafik") and not k.startswith("welt:")]) for x in z] or [0])
+    # Systemmeldung „Grafik automatisch angepasst“ (kommt nur unter Last) und Weltschilder am Ort zählen nicht; gezählt wird, was in
+    # zwei Stichproben hintereinander steht – ein Wechsel (alter Text geht, neuer kommt) darf sich für eine Probe überschneiden
+    n = [len([k for k in x.get("k", []) if not k.startswith("meld:Grafik") and not k.startswith("welt:")]) for x in z] or [0]
+    return max([min(a, b) for a, b in zip(n, n[1:])] or n)
 
 
 def neue_seite(b, kurz, w, h, touch):

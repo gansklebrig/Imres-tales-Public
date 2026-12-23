@@ -1530,7 +1530,7 @@ const g = Z.bossGestalt && Z.bossGestalt.nach(b), gr = g ? g.gr || 1 : 1, bw = g
     c.fillStyle = "#2e2a2e"; c.beginPath(); c.arc(0, -15, 2.6, 0, TAU); c.fill(); c.fillStyle = "#8a8288"; c.beginPath(); c.arc(-0.8, -15.8, 0.9, 0, TAU); c.fill();
     c.restore();
   }
-  function hexRgb(h) { const n = parseInt(h.slice(1), 16); return ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255); }
+  const hexRgb = h => Z.U.rgb(h).join(",");
   Z.raetselGemalt = function (c, ev, t, RZ) {
     if (G.off && G.off.raetsel) return false;
     try {

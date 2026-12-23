@@ -82,6 +82,7 @@
   }
   /* Text über Ezekiels Kopf (für Vorwarnungen) */
   const overHead = (txt, col, life, size) => { const P = Z.player; if (P) wtext(P.x + P.w / 2, P.y - 22, txt, { col, life: life || 2.8, size: size || 8, follow: P }); };
+  Z.nmBannerOrt = () => (BAN && BAN.t < BAN.life - 0.4 && BAN.ort) || null; /* Bildschirmlage: Texte weichen aus (ebenen99.js) */
   Z.nmBanner = () => !!BAN; /* Tipps für Einsteiger warten, solange ein Banner steht */
   function banner(b) { b.t = 0; b.life = b.life || 4.4; b.cv = null; BAN = b; }
   function camPan(x, y, dur) {
@@ -107,8 +108,16 @@
     c.fillStyle = o.fill || "#efe2c0"; c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, 2.5) : c.rect(x, y, w, h); c.fill();
     if (!lowG()) { c.fillStyle = "rgba(160,110,60,.16)"; c.fillRect(x + 1, y + h - 2.4, w - 2, 1.6); c.fillRect(x + w - 3, y + 1, 1.6, h - 2); }
   }
+  /* linker und unterer Rand der kleinen Karte in Welteinheiten ab Bildecke – Sprechblasen rücken daneben statt darunter */
+  let karte = { l: 1e9, u: 0, t: 0 };
+  function kartenrand() {
+    const jetzt = performance.now(); if (jetzt - karte.t < 500 && jetzt >= karte.t) return;
+    karte = { l: 1e9, u: 0, t: jetzt }; const m = document.getElementById("minimap"), cv = document.getElementById("cv"); if (!m || !cv || !m.offsetParent) return;
+    const q = m.getBoundingClientRect(), v = cv.getBoundingClientRect(); if (!q.width || !v.width) return; karte.l = (q.left - v.left) / v.width * Z.cam.w; karte.u = (q.bottom - v.top) / v.height * Z.cam.h;
+  }
   function drawSay(c) {
     if (!SAY.length) return;
+    kartenrand();
     c.save(); c.textAlign = "left"; c.textBaseline = "alphabetic";
     const cam = Z.cam;
     for (const s of SAY) {
@@ -117,7 +126,8 @@
       c.font = "600 6.6px 'Alegreya Sans',sans-serif";
       if (!s.lines) { s.lines = wrap(c, s.txt, 118); s.wid = Math.max(...s.lines.map(l => c.measureText(l).width)); c.font = "800 6px 'Alegreya Sans',sans-serif"; s.wid = Math.max(s.wid, s.who ? c.measureText(s.who).width : 0); c.font = "600 6.6px 'Alegreya Sans',sans-serif"; }
       const lh = 7.4, w = s.wid + 10, h = s.lines.length * lh + (s.who ? 7 : 0) + 6;
-      const bx = U.clamp(s.x - w / 2, cam.x + 3, cam.x + cam.w - w - 3), by = U.clamp(s.y - h - 9, cam.y + 3, cam.y + cam.h - h - 12);
+      let bx = U.clamp(s.x - w / 2, cam.x + 3, cam.x + cam.w - w - 3); const by = U.clamp(s.y - h - 9, cam.y + 3, cam.y + cam.h - h - 12);
+      if (by - cam.y < karte.u && bx - cam.x + w > karte.l && karte.l > w + 8) bx = cam.x + karte.l - w - 4;
       const pop = s.t < 0.12 ? 0.85 + s.t / 0.12 * 0.15 : 1;
       c.globalAlpha = a; c.save(); c.translate(bx + w / 2, by + h); c.scale(pop, pop); c.translate(-(bx + w / 2), -(by + h));
       const tx = U.clamp(s.x, bx + 6, bx + w - 6);
@@ -190,7 +200,8 @@
     c.save(); c.setTransform(S, 0, 0, S, 0, 0); c.globalAlpha = a * Math.min(1, b.t / 0.12);
     const k = Math.min(0.74, vw / (b.cw + 20)), x = vw / 2;
     let y = vh * 0.66 + (1 - u) * 6;
-    try { if (Z.freiUnten && c.canvas) { const cr = c.canvas.getBoundingClientRect(); if (cr.height > 0) { const lim = vh * (Z.freiUnten() - cr.top) / cr.height - b.ch * k - 3; if (y > lim) y = Math.max(vh * 0.3, lim); } } } catch (_) {} /* W38 Frei: über der Waffenleiste bleiben (Handheld) */
+    try { if (c.canvas) { const cr = c.canvas.getBoundingClientRect(); if (cr.height > 0) { if (Z.freiUnten) { const lim = vh * (Z.freiUnten() - cr.top) / cr.height - b.ch * k - 3; if (y > lim) y = Math.max(vh * 0.3, lim); } /* W38 Frei: über der Waffenleiste bleiben (Handheld) */
+      const f = cr.width / vw, q = cr.height / vh; b.ort = { left: cr.left + (x - b.cw / 2 * k) * f, top: cr.top + y * q, right: cr.left + (x + b.cw / 2 * k) * f, bottom: cr.top + (y + b.ch * k) * q }; } } } catch (_) {}
     c.translate(x, y); c.scale((0.15 + 0.85 * u) * k, k);
     c.drawImage(b.cv, -b.cw / 2, 0, b.cw, b.ch);
     c.restore();

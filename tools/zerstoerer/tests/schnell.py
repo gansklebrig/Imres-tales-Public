@@ -3,8 +3,9 @@
   1. node --check für alle zerstoerer/*.js (Syntax)
   2. ES2019-Prüfung (tools/zerstoerer/es2019check.js, acorn) – alte Handheld-Browser; fehlt acorn, ist das ein FEHLER
      (lokal: ACORN_PFAD=<ordner mit node_modules/acorn> setzen)
-  3. Update-Dateiliste (manifest_pruefen.py)
-  4. Update-Logik des PC-Programms (desktop-zerstoerer: node --test test/inhalt.test.js)
+  3. Unbekannte Namen (pflege/undef.js, acorn): Variablen, die nirgends deklariert sind – fällt sonst erst auf, wenn die Zeile läuft
+  4. Update-Dateiliste (manifest_pruefen.py)
+  5. Update-Logik des PC-Programms (desktop-zerstoerer: node --test test/inhalt.test.js)
 Ausgang 0 = alles grün."""
 import glob
 import os
@@ -41,6 +42,7 @@ for k in kaputt:
 print(("OK      " if not kaputt else "FEHLER  ") + "Syntax (node --check)")
 ergebnis.append(("Syntax", not kaputt))
 schritt("ES2019 (alte Browser)", ["node", "tools/zerstoerer/es2019check.js"], muss="als ES2019 geprüft")
+schritt("Unbekannte Namen (Tippfehler, vergessene Übergaben)", ["node", os.path.join(HIER, "pflege", "undef.js")], muss="alle Namen bekannt")
 schritt("Update-Dateiliste", [sys.executable, os.path.join(HIER, "manifest_pruefen.py")])
 schritt("Update-Logik PC-Programm", ["node", "--test", "test/inhalt.test.js"], cwd=os.path.join(WURZEL, "desktop-zerstoerer"))
 gut = sum(1 for _, ok in ergebnis if ok)

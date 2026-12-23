@@ -30,9 +30,7 @@
   const GLOW = new Map();
   function glowSpr(col) {
     let s = GLOW.get(col); if (s) return s;
-    s = document.createElement("canvas"); s.width = s.height = 32; const g = s.getContext("2d"), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-    gr.addColorStop(0, "rgba(" + col + ",1)"); gr.addColorStop(0.35, "rgba(" + col + ",.45)"); gr.addColorStop(1, "rgba(" + col + ",0)");
-    g.fillStyle = gr; g.fillRect(0, 0, 32, 32); GLOW.set(col, s); return s;
+    s = Z.U.fleck(32, [[0, "rgba(" + col + ",1)"], [0.35, "rgba(" + col + ",.45)"], [1, "rgba(" + col + ",0)"]]); GLOW.set(col, s); return s;
   }
   function glow(c, x, y, r, col, a) { if (a <= 0.01) return; c.globalAlpha = Math.min(1, a); c.drawImage(glowSpr(col), x - r, y - r, r * 2, r * 2); c.globalAlpha = 1; }
 

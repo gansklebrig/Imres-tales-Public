@@ -660,6 +660,17 @@
     if (key.startsWith("b:")) { const [, b, base] = key.split(":"); return Object.assign({}, PROF[base], BOSSP[b], { boss: true, bossId: b, base }); }
     return PROF[key] || PROF.torhof;
   }
+  function klangfarbeSetzen(prevBoss, sameLevel, prof, now) {
+    /* Klangfarbe des Gebiets: gedämpfte Trommeln, Farbe unter Wasser, Wellen im Teppich */
+    if (M.drF) M.drF.frequency.setTargetAtTime(prof.drLP || 20000, now, 0.3);
+    if (M.colF) M.colF.frequency.setTargetAtTime(prof.colLP || 20000, now, 0.3);
+    if (M.wav) { M.wav.amp.gain.setTargetAtTime(prof.water ? 0.15 * prof.water : 0, now, 1); M.wav.flt.gain.setTargetAtTime(prof.water ? 380 * prof.water : 0, now, 1); }
+    M.whaleT = 2;
+    if (prof.lager) lagerPreload(prof);
+    if (!sameLevel && !M.ruheFix) { M.ruheA = null; M.ruheB = null; pickRuhe("grund"); }
+    preload(prof);
+    if (prof.boss && sameLevel && !prevBoss) M.stinger("boss");
+  }
   M.set = (id0) => {
     M.init(); if (!A.ok) return;
     const id = bossKey(id0);
@@ -717,15 +728,7 @@
       const pw = prof.pw || "sawtooth"; if (M.syn.o1.type !== pw) M.syn.o1.type = pw;
       M.syn.nf.frequency.setTargetAtTime(prof.tick || 7000, now, 0.2); M.syn.nf.Q.setTargetAtTime(prof.tickQ || 1.4, now, 0.2);
     }
-    /* Klangfarbe des Gebiets: gedämpfte Trommeln, Farbe unter Wasser, Wellen im Teppich */
-    if (M.drF) M.drF.frequency.setTargetAtTime(prof.drLP || 20000, now, 0.3);
-    if (M.colF) M.colF.frequency.setTargetAtTime(prof.colLP || 20000, now, 0.3);
-    if (M.wav) { M.wav.amp.gain.setTargetAtTime(prof.water ? 0.15 * prof.water : 0, now, 1); M.wav.flt.gain.setTargetAtTime(prof.water ? 380 * prof.water : 0, now, 1); }
-    M.whaleT = 2;
-    if (prof.lager) lagerPreload(prof);
-    if (!sameLevel && !M.ruheFix) { M.ruheA = null; M.ruheB = null; pickRuhe("grund"); }
-    preload(prof);
-    if (prof.boss && sameLevel && !prevBoss) M.stinger("boss");
+    klangfarbeSetzen(prevBoss, sameLevel, prof, now);
   };
   function preload(p) {
     const near = (inst, c, r) => INST[inst] && INST[inst].forEach(n => { if (Math.abs(n - c) < r) A.load(K(inst + "_" + n)); });

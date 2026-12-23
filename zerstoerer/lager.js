@@ -12,7 +12,7 @@
 (function () {
   "use strict";
   const Z = window.Z, U = Z.U, T = Z.TILE, FX = Z.fx, A = Z.audio, L = v => Z.L(v), inp = Z.input;
-  const { limb, circ, poly, ell, glow } = Z.draw;
+  const { limb, circ, poly, ell, glow, glatt, gesicht, aermel, wams } = Z.draw;
   const TAU = Math.PI * 2, PI = Math.PI;
   const esc = Z.U.esc;
   const clamp = Z.U.clamp;
@@ -265,8 +265,9 @@
     const br = Math.sin(t * 2 + (o.ph || 0)) * 0.4, s = o.stoop || 0;
     c.save(); c.globalAlpha *= 0.25; ell(c, 0, 0.4, 6, 1.3, "#000"); c.restore();
     if (o.robe) {
-      poly(c, [-5.4, 0, 5.4, 0, 4.4, -12, -4.4, -12], o.robe); poly(c, [-5.4, 0, -1.8, 0, -1.8, -12, -4.4, -12], o.robeD || o.robe);
-      ell(c, -2.4, -0.2, 2, 0.8, o.boot || "#2a1a14"); ell(c, 2.8, -0.2, 2, 0.8, o.boot || "#2a1a14");
+      const sw = Math.sin(t * 1.3 + (o.ph || 0)) * 0.4, D = o.robeD || o.robe; ell(c, -2.4, -0.2, 2, 0.8, o.boot || "#2a1a14"); ell(c, 3, -0.2, 2.2, 0.9, o.boot || "#2a1a14");
+      glatt(c, [-4, -12.6, 4, -12.6, 4.8, -7, 6 + sw, -0.6, 6 + sw, -0.6, 2.4 + sw, -1.3, -1.2 + sw, -0.5, -5.8 + sw, -0.9, -5.8 + sw, -0.9, -4.7, -7], o.robe);
+      for (const [a, b] of [[-3.2, -4.3], [-1.7, -2.3], [0.4, 0.5], [2.8, 3.6]]) limb(c, a, -10.6, b + sw, -1.8, 0.5, D);
     } else {
       const k = o.walk ? Math.sin(o.walk * PI) : 0;
       limb(c, -2, -10, -2.2 - k * 2.4, 0, 2.8, o.legs || "#3a2a20"); limb(c, 2, -10, 2.4 + k * 2.4, 0, 2.8, o.legsD || o.legs || "#4a3424");
@@ -274,31 +275,29 @@
     }
     if (o.back) o.back(c, br);
     const w = o.wide || 0;
-    poly(c, [-4.5 - w, -9, 4.5 + w, -9, 4 + w, -20 - br, -4 - w, -20 - br], o.coat);
-    poly(c, [-4.5 - w, -9, -1.4, -9, -1.6, -20 - br, -4 - w, -20 - br], o.coatD || o.coat);
-    if (o.hem) poly(c, [-4.7 - w, -9.4, 4.7 + w, -9.4, 5 + w, -6, -5 - w, -6], o.hem);
+    if (o.hem || !o.robe) poly(c, [-4.2 - w, -10.6, 4.2 + w, -10.6, 5 + w, -6, 2, -6.8, 0.4, -5.6, -1.6, -6.8, -5 - w, -5.8], o.hem || o.coat);
+    wams(c, -20 - br, -11, 4.3 + w, o.coat, o.coatD || o.coat);
     if (o.belt) limb(c, -4 - w, -12, 4 + w, -12, 1, o.belt);
     if (o.torso) o.torso(c, br);
     c.save(); c.translate(0.5 + s, -23 - br); c.rotate(o.tilt || 0);
-    circ(c, 0, 0, o.headR || 3.2, o.skin || "#e0b890"); poly(c, [2.6, -0.4, 3.8, 0.4, 2.8, 0.9], o.skin || "#e0b890");
-    c.fillStyle = "#2a1a14"; c.fillRect(1.6, -0.7, 1, 0.9);
+    gesicht(c, o.skin || "#e0b890", { gross: (o.headR || 3.2) / 3.2, blinzelt: Math.sin(t * 1.1 + (o.ph || 0) * 1.9) > 0.985, laechelt: o.froh, brauenfarbe: o.haar });
     if (o.head) o.head(c);
     c.restore();
     if (o.arms) o.arms(c, br);
   }
-  const DRAW = {};
+  const DRAW = Z.LAGER_DRAW = {};
   /* Edda: Kundschafterin mit Lederjacke, ockerfarbenem Schal und Federkappe – zeichnet mit dem Stift */
   DRAW.edda = (c, t, x, y, f, cap) => {
     c.save(); c.translate(x, y); c.scale(f, 1);
     const sk = Math.sin(t * 6) * 0.8;
     human(c, t, { ph: 1, legs: "#4a3a28", coat: "#6a4a2a", coatD: "#4e341c", hem: "#5a3e22", belt: "#2a1a10", skin: "#e8c0a0", tilt: cap ? 0.35 : 0.05,
-      head: c2 => { poly(c2, [-3.6, 1.6, -3.4, -2.8, 2.4, -3.6, 3.2, -1.2, -0.4, -2, -2, 4], "#a0522d"); limb(c2, -3.2, 1, -4.6, 5, 1.4, "#a0522d");
-        poly(c2, [-3.8, -2.4, 3.6, -2.6, 2.4, -5, -2.8, -5.2], "#3a5a2a"); limb(c2, -3.8, -2.4, 4.4, -2.6, 0.8, "#2a4220"); limb(c2, -2, -5, -6, -9 + Math.sin(t * 2) * 0.4, 0.7, "#c8902a"); },
-      torso: (c2, br) => { poly(c2, [-4, -20 - br, 4, -20 - br, 3, -16, -3, -16], "#c8902a"); limb(c2, 2, -17, 3, -12, 1.2, "#c8902a"); },
+      head: c2 => { glatt(c2, [-3.6, 1.6, -3.4, -2.8, 2.4, -3.6, 3.2, -1.2, -0.4, -2, -2, 4], "#a0522d"); limb(c2, -3.2, 1, -4.6, 5, 1.4, "#a0522d");
+        glatt(c2, [-3.8, -2.4, 3.6, -2.6, 2.4, -5, -2.8, -5.2], "#3a5a2a"); limb(c2, -3.8, -2.4, 4.4, -2.6, 0.8, "#2a4220"); limb(c2, -2, -5, -6, -9 + Math.sin(t * 2) * 0.4, 0.7, "#c8902a"); },
+      torso: (c2, br) => { glatt(c2, [-4, -20 - br, 4, -20 - br, 3, -16, -3, -16], "#c8902a"); limb(c2, 2, -17, 3, -12, 1.2, "#c8902a"); },
       arms: (c2, br) => {
-        if (cap) { limb(c2, -2, -19, -1, -12, 1.8, "#6a4a2a"); limb(c2, 2, -19, 1.6, -12, 1.8, "#6a4a2a"); return; }
-        limb(c2, -2, -19 - br, -5, -14, 1.8, "#5a3e22"); circ(c2, -5.2, -13.8, 1, "#e8c0a0");
-        limb(c2, 1.4, -19 - br, 5.2, -14.2 + sk * 0.3, 1.8, "#6a4a2a"); circ(c2, 5.4, -14 + sk * 0.3, 1, "#e8c0a0");
+        if (cap) { aermel(c2, -2, -18.8, -1, -12, 1.8, "#6a4a2a"); aermel(c2, 2, -18.8, 1.6, -12, 1.8, "#6a4a2a"); return; }
+        aermel(c2, -2, -18.8 - br, -5, -14, 1.8, "#5a3e22"); circ(c2, -5.2, -13.8, 1, "#e8c0a0");
+        aermel(c2, 1.4, -18.8 - br, 5.2, -14.2 + sk * 0.3, 1.8, "#6a4a2a"); circ(c2, 5.4, -14 + sk * 0.3, 1, "#e8c0a0");
         limb(c2, 5.4, -14 + sk * 0.3, 7.6, -16.6 + sk * 0.3, 0.5, "#e8dcc0");
       } });
     c.restore();
@@ -308,13 +307,13 @@
     c.save(); c.translate(x, y); c.scale(f, 1);
     const st = cap ? 0 : Math.sin(t * 2.4);
     human(c, t, { ph: 2, robe: "#4a5a2a", robeD: "#36421e", coat: "#4a5a2a", coatD: "#36421e", belt: "#8a6a2a", skin: "#e0b090", stoop: 0.8, tilt: cap ? 0.4 : 0.1,
-      torso: (c2, br) => { poly(c2, [-3, -19 - br, 3, -19 - br, 2.6, -9, -2.6, -9], "#c8b890"); for (let i = 0; i < 3; i++) circ(c2, -1 + i, -13 + i * 0.4, 0.5, ["#e0545a", "#9ad04a", "#c890ff"][i]); },
-      head: c2 => { poly(c2, [-0.6, 1.4, 3.4, 1.2, 2.6, 6, 0.6, 7, -1.6, 4], "#e8e0d0"); poly(c2, [-3.2, 0.4, -3.4, -1.6, -2.2, -1.2], "#d8d0c0");
+      torso: (c2, br) => { glatt(c2, [-3, -19 - br, 3, -19 - br, 2.6, -9, -2.6, -9], "#c8b890"); for (let i = 0; i < 3; i++) circ(c2, -1 + i, -13 + i * 0.4, 0.5, ["#e0545a", "#9ad04a", "#c890ff"][i]); },
+      head: c2 => { glatt(c2, [-0.6, 1.4, 3.4, 1.2, 2.6, 6, 0.6, 7, -1.6, 4], "#e8e0d0"); glatt(c2, [-3.2, 0.4, -3.4, -1.6, -2.2, -1.2], "#d8d0c0");
         limb(c2, -3.2, -1.8, 3.2, -1.8, 1, "#6a4a2a"); circ(c2, 0.4, -2, 1.2, "#c87a3a"); circ(c2, 2.6, -2, 1.2, "#c87a3a"); circ(c2, 0.4, -2, 0.6, "#ffd890"); circ(c2, 2.6, -2, 0.6, "#ffd890"); },
       arms: (c2, br) => {
-        if (cap) { limb(c2, -2, -19, -1, -12, 1.8, "#4a5a2a"); limb(c2, 2, -19, 1.6, -12, 1.8, "#4a5a2a"); return; }
+        if (cap) { aermel(c2, -2, -18.8, -1, -12, 1.8, "#4a5a2a"); aermel(c2, 2, -18.8, 1.6, -12, 1.8, "#4a5a2a"); return; }
         const hx = 6 + st * 1.6, hy = -12 + Math.cos(t * 2.4) * 0.6;
-        limb(c2, 0, -19 - br, hx - 1, hy, 1.9, "#4a5a2a"); limb(c2, -2, -19 - br, hx - 2.4, hy + 0.6, 1.9, "#36421e");
+        aermel(c2, 0, -18.8 - br, hx - 1, hy, 1.9, "#4a5a2a"); aermel(c2, -2, -18.8 - br, hx - 2.4, hy + 0.6, 1.9, "#36421e");
         limb(c2, hx - 1, hy - 3, hx + 1.4, hy + 7, 0.9, "#6a4a2a");
       } });
     c.restore();
@@ -324,12 +323,12 @@
     c.save(); c.translate(x, y); c.scale(f, 1);
     human(c, t, { ph: 3, robe: "#5a2a4a", robeD: "#401c34", coat: "#5a2a4a", coatD: "#401c34", belt: "#c8a060", skin: "#e0c0a8", tilt: cap ? 0.45 : -0.05,
       back: (c2, br) => poly(c2, [-4.6, -20 - br, 4.6, -20 - br, 6, -2, -6.4, -2], "#4a1e3a"),
-      head: c2 => { poly(c2, [-4, 2, -4.2, -3, 0, -5.4, 4.2, -3.4, 4.6, -0.6, 3.2, -2.4, -2, -2.6, -2.4, 3], "#5a2a4a"); limb(c2, -3, 2, -3.4, 8, 1.3, "#c8c0b8"); limb(c2, 2.6, 2, 3.2, 7, 1.1, "#c8c0b8");
-        poly(c2, [1, -1.6, 3.4, -1.4, 3.2, 0, 1.4, -0.2], "#e0c0a8"); },
+      head: c2 => { glatt(c2, [-4, 2, -4.2, -3, 0, -5.4, 4.2, -3.4, 4.6, -0.6, 3.2, -2.4, -2, -2.6, -2.4, 3], "#5a2a4a"); limb(c2, -3, 2, -3.4, 8, 1.3, "#c8c0b8"); limb(c2, 2.6, 2, 3.2, 7, 1.1, "#c8c0b8");
+      },
       arms: (c2, br) => {
-        if (cap) { limb(c2, -2, -19, -1, -12, 1.8, "#5a2a4a"); limb(c2, 2, -19, 1.6, -12, 1.8, "#5a2a4a"); return; }
+        if (cap) { aermel(c2, -2, -18.8, -1, -12, 1.8, "#5a2a4a"); aermel(c2, 2, -18.8, 1.6, -12, 1.8, "#5a2a4a"); return; }
         const r = Math.sin(t * 1.6) * 1.2;
-        limb(c2, -2, -19 - br, -5, -15 - r, 1.8, "#401c34"); limb(c2, 2, -19 - br, 6, -16 + r, 1.8, "#5a2a4a"); circ(c2, 6.2, -16 + r, 1, "#e0c0a8"); circ(c2, -5.2, -15 - r, 1, "#e0c0a8");
+        aermel(c2, -2, -18.8 - br, -5, -15 - r, 1.8, "#401c34"); aermel(c2, 2, -18.8 - br, 6, -16 + r, 1.8, "#5a2a4a"); circ(c2, 6.2, -16 + r, 1, "#e0c0a8"); circ(c2, -5.2, -15 - r, 1, "#e0c0a8");
         if (!lo()) { c2.save(); c2.globalCompositeOperation = "lighter"; glow(c2, 8, -21, 6 + Math.sin(t * 3) * 1.2, "rgba(200,140,255,.45)"); c2.restore(); }
         for (let i = 0; i < 3; i++) { const a = t * 1.3 + i * 2.1, rx = 8 + Math.cos(a) * 4, ry = -21 + Math.sin(a) * 2; poly(c2, [rx - 1.4, ry, rx, ry - 1.8, rx + 1.4, ry, rx, ry + 1.8], i ? "#d8b0ff" : "#ffd27a"); }
       } });
@@ -339,13 +338,13 @@
   DRAW.wendel = (c, t, x, y, f, cap, cmd) => {
     c.save(); c.translate(x, y); c.scale(f, 1);
     human(c, t, { ph: 4, legs: "#4a3a2a", coat: "#8a3a2a", coatD: "#6a2a1e", wide: 1.2, belt: "#3a2414", skin: "#d8a888", tilt: cap ? 0.4 : 0,
-      torso: (c2, br) => { poly(c2, [-5.6, -9, -2, -9, -2.4, -20.4 - br, -5.2, -20 - br], "#7a5a3a"); poly(c2, [5.6, -9, 2, -9, 2.4, -20.4 - br, 5.2, -20 - br], "#8a6a46"); limb(c2, 0.5, -19.4 - br, 3, -15, 0.4, "#c8a060"); circ(c2, 3, -14.6, 0.8, "#d8c890"); },
-      head: c2 => { poly(c2, [-1.6, 1, 3.6, 0.8, 3.4, 5, 1, 7.4, -2.6, 5], "#a04a20"); poly(c2, [-3.6, 1, -3.4, -2.4, 1, -3.8, 3.4, -2.4, 1, -2], "#a04a20"); },
+      torso: (c2, br) => { glatt(c2, [-5.6, -9, -2, -9, -2.4, -20.4 - br, -5.2, -20 - br], "#7a5a3a"); glatt(c2, [5.6, -9, 2, -9, 2.4, -20.4 - br, 5.2, -20 - br], "#8a6a46"); limb(c2, 0.5, -19.4 - br, 3, -15, 0.4, "#c8a060"); circ(c2, 3, -14.6, 0.8, "#d8c890"); },
+      head: c2 => { glatt(c2, [-1.6, 1, 3.6, 0.8, 3.4, 5, 1, 7.4, -2.6, 5], "#a04a20"); glatt(c2, [-3.6, 1, -3.4, -2.4, 1, -3.8, 3.4, -2.4, 1, -2], "#a04a20"); },
       arms: (c2, br) => {
-        if (cap) { limb(c2, -2, -19, -1, -12, 2, "#8a3a2a"); limb(c2, 2, -19, 1.6, -12, 2, "#8a3a2a"); return; }
-        if (cmd) { limb(c2, 1.4, -19 - br, 7, -24, 2, "#8a3a2a"); circ(c2, 7.2, -24.4, 1.2, "#d8a888"); }
-        else { limb(c2, 1.4, -19 - br, 5, -13, 2, "#8a3a2a"); circ(c2, 5.2, -12.6, 1.2, "#d8a888"); }
-        limb(c2, -2, -19 - br, -5, -13, 2, "#6a2a1e"); circ(c2, -5.2, -12.6, 1.2, "#d8a888");
+        if (cap) { aermel(c2, -2, -18.8, -1, -12, 2, "#8a3a2a"); aermel(c2, 2, -18.8, 1.6, -12, 2, "#8a3a2a"); return; }
+        if (cmd) { aermel(c2, 1.4, -18.8 - br, 7, -24, 2, "#8a3a2a"); circ(c2, 7.2, -24.4, 1.2, "#d8a888"); }
+        else { aermel(c2, 1.4, -18.8 - br, 5, -13, 2, "#8a3a2a"); circ(c2, 5.2, -12.6, 1.2, "#d8a888"); }
+        aermel(c2, -2, -18.8 - br, -5, -13, 2, "#6a2a1e"); circ(c2, -5.2, -12.6, 1.2, "#d8a888");
       } });
     c.restore();
   };
@@ -354,11 +353,11 @@
     c.save(); c.translate(x, y); c.scale(f, 1);
     const g = cap ? 0 : Math.sin(t * 7) * 1.2;
     human(c, t, { ph: 5, legs: "#3a2a22", coat: "#a04a2a", coatD: "#7a3420", belt: "#2a1a10", skin: "#e8c0a0", stoop: cap ? 0 : 1.2, tilt: cap ? 0.4 : 0.25,
-      torso: (c2, br) => poly(c2, [-3.6, -19 - br, 3.6, -19 - br, 3.4, -7, -3.4, -7], "#5a3a22"),
-      head: c2 => { poly(c2, [-3.6, -0.6, -3, -3.6, 2.8, -3.8, 3.8, -1.6], "#6a2a1a"); poly(c2, [2.6, -2.4, 5.4, -1.8, 3, -1], "#6a2a1a"); poly(c2, [-3.4, 0, -3.6, 2.2, -2.4, 0.4], "#4a2a14"); },
+      torso: (c2, br) => glatt(c2, [-3.6, -19 - br, 3.6, -19 - br, 3.4, -7, -3.4, -7], "#5a3a22"),
+      head: c2 => { glatt(c2, [-3.6, -0.6, -3, -3.6, 2.8, -3.8, 3.8, -1.6], "#6a2a1a"); glatt(c2, [2.6, -2.4, 5.4, -1.8, 3, -1], "#6a2a1a"); glatt(c2, [-3.4, 0, -3.6, 2.2, -2.4, 0.4], "#4a2a14"); },
       arms: (c2, br) => {
-        if (cap) { limb(c2, -2, -19, -1, -12, 1.7, "#a04a2a"); limb(c2, 2, -19, 1.6, -12, 1.7, "#a04a2a"); return; }
-        limb(c2, 0, -19 - br, 6 + g, -11, 1.7, "#a04a2a"); limb(c2, -2, -19 - br, 4.6 + g, -10.4, 1.7, "#7a3420");
+        if (cap) { aermel(c2, -2, -18.8, -1, -12, 1.7, "#a04a2a"); aermel(c2, 2, -18.8, 1.6, -12, 1.7, "#a04a2a"); return; }
+        aermel(c2, 0, -18.8 - br, 6 + g, -11, 1.7, "#a04a2a"); aermel(c2, -2, -18.8 - br, 4.6 + g, -10.4, 1.7, "#7a3420");
         c2.save(); c2.translate(6.2 + g, -11); c2.rotate(-0.25); limb(c2, -1, 0, 9, 0, 1.1, "#d8d0c8"); limb(c2, -3, 0, -1, 0, 1.4, "#4a2a14"); c2.restore();
       } });
     c.restore();
@@ -368,13 +367,13 @@
     c.save(); c.translate(x, y); c.scale(f, 1);
     const wr = cap ? 0 : Math.sin(t * 9) * 0.6;
     human(c, t, { ph: 6, robe: "#3a2a2a", robeD: "#2a1e1e", coat: "#3a2a2a", coatD: "#2a1e1e", belt: "#a07a3a", skin: "#d8b098", stoop: 1.4, tilt: cap ? 0.3 : 0.3,
-      torso: (c2, br) => { poly(c2, [-4, -20 - br, 4, -20 - br, 3, -17, -3, -17], "#a07a3a"); },
-      head: c2 => { poly(c2, [-3.4, 0.6, -3.6, -1.8, -2.6, -1], "#d8d0c8"); poly(c2, [0.6, 1.6, 3.4, 1.4, 2, 4.4], "#d8d0c8"); c2.strokeStyle = "#8a6a2a"; c2.lineWidth = 0.4; c2.beginPath(); c2.arc(2.2, -0.4, 1.1, 0, TAU); c2.stroke(); poly(c2, [-3, -2.4, 2.6, -3, 1.4, -3.6, -2.4, -3.4], "#c8c0b8"); },
+      torso: (c2, br) => { glatt(c2, [-4, -20 - br, 4, -20 - br, 3, -17, -3, -17], "#a07a3a"); },
+      head: c2 => { glatt(c2, [-3.4, 0.6, -3.6, -1.8, -2.6, -1], "#d8d0c8"); glatt(c2, [0.6, 1.6, 3.4, 1.4, 2, 4.4], "#d8d0c8"); c2.strokeStyle = "#8a6a2a"; c2.lineWidth = 0.4; c2.beginPath(); c2.arc(2.2, -0.4, 1.1, 0, TAU); c2.stroke(); glatt(c2, [-3, -2.4, 2.6, -3, 1.4, -3.6, -2.4, -3.4], "#c8c0b8"); },
       arms: (c2, br) => {
-        if (cap) { limb(c2, -2, -19, -1, -12, 1.8, "#3a2a2a"); limb(c2, 2, -19, 1.6, -12, 1.8, "#3a2a2a"); return; }
-        limb(c2, -1, -19 - br, 5.4 + wr, -14, 1.8, "#3a2a2a"); circ(c2, 5.6 + wr, -13.8, 1, "#d8b098");
+        if (cap) { aermel(c2, -2, -18.8, -1, -12, 1.8, "#3a2a2a"); aermel(c2, 2, -18.8, 1.6, -12, 1.8, "#3a2a2a"); return; }
+        aermel(c2, -1, -18.8 - br, 5.4 + wr, -14, 1.8, "#3a2a2a"); circ(c2, 5.6 + wr, -13.8, 1, "#d8b098");
         limb(c2, 5.6 + wr, -13.8, 8 + wr, -17.6, 0.5, "#f0e8d8"); poly(c2, [7.6 + wr, -17.8, 9.6 + wr, -20.6, 8.6 + wr, -17], "#f0e8d8");
-        limb(c2, -2, -19 - br, -4.6, -13, 1.8, "#2a1e1e"); circ(c2, -4.8, -12.8, 1, "#d8b098");
+        aermel(c2, -2, -18.8 - br, -4.6, -13, 1.8, "#2a1e1e"); circ(c2, -4.8, -12.8, 1, "#d8b098");
       } });
     c.restore();
   };
@@ -383,12 +382,12 @@
     c.save(); c.translate(x, y); c.scale(f, 1);
     const coin = cap ? 0 : (t * 1.4) % 1;
     human(c, t, { ph: 7, robe: "#8a2a2a", robeD: "#6a1e1e", coat: "#8a2a2a", coatD: "#6a1e1e", wide: 1.4, skin: "#e8b898", tilt: cap ? 0.4 : 0,
-      torso: (c2, br) => { poly(c2, [-3.6, -18 - br, 3.6, -18 - br, 4.4, -2, -4.4, -2], "#e8dcc0"); limb(c2, -5, -12, 5, -12, 0.8, "#c8902a"); },
-      head: c2 => { poly(c2, [-3.8, 1, -3.6, -2.6, 0, -4.2, 3.6, -2.8, 3.4, -1.6, -1.4, -2, -2.2, 2], "#c8902a"); circ(c2, -3.8, 1.4, 1.2, "#c8902a"); circ(c2, 2, 1.6, 0.6, "#e08a7a"); },
+      torso: (c2, br) => { glatt(c2, [-3.6, -18 - br, 3.6, -18 - br, 4.4, -2, -4.4, -2], "#e8dcc0"); limb(c2, -5, -12, 5, -12, 0.8, "#c8902a"); },
+      head: c2 => { glatt(c2, [-3.8, 1, -3.6, -2.6, 0, -4.2, 3.6, -2.8, 3.4, -1.6, -1.4, -2, -2.2, 2], "#c8902a"); circ(c2, -3.8, 1.4, 1.2, "#c8902a"); circ(c2, 2, 1.6, 0.6, "#e08a7a"); },
       arms: (c2, br) => {
-        if (cap) { limb(c2, -2, -19, -1, -12, 2, "#8a2a2a"); limb(c2, 2, -19, 1.6, -12, 2, "#8a2a2a"); return; }
-        limb(c2, 1.4, -19 - br, 6, -14, 2, "#8a2a2a"); circ(c2, 6.2, -14, 1.1, "#e8b898");
-        limb(c2, -2, -19 - br, 3, -13, 2, "#6a1e1e"); circ(c2, 3.2, -13, 1.1, "#e8b898");
+        if (cap) { aermel(c2, -2, -18.8, -1, -12, 2, "#8a2a2a"); aermel(c2, 2, -18.8, 1.6, -12, 2, "#8a2a2a"); return; }
+        aermel(c2, 1.4, -18.8 - br, 6, -14, 2, "#8a2a2a"); circ(c2, 6.2, -14, 1.1, "#e8b898");
+        aermel(c2, -2, -18.8 - br, 3, -13, 2, "#6a1e1e"); circ(c2, 3.2, -13, 1.1, "#e8b898");
         const cy = -15 - Math.sin(coin * PI) * 7; ell(c2, 6.4, cy, 1.2, 1.2 * Math.abs(Math.cos(coin * 9)) + 0.2, "#ffd27a");
       } });
     c.restore();
@@ -397,12 +396,12 @@
   DRAW.mira = (c, t, x, y, f, cap) => {
     c.save(); c.translate(x, y); c.scale(f, 1);
     human(c, t, { ph: 8, legs: "#3a2a22", coat: "#c8a060", coatD: "#a0804a", hem: "#b08a50", belt: "#5a3a1a", skin: "#e0b890", tilt: cap ? 0.5 : 0.08,
-      head: c2 => { poly(c2, [-3.6, 2.4, -3.6, -2.6, 0, -4, 3.4, -2.6, 3.6, -1, 0.6, -2.4, -2, 4.6], "#6a3a1a"); limb(c2, -2.6, 3, -2.8, 7, 1.6, "#6a3a1a"); },
+      head: c2 => { glatt(c2, [-3.6, 2.4, -3.6, -2.6, 0, -4, 3.4, -2.6, 3.6, -1, 0.6, -2.4, -2, 4.6], "#6a3a1a"); limb(c2, -2.6, 3, -2.8, 7, 1.6, "#6a3a1a"); },
       arms: (c2, br) => {
-        if (cap) { limb(c2, -2, -19, -1, -12, 1.8, "#c8a060"); limb(c2, 2, -19, 1.6, -12, 1.8, "#c8a060"); return; }
+        if (cap) { aermel(c2, -2, -18.8, -1, -12, 1.8, "#c8a060"); aermel(c2, 2, -18.8, 1.6, -12, 1.8, "#c8a060"); return; }
         const r = Math.sin(t * 1.2) * 0.8;
-        limb(c2, 1.4, -19 - br, 5.4, -15 + r, 1.8, "#c8a060"); circ(c2, 5.6, -15 + r, 1, "#e0b890"); limb(c2, 4.6, -15.6 + r, 5.2, -14.2 + r, 0.5, "#c03a5a");
-        limb(c2, -2, -19 - br, -4.6, -13.4, 1.8, "#a0804a"); circ(c2, -4.8, -13.2, 1, "#e0b890");
+        aermel(c2, 1.4, -18.8 - br, 5.4, -15 + r, 1.8, "#c8a060"); circ(c2, 5.6, -15 + r, 1, "#e0b890"); limb(c2, 4.6, -15.6 + r, 5.2, -14.2 + r, 0.5, "#c03a5a");
+        aermel(c2, -2, -18.8 - br, -4.6, -13.4, 1.8, "#a0804a"); circ(c2, -4.8, -13.2, 1, "#e0b890");
         c2.strokeStyle = "#c03a5a"; c2.lineWidth = 0.4; c2.beginPath(); c2.moveTo(5.6, -15 + r); c2.quadraticCurveTo(8, -9, 7 + Math.sin(t * 2) * 1.4, -4); c2.stroke();
       } });
     c.restore();
@@ -1004,7 +1003,7 @@
     for (const o of camp.res) {
       if (!vis(cam, o.x - 30, o.x + 30)) continue;
       if (o.id === "jori") drawGrind(c, o.x + 9, o.y, t);
-      if (o.id !== "lied" && DRAW[o.id]) DRAW[o.id](c, o.t, o.x, o.y, o.face, false, o.id === "wendel" && o.cmd);
+      if (o.id !== "lied" && DRAW[o.id]) Z.plastik.person(c, o.x, o.y, o.face, g => DRAW[o.id](g, o.t, 0, 0, 1, false, o.id === "wendel" && o.cmd));
       if (o.id === "wendel") { const w = camp.res.find(r => r.id === "wendel"); if (w) w.cmd = !!(camp.trick && camp.trick.ph >= 1 && camp.trick.ph <= 2); }
       /* Hinweis über dem Kopf: „!“ für Neue, Raute, wenn eine Stufe bezahlbar ist, sonst die Stufen-Pips */
       const hy = o.y - 34 + Math.sin(t * 3 + o.x) * 1.2, R = RES[o.id], L0 = lvl(o.id), nx = R.ups[L0], cost = nx ? COST[o.id][L0] : 0;

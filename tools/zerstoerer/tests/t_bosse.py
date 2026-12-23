@@ -90,10 +90,11 @@ with sync_playwright() as p:
       B.y = P.y + P.h - B.h; o.gleich = f(); B.y -= 90; o.sims = f(); B.y = P.y + P.h - B.h; o.haelt = +Z.bossZoom(0.1, P, 445, 250).toFixed(3); for (let i = 0; i < 60; i++) Z.bossZoom(0.1, P, 445, 250); o.wieder = f(); B.y -= 420; f(); f(); f(); o.stockwerk = f(); B.y = y0; f(); return o; }""")
     T.check("Bosskamera rückt zurück, wenn der Hüne auf einem Sims steht, hält kurz und kommt wieder", zo["gleich"] == 1 and 0.72 <= zo["sims"] < 0.95 and zo["haelt"] == zo["sims"] and zo["wieder"] == 1 and zo["stockwerk"] == 1, zo)
     # Wucht: Fäuste am Boden reißen ihn auf (Zeitpunkt aus der Bewegung), Schalter schaltet ab, der Zufall des Spiels bleibt unberührt
-    w = pg.evaluate("""async () => { const W = Z.bossWucht, B = Z.boss, P = Z.player, o = {}, bild = () => new Promise(r => requestAnimationFrame(r)); const l = Z.cam.lock; let g = 0, r0 = Z.R; Z.R = function () { g++; return r0.apply(this, arguments); };
+    w = pg.evaluate("""async () => { const W = Z.bossWucht, B = Z.boss, P = Z.player, o = {}, bild = () => new Promise(r => requestAnimationFrame(r)); const l = Z.cam.lock; 
+      for (let i = 0; i < 240 && !(B.onGround && !B.trans); i++) await bild();
+      let g = 0; const r0 = Z.R; Z.R = function () { g++; return r0.apply(this, arguments); };
       W.laufend.length = 0; W.einschlag(B.x + B.w / 2, B.y + B.h, 1.2, { leise: true }); o.riss = W.laufend.length; o.zufall = g; Z.R = r0;
       o.innen = W.laufend[0] ? W.laufend[0].R.every(r => r.p.length > 1) : false; Z.gfx.off.bosswucht = true; W.laufend.length = 0; W.einschlag(B.x, B.y + B.h, 1.2, { leise: true }); o.aus = W.laufend.length; Z.gfx.off.bosswucht = false;
-      for (let i = 0; i < 90 && !(B.onGround && !B.trans); i++) await bild();
       const hau = async (m, bis) => { W.laufend.length = 0; B.hp = B.hpMax; B.openT = 0; B.trans = null; P.hp = P.hpMax; P.x = B.x - 120; const d = B.def.moves[m]; B.mv = { id: m, stage: 'pre', t: 0 }; B.lastMv = m; B.tele = d.pre; d.start && d.start(B, P, B.mv); for (let i = 0; i < 200 && B.mv && B.mv.id === m && W.laufend.length < bis; i++) await bild(); return W.laufend.length; };
       o.id = B.id; o.zuege = Object.keys(B.def.moves); for (const m of o.zuege) o[m] = await hau(m, 1); o.stampfen = Math.max(...o.zuege.map(m => o[m])); W.laufend.length = 0; for (let i = 0; i < 40; i++) await bild(); o.ruhe = W.laufend.length; B.mv = null; B.idle = 9; return o; }""")
     T.check("Wucht: Stampfen reißt den Boden auf, stilles Stehen nicht; abschaltbar; ohne Zufall des Spiels", w["riss"] == 1 and w["zufall"] == 0 and w["innen"] and w["aus"] == 0 and w["stampfen"] >= 1, w)

@@ -599,16 +599,7 @@
     for (const a of Z.anvils || []) P(a.x, a.y, 26, 34);
     for (const p of lv.props || []) addObst(p.x * T + 8 - 22, (p.y + 1) * T - 40, p.x * T + 8 + 22, (p.y + 1) * T, p.kind === "npc" || p.kind === "station");
   }
-  function hindernisAusstattung(lv, P) {
-    /* Raumausstattung (ausstattung.js): Möbel, Wandschmuck, Hängendes */
-    try { for (const p of (Z.ausstattung ? Z.ausstattung() : [])) { if (!p || p.gone) continue; const x = p.x * T + 8, hw = (p.w || 1) * 8 + 8; if (p.L === 2 || p.L === 4) addObst(x - hw, p.y * T, x + hw, p.y * T + 52); else addObst(x - hw, (p.y + 1) * T - 40, x + hw, (p.y + 1) * T + 2); } } catch (_) {}
-    for (const l of lv.loot || []) P(l.x * T + 8, (l.y + 1) * T, 14, 24);
-    for (const tr of Z.fallen || []) { const x = tr.x != null ? tr.x : tr.tx * T + 8, y = tr.y != null ? tr.y : tr.fy; addObst((tr.x0 != null ? tr.x0 : x - 28), (tr.ay != null ? tr.ay : y - 44), (tr.x1 != null ? tr.x1 : x + 28), y + 2); }
-    for (const tr of Z.traps || []) { const x = tr.x != null ? tr.x : tr.ax != null ? tr.ax : ((tr.x0 || 0) + (tr.x1 || 0)) / 2, y = tr.y != null ? tr.y : tr.fy != null ? tr.fy : tr.ay; if (Number.isFinite(x) && Number.isFinite(y)) addObst((tr.x0 != null ? tr.x0 : x - 24), (tr.ay != null ? tr.ay : y - 40), (tr.x1 != null ? tr.x1 : x + 24), y + 4); }
-    for (const ev of Z.abEvents || []) if (Number.isFinite(ev.x)) P(ev.x, ev.y, 28, 40);
-    for (const p of Z.pickups || []) if (!p.rack && Number.isFinite(p.x)) P(p.x, p.y, 10, 20);
-    try { const tb = Z.tagebuch; if (tb) { for (const s of tb.signs()) addObst(s.x * T - 30, (s.y - 1) * T, s.x * T + 46, (s.y + 1) * T); for (const s of tb.scouts()) P(s.x * T + 8, (s.y + 1) * T, 20, 30); const pg = tb.page(); if (pg) P(pg.x * T + 8, (pg.y + 1) * T, 14, 28); } } catch (_) {}
-    try { for (const s of (Z.spuren ? Z.spuren() : [])) if (Number.isFinite(s.x)) { const px = s.x > lv.W ? s.x : s.x * T + 8, py = s.y > lv.H ? s.y : (s.y + 1) * T; P(px, py, 18, 30); } } catch (_) {}
+  function hindernisErkundung(lv, P) {
     const E = Z.erkundung && Z.erkundung();
     if (E && E.lv === lv) {
       for (const r of E.rewards) P(r.x, r.y, 14, 26);
@@ -619,7 +610,9 @@
       if (E.trial) P(E.trial.x, E.trial.y, 22, 40);
       for (const g of lv.gates || []) if (g.x != null) addObst(g.x * T - 8, (g.y0 || g.y || 0) * T - 8, g.x * T + 24, ((g.y1 != null ? g.y1 : (g.y0 || 0) + 3) + 1) * T);
     }
-    try { const rg = Z.runen && Z.runen.gates ? Z.runen.gates() : []; for (const g of rg) if (g.tiles) for (const [x, y] of g.tiles) addObst(x * T - 2, y * T - 2, x * T + 18, y * T + 18); } catch (_) {}
+  }
+  /* Lager: Waffenständer, Gedenkstein, Trophäenbalken, Hütten, Leitern der Terrasse */
+  function hindernisLager(lv) {
     if (lv.rack) addObst(lv.rack.x0 - 18, lv.rack.y - 36, lv.rack.x1 + 24, lv.rack.y + 2);
     if (lv.lcore) {
       /* Gedenkstein steht immer; Steckbrief-Brett und Wegweiser bringen ihre Interaktion mit; der Trophäenbalken nur mit Siegen */
@@ -630,12 +623,26 @@
     for (const p of lv.plots || []) addObst(p.x0 * T, (p.gy + 1) * T - 90, (p.x0 + p.w) * T, (p.gy + 1) * T);
     if (lv.terrace && lv.terrace.ladders) for (const lx of lv.terrace.ladders) addObst(lx * T - 6, lv.terrace.y * T - 12, lx * T + 22, 12 * T);
   }
+  function hindernisAusstattung(lv, P) {
+    /* Raumausstattung (ausstattung.js): Möbel, Wandschmuck, Hängendes */
+    try { for (const p of (Z.ausstattung ? Z.ausstattung() : [])) { if (!p || p.gone) continue; const x = p.x * T + 8, hw = (p.w || 1) * 8 + 8; if (p.L === 2 || p.L === 4) addObst(x - hw, p.y * T, x + hw, p.y * T + 52); else addObst(x - hw, (p.y + 1) * T - 40, x + hw, (p.y + 1) * T + 2); } } catch (_) {}
+    for (const l of lv.loot || []) P(l.x * T + 8, (l.y + 1) * T, 14, 24);
+    for (const tr of Z.fallen || []) { const x = tr.x != null ? tr.x : tr.tx * T + 8, y = tr.y != null ? tr.y : tr.fy; addObst((tr.x0 != null ? tr.x0 : x - 28), (tr.ay != null ? tr.ay : y - 44), (tr.x1 != null ? tr.x1 : x + 28), y + 2); }
+    for (const tr of Z.traps || []) { const x = tr.x != null ? tr.x : tr.ax != null ? tr.ax : ((tr.x0 || 0) + (tr.x1 || 0)) / 2, y = tr.y != null ? tr.y : tr.fy != null ? tr.fy : tr.ay; if (Number.isFinite(x) && Number.isFinite(y)) addObst((tr.x0 != null ? tr.x0 : x - 24), (tr.ay != null ? tr.ay : y - 40), (tr.x1 != null ? tr.x1 : x + 24), y + 4); }
+    for (const ev of Z.abEvents || []) if (Number.isFinite(ev.x)) P(ev.x, ev.y, 28, 40);
+    for (const p of Z.pickups || []) if (!p.rack && Number.isFinite(p.x)) P(p.x, p.y, 10, 20);
+    try { const tb = Z.tagebuch; if (tb) { for (const s of tb.signs()) addObst(s.x * T - 30, (s.y - 1) * T, s.x * T + 46, (s.y + 1) * T); for (const s of tb.scouts()) P(s.x * T + 8, (s.y + 1) * T, 20, 30); const pg = tb.page(); if (pg) P(pg.x * T + 8, (pg.y + 1) * T, 14, 28); } } catch (_) {}
+    try { for (const s of (Z.spuren ? Z.spuren() : [])) if (Number.isFinite(s.x)) { const px = s.x > lv.W ? s.x : s.x * T + 8, py = s.y > lv.H ? s.y : (s.y + 1) * T; P(px, py, 18, 30); } } catch (_) {}
+    try { const rg = Z.runen && Z.runen.gates ? Z.runen.gates() : []; for (const g of rg) if (g.tiles) for (const [x, y] of g.tiles) addObst(x * T - 2, y * T - 2, x * T + 18, y * T + 18); } catch (_) {}
+  }
   function gatherObstacles(lv) {
     S.obst = [];
     const P = (x, y, r, hh) => addObst(x - r, y - (hh || r * 2), x + r, y + 2);
     for (const d of lv.doors || []) addObst(d.x * T - 26, (d.y - 3) * T, d.x * T + 42, (d.y + 1) * T);
     hindernisRequisiten(lv, P);
     hindernisAusstattung(lv, P);
+    hindernisErkundung(lv, P);
+    hindernisLager(lv);
   }
   const hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
   function signRect(x, by, gy, w, h, mount) { return [x - w / 2 - 6, by - h - (mount === "wand" ? 4 : 6), x + w / 2 + 6, mount === "wand" ? by + 3 : gy]; }

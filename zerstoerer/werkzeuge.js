@@ -610,33 +610,6 @@
   });
 
   /* ======================= SYMBOLE ======================= */
-  const SI = Z.SKILL_ICON;
-  Object.assign(SI, {
-    frost: c => { poly(c, [-2.5, 6, 2.5, 6, 3.5, 0, 1.2, -3, -1.2, -3, -3.5, 0], "#dfeee8"); c.fillStyle = "#a8b8b0"; c.fillRect(-1.2, -6, 2.4, 3); c.strokeStyle = "#fff"; c.lineWidth = 0.8; for (let i = 0; i < 3; i++) { const a = i * 1.047; c.beginPath(); c.moveTo(Math.cos(a) * 3, 2 + Math.sin(a) * 3); c.lineTo(-Math.cos(a) * 3, 2 - Math.sin(a) * 3); c.stroke(); } },
-    firepot: c => { ell(c, 0, 2, 6, 5, "#a0603a"); c.fillStyle = "#3a2a20"; c.fillRect(-3.5, -4, 7, 2); glow(c, 0, -6, 6, "rgba(255,140,40,.8)"); poly(c, [-2, -4, 0, -9, 2, -4], "#ffb040"); },
-    sticky: c => { circ(c, 0, 1, 5, "#8aa030"); for (let i = 0; i < 7; i++) { const a = i * 0.9; limb(c, Math.cos(a) * 4, 1 + Math.sin(a) * 4, Math.cos(a) * 7, 1 + Math.sin(a) * 7, 1, "#c8e050"); } },
-    shrapnel: c => { circ(c, 0, 0, 3.5, "#6a6058"); for (let i = 0; i < 8; i++) { const a = i * 0.785; poly(c, [Math.cos(a) * 5, Math.sin(a) * 5, Math.cos(a + 0.2) * 8.5, Math.sin(a + 0.2) * 8.5, Math.cos(a + 0.35) * 5, Math.sin(a + 0.35) * 5], "#c8c0b8"); } },
-    magnet: c => { c.strokeStyle = "#c83a4a"; c.lineWidth = 3.4; c.beginPath(); c.arc(0, 1, 5, Math.PI, 0); c.stroke(); c.fillStyle = "#e8e0d0"; c.fillRect(-6.7, 1, 3.4, 3); c.fillRect(3.3, 1, 3.4, 3); },
-    thunder: c => { poly(c, [-4, 2, 0, -6, 5, -1, 2, 6], "#8a8070"); poly(c, [1, -9, -2, -2, 1, -2, -1, 4, 4, -4, 1, -4, 3, -9], "#f0e060"); },
-    acid: c => { poly(c, [-3, 6, 3, 6, 4, 0, 1.4, -3, -1.4, -3, -4, 0], "#c8e050"); c.fillStyle = "#e0d8c0"; c.fillRect(-1.4, -6, 2.8, 3); circ(c, -1, 2, 1, "#f0ff90"); circ(c, 1.5, 4, 0.8, "#f0ff90"); },
-    cluster: c => { circ(c, 0, 0, 4, "#5a4a40"); for (let i = 0; i < 5; i++) { const a = i * 1.257 - 1.57; circ(c, Math.cos(a) * 7, Math.sin(a) * 7, 1.8, "#ff9a3a"); } },
-    flash: c => { for (let i = 0; i < 8; i++) { const a = i * 0.785; limb(c, 0, 0, Math.cos(a) * (i % 2 ? 6 : 9), Math.sin(a) * (i % 2 ? 6 : 9), 1.2, "#fff4c0"); } circ(c, 0, 0, 3.5, "#ffffff"); },
-    gravity: c => { poly(c, [-4, -1, 0, -5, 4.5, -2, 3, 3, -3, 3], "#6a4a8a"); glow(c, 0, 0, 9, "rgba(190,130,255,.6)"); for (let i = -1; i <= 1; i++) limb(c, i * 4, 8, i * 4, 5, 1, "#c08aff"); },
-    holy: c => { poly(c, [-3, 6, 3, 6, 4, 0, 1.4, -3, -1.4, -3, -4, 0], "#fff4d0"); c.fillStyle = "#ffd27a"; c.fillRect(-0.6, -1, 1.2, 5); c.fillRect(-2, 0.6, 4, 1.2); glow(c, 0, 1, 8, "rgba(255,220,140,.6)"); },
-    caltrops: c => { for (const [x, y] of [[-4, 3], [3, 4], [0, -2], [5, -3]]) { c.strokeStyle = "#a8a098"; c.lineWidth = 1.3; c.beginPath(); c.moveTo(x - 3, y); c.lineTo(x + 3, y); c.moveTo(x, y - 3); c.lineTo(x, y + 2); c.stroke(); } },
-    keg: c => { poly(c, [-5, 7, 5, 7, 6, 0, 5, -7, -5, -7, -6, 0], "#6a4426"); limb(c, -6, -3, 6, -3, 1.2, "#3a2a1a"); limb(c, -6, 3, 6, 3, 1.2, "#3a2a1a"); c.fillStyle = "#ffd27a"; c.fillRect(-0.6, -10, 1.2, 3); },
-    turretFire: c => { limb(c, -5, 7, -1, 0, 1.4, "#5a4030"); limb(c, 5, 7, 1, 0, 1.4, "#5a4030"); ell(c, 0, -2, 6, 4.5, "#3a2a2a"); glow(c, 5, -2, 6, "rgba(255,120,40,.8)"); },
-    turretBolt: c => { limb(c, -5, 7, -1, 0, 1.4, "#5a4030"); limb(c, 5, 7, 1, 0, 1.4, "#5a4030"); limb(c, -6, -2, 8, -2, 2.4, "#6a4a2a"); limb(c, 4, -7, 4, 3, 1.3, "#8a6a40"); },
-    shroom: c => { limb(c, 0, 7, 0, 0, 3, "#e8d8c0"); ell(c, 0, -1, 8, 4.5, "#c84a6a"); for (let i = -1; i <= 1; i++) circ(c, i * 4, -2.5, 1.2, "#ffe0e8"); },
-    rune: c => { c.strokeStyle = "#ffd27a"; c.lineWidth = 1.4; c.beginPath(); c.moveTo(0, -8); c.lineTo(0, 8); c.moveTo(0, -4); c.lineTo(5, -8); c.moveTo(0, 0); c.lineTo(-5, -4); c.moveTo(0, 4); c.lineTo(5, 0); c.stroke(); glow(c, 0, 0, 10, "rgba(255,210,120,.4)"); },
-    tornado: c => { c.strokeStyle = "#d8d0c4"; c.lineWidth = 1.4; for (let i = 0; i < 5; i++) { c.beginPath(); c.ellipse(i * 0.6, 6 - i * 3.4, 2 + i * 1.6, 1.3, 0, 0, 6.283); c.stroke(); } },
-    hook: c => { limb(c, -7, 7, 2, -2, 0.9, "#a08a6a"); limb(c, 2, -2, 6, -6, 1.6, "#c8c0b8"); limb(c, 6, -6, 2, -7, 1.2, "#c8c0b8"); limb(c, 6, -6, 7, -2, 1.2, "#c8c0b8"); },
-    blink: c => { circ(c, -4, 1, 3, "#3a1a2a"); for (let i = 0; i < 3; i++) poly(c, [-1 + i * 3, -5, 4 + i * 3, 0, -1 + i * 3, 5], i === 2 ? "#ff7aa0" : "rgba(255,122,160,.5)"); },
-    chainhook: c => { for (let i = 0; i < 4; i++) { c.strokeStyle = "#9a8a7a"; c.lineWidth = 1.2; c.beginPath(); c.ellipse(-6 + i * 3.2, 4 - i * 2.4, 1.8, 1.1, -0.6, 0, 6.283); c.stroke(); } c.strokeStyle = "#c8c0b8"; c.lineWidth = 1.6; c.beginPath(); c.arc(6, -4, 3.5, -0.5, 2.6); c.stroke(); },
-    mirror: c => { circ(c, -2, 0, 4, "#3a2a4a"); poly(c, [-4, -6, 0, -8, 1, -3], "#120c0e"); glow(c, 3, 0, 8, "rgba(190,90,255,.5)"); circ(c, 3, 0, 4, "rgba(192,96,255,.5)"); },
-    boomerang: c => { limb(c, -7, 4, 0, -4, 2.6, "#a07040"); limb(c, 0, -4, 7, 4, 2.6, "#a07040"); },
-    knives: c => { for (let i = -2; i <= 2; i++) { c.save(); c.rotate(i * 0.28); poly(c, [9, 0, 2, -1.2, 2, 1.2], "#e0d8d0"); limb(c, -1, 0, 2, 0, 1.4, "#4a3a30"); c.restore(); } }
-  });
   Z.WICON = Object.assign(Z.WICON || {}, {
     lid: c => { ell(c, 1, 0, 4.5, 10, "#6a4a2a"); ell(c, 1.5, 0, 3.4, 8.6, "#8a6a40"); limb(c, 1.5, -8, 1.5, 8, 0.6, "#5a3a1a"); limb(c, -1, -5, 4, -5, 1, "#3a2a1a"); limb(c, -1, 5, 4, 5, 1, "#3a2a1a"); circ(c, 4, 3, 1, "#2a1a10"); circ(c, 4.5, 5, 0.8, "#2a1a10"); },
     mirrorshield: c => { ell(c, 1, 0, 5, 11, "#8a8478"); ell(c, 1.5, 0, 3.8, 9.4, "#e8e0d8"); poly(c, [0, -6, 2.5, -7, 1.5, 2, -0.5, 3], "rgba(255,255,255,.7)"); },

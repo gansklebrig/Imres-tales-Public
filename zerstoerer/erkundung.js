@@ -436,9 +436,7 @@
     if (ro.warn) { c.fillStyle = "rgba(255,190,90,.8)"; c.font = "bold 10px serif"; c.textAlign = "center"; c.fillText("!", ro.x - ro.dir * 6, ro.y - 20); }
     for (const b of ro.barrels) {
       c.save(); c.translate(b.x, b.y); c.rotate(b.rot);
-      c.fillStyle = "#6a4426"; c.beginPath(); c.arc(0, 0, b.r, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = "#3a2414"; c.lineWidth = 1.2; c.beginPath(); c.arc(0, 0, b.r - 1.5, 0, Math.PI * 2); c.stroke();
-      c.fillStyle = "#8a8a8a"; c.fillRect(-b.r, -1, b.r * 2, 2); c.fillRect(-1, -b.r, 2, b.r * 2);
+      c.scale(b.r / 10, b.r / 10); Z.gfx.requisite(c, "rollfass", 0, 0, 0);
       c.restore();
     }
   }
@@ -664,19 +662,12 @@
 
   /* ======================= Zeichnen ======================= */
   const COL = { gold: ["#ffd27a", "#c08a2a"], glut: ["#ff8a2a", "#ffd080"], waffe: ["#e8dcc8", "#ffd27a"], rolle: ["#f0e0b0", "#c04040"], heil: ["#ff5a5a", "#ffc0a0"], segen: ["#ffe9a0", "#ff9a5a"], runenstein: ["#ffb347", "#ff6a3a"], bewegung: ["#ff5a4e", "#ffd27a"] };
+  const FUND = { gold: "fund_gold", glut: "fund_glut", waffe: "fund_waffe", rolle: "fund_rolle", heil: "fund_heil", runenstein: "fund_rune", bewegung: "fund_rune" };
   function drawReward(c, r, t) {
     const x = r.x, y = r.y, k = r.kind, s = 1 + r.q * 0.08, bob = Math.sin(t * 2 + r.t) * 1.2;
-    /* Sockel */
-    c.fillStyle = "#3a3030"; c.fillRect(x - 8 * s, y - 4, 16 * s, 4); c.fillStyle = "#5a4a44"; c.fillRect(x - 7 * s, y - 5, 14 * s, 1.5);
-    if (r.open) { c.fillStyle = "rgba(255,210,122,.12)"; c.fillRect(x - 6, y - 6, 12, 1); return; }
-    c.save(); c.translate(x, y - 6 + (k === "gold" ? 0 : bob));
-    if (k === "gold") { for (let i = 0; i < 7; i++) { c.fillStyle = i % 2 ? "#ffd27a" : "#c8942a"; c.beginPath(); c.ellipse(-5 + (i % 4) * 3.4, -1 - Math.floor(i / 4) * 2.4, 2.6, 1.3, 0, 0, TAU); c.fill(); } }
-    else if (k === "glut") { c.fillStyle = "#2a1a14"; c.fillRect(-5, -4, 10, 4); const f = 0.7 + 0.3 * Math.sin(t * 7 + r.t); c.fillStyle = "rgba(255,138,42," + f + ")"; c.beginPath(); c.moveTo(-3, -4); c.lineTo(0, -10 - 2 * f); c.lineTo(3, -4); c.fill(); c.fillStyle = "#ffd080"; c.fillRect(-1, -7, 2, 3); }
-    else if (k === "waffe") { c.fillStyle = "#5a4a44"; c.fillRect(-4, -3, 8, 3); c.fillStyle = "#d8d0c8"; c.fillRect(-0.8, -16, 1.6, 13); c.fillStyle = "#ffd27a"; c.fillRect(-3.5, -16, 7, 1.6); c.fillStyle = "#6a3a2a"; c.fillRect(-0.8, -20, 1.6, 4); }
-    else if (k === "rolle") { c.fillStyle = "#4a3426"; c.fillRect(-1, -8, 2, 8); c.fillStyle = "#f0e0b0"; c.fillRect(-6, -12, 12, 5); c.fillStyle = "#c8b080"; c.fillRect(-6, -12, 1.5, 5); c.fillRect(4.5, -12, 1.5, 5); c.fillStyle = "#c04040"; c.fillRect(-1, -10, 2, 2); }
-    else if (k === "heil") { c.fillStyle = "#ff5a5a"; c.beginPath(); c.arc(0, -5, 4, 0, TAU); c.fill(); c.fillStyle = "#e8dcc8"; c.fillRect(-1.2, -11, 2.4, 3); c.fillStyle = "rgba(255,230,220,.6)"; c.fillRect(-2, -7, 1.2, 1.2); }
-    else if (k === "runenstein" || k === "bewegung") { c.fillStyle = "#3a302c"; c.beginPath(); c.ellipse(0, -7, 5, 6.5, 0, 0, TAU); c.fill(); c.strokeStyle = COL[k][0]; c.lineWidth = 1; c.stroke(); c.fillStyle = COL[k][0]; c.font = "700 7px serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(k === "bewegung" ? "ᛟ" : "ᚱ", 0, -6.5); }
-    else { c.fillStyle = "#ffe9a0"; c.fillRect(-1.2, -10, 2.4, 9); const f = 0.6 + 0.4 * Math.sin(t * 9 + r.t); c.fillStyle = "rgba(255,170,90," + f + ")"; c.beginPath(); c.ellipse(0, -12, 1.6, 2.6 + f, 0, 0, TAU); c.fill(); }
+    Z.gfx.requisite(c, "fundsockel", x, y, t);
+    if (r.open) { c.fillStyle = "rgba(255,210,122,.12)"; c.fillRect(x - 6, y - 6.8, 12, 1); return; }
+    c.save(); c.translate(x, y - 5.6 + (k === "gold" || k === "glut" ? 0 : bob - 1.4)); c.scale(s, s); Z.gfx.requisite(c, FUND[k] || "fund_kerze", 0, 0, t + r.t, k === "bewegung" ? 1 : 0);
     c.restore();
     /* Glanz: kleine Funken, häufiger bei wertvollen Funden */
     if (Math.random() < 0.04 + r.q * 0.03) FX.p && FX.p({ x: x + (Math.random() - 0.5) * 14, y: y - 6 - Math.random() * 12, vx: 0, vy: -14, life: 0.8, size: 1.3, col: COL[k] ? COL[k][0] : "#ffd27a", kind: "glow", add: true });
@@ -685,57 +676,37 @@
     if (k.got) return;
     const y = k.y - 14 + Math.sin(t * 2.4 + k.t) * 2.5;
     c.save(); c.translate(k.x, y); c.rotate(Math.sin(t * 1.3 + k.t) * 0.25);
-    c.fillStyle = "#ffd27a"; c.beginPath(); c.arc(-4, 0, 3.2, 0, TAU); c.fill(); c.fillStyle = "#3a2a1a"; c.beginPath(); c.arc(-4, 0, 1.4, 0, TAU); c.fill();
-    c.fillStyle = "#ffd27a"; c.fillRect(-1, -0.9, 8, 1.8); c.fillRect(4, 0.9, 1.4, 2.4); c.fillRect(6, 0.9, 1.2, 1.8);
+    Z.gfx.requisite(c, "schluessel", 0, 0, t);
     c.restore();
     if (Math.random() < 0.08) FX.p && FX.p({ x: k.x + (Math.random() - 0.5) * 12, y: y + (Math.random() - 0.5) * 8, vx: 0, vy: -10, life: 0.7, size: 1.2, col: "#ffe9a0", kind: "glow", add: true });
   }
   function drawLock(c, o, t) {
     if (o.open) return;
-    const f = o.f, x = f.x * T, y = f.y0 * T, h = 3 * T;
-    c.fillStyle = "#2a2226"; c.fillRect(x, y, T, h);
-    c.fillStyle = "#4a4048"; for (let i = 0; i < 3; i++) c.fillRect(x + 1, y + 2 + i * 16, T - 2, 2);
-    c.fillStyle = "#5a5058"; c.fillRect(x + 2, y, 2, h); c.fillRect(x + T - 4, y, 2, h);
-    const g = 0.7 + 0.3 * Math.sin(t * 3);
-    c.fillStyle = "#c8942a"; c.fillRect(x + 4, y + h / 2 - 5, 8, 9); c.fillStyle = "rgba(255,210,122," + g + ")"; c.fillRect(x + 5, y + h / 2 - 4, 6, 1);
-    c.fillStyle = "#2a1a10"; c.fillRect(x + 7, y + h / 2 - 1, 2, 4);
+    Z.gfx.requisite(c, "schlossblock", o.f.x * T + 8, (o.f.y0 + 3) * T, t);
   }
   function drawGate(c, g, t) {
     if (g.open || g.flut) return;
     if (g.vert) {
       const x = g.x * T, y = (g.y0 + 2) * T;
-      c.fillStyle = "#2e2622"; c.fillRect(x, y - 2, 4 * T, 4);
-      c.fillStyle = "#5a5058"; for (let i = 0; i <= 8; i++) c.fillRect(x + i * 8 - 1, y - 3, 2, 6);
-      c.fillStyle = "#6a4a30"; c.fillRect(x + 2, y + 2, 4 * T - 4, 2);
+      Z.gfx.requisite(c, "falltuer", x + 2 * T, y + 1, t);
       return;
     }
-    const x = g.x * T, y = g.y0 * T, w = 2 * T, h = 3 * T;
-    c.fillStyle = "rgba(20,14,16,.55)"; c.fillRect(x, y, w, h);
-    c.fillStyle = "#5a5058"; for (let i = 0; i <= 4; i++) c.fillRect(x + 1 + i * 7.5, y, 2, h);
-    for (let j = 0; j < 4; j++) c.fillRect(x, y + 3 + j * 13, w, 2);
-    c.fillStyle = "#7a7078"; for (let i = 0; i <= 4; i++) c.fillRect(x + 1 + i * 7.5, y + h - 3, 2, 3);
+    Z.gfx.requisite(c, "gittertor", (g.x + 1) * T, (g.y0 + 3) * T, t);
   }
   function drawLever(c, o, t) {
     const x = o.x, y = o.y, a = (o.pulled ? 1 : 0) * 0 + o.a;
-    c.fillStyle = "#3a3030"; c.fillRect(x - 6, y - 4, 12, 4);
-    c.save(); c.translate(x, y - 3); c.rotate(-0.7 + a * 1.4);
-    c.fillStyle = "#6a4a30"; c.fillRect(-1, -13, 2.4, 13); c.fillStyle = o.pulled ? "#8a7a70" : "#d0503a"; c.beginPath(); c.arc(0.2, -13, 2.6, 0, TAU); c.fill();
+    Z.gfx.requisite(c, "hebel", x, y, t);
+    c.save(); c.translate(x, y - 5); c.rotate(-0.7 + a * 1.4); Z.gfx.requisite(c, "hebelarm", 0, 0, t, o.pulled ? 1 : 0);
     c.restore();
     if (!o.pulled && Math.random() < 0.03) FX.p && FX.p({ x: x, y: y - 16, vx: 0, vy: -10, life: 0.6, size: 1.2, col: "#ff9a5a", kind: "glow", add: true });
   }
   function drawShrine(c, o, t) {
-    const x = o.x, y = o.y, segen = o.kind === "segen";
-    c.fillStyle = "#4a4040"; c.fillRect(x - 9, y - 5, 18, 5); c.fillStyle = "#5e5250"; c.fillRect(x - 6, y - 22, 12, 17);
-    c.fillStyle = "#3a3030"; c.fillRect(x - 8, y - 24, 16, 3);
-    if (segen) { c.fillStyle = o.used ? "#6a5a50" : "#ffd27a"; c.fillRect(x - 1, y - 19, 2, 9); c.fillRect(x - 4, y - 16, 8, 2); }
-    else { c.fillStyle = o.used ? "#5a4040" : "#c03a3a"; c.beginPath(); c.ellipse(x, y - 13, 4, 2, 0, 0, TAU); c.fill(); if (!o.used) { c.fillStyle = "#ff8a7a"; c.fillRect(x - 0.6, y - 20, 1.2, 6); } }
+    const x = o.x, y = o.y, segen = o.kind === "segen"; Z.gfx.requisite(c, segen ? "segensschrein" : "heilschrein", x, y, t, o.used ? 1 : 0);
     if (!o.used && Math.random() < 0.08) FX.p && FX.p({ x: x + (Math.random() - 0.5) * 10, y: y - 22 - Math.random() * 6, vx: 0, vy: -16, life: 0.8, size: 1.4, col: segen ? "#ffe9a0" : "#ff8a7a", kind: "glow", add: true });
   }
   function drawTrial(c, o, t) {
     const x = o.x, y = o.y, live = o.state !== "done";
-    c.fillStyle = "#3a2e2a"; c.fillRect(x - 8, y - 6, 16, 6); c.fillRect(x - 5, y - 12, 10, 6);
-    c.fillStyle = "#e8dcc8"; c.beginPath(); c.arc(x, y - 15, 3, 0, TAU); c.fill(); c.fillStyle = "#2a1a14"; c.fillRect(x - 1.8, y - 16, 1.3, 1.3); c.fillRect(x + 0.5, y - 16, 1.3, 1.3);
-    if (live) { const f = 0.6 + 0.4 * Math.sin(t * 6); c.fillStyle = "rgba(255,140,50," + f + ")"; c.beginPath(); c.moveTo(x - 7, y - 12); c.lineTo(x - 5, y - 18 - f * 3); c.lineTo(x - 3, y - 12); c.moveTo(x + 3, y - 12); c.lineTo(x + 5, y - 18 - f * 3); c.lineTo(x + 7, y - 12); c.fill(); }
+    Z.gfx.requisite(c, "pruefstein", x, y, t, live ? 0 : 1);
     if (o.sealed.length) {
       c.save(); c.globalCompositeOperation = "lighter";
       for (const [sx, sy] of o.sealed) { const f = 0.6 + 0.4 * Math.sin(t * 6 + sx + sy); c.fillStyle = "rgba(220,120,30," + 0.32 * f + ")"; c.fillRect(sx * T, sy * T, T, T); c.strokeStyle = "rgba(255,200,110," + 0.7 * f + ")"; c.lineWidth = 1; c.strokeRect(sx * T + 3, sy * T + 3, T - 6, T - 6); }
@@ -745,9 +716,7 @@
   function drawMouth(c, m, t) {
     /* kleine Laterne an der Zweigmündung – je lohnender der Zweig, desto heller */
     const x = m.x, y = m.y, f = 0.75 + 0.25 * Math.sin(t * 3 + m.t);
-    c.fillStyle = "#2a2020"; c.fillRect(x - 0.5, y - 8, 1, 6);
-    c.fillStyle = "#3a2e26"; c.fillRect(x - 3, y - 2, 6, 7); c.fillStyle = "rgba(255,190,90," + (0.55 + 0.4 * f) + ")"; c.fillRect(x - 2, y - 1, 4, 5);
-    c.fillStyle = "#3a2e26"; c.fillRect(x - 3.5, y - 3, 7, 1.5);
+    Z.gfx.requisite(c, "zweiglaterne", x, y, t); Z.draw.glow(c, x, y + 2, 12, "rgba(255,190,90," + (0.3 * f).toFixed(3) + ")");
     if (m.up) { c.fillStyle = "rgba(255,210,122," + 0.5 * f + ")"; const ay = y + 9; c.beginPath(); c.moveTo(x - 3, ay + (m.up > 0 ? 3 : 0)); c.lineTo(x, ay + (m.up > 0 ? 0 : 3)); c.lineTo(x + 3, ay + (m.up > 0 ? 3 : 0)); c.fill(); }
   }
   Z.dazu("drawParcours", function (c, t) {

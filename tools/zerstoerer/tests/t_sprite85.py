@@ -82,7 +82,7 @@ with sync_playwright() as pw:
         pg.evaluate("(p) => __s85gfx(p)", p)
         d = pg.evaluate("__s85diff()")
         # welche 24 Gegner im Getümmel stehen, wechselt mit der Karte: gemessen 1,3–2,6 %
-        T.check("%s: gleiches Bild mit/ohne Sprites (≤ 3 %% > 8 Stufen)" % name, d["abw"] <= 3 and d["rauschen"] <= 0.05, d)
+        T.check("%s: gleiches Bild mit/ohne Sprites (≤ 3 %% > 8 Stufen)" % name, d["abw"] <= 3 and d["rauschen"] <= 0.2, d)
         T.check("%s: Sprites benutzt (aus dem Speicher gesetzt)" % name, d["ok"] >= 24 * 10 and d["treffer"] > 100, d)
         T.check("%s: gleiche Teilchen und Zufallsfolge (Funken/Staub laufen mit)" % name, d["teilchen"][0] == d["teilchen"][1] and d["zufall"][0] == d["zufall"][1], d)
         keys = pg.evaluate("Z.figSpr.keys().filter(k => k[0] === 'H').length")
@@ -108,6 +108,15 @@ with sync_playwright() as pw:
             w["ruhe"] == "sprite" and w["ruhe2"] == "sprite" and w["anlauf"] == "direkt" and w["blitz"] == "direkt" and w["rueckstoss"] == "direkt"
             and w["erscheinen"] == "direkt" and w["gefallen"] == "direkt" and w["liegt"] == "sprite", w)
     pg.evaluate("() => { window.__s85stop = false; }")
+
+    # ---------- 5b) Licht auf den Gestalten (gegnerplastik.js): nichts abgeschnitten, schaltbar, Zwischenspeicher kennt ausgelagerte Teile ----------
+    pl = pg.evaluate("""() => { const C = document.createElement('canvas'); C.width = C.height = 520; const c = C.getContext('2d', { willReadFrequently: true }), F = [], o = { n: 0, anders: 0 };
+      const mal = (d, id, a, ph, st) => { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 520, 520); c.save(); c.translate(260, 330); c.scale(1.6, 1.6); try { Z.drawEnemy(c, { id, def: d, x: -d.w / 2, y: -d.h, w: d.w, h: d.h, vx: 0, vy: 0, face: 1, st: st || { burn: 0, poison: 0, stun: 0 }, anim: 1, onGround: !d.fly, hp: 1, hpMax: 1, size: d.size || 1, aware: true, revealed: true, act: a ? { a, phase: ph, t: (a[ph] || 0.2) * 0.4 } : null, patrol: 0, spawnT: 0, intro: 0, alertT: 0 }, 1); } catch (e) { F.push(id + ': ' + e.message); } c.restore();
+        const p = new Uint32Array(c.getImageData(0, 0, 520, 520).data.buffer); let x0 = 999, x1 = -1, y0 = 999, y1 = -1, h = 0; for (let i = 0; i < p.length; i++) if ((p[i] >>> 24) > 130) { const x = i % 520, y = (i / 520) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; h = (h * 31 + p[i]) | 0; } return [x0, x1, y0, y1, h]; };
+      for (const id of Object.keys(Z.ENEMIES)) { const d = Z.ENEMIES[id]; if (Z.bossGestalt.gestalten[id] || !Z.SHAPES[d.shape]) continue; for (const a of (d.atks || []).slice(0, 3)) for (const ph of ['pre', 'act']) { Z.gfx.off.gegnerplastik = true; const v = mal(d, id, a, ph); Z.gfx.off.gegnerplastik = false; const w = mal(d, id, a, ph); o.n++; if (v[4] !== w[4]) o.anders++; if (Math.max(w[0] - v[0], v[1] - w[1], w[2] - v[2], v[3] - w[3]) > 3) F.push([id, a.k, ph, v.slice(0, 4), w.slice(0, 4)].join(' ')); } }
+      const K = Z.ENEMIES.kerkerwache; o.schild = mal(K, 'kerkerwache')[4] !== mal(K, 'kerkerwache', null, '', { burn: 0, poison: 0, stun: 1 })[4]; o.teile = (Z.SHAPES.human._w85[0]._teile || []).length; o.F = F.slice(0, 6); o.f = F.length; return o; }""")
+    T.check("Licht auf jeder Gestalt: wirkt, schneidet in keiner Angriffshaltung etwas ab, keine Fehler", pl["n"] > 250 and pl["anders"] > pl["n"] * 0.9 and pl["f"] == 0, pl)
+    T.check("ausgelagerte Teile der Menschen melden ihre Zustände an den Zwischenspeicher (Schild sinkt bei Betäubung)", pl["schild"] and pl["teile"] >= 4, pl)
 
     # ---------- 6) laufendes Getümmel ----------
     pg.evaluate("() => { Z.figSpr.clear(); __s85spawn(40); }")

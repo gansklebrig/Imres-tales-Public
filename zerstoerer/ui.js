@@ -93,7 +93,7 @@
     const d = it ? Z.itemDef(it) : s === "a1" ? Z.WEAPONS.faeuste : null;
     se.el.style.setProperty("--rar", it ? Z.RARITY[it.rar].col : "#3d3140");
     se.el.classList.toggle("leer", !d);
-    if (d) { Z.drawIcon(c, d.icon, 20, 21, 26, d.col); se.el.title = it && Z.itemTitle ? Z.itemTitle(it) : L(d.n); }
+    if (d) { Z.drawIcon(c, d.icon, 20, Z.WEAPONS[it ? it.id : ""] || !it ? 21 : 20, Z.WEAPONS[it ? it.id : ""] || !it ? 26 : 32, d.col); se.el.title = it && Z.itemTitle ? Z.itemTitle(it) : L(d.n); }
     se.n.textContent = d ? (it && Z.itemTitle ? Z.itemTitle(it) : L(d.n)) : "";
     /* Schmiedestufe: Abzeichen und Glanz am Rahmen */
     const pl = it && it.plus ? it.plus : 0;
@@ -290,11 +290,13 @@
       if (g.lv !== Z.level) continue;
       if (g.o.aktiv && !g.o.aktiv()) g.zu = true;
       const near = Math.abs(g.o.x - px) < (g.o.sicht || 150) && Math.abs(g.o.y - py) < 90;
+      /* stehen die Stücke auf dem Schirm enger als ein Namensschild (Handy hochkant), rückt jedes zweite Schild eine Reihe höher */
+      const eng = near && g.list.length > 1 && Math.abs(g.list[1].x - g.list[0].x) * innerWidth / Z.cam.w < 96;
       g.list.forEach((e, i) => {
         const d = e.d, k = "ausl-" + g.key + "-" + i;
         if (!near || d.weg || g.zu || e === tgt) return;
         if (d.preis != null) ui.worldLabel(k, { x: e.x, y: e.y - e.h + 4, html: U.fmt(d.preis) + " ●", art: P.gold >= d.preis ? "gold" : "gefahr", cls: "preis", jetzt: true });
-        else if (d.name && g.o.namen !== false) ui.worldLabel(k, { x: e.x, y: e.y - e.h - 2, html: esc(d.name) + (d.unter ? "<small>" + esc(d.unter) + "</small>" : ""), art: d.artL || "magie", cls: "zwei", jetzt: true });
+        else if (d.name && g.o.namen !== false) ui.worldLabel(k, { x: e.x, y: e.y - e.h - 2, html: esc(d.name) + (d.unter ? "<small>" + esc(d.unter) + "</small>" : ""), art: d.artL || "magie", cls: "zwei", dy: eng && i % 2 ? -44 : 0, jetzt: true });
       });
     }
   }
@@ -325,7 +327,7 @@
       }
     }
   });
-  function rgbaHex(h, a) { const n = parseInt(String(h).replace("#", "").padEnd(6, "0").slice(0, 6), 16); return "rgba(" + (n >> 16 & 255) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + a + ")"; }
+  const rgbaHex = Z.U.rgba;
   const cvEl = document.getElementById("cv");
   /* CSS-Breite aus dem Stil (von resize gesetzt) statt clientWidth – liest kein Layout und erzwingt so keinen Reflow je Bild */
   function worldToScreen(x, y) { const k = Z.gfx.scale / (cvEl.width / (parseFloat(cvEl.style.width) || cvEl.clientWidth || 1)); return [(x - Z.cam.x) * k, (y - Z.cam.y) * k]; }
@@ -612,8 +614,10 @@
     setTimeout(() => {
       const all = [...modal.querySelectorAll("button:not([disabled]),input,select,a.btn")].filter(el => el.offsetParent !== null);
       const real = all.find(el => !el.closest(".reiter") && !/^(close|controlsBack|graphicsBack|abAchBack)$/.test(el.dataset.act || "") && el.tagName === "BUTTON");
-      const f = modal.querySelector("[autofocus]:not([disabled])") || real || all[0];
-      if (f) { f.focus({ preventScroll: true }); f.scrollIntoView && f.scrollIntoView({ block: "nearest" }); }
+      const box = modal.querySelector(".mbox"), lang = box && box.scrollHeight > box.clientHeight + 4, fuss = el => !!(el && el.closest(".knoepfe")), reiter = modal.querySelector(".reiter .an");
+      let f = modal.querySelector("[autofocus]:not([disabled])") || real || all[0];
+      if (lang && fuss(f) && reiter) f = reiter; /* lange Liste mit Knöpfen nur am Ende (Fundbuch): beim Reiter oben beginnen statt ans Ende zu springen */
+      if (f) { f.focus({ preventScroll: true }); if (!(lang && fuss(f)) && f.scrollIntoView) f.scrollIntoView({ block: "nearest" }); }
     }, 30);
   }
   function closeModal() {
@@ -781,7 +785,7 @@
     if (!Z.meta.intro) { Z.meta.intro = true; Z.saveMeta(); ui.story(); }
   }
   ui.startGame = startGame;
-  Z.FASSUNG = "1.2"; // Versionsanzeige (Titelbild-Fuß, Ecke im Querformat, Abspann). 1.2: neue Bosse, Schauplätze und Herzklopfen
+  Z.FASSUNG = "1.3"; // Versionsanzeige (Titelbild-Fuß, Ecke im Querformat, Abspann). 1.2: neue Bosse, Schauplätze und Herzklopfen; 1.3: alle Gegner, Gefährten, Requisiten und Türen neu gezeichnet
   function showTitle() {
     title.hidden = false; hud.hidden = true;
     const S = SL();
@@ -1790,7 +1794,7 @@
       "</div>" + ausrLeiste(P), { cls: "schmal rollenwahl", noEsc: true });
     /* W42 Rollen: Ausrüstungsleiste unter der Wahl – Symbole zeichnen; Fokus/Zeigen auf eine Rolle hebt die passenden Teile hervor */
     const mw = document.querySelector("#modal .rollenwahl"); if (!mw) return; /* noch in der Warteschlange */
-    mw.querySelectorAll(".ausr-k .ico[data-icon]").forEach(el => { if (el.firstChild) return; const cv = document.createElement("canvas"); cv.width = 64; cv.height = 64; const c = cv.getContext("2d"); c.scale(2, 2); Z.drawIcon(c, el.dataset.icon, 16, 17, 22, el.dataset.col); el.appendChild(cv); });
+    mw.querySelectorAll(".ausr-k .ico[data-icon]").forEach(el => { if (el.firstChild) return; el.appendChild(ui.symbolBild(el.dataset.icon, el.dataset.col)); });
     document.querySelectorAll("#modal .rollen button[data-arg]").forEach(b => {
       const an = () => { if (!mw) return; mw.classList.remove("hl-brut", "hl-takt", "hl-ueber"); mw.classList.add("hl-" + b.dataset.arg); };
       b.addEventListener("focus", an); b.addEventListener("mouseenter", an);
@@ -1896,7 +1900,12 @@
   function drawBeasts() { if (!Z.gegnerBild) return; modal.querySelectorAll(".ico.vieh").forEach(el => { try { const bo = el.dataset.boss, d = bo ? Z.BOSSDEF[bo] : Z.ENEMIES[el.dataset.gegner]; if (!d) return;
     const kn = el.dataset.k === "1", bp = bo && kn && Z.bossPortraet ? Z.bossPortraet(d) : null, im = document.createElement("img"); im.alt = "";
     im.src = bp || (gb => Z.leinwandURL ? Z.leinwandURL(gb) : gb.toDataURL())(Z.gegnerBild(d, { w: 96, h: 96, dunkel: !kn, key: bo || el.dataset.gegner })); /* W23 Browser */ el.appendChild(im); } catch (e) { console.error(e); } }); }
-  function drawIcons() { drawBeasts(); modal.querySelectorAll(".ico[data-icon]").forEach(el => { const cv = document.createElement("canvas"); cv.width = 64; cv.height = 64; const c = cv.getContext("2d"); c.scale(2, 2); Z.drawIcon(c, el.dataset.icon, 16, 17, 22, el.dataset.col); el.appendChild(cv); }); }
+  /* Symbol einer Waffe oder Fähigkeit als kleine Leinwand (Fundbuch, Ausrüstung, Rückblick): gemalte Zeichen füllen das Feld, Waffen liegen schräg darin */
+  ui.symbolBild = (icon, col, px) => {
+    const cv = document.createElement("canvas"); cv.width = cv.height = px || 96; const c = cv.getContext("2d"), voll = Z.zeichen.namen.includes(icon); c.scale(cv.width / 32, cv.width / 32);
+    Z.drawIcon(c, icon, 16, voll ? 16 : 17, voll ? 28 : 22, col); return cv;
+  };
+  function drawIcons() { drawBeasts(); modal.querySelectorAll(".ico[data-icon]").forEach(el => el.appendChild(ui.symbolBild(el.dataset.icon, el.dataset.col))); }
   actions.forgeTab = i => ui.forge(i);
   actions.wlvl = id => { const M = Z.meta, d = Z.WEAPONS[id] || Z.SKILLS[id], l = M.wlvl[id] || 0, c = lvlCost(d, l); if (M.shards < c || l >= 5) return; M.shards -= c; M.wlvl[id] = l + 1; Z.saveMeta(); A.play("anvil", { vol: 0.7 }); ui.forge(); };
   actions.luck = id => { const M = Z.meta, l = M.luck[id] || 0, c = luckCost(l); if (M.shards < c || l >= 3) return; M.shards -= c; M.luck[id] = l + 1; Z.saveMeta(); A.play("gem", { vol: 0.6 }); ui.forge(); };
@@ -2153,12 +2162,15 @@
       (tabs ? "<span><kbd>" + esc(n("s1")) + "</kbd><kbd>" + esc(n("s2")) + "</kbd> " + L(["Reiter", "Tabs"]) + "</span>" : "") + "<span><kbd>↑↓←→</kbd> " + L(["Bewegen", "Move"]) + "</span>";
   }
   let lastFrame = performance.now();
-  ui.frame = dt => {
+  function rahmenMeldungen() {
     /* Meldungen und Weltschilder laufen in Echtzeit (auch hinter Fenstern) */
     const now = performance.now(), rdt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
     try { noteTick(rdt); if (Z.level) labelTick(); } catch (e) { console.error(e); }
     syncPadHint();
     if (Z.run && !Z.run.gnade && Z.mercy()) Z.run.gnade = true; /* Hilfsmodus kennzeichnet den laufenden Durchgang */
+    return rdt;
+  }
+  function rahmenMenue() {
     /* W20 Steuerung: in Menüs und auf dem Titelbild gelten am Controller feste Knöpfe (A wählt, B zurück, Menü/Start, LB/RB
        Reiter, RS Ausrüstung) – egal wie die Spielsteuerung belegt ist. X leert im Steuerungsmenü das gewählte Feld. */
     if (inp.device === "pad" && inp.menu && !inp.capture && (ui.modalOpen || !title.hidden)) {
@@ -2166,8 +2178,11 @@
       inp.pressed.jump = m.ok; inp.pressed.roll = m.back; inp.pressed.pause = m.start; inp.pressed.s1 = m.lb; inp.pressed.s2 = m.rb; inp.pressed.gear = m.rs;
       if (m.x && ui.modalOpen) { const f = document.activeElement; if (f && f.classList && f.classList.contains("belegung") && modal.contains(f)) actions.bindClear(f.dataset.arg); }
     }
-    if (!title.hidden && !ui.modalOpen) { if (inp.pressed.jump || inp.pressed.use || inp.pressed.a1) { const b = title.querySelector("button:focus, a:focus") || title.querySelector("button"); if (b) b.click(); } if (inp.pressed.down || inp.pressed.up) { const bs = [...title.querySelectorAll("button, a")]; const i = bs.indexOf(document.activeElement); (bs[(i + (inp.pressed.down ? 1 : -1) + bs.length) % bs.length] || bs[0]).focus(); } inp.endFrame(); return; }
+    if (!title.hidden && !ui.modalOpen) { if (inp.pressed.jump || inp.pressed.use || inp.pressed.a1) { const b = title.querySelector("button:focus, a:focus") || title.querySelector("button"); if (b) b.click(); } if (inp.pressed.down || inp.pressed.up) { const bs = [...title.querySelectorAll("button, a")]; const i = bs.indexOf(document.activeElement); (bs[(i + (inp.pressed.down ? 1 : -1) + bs.length) % bs.length] || bs[0]).focus(); } inp.endFrame(); return true; }
     if (inp.pressed.pause && !ui.choiceActive) { inp.consume("pause"); if (ui.modalOpen) { if (!ui.noEsc) closeModal(); } else ui.pause(); }
+    return false;
+  }
+  function rahmenSpiel(dt, rdt) {
     /* Controller „Ansicht“: antippen = Karte (beim Loslassen), halten = Ausrüstung. Die Tastatur hat eigene Tasten
        (Karte schaltet sofort über onKey, Touch über den Kartenknopf) – inp.pressed.map kommt hier nur vom Controller. */
     if (!ui.modalOpen) {
@@ -2179,7 +2194,7 @@
     } else { mapHold = -1; mapAsGear = false; }
     try { gearQuickTick(); } catch (e) { console.error(e); }
     if (ui.modalOpen) {
-      if (inp.capture) { inp.endFrame(); return; }
+      if (inp.capture) { inp.endFrame(); return true; }
       if (inp.pressed.s1 || inp.pressed.s2) switchTab(inp.pressed.s2 ? 1 : -1);
       else if (inp.pressed.gear) { inp.consume("gear"); gearTabToggle(); }
       /* Gamepad in Menüs: Richtung mit Wiederholung beim Halten, A bestätigt, B zurück, rechter Stick blättert */
@@ -2200,10 +2215,16 @@
       if (inp.pressed.roll && !ui.noEsc) closeModal();
       const pad = inp.lastPad; if (pad) { const ry = pad.axes[3] || 0; if (Math.abs(ry) > 0.25) { const box = modal.querySelector(".mbox"); if (box) box.scrollTop += ry * dt * 900; } }
       inp.endFrame();
-      return;
+      return true;
     }
     choiceInput();
     if (Z.level) { updateHud(dt); bubbleTick(dt); auslageTick(); }
+    return false;
+  }
+  ui.frame = dt => {
+    const rdt = rahmenMeldungen();
+    if (rahmenMenue()) return;
+    if (rahmenSpiel(dt, rdt)) return;
   };
   /* Splitter-Anzeige: Bank im Lager */
   document.addEventListener("visibilitychange", () => { if (document.hidden && Z.level && !ui.modalOpen && Z.run) ui.pause(); });

@@ -51,7 +51,7 @@ with sync_playwright() as pw:
     lauf_starten(pg)
     pg.evaluate(ERLEDIGT)
     pg.evaluate(LEER); pg.evaluate("() => { document.body.classList.add('bosskampf'); Z.settings.einstieg64 = false; }")
-    warte(pg, "!!Z.player.onGround", 3000); pg.evaluate(WAFFE); pg.wait_for_timeout(700)  # W96: erst stehen
+    warte(pg, "!!Z.player.onGround", 3000); pg.evaluate(WAFFE); warte(pg, "Z.klar89.marken().badge >= 1", 3000)  # W96: erst stehen
     m = pg.evaluate("Z.klar89.marken()")
     T.check("liegende Waffe: Leuchtring und Tastensymbol", m["n"] >= 1 and m["badge"] >= 1, m)
     T.check("Bosskampf: Pop-up wartet", pg.evaluate("Z.klar89.stand().cur") is None and not pg.evaluate("Z.klar89.erledigt('waffe')"))

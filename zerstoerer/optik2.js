@@ -335,7 +335,7 @@
      Türmen (Türme stehen auf dem Kamm), Säulengänge mit Bögen und warmem Licht, Tropfsteine/Seen/Glutwände in Höhlen.
      Kosten je Bild: 0 (es bleibt dieselbe gebackene Fläche), nur das Backen beim Gebietswechsel wird etwas länger.
      Kein Blau. Schalter Z.gfx.off.w35fern. */
-  const hx = h => { h = (h || "#000").replace("#", ""); if (h.length === 3) h = h.replace(/./g, "$&$&"); const n = parseInt(h, 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  const hx = Z.U.rgb;
   const mixC = (a, b, t, al) => { const A = hx(a), Bc = hx(b); return "rgba(" + A.map((v, i) => Math.round(v + (Bc[i] - v) * t)).join(",") + "," + (al == null ? 1 : al) + ")"; };
   /* 4) W35 Optik: Parallaxe-Ferne (Stufe ≥1) für die schwächsten Innen-/Höhlengebiete anreichern – einmal je Gebiet in
      die ferne Ebene gebacken (bild.js G.buildLayers, eine Hakenzeile), Kosten je Bild 0.
@@ -475,8 +475,7 @@
       const name = nm.textContent.trim();
       const it = items.find(x => { try { const d = Z.itemDef(x); return (Z.itemTitle ? Z.itemTitle(x) : "") === name || Z.L(d.n) === name; } catch (e) { return false; } });
       if (!it) return; const d = Z.itemDef(it); if (!d || !d.icon) return;
-      const cv = document.createElement("canvas"); cv.className = "w35-ico"; cv.width = 84; cv.height = 84;
-      const c = cv.getContext("2d"); c.scale(84 / 32, 84 / 32); Z.drawIcon(c, d.icon, 16, 17, 22, d.col || (Z.RARITY[it.rar] || {}).col);
+      const cv = Z.ui.symbolBild(d.icon, d.col || (Z.RARITY[it.rar] || {}).col); cv.className = "w35-ico";
       kopf.parentNode.insertBefore(cv, kopf);
     });
   }

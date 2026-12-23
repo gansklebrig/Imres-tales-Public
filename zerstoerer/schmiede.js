@@ -603,24 +603,14 @@
 
   /* ======================= ZEICHNEN ======================= */
   function drawAnvil(c, a, t) {
-    const x = a.x, y = a.y, cold = a.used >= a.charges, heat = cold ? 0 : 0.6 + 0.25 * Math.sin(t * 3 + a.t);
-    if (!cold) { c.save(); c.globalCompositeOperation = "lighter"; Z.draw.glow(c, x, y - 12, 26 + Math.sin(t * 2.3 + a.t) * 3, "rgba(255,120,40," + (0.32 * heat) + ")"); c.restore(); }
-    c.fillStyle = "#3a2c24"; c.fillRect(x - 9, y - 8, 18, 8);                 /* Holzblock */
-    c.fillStyle = "#2a2224"; c.fillRect(x - 5, y - 12, 10, 4);
-    c.fillStyle = "#4a4246"; c.fillRect(x - 12, y - 17, 22, 5);                /* Bahn */
-    c.beginPath(); c.moveTo(x - 12, y - 17); c.quadraticCurveTo(x - 18, y - 16, x - 20, y - 18); c.lineTo(x - 12, y - 13); c.closePath(); c.fill();
-    c.fillStyle = "#6e6468"; c.fillRect(x - 12, y - 17, 22, 1.2);
-    if (!cold) { c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = "rgba(255,170,70," + heat + ")"; c.fillRect(x - 6, y - 18.5, 12, 1.6); c.restore(); }
-    /* Kohlebecken daneben */
-    c.fillStyle = "#2a2020"; c.fillRect(x + 12, y - 6, 8, 6);
-    if (!cold) { Z.flame && Z.flame(c, x + 16, y - 6, 0.9, "#ff8a2a"); if (Math.random() < 0.12) FX.p({ x: x + 16 + (Math.random() - 0.5) * 4, y: y - 10, vx: (Math.random() - 0.5) * 20, vy: -50, life: 0.8, size: 1.2, col: "#ffb060", kind: "spark", add: true }); }
+    const x = a.x, y = a.y; Z.gfx.requisite(c, "glutamboss", x, y, t, a.used >= a.charges ? 1 : 0);
     /* Schläge übrig als Glutpunkte */
-    for (let i = 0; i < a.charges; i++) { const on = i >= a.used; Z.draw.circ(c, x - 6 + i * 6, y - 23, 1.4, on ? "#ffb040" : "#3a2c2c"); }
+    for (let i = 0; i < a.charges; i++) { const on = i >= a.used; const q = x - (a.charges - 1) * 3 + i * 6; if (on) Z.draw.glow(c, q, y - 25, 4, "rgba(255,150,60,.5)"); Z.draw.circ(c, q, y - 25, 1.5, on ? "#ffc060" : "#3a2c2c"); }
   }
   function drawOrb(c, o, t) {
     if (o.off) return;
     const x = o.x, y = o.y, b = Math.sin(t * 2 + o.t) * 2;
-    c.fillStyle = "#3a3036"; c.fillRect(x - 6, y - 10, 12, 10); c.fillStyle = "#4a4048"; c.fillRect(x - 8, y - 12, 16, 3);
+    Z.gfx.requisite(c, "sockel", x, y, t);
     c.save(); c.globalCompositeOperation = "lighter"; Z.draw.glow(c, x, y - 22 + b, 16, "rgba(255,150,90,.55)"); c.restore();
     Z.draw.circ(c, x, y - 22 + b, 4.5, "#ffd0a0"); Z.draw.circ(c, x - 1.2, y - 23.2 + b, 1.6, "#fff6e0");
   }

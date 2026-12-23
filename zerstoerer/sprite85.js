@@ -25,7 +25,7 @@
     try {
       const f = Z.SHAPES && Z.SHAPES[shape];
       const seen = new Set(); let src = "";
-      const add = g => { if (typeof g !== "function" || seen.has(g)) return; seen.add(g); src += String(g); if (g._w85) g._w85.forEach(add); };
+      const add = g => { if (typeof g !== "function" || seen.has(g)) return; seen.add(g); src += String(g); if (g._w85) g._w85.forEach(add); if (g._teile) g._teile.forEach(add); };
       add(f);
       /* Anlauf-Warnhof (sin(t * 18) nur bei Q.ph === "pre") zählt nicht: Angriffe werden direkt gezeichnet */
       src = src.replace(/if \(on && Q\.ph === "pre"[^\n]*/g, "");
@@ -67,7 +67,7 @@
     const geh = (f, istZusatz) => {
       if (typeof f !== "function") return;
       if (f._w85) { const innen = f._w85[0], zusatz = f._w85[1]; geh(innen, false); if (zusatz) geh(zusatz, true); return; }
-      const src = String(f);
+      const src = String(f) + (f._teile || []).map(String).join("");
       if (!FXRE.test(src)) { if (/SHAPES\.\w+/.test(src)) voll = true; /* ruft weitere Gestalten: vorsichtshalber ganz */ return; }
       if (istZusatz) teile.push(f); else voll = true;
     };

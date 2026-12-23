@@ -36,8 +36,11 @@ with sync_playwright() as pw:
     T.check("verfluchter Fund: kein „Aufheben“-Hinweis dorthin", pg.evaluate("Z.einstieg64.jetzt()") != "aufheben", pg.evaluate(STAND))
     pg.evaluate("() => { for (const q of Z.pickups.slice()) if (q.kind === 'item' && q.it && q.it.cursed) Z.pickups.splice(Z.pickups.indexOf(q), 1); }")
     wid = pg.evaluate(AN_WAFFE)
-    pg.wait_for_timeout(500)
-    v = pg.evaluate(STAND)
+    for _ in range(6):  # unter Last braucht das Ausblenden der kleinen Zeile mehr als 0,5 s
+        pg.wait_for_timeout(500)
+        v = pg.evaluate(STAND)
+        if v["cur"] == "aufheben" and v["prompt"] == "hidden":
+            break
     T.check("Hinweis „Aufheben“ an der ersten Waffe am Boden", v["cur"] == "aufheben" and v["sichtbar"] and "Aufheben" in v["txt"], (wid, v))
     T.check("Tastatur: Taste aus der Belegung (E) als gemalte Taste", v["kapTxt"] == pg.evaluate("Z.input.label('use')") == "E" and "e64k-keys" in v["kap"], v)
     T.check("Schimmer zielt auf den Gegenstand", pg.evaluate("Z.einstieg64.jetzt() === 'aufheben'") and v["n"] == 1, v)

@@ -193,12 +193,7 @@
     c.restore();
   });
   let sprayC = null;
-  function sprayBlob() { if (sprayC) return sprayC; sprayC = document.createElement("canvas"); sprayC.width = sprayC.height = 32; const g = sprayC.getContext("2d"), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, "rgba(232,226,240,.9)"); gr.addColorStop(0.5, "rgba(232,226,240,.35)"); gr.addColorStop(1, "rgba(232,226,240,0)"); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return sprayC; }
-  function fogBlob() {
-    if (blob) return blob;
-    blob = document.createElement("canvas"); blob.width = blob.height = 64; const g = blob.getContext("2d");
-    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(170,160,180,.22)"); gr.addColorStop(1, "rgba(170,160,180,0)");
-    g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return blob;
-  }
+  const sprayBlob = () => sprayC || (sprayC = Z.U.fleck(32, [[0, "rgba(232,226,240,.9)"], [0.5, "rgba(232,226,240,.35)"], [1, "rgba(232,226,240,0)"]]));
+  const fogBlob = () => blob || (blob = Z.U.fleck(64, [[0, "rgba(170,160,180,.22)"], [1, "rgba(170,160,180,0)"]]));
   Z.wetter = () => W;
 })();

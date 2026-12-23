@@ -1320,7 +1320,7 @@
     zahnradkiste: { at: "f", w: 2, box: [-14, -18, 14, 3], s(c, R, v) {
       shadow(c, 0, 0.5, 12, 1.8, 0.45);
       kiste(c, -10, -9, 20, 9, "#6a4428", R, { nobrace: true });
-      const gear = (x, y, r, col) => { c.fillStyle = lg(c, x - r, y - r, x + r, y + r, [sh(col, 0.35), col, sh(col, -0.45)]); zahnradF(c, x, y, r, Math.max(6, Math.round(r * 2.4)), r * 0.28); c.fill(); E(c, x, y, r * 0.35, r * 0.35, "#2a1a10"); E(c, x - r * 0.3, y - r * 0.4, r * 0.3, r * 0.15, "rgba(255,250,220,.4)"); };
+      const gear = (x, y, r, col) => { c.fillStyle = lg(c, x - r, y - r, x + r, y + r, [sh(col, 0.35), col, sh(col, -0.45)]); Z.U.zahnrad(c, x, y, r, Math.max(6, Math.round(r * 2.4)), r * 0.28); c.fill(); E(c, x, y, r * 0.35, r * 0.35, "#2a1a10"); E(c, x - r * 0.3, y - r * 0.4, r * 0.3, r * 0.15, "rgba(255,250,220,.4)"); };
       gear(-5, -10.4, 3.6, "#b8923a"); gear(1.4, -11, 2.6, "#a8643a"); gear(6, -10, 3, "#8e8c8a");
       c.strokeStyle = "#8e8c8a"; c.lineWidth = 0.4; c.beginPath(); for (let k = 0; k < 14; k++) c.lineTo(-9 + k * 0.6, -12 + (k % 2 ? 1 : -1) * 0.8); c.stroke();
       if (v !== 1) { c.fillStyle = "#6c6a68"; c.beginPath(); c.moveTo(10.6, 0); c.lineTo(10.6, -4); c.lineTo(13, -4); c.lineTo(13, 0); c.fill(); Ln(c, "#6c6a68", 0.4, [11.8, -4, 11, -7.4]); }
@@ -1349,7 +1349,7 @@
     uhrtisch: { at: "f", w: 3, box: [-26, -30, 26, 4], s(c, R, v) {
       const ty = tisch(c, R, 38, 12, "#5a3a22");
       wood(c, -16, ty - 0.6, 18, 0.6, "#3a2a1a", R, false);
-      for (let k = 0; k < 9; k++) { const x = -14 + R() * 14, r = 0.6 + R() * 1.4, col = R() < 0.5 ? "#b8923a" : "#8e8c8a"; c.fillStyle = col; zahnradF(c, x, ty - r - 0.2, r, 8, r * 0.3); c.fill(); E(c, x, ty - r - 0.2, r * 0.3, r * 0.3, "#2a1a10"); }
+      for (let k = 0; k < 9; k++) { const x = -14 + R() * 14, r = 0.6 + R() * 1.4, col = R() < 0.5 ? "#b8923a" : "#8e8c8a"; c.fillStyle = col; Z.U.zahnrad(c, x, ty - r - 0.2, r, 8, r * 0.3); c.fill(); E(c, x, ty - r - 0.2, r * 0.3, r * 0.3, "#2a1a10"); }
       E(c, 6, ty - 3, 3, 3, "#b8923a"); E(c, 6, ty - 3, 2.4, 2.4, "#efe6d0"); Ln(c, "#1a1210", 0.3, [6, ty - 3, 6, ty - 5]); Ln(c, "#1a1210", 0.3, [6, ty - 3, 7.4, ty - 3]); B(c, 5.6, ty - 6.4, 0.8, 0.8, "#b8923a");
       c.save(); c.translate(-4, ty - 1); c.rotate(-0.6); metal(c, 0, -0.3, 6, 0.6, "#3a2a1a"); c.strokeStyle = "#b8923a"; c.lineWidth = 0.6; c.beginPath(); c.arc(7.6, 0, 1.8, 0, TAU); c.stroke(); c.fillStyle = "rgba(230,240,220,.35)"; c.beginPath(); c.arc(7.6, 0, 1.5, 0, TAU); c.fill(); c.restore();
       Ln(c, "#8e8c8a", 0.3, [10, ty - 0.2, 13, ty - 0.6]); Ln(c, "#8e8c8a", 0.3, [10, ty - 0.4, 13, ty - 0.2]);
@@ -1357,7 +1357,7 @@
     }, fls: [[16, -16.6, 0.4]], holeR: [10, -16, 30, 0.35] },
     zahnrad: { at: "w", box: [-4, -30, 4, -22], s(c) { E(c, 0, -26, 3, 3, "#2a1a10"); }, a(c, p, t) {
       const r1 = 5 + p.s * 4, r2 = r1 * 0.6, a = t * 0.4 * (p.s > 0.5 ? 1 : -1), col = ["#8a6a3a", "#a8643a", "#8e8c8a"][p.v];
-      const g = (x, y, r, rot, cl) => { c.save(); c.translate(x, y); c.rotate(rot); c.fillStyle = lg(c, -r, -r, r, r, [sh(cl, 0.3), cl, sh(cl, -0.45)]); zahnradF(c, 0, 0, r, Math.round(r * 2.2), 1.8); c.fill(); c.globalCompositeOperation = "destination-out"; for (let k = 0; k < 4; k++) { const b = k / 4 * TAU + 0.4; E(c, Math.cos(b) * r * 0.55, Math.sin(b) * r * 0.55, r * 0.2, r * 0.2, "#000"); } c.globalCompositeOperation = "source-over"; E(c, 0, 0, r * 0.25, r * 0.25, "#2a1a10"); rivet(c, 0, 0, r * 0.12); c.restore(); };
+      const g = (x, y, r, rot, cl) => { c.save(); c.translate(x, y); c.rotate(rot); c.fillStyle = lg(c, -r, -r, r, r, [sh(cl, 0.3), cl, sh(cl, -0.45)]); Z.U.zahnrad(c, 0, 0, r, Math.round(r * 2.2), 1.8); c.fill(); c.globalCompositeOperation = "destination-out"; for (let k = 0; k < 4; k++) { const b = k / 4 * TAU + 0.4; E(c, Math.cos(b) * r * 0.55, Math.sin(b) * r * 0.55, r * 0.2, r * 0.2, "#000"); } c.globalCompositeOperation = "source-over"; E(c, 0, 0, r * 0.25, r * 0.25, "#2a1a10"); rivet(c, 0, 0, r * 0.12); c.restore(); };
       g(0, -26, r1, a, col); const n1 = Math.round(r1 * 2.2), n2 = Math.round(r2 * 2.2); g(r1 + r2 + 1.6, -26 + r2 * 0.4, r2, -a * n1 / n2 + 0.2, "#b8923a");
     } },
     seilrolle: { at: "w", box: [-10, -40, 10, -4], s(c, R, v) { metal(c, -3, -36, 6, 1.4, "#3a3436"); Ln(c, "#3a3436", 1, [0, -35, 0, -32]); }, a(c, p, t) {
@@ -1393,7 +1393,6 @@
       c.strokeStyle = "#5a5456"; c.lineWidth = 1; c.beginPath(); c.moveTo(2, L); c.lineTo(2, L + 2); c.arc(0.6, L + 3.4, 1.4, 0, PI * 0.9); c.stroke(); c.restore();
     } }
   });
-  function zahnradF(c, x, y, r, n, th) { c.beginPath(); for (let q = 0; q < n; q++) { const a = q / n * TAU, da = TAU / n; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); c.lineTo(x + Math.cos(a + da * 0.15) * (r + th), y + Math.sin(a + da * 0.15) * (r + th)); c.lineTo(x + Math.cos(a + da * 0.45) * (r + th), y + Math.sin(a + da * 0.45) * (r + th)); c.lineTo(x + Math.cos(a + da * 0.6) * r, y + Math.sin(a + da * 0.6) * r); } c.closePath(); }
   /* ---------- Spinnenschlund ---------- */
   Object.assign(K, {
     eiersack: { at: "f", w: 1, box: [-10, -34, 10, 3], breath: [0.04, 2], s(c, R, v) {
@@ -1804,7 +1803,7 @@
     const d = K[kind], b = d.box, w = b[2] - b[0], h = b[3] - b[1];
     const cv = document.createElement("canvas"); cv.width = Math.ceil(w * res); cv.height = Math.ceil(h * res);
     const c = cv.getContext("2d"); c.scale(res, res); c.translate(-b[0], -b[1]);
-    try { d.s(c, Z.Rng((strSeed(kind) + v * 7919) >>> 0), v); } catch (e) { console.error(kind, e); }
+    try { d.s(c, Z.Rng((strSeed(kind) + v * 7919) >>> 0), v); if (d.at !== "c" && kind !== "teppich") Z.requisiten.kante(cv, false, res / 4); } catch (e) { console.error(kind, e); } /* Kontur und Licht wie die übrigen Requisiten */
     s = { cv, l: b[0], t: b[1], w, h }; SPR.set(key, s); return s;
   }
 
@@ -1970,14 +1969,15 @@
   let props = [], lvRef = null;
   const LAYER = { w: 0, c: 2, f: 1 };
   const FLOORDECO = new Set(["barrel", "crate", "bones", "skull", "pot", "sack", "statue", "armor", "table", "anvil", "forge", "mushroom", "coral", "shell", "hay", "cart", "brazier", "candelabra", "anchor", "statueKuo", "statueDuergar", "greenfire", "weapons", "rack", "crystal", "gargoyle", "mast", "candle", "tent"]);
-  function setup(lv) {
-    props = []; lvRef = lv; SPR.clear();
-    if (!lv || lv.hub || lv.arena || lv.passage || !lv.cells) return;
-    const set = SETS[lv.biome]; if (!set) return;
-    try { if (Z.gfx && Z.gfx.prepTiles && Z.level === lv) Z.gfx.prepTiles(); } catch (e) { console.error(e); } /* W11 R44: Fenster-/Arena-Öffnungen schon bei der Platzierung kennen – Wandschmuck (Banner, Wappen, Schilde, Laternen) nie frei vor dem Fenster */
-    const R = Z.Rng(((lv.seed || 4) * 9301 + 49297) >>> 0);
-    const g = lv.get, sky = (x, y) => Z.gfx.sky && Z.gfx.sky[y * lv.W + x];
-    const sp = Z.spuren ? Z.spuren() : [];
+  function spritesVorwaermen() {
+    /* Sprites nach und nach vorbereiten, damit beim Betreten eines Raums nichts ruckelt */
+    WARM.length = 0; const seen = new Set();
+    for (const p of props) { const k = p.kind + "|" + p.v; if (K[p.kind].s && !seen.has(k)) { seen.add(k); WARM.push([p.kind, p.v]); } }
+    const bg = Z.biome && Z.biome.bg; if (bg && FGK[bg]) for (const kind of FGK[bg]) for (let v = 0; v < 3; v++) WARM.push(["fg", kind, v, bg]);
+  }
+  /* Platzwart eines Levels: Was passt wohin? Fragen nach Boden, Wand, Decke und Belegung – und mk() stellt ein Stück auf */
+  function platzwart(lv, R) {
+    const g = lv.get, sky = (x, y) => Z.gfx.sky && Z.gfx.sky[y * lv.W + x], sp = Z.spuren ? Z.spuren() : [];
     const blocked = (x, y, w, wall, ersetz) => props.some(p => !!p.wall === !!wall && Math.abs(p.x - x) < (w + p.w) / 2 + (wall ? 2 : 0.5) && Math.abs(p.y - y) < 3)
       || (lv.doors || []).some(d => Math.abs(d.x - x) < 3 + w / 2 && Math.abs(d.y - y) < 3)
       || (lv.traps || []).some(t => Math.abs(t.x - x) < 2 + w / 2 && Math.abs(t.y - y) < 2)
@@ -1990,84 +1990,104 @@
     const wallOK = (x, y, ww, wh) => { for (let dy = -wh + 1; dy <= 1; dy++) for (let dx = -ww; dx <= ww; dx++) if (g(x + dx, y + dy) !== 0 || sky(x + dx, y + dy) || open(x + dx, y + dy)) return false; return true; };
     const ceilOK = (x, y, len) => { if (g(x, y - 1) !== 1 || sky(x, y)) return false; for (let k = 0; k < len; k++) if (g(x, y + k) !== 0) return false; return true; };
     const mk = (kind, x, y, ex) => { const d = K[kind]; const p = Object.assign({ kind, x, y, w: d.w || 1, s: R(), f: R() < 0.5 ? -1 : 1, wall: d.at === "w", L: LAYER[d.at] + (d.crit ? 2 : 0) }, ex || {}); if (d.crit && p.ra == null) { p.ra = -2 * T; p.rb = 2 * T; } p.v = Math.min((d.nv || 3) - 1, (p.s * (d.nv || 3)) | 0); props.push(p); return p; };
-    for (const k in lv.cells) {
-      const cell = lv.cells[k], ox = cell.x * CW, oy = cell.y * CH;
-      const rx = () => ox + 2 + R.int(0, CW - 5);
-      /* Raumfunktion: eigene Szenen und Stücke (sonst die des Gebiets) */
-      const RS = roomSet(lv, cell), scnL = (RS && RS.scn) || SCN[lv.biome];
-      const fl = (RS && RS.floor) || set.floor, wl0 = (RS && RS.wall) || set.wall, cl = (RS && RS.ceil) || set.ceil, crl = (RS && RS.crit) || set.crit;
-      /* alle Bodenplätze dieser Zelle (3 Kacheln Kopffreiheit, kein Steg) */
-      const spots = []; for (let y = oy + 1; y < oy + CH - 1; y++) for (let x = ox + 1; x < ox + CW - 1; x++) if (floorOK(x, y, 1)) spots.push([x, y]);
-      let scene = false;
-      /* Schlüsselstück zuerst: Bodenplatz möglichst nah an der Raummitte (und weit unten im Raum, wo man läuft) */
-      let keyed = false;
-      const kk = RS && (ROOMKEY[lv.biome + ":" + cell.fn] || ROOMKEY[cell.fn]);
-      if (kk && K[kk] && spots.length > 4) {
-        const w = K[kk].w || 1, cx = ox + CW / 2;
-        const cand = spots.filter(([x, y]) => floorOK(x, y, w, head(kk)) && !blocked(x, y, w)).sort((a, b) => (Math.abs(a[0] - cx) - a[1] * 0.3) - (Math.abs(b[0] - cx) - b[1] * 0.3));
-        if (cand.length) { const [x, y] = cand[0]; mk(kk, x, y, { g: 1, key: true }); keyed = true; }
-      }
-      /* Szene: mehrere Stücke als Gruppe */
-      if (scnL && spots.length > 6 && R() < (RS ? 0.95 : 0.75)) {
-        for (let tries = 0; tries < 40 && !scene; tries++) {
-          const sc = R.pick(scnL), [x, y] = R.pick(spots);
-          let ok = true;
-          for (const [kind, dx] of sc.f) { const w = K[kind].w || 1, xx = Math.round(x + dx); if (xx - w / 2 < ox || xx + w / 2 > ox + CW || !floorOK(xx, y, w, head(kind)) || blocked(x + dx, y, w, false, true)) { ok = false; break; } }
-          if (!ok) continue;
-          const wl = (sc.w || []).filter(([kind, dx, dy]) => wallOK(Math.round(x + dx), y + dy, 1, 3) && !blocked(x + dx, y + dy, 2, true));
-          for (const [kind, dx, ff] of sc.f) mk(kind, x + dx, y, ff ? { f: ff, g: 1 } : { g: 1 });
-          /* einfache Bodendeko, die der Szene im Weg steht, räumt den Platz */
-          let x0 = 1e9, x1 = -1e9; for (const [kind, dx] of sc.f) { const w = K[kind].w || 1; x0 = Math.min(x0, x + dx - w / 2 - 1); x1 = Math.max(x1, x + dx + w / 2 + 1); }
-          const weg = d => FLOORDECO.has(d.kind) && d.y === y && d.x >= x0 && d.x <= x1;
-          if (lv.decor) lv.decor = lv.decor.filter(d => !weg(d)); if (lv.lights) lv.lights = lv.lights.filter(d => !weg(d));
-          for (const [kind, dx, dy] of wl) mk(kind, x + dx, y + dy, { f: R() < 0.5 ? -1 : 1 });
-          scene = true;
-        }
-      }
-      /* Einzelstücke am Boden */
-      let n = (scene ? 0 : 1) + (R() < 0.6 ? 1 : 0) + (R() < 0.3 ? 1 : 0) - (keyed ? 1 : 0); /* Schlüsselstück zählt mit (gleiche Stückzahl) */
-      for (let tries = 0; tries < 40 && n > 0 && spots.length; tries++) {
-        const kind = R.pick(fl), w = K[kind].w || 1, [x, y] = R.pick(spots);
-        if (!floorOK(x, y, w, head(kind)) || blocked(x, y, w)) continue;
-        mk(kind, x, y); n--;
-      }
-      /* Wand */
-      let m = 1 + (R() < 0.5 ? 1 : 0);
-      for (let tries = 0; tries < 60 && m > 0; tries++) {
-        const kind = R.pick(wl0), x = rx(), y = oy + 2 + R.int(0, CH - 5);
-        let ok;
-        if (kind === "spinnweben") ok = g(x, y) === 0 && g(x, y - 1) === 1 && (g(x - 1, y) === 1 || g(x + 1, y) === 1) && !sky(x, y);
-        else ok = wallOK(x, y, 1, 3);
-        if (!ok || blocked(x, y, 2, true)) continue;
-        mk(kind, x, y, kind === "spinnweben" ? { f: g(x - 1, y) === 1 ? 1 : -1 } : null); m--;
-      }
-      /* Decke: Hängendes */
-      if (cl && R() < 0.65) {
-        for (let tries = 0; tries < 40; tries++) {
-          const kind = R.pick(cl), d = K[kind], x = rx(), y = oy + 1 + R.int(0, CH - 6);
-          if (!ceilOK(x, y, d.len || 4) || props.some(p => p.L === 2 && Math.abs(p.x - x) < 4 && Math.abs(p.y - y) < 4) || (lv.decor || []).some(dd => Math.abs(dd.x - x) < 2 && Math.abs(dd.y - y) < 3)) continue;
-          let fall = 0; while (fall < 30 && g(x, y + fall) === 0) fall++;
-          mk(kind, x, y, { fall: fall * T }); break;
-        }
-      }
-      /* Tiere */
-      if (crl && R() < 0.4) {
-        for (let tries = 0; tries < 30; tries++) {
-          const kind = R.pick(crl), d = K[kind]; let x = rx(), y = oy + 1 + R.int(0, CH - 3);
-          if (d.at !== "c") { if (!spots.length) break; [x, y] = R.pick(spots); }
-          if (d.at === "c") { if (!ceilOK(x, y, d.len || 3)) continue; let fall = 0; while (fall < 30 && g(x, y + fall) === 0) fall++; mk(kind, x, y, { fall: fall * T }); break; }
-          if (!floorOK(x, y, 1) || blocked(x, y, 1)) continue;
-          let a = x, b = x; while (a > ox && x - a < 7 && floorOK(a - 1, y, 1)) a--; while (b < ox + CW - 1 && b - x < 7 && floorOK(b + 1, y, 1)) b++;
-          if (d.run && b - a < 4) continue;
-          mk(kind, x, y, { ra: (a - x) * T, rb: (b - x) * T }); break;
-        }
+    return { lv, R, g, sky, blocked, floorOK, head, wallOK, ceilOK, mk };
+  }
+  /* Schlüsselstück zuerst: Bodenplatz möglichst nah an der Raummitte (und weit unten im Raum, wo man läuft) */
+  function schluesselstueck({ lv, floorOK, head, blocked, mk }, { cell, RS, ox, spots }) {
+    let keyed = false;
+    const kk = RS && (ROOMKEY[lv.biome + ":" + cell.fn] || ROOMKEY[cell.fn]);
+    if (kk && K[kk] && spots.length > 4) {
+      const w = K[kk].w || 1, cx = ox + CW / 2;
+      const cand = spots.filter(([x, y]) => floorOK(x, y, w, head(kk)) && !blocked(x, y, w)).sort((a, b) => (Math.abs(a[0] - cx) - a[1] * 0.3) - (Math.abs(b[0] - cx) - b[1] * 0.3));
+      if (cand.length) { const [x, y] = cand[0]; mk(kk, x, y, { g: 1, key: true }); keyed = true; }
+    }
+    return keyed;
+  }
+  /* Szene: mehrere Stücke als Gruppe */
+  function szeneStellen({ lv, R, floorOK, head, wallOK, blocked, mk }, { RS, scnL, ox, spots }) {
+    let scene = false;
+    if (scnL && spots.length > 6 && R() < (RS ? 0.95 : 0.75)) {
+      for (let tries = 0; tries < 40 && !scene; tries++) {
+        const sc = R.pick(scnL), [x, y] = R.pick(spots);
+        let ok = true;
+        for (const [kind, dx] of sc.f) { const w = K[kind].w || 1, xx = Math.round(x + dx); if (xx - w / 2 < ox || xx + w / 2 > ox + CW || !floorOK(xx, y, w, head(kind)) || blocked(x + dx, y, w, false, true)) { ok = false; break; } }
+        if (!ok) continue;
+        const wl = (sc.w || []).filter(([kind, dx, dy]) => wallOK(Math.round(x + dx), y + dy, 1, 3) && !blocked(x + dx, y + dy, 2, true));
+        for (const [kind, dx, ff] of sc.f) mk(kind, x + dx, y, ff ? { f: ff, g: 1 } : { g: 1 });
+        /* einfache Bodendeko, die der Szene im Weg steht, räumt den Platz */
+        let x0 = 1e9, x1 = -1e9; for (const [kind, dx] of sc.f) { const w = K[kind].w || 1; x0 = Math.min(x0, x + dx - w / 2 - 1); x1 = Math.max(x1, x + dx + w / 2 + 1); }
+        const weg = d => FLOORDECO.has(d.kind) && d.y === y && d.x >= x0 && d.x <= x1;
+        if (lv.decor) lv.decor = lv.decor.filter(d => !weg(d)); if (lv.lights) lv.lights = lv.lights.filter(d => !weg(d));
+        for (const [kind, dx, dy] of wl) mk(kind, x + dx, y + dy, { f: R() < 0.5 ? -1 : 1 });
+        scene = true;
       }
     }
+    return scene;
+  }
+  /* Einzelstücke am Boden */
+  function bodenStuecke({ R, floorOK, head, blocked, mk }, { fl, spots, scene, keyed }) {
+    let n = (scene ? 0 : 1) + (R() < 0.6 ? 1 : 0) + (R() < 0.3 ? 1 : 0) - (keyed ? 1 : 0); /* Schlüsselstück zählt mit (gleiche Stückzahl) */
+    for (let tries = 0; tries < 40 && n > 0 && spots.length; tries++) {
+      const kind = R.pick(fl), w = K[kind].w || 1, [x, y] = R.pick(spots);
+      if (!floorOK(x, y, w, head(kind)) || blocked(x, y, w)) continue;
+      mk(kind, x, y); n--;
+    }
+  }
+  function wandStuecke({ R, g, sky, wallOK, blocked, mk }, { wl0, rx, oy }) {
+    let m = 1 + (R() < 0.5 ? 1 : 0);
+    for (let tries = 0; tries < 60 && m > 0; tries++) {
+      const kind = R.pick(wl0), x = rx(), y = oy + 2 + R.int(0, CH - 5);
+      let ok;
+      if (kind === "spinnweben") ok = g(x, y) === 0 && g(x, y - 1) === 1 && (g(x - 1, y) === 1 || g(x + 1, y) === 1) && !sky(x, y);
+      else ok = wallOK(x, y, 1, 3);
+      if (!ok || blocked(x, y, 2, true)) continue;
+      mk(kind, x, y, kind === "spinnweben" ? { f: g(x - 1, y) === 1 ? 1 : -1 } : null); m--;
+    }
+  }
+  /* Decke: Hängendes */
+  function deckenStueck({ lv, R, g, ceilOK, mk }, { cl, rx, oy }) {
+    if (cl && R() < 0.65) {
+      for (let tries = 0; tries < 40; tries++) {
+        const kind = R.pick(cl), d = K[kind], x = rx(), y = oy + 1 + R.int(0, CH - 6);
+        if (!ceilOK(x, y, d.len || 4) || props.some(p => p.L === 2 && Math.abs(p.x - x) < 4 && Math.abs(p.y - y) < 4) || (lv.decor || []).some(dd => Math.abs(dd.x - x) < 2 && Math.abs(dd.y - y) < 3)) continue;
+        let fall = 0; while (fall < 30 && g(x, y + fall) === 0) fall++;
+        mk(kind, x, y, { fall: fall * T }); break;
+      }
+    }
+  }
+  function tierSetzen({ R, g, ceilOK, floorOK, blocked, mk }, { crl, rx, ox, oy, spots }) {
+    if (crl && R() < 0.4) {
+      for (let tries = 0; tries < 30; tries++) {
+        const kind = R.pick(crl), d = K[kind]; let x = rx(), y = oy + 1 + R.int(0, CH - 3);
+        if (d.at !== "c") { if (!spots.length) break; [x, y] = R.pick(spots); }
+        if (d.at === "c") { if (!ceilOK(x, y, d.len || 3)) continue; let fall = 0; while (fall < 30 && g(x, y + fall) === 0) fall++; mk(kind, x, y, { fall: fall * T }); break; }
+        if (!floorOK(x, y, 1) || blocked(x, y, 1)) continue;
+        let a = x, b = x; while (a > ox && x - a < 7 && floorOK(a - 1, y, 1)) a--; while (b < ox + CW - 1 && b - x < 7 && floorOK(b + 1, y, 1)) b++;
+        if (d.run && b - a < 4) continue;
+        mk(kind, x, y, { ra: (a - x) * T, rb: (b - x) * T }); break;
+      }
+    }
+  }
+  function setup(lv) {
+    props = []; lvRef = lv; SPR.clear();
+    if (!lv || lv.hub || lv.arena || lv.passage || !lv.cells) return;
+    const set = SETS[lv.biome]; if (!set) return;
+    try { if (Z.gfx && Z.gfx.prepTiles && Z.level === lv) Z.gfx.prepTiles(); } catch (e) { console.error(e); } /* W11 R44: Fenster-/Arena-Öffnungen schon bei der Platzierung kennen – Wandschmuck (Banner, Wappen, Schilde, Laternen) nie frei vor dem Fenster */
+    const R = Z.Rng(((lv.seed || 4) * 9301 + 49297) >>> 0);
+    const wart = platzwart(lv, R);
+    for (const k in lv.cells) {
+      const cell = lv.cells[k], ox = cell.x * CW, oy = cell.y * CH;
+      /* Raumfunktion: eigene Szenen und Stücke (sonst die des Gebiets) */
+      const RS = roomSet(lv, cell), art = n => (RS && RS[n]) || set[n];
+      const raum = { cell, RS, ox, oy, spots: [], rx: () => ox + 2 + R.int(0, CW - 5), scnL: (RS && RS.scn) || SCN[lv.biome], fl: art("floor"), wl0: art("wall"), cl: art("ceil"), crl: art("crit") };
+      /* alle Bodenplätze dieser Zelle (3 Kacheln Kopffreiheit, kein Steg) */
+      for (let y = oy + 1; y < oy + CH - 1; y++) for (let x = ox + 1; x < ox + CW - 1; x++) if (wart.floorOK(x, y, 1)) raum.spots.push([x, y]);
+      raum.keyed = schluesselstueck(wart, raum);
+      raum.scene = szeneStellen(wart, raum);
+      bodenStuecke(wart, raum); wandStuecke(wart, raum); deckenStueck(wart, raum); tierSetzen(wart, raum);
+    }
     props.sort((a, b) => a.L - b.L);
-    /* Sprites nach und nach vorbereiten, damit beim Betreten eines Raums nichts ruckelt */
-    WARM.length = 0; const seen = new Set();
-    for (const p of props) { const k = p.kind + "|" + p.v; if (K[p.kind].s && !seen.has(k)) { seen.add(k); WARM.push([p.kind, p.v]); } }
-    const bg = Z.biome && Z.biome.bg; if (bg && FGK[bg]) for (const kind of FGK[bg]) for (let v = 0; v < 3; v++) WARM.push(["fg", kind, v, bg]);
+    spritesVorwaermen();
   }
   const WARM = [];
   function warmTick() { let budget = 3; while (WARM.length && budget > 0) { const w = WARM.shift(); if (w[0] === "fg") { if (!simple()) fgSprite(w[1], w[2], w[3]); budget -= 3; } else { spriteOf(w[0], w[1]); budget--; } } }
@@ -2134,7 +2154,6 @@
     for (const [px, py] of pts) if (R() < 0.8) blatt(c, px + (R() - 0.5) * 6, py, 4 + R() * 4, (R() - 0.5) * 2.6 + (dir > 0 ? PI : 0), R() < 0.5 ? lcol : sh(lcol, 0.15));
   }
   function glied(c, x, y, w, h, rot, lw) { c.save(); c.translate(x, y); c.rotate(rot); c.lineWidth = lw; c.beginPath(); c.ellipse(0, 0, w, h, 0, 0, TAU); c.stroke(); c.restore(); }
-  function zahnradForm(c, x, y, r, n, th) { c.beginPath(); for (let q = 0; q < n; q++) { const a = q / n * TAU, da = TAU / n; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); c.lineTo(x + Math.cos(a + da * 0.12) * (r + th), y + Math.sin(a + da * 0.12) * (r + th)); c.lineTo(x + Math.cos(a + da * 0.42) * (r + th), y + Math.sin(a + da * 0.42) * (r + th)); c.lineTo(x + Math.cos(a + da * 0.54) * r, y + Math.sin(a + da * 0.54) * r); } c.closePath(); }
   function laternenKopf(c, x, y, s) {
     /* Dach mit Spitze, Gitterkäfig, Bodenschale */
     P(c, D2, [x - 12 * s, y, x, y - 12 * s, x + 12 * s, y]); B(c, x - 13 * s, y - 1 * s, 26 * s, 3 * s, D3); E(c, x, y - 14 * s, 2.5 * s, 2.5 * s, D3);
@@ -2375,7 +2394,7 @@
       for (let k = 0; k < 4; k++) { c.strokeStyle = "#160e0a"; c.lineWidth = 4; c.beginPath(); c.ellipse(x + 30, H - 12 - k * 5, 34 - k * 4, 8, 0, 0, TAU); c.stroke(); }
     } },
     zahnrad: { W: 220, H: 260, spin: 0.12, pivot: [110, 130], paint(c, R, W, H) {
-      c.fillStyle = D1; zahnradForm(c, 110, 130, 78, 20, 12); c.fill();
+      c.fillStyle = D1; Z.U.zahnrad(c, 110, 130, 78, 20, 12, 0.12); c.fill();
       c.fillStyle = D2; c.beginPath(); c.arc(110, 130, 66, 0, TAU); c.fill();
       c.globalCompositeOperation = "destination-out"; for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; c.beginPath(); c.moveTo(110 + Math.cos(a + 0.18) * 20, 130 + Math.sin(a + 0.18) * 20); c.arc(110, 130, 58, a + 0.2, a + TAU / 6 - 0.2); c.lineTo(110 + Math.cos(a + TAU / 6 - 0.18) * 20, 130 + Math.sin(a + TAU / 6 - 0.18) * 20); c.closePath(); c.fill(); } c.globalCompositeOperation = "source-over";
       E(c, 110, 130, 18, 18, D3); E(c, 110, 130, 7, 7, D0); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + 0.5; rivet(c, 110 + Math.cos(a) * 13, 130 + Math.sin(a) * 13, 1.6); }
@@ -2880,7 +2899,7 @@
     scheit: (c, R) => { wood(c, -3.5, -1, 7, 2, "#6a4428", R, false); E(c, 3.5, 0, 0.6, 1, "#a07a4a"); return [8, 2.4]; },
     speer: (c) => { B(c, -7, -0.3, 13, 0.6, "#6a4a2a"); P(c, "#a8a6a2", [6, -0.9, 8.4, 0, 6, 0.9]); return [16, 2]; },
     pfeil: (c) => { B(c, -4, -0.2, 8, 0.4, "#7a5a32"); P(c, "#9a9896", [4, -0.6, 5.2, 0, 4, 0.6]); P(c, "#e8e0d0", [-4, 0, -4.8, -0.8, -3, 0]); return [10.4, 1.8]; },
-    zahnrad: (c, R) => { const r = 1.2 + R() * 1; c.fillStyle = R() < 0.5 ? "#a8823a" : "#8a8486"; zahnradF(c, 0, 0, r, 8, 0.6); c.fill(); E(c, 0, 0, r * 0.35, r * 0.35, "#2a2224"); return [r * 2 + 1.6, r * 2 + 1.6]; },
+    zahnrad: (c, R) => { const r = 1.2 + R() * 1; c.fillStyle = R() < 0.5 ? "#a8823a" : "#8a8486"; Z.U.zahnrad(c, 0, 0, r, 8, 0.6); c.fill(); E(c, 0, 0, r * 0.35, r * 0.35, "#2a2224"); return [r * 2 + 1.6, r * 2 + 1.6]; },
     knochen: (c, R) => { if (R() < 0.3) { schaedel(c, 0, 0, 1.8, R() - 0.5); return [4, 4.4]; } knochen(c, -2.4, 0, 2.4, 0, 0.7); return [6, 1.8]; },
     heu: (c, R) => { for (let k = 0; k < 4; k++) Ln(c, ["#c8a858", "#a88838", "#e0c878"][k % 3], 0.3, [-2 + R(), -0.6 + R() * 1.2, 2 - R(), -0.6 + R() * 1.2]); return [4.6, 1.6]; },
     korn: (c, R) => { E(c, 0, 0, 0.5, 0.35, R() < 0.5 ? "#d8c088" : "#b89a60"); return [1.2, 1]; },

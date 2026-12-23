@@ -134,40 +134,18 @@
     return r;
   });
 
-  /* ---------- Zoom-Puls (CSS auf der Spielleinwand, kein Kachel-Neubau) ---------- */
-  const Zm = { t: 9, dur: 0.18, amp: 0, ox: 50, oy: 50, an: false, last: -9 };
-  let uhr = 0;
-  function zoomStart(x, y, amp) {
-    const cam = Z.cam; if (!cam || !cam.w) return;
-    if (Z.wucht77 && Z.wucht77.stand && Z.wucht77.stand().zoomAktiv) return; /* Boss-Zoom läuft schon */
-    if (Z.settings && Z.settings.zoom77 === false) return; /* W115b: Schalter „Zoom-Puls“ (wucht77) aus → auch hier kein Zoom */
-    if (uhr - Zm.last < 0.6) return;
-    Zm.last = uhr; Zm.t = 0; Zm.amp = amp * Z.shakeK();
-    Zm.ox = Math.max(10, Math.min(90, (x - cam.x) / cam.w * 100)); Zm.oy = Math.max(10, Math.min(90, (y - cam.y) / cam.h * 100));
-    stat.zoom++;
-  }
-  function zoomSetzen(d) {
-    const cv = document.getElementById("cv"); if (!cv) return;
-    if (Zm.t >= Zm.dur) { if (Zm.an) { cv.style.transform = ""; cv.style.transformOrigin = ""; Zm.an = false; } return; }
-    Zm.t += d;
-    const u = Math.min(1, Zm.t / Zm.dur), env = u < 0.2 ? u / 0.2 : Math.pow(1 - (u - 0.2) / 0.8, 2);
-    cv.style.transformOrigin = Zm.ox.toFixed(1) + "% " + Zm.oy.toFixed(1) + "%";
-    cv.style.transform = u >= 1 ? "" : "scale(" + (1 + Zm.amp * env).toFixed(4) + ")"; Zm.an = u < 1;
-  }
-
   /* ---------- Fortschreiben ---------- */
   const up0 = FX.update;
   FX.update = function (dt) {
     const res = up0.apply(this, arguments);
     try {
       dt = +dt || 0;
-      uhr += dt; /* FX.update bekommt die echte Bilddauer (auch in Trefferpause und Zeitlupe) */
       if (pend) {
         const p = pend; pend = null;
         if (!p.boss) {
           const hs = 0.065 * (Z.slowK ? Z.slowK() : 1);
           if (hs > 0 && (FX.hitstop || 0) < hs) { FX.hitstop = hs; stat.stopp++; }
-          if (!low() && Z.shakeK && Z.shakeK() > 0) zoomStart(p.x, p.y, p.art === "tod" ? 0.016 : 0.012);
+          if (!low() && Z.zoomPuls && Z.zoomPuls(p.x, p.y, p.art === "tod" ? 0.016 : 0.012, 0.18)) stat.zoom++;
         }
       }
       /* echte Bildzeit: jeder Effekt ist nach höchstens 0,25 s weg, auch über eine Trefferpause hinweg */
@@ -176,7 +154,6 @@
       for (let i = aufpr.length - 1; i >= 0; i--) { aufpr[i].t += k; if (aufpr[i].t >= aufpr[i].life) aufpr.splice(i, 1); }
       for (let i = blitze.length - 1; i >= 0; i--) { blitze[i].t += k; if (blitze[i].t >= blitze[i].life) blitze.splice(i, 1); }
       if (glutT > 0) glutT = Math.max(0, glutT - k);
-      if (Zm.t < Zm.dur || Zm.an) zoomSetzen(dt);
     } catch (err) { if (!stat.f++) console.error("W115", err); }
     return res;
   };
@@ -368,11 +345,11 @@
       ["Kurzer Halt und leichter Zoom nur beim Kritischen und beim Todesstoß. Bei „Bewegung reduzieren“ immer aus.", "Brief pause and slight zoom only on crits and killing blows. Always off with reduced motion."]]
   ];
   for (let i = 0; i < ZEILEN.length; i++) Z.menue.haken({ wo: "graphics", k: "w115", wert: ZEILEN[i][0], s: ZEILEN[i][0], text: ZEILEN[i][1], info: ZEILEN[i][2], unter: i ? ['[data-w115="' + ZEILEN[i - 1][0] + '"]'] : ["[data-cap]"],
-    danach: v => { if (v) return; if (!i) { spuren.length = 0; aufpr.length = 0; blitze.length = 0; glutT = 0; } pend = null; Zm.t = 9; zoomSetzen(0); } });
+    danach: v => { if (v) return; if (!i) { spuren.length = 0; aufpr.length = 0; blitze.length = 0; glutT = 0; } pend = null; } });
 
   Z.wucht115 = {
     stand: () => ({ an: an(), stopp: stoppAn(), ruhig: ruhig(), low: low(), spurenAktiv: spuren.length, aufpralleAktiv: aufpr.length, blitzeAktiv: blitze.length,
-      glut: +glutT.toFixed(3), zoomAktiv: Zm.an, ms: +stat.ms.toFixed(2), bilder: stat.bilder, msJeBild: stat.bilder ? +(stat.ms / stat.bilder).toFixed(3) : 0, zeichnenJeBild: stat.bilder ? +(stat.msZ / stat.bilder).toFixed(3) : 0,
+      glut: +glutT.toFixed(3), ms: +stat.ms.toFixed(2), bilder: stat.bilder, msJeBild: stat.bilder ? +(stat.ms / stat.bilder).toFixed(3) : 0, zeichnenJeBild: stat.bilder ? +(stat.msZ / stat.bilder).toFixed(3) : 0,
       msMax: +stat.msMax.toFixed(3), spuren: stat.spuren, aufpralle: stat.aufpralle, krit: stat.krit, tod: stat.tod, glutN: stat.glut, stoppN: stat.stopp,
       zoomN: stat.zoom, geschosse: stat.geschosse, maxLeben: stat.maxLeben, mat: Object.assign({}, stat.mat), kl: Object.assign({}, stat.kl), fehler: stat.f }),
     liste: () => ({ spuren: spuren.map(s => ({ kl: s.kl, life: s.life, t: s.t })), aufpralle: aufpr.map(o => ({ mat: o.mat, kl: o.kl, art: o.art, life: o.life, t: o.t })) }),

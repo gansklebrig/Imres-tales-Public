@@ -19,16 +19,7 @@
   const OUT = { castle: 1, camp: 1, ramparts: 1, spires: 1, storm: 1, harbour: 1 };
 
   /* ======================= FARBEN ======================= */
-  const HX = new Map();
-  function hex(h) {
-    let v = HX.get(h); if (v) return v;
-    let s = h.charAt(0) === "#" ? h.slice(1) : h; if (s.length === 3) s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2];
-    const n = parseInt(s, 16); v = [n >> 16 & 255, n >> 8 & 255, n & 255]; HX.set(h, v); return v;
-  }
-  const cl = v => v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
-  const toHex = (r, g, b) => "#" + ((1 << 24) | (cl(r) << 16) | (cl(g) << 8) | cl(b)).toString(16).slice(1);
-  function mix(a, b, t) { const A = hex(a), B = hex(b); return toHex(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t); }
-  const shade = (h, k) => k >= 0 ? mix(h, "#ffffff", k) : mix(h, "#000000", -k);
+  const { rgb: hex, hex: toHex, mische: mix, toene: shade } = Z.U;
   function rgba(h, a) { const v = hex(h); return "rgba(" + v[0] + "," + v[1] + "," + v[2] + "," + (a < 0 ? 0 : a > 1 ? 1 : a).toFixed(3) + ")"; }
   /* kein Blau: Blauanteil höchstens leicht über Rot (Lila bleibt erlaubt) */
   function nb(h) { const v = hex(h); const m = Math.max(v[0] * 1.2, v[1]); return v[2] > m ? toHex(v[0], v[1], m) : h; }
@@ -40,11 +31,7 @@
   const GL = new Map();
   function glowSpr(col, soft) {
     const key = col + (soft ? "s" : ""); let s = GL.get(key); if (s) return s;
-    const cv = document.createElement("canvas"); cv.width = cv.height = 64; const c = cv.getContext("2d");
-    const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
-    if (soft) { g.addColorStop(0, rgba(col, 0.6)); g.addColorStop(0.45, rgba(col, 0.28)); g.addColorStop(1, rgba(col, 0)); }
-    else { g.addColorStop(0, rgba(col, 1)); g.addColorStop(0.2, rgba(col, 0.5)); g.addColorStop(0.55, rgba(col, 0.14)); g.addColorStop(1, rgba(col, 0)); }
-    c.fillStyle = g; c.fillRect(0, 0, 64, 64); GL.set(key, cv); return cv;
+    s = Z.U.fleck(64, (soft ? [[0, 0.6], [0.45, 0.28], [1, 0]] : [[0, 1], [0.2, 0.5], [0.55, 0.14], [1, 0]]).map(q => [q[0], rgba(col, q[1])])); GL.set(key, s); return s;
   }
   /* LIVE: beim Zeichnen je Bild über G.drawScaled (Leuchten in Bildschirmgröße zwischengespeichert, bild.js) */
   let LIVE = false;

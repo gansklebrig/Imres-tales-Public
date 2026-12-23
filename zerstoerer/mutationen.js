@@ -268,7 +268,7 @@
     return r;
   };
   function schrein(lv) {
-    const tx = 8, ty = lv.start ? lv.start.y : 9, x = tx * T + 8, y = (ty + 1) * T;
+    const tx = 35 /* zwischen Segensaltar (29) und Ausgang (41); bei 8 stand er im Käfig der Gefangenen */, ty = lv.start ? lv.start.y : 9, x = tx * T + 8, y = (ty + 1) * T;
     lv._mut = { x, y, wahl: {}, t: 0 };
     (Z.interacts = Z.interacts || []).push({ x, y, r: 24, h: 40, mutSchrein: true, label: () => L(["Wandlungsschrein · Gabe wählen", "Shrine of Change · choose a gift"]) + (lv._mut.wahl[pIdx(Z.player)] ? " · " + L(["gewählt", "chosen"]) : ""), ok: () => !lv._mut.wahl[pIdx(Z.player)], use: () => oeffne() });
   }
@@ -320,18 +320,7 @@
     try {
       const lv = Z.level, s = lv && lv._mut; if (!s) return;
       const x = s.x, y = s.y, done = !!s.wahl[pIdx(Z.player)], tt = t || 0;
-      c.save();
-      c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.ellipse(x, y, 14, 3, 0, 0, Math.PI * 2); c.fill();
-      /* knorriger Wurzelstock mit Steinschale */
-      c.fillStyle = "#4a3428"; c.beginPath(); c.moveTo(x - 12, y); c.quadraticCurveTo(x - 9, y - 12, x - 4, y - 18); c.lineTo(x + 4, y - 18); c.quadraticCurveTo(x + 9, y - 12, x + 12, y); c.closePath(); c.fill();
-      c.strokeStyle = "#2a1c16"; c.lineWidth = 1; for (const dx of [-6, 0, 5]) { c.beginPath(); c.moveTo(x + dx, y); c.quadraticCurveTo(x + dx * 0.4, y - 9, x + dx * 0.2, y - 17); c.stroke(); }
-      c.fillStyle = "#5e5250"; c.fillRect(x - 11, y - 21, 22, 4); c.fillStyle = "#3a3030"; c.fillRect(x - 9, y - 19, 18, 2);
-      /* drei Samen: Glut, Gold, Violett – erlöschen nach der Wahl */
-      const cols = ["#e05a3a", "#e8b43a", "#9a7ac0"];
-      for (let i = 0; i < 3; i++) { const sx = x - 6 + i * 6, sy = y - 25 + Math.sin(tt * 2 + i * 2.1) * 1.6, col = done ? "#5a4a40" : cols[i];
-        if (!done && Z.draw && Z.draw.glow) { c.save(); c.globalCompositeOperation = "lighter"; Z.draw.glow(c, sx, sy, 7 + Math.sin(tt * 3 + i) * 1.2, i === 0 ? "rgba(224,90,58,.45)" : i === 1 ? "rgba(232,180,58,.45)" : "rgba(154,122,192,.45)"); c.restore(); }
-        c.fillStyle = col; c.beginPath(); c.arc(sx, sy, 2.4, 0, Math.PI * 2); c.fill(); }
-      c.restore();
+      Z.gfx.requisite(c, "wurzelschrein", x, y, tt, done ? 1 : 0);
     } catch (err) { /* still */ }
   });
 

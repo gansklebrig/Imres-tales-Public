@@ -25,6 +25,7 @@ with sync_playwright() as pw:
     b = browser_starten(pw)
     pg = T.seite(b, "a")
     zum_lager(pg); lauf_starten(pg)
+    pg.evaluate("() => { Z.run.seed = 7; __z.area('torhof'); }"); pg.wait_for_timeout(900)  # feste Karte: der Goblin steht nie in einer Wand
     pg.evaluate("() => { __z.god(true); Z.settings.einstieg64 = false; Z.ui.modalOpen && Z.ui.close(); Z.settings.gfx.preset = 2; Z.applyGfx(); }")
     pg.wait_for_timeout(400)
     pg.evaluate("() => { Z.paused = true; Z.boss = null; Z.enemies.length = 0; if (Z.allies) Z.allies.length = 0; const P = Z.player; for (let i = 0; i < 240; i++) { __z.step(1); if (P.onGround && i > 5) break; } }")

@@ -675,9 +675,7 @@
       if (p.dead || p.kind !== "breakable") continue;
       const sh = p.shake > 0 ? (p.shake -= 0.016, Math.sin(t * 60) * 1.2) : 0;
       const x = p.x + 7 + sh, y = p.y + 14;
-      if (p.style === "crate") { c.fillStyle = "#6a4a2a"; c.fillRect(x - 7, y - 13, 14, 13); c.strokeStyle = "#4a3018"; c.lineWidth = 1; c.strokeRect(x - 6.5, y - 12.5, 13, 12); c.beginPath(); c.moveTo(x - 6, y - 12); c.lineTo(x + 6, y - 1); c.stroke(); }
-      else if (p.style === "barrel") { Z.draw.ell(c, x, y - 7, 6, 7.5, "#5a3a22"); c.fillStyle = "#3a2a1a"; c.fillRect(x - 6, y - 11, 12, 1.4); c.fillRect(x - 6, y - 4, 12, 1.4); }
-      else { Z.draw.ell(c, x, y - 5, 5, 5.5, "#8a5a3a"); c.fillStyle = "#6a4028"; c.fillRect(x - 3, y - 12, 6, 2); }
+      Z.gfx.requisite(c, p.style === "crate" || p.style === "barrel" ? p.style : "pot", x, y, t, p.style === "crate" ? 0 : (p.x >> 4) & 1);
     }
     for (const a of Z.allies) if (a.kind === "campRex") { if (a.drawFn) a.drawFn(c, a, t); else Z.drawRex(c, a.x + a.w / 2, a.y + a.h, a.face, t, a.run, a.vx === 0); }
     const lv = Z.level;
@@ -692,9 +690,9 @@
         if (s.id === "B") { c.fillStyle = "#4a3020"; c.fillRect(x + 8, y - 8, 10, 8); c.fillStyle = "#c8a878"; c.fillRect(x + 9, y - 10, 8, 2); }
         Z.drawNPC(c, s.id, x, y, t, s.id === "E" ? -1 : s.id === "A" ? -1 : 1);
       } else if (s.kind === "station") {
-        if (s.id === "K") { /* Brunnen */ c.fillStyle = "#4a4448"; c.fillRect(x - 12, y - 8, 24, 8); c.fillRect(x - 2, y - 22, 4, 14); Z.draw.ell(c, x, y - 22, 8, 2.5, "#5a545a"); const used = lv.fountainUsed; c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = used ? "rgba(120,120,140,.3)" : "rgba(255,110,110,.7)"; for (let i = 0; i < 6; i++) { const ph = (t * 1.5 + i / 6) % 1; c.fillRect(x - 6 + ph * 12 * (i % 2 ? 1 : -1) * 0.5, y - 22 + ph * 14, 1.2, 2); } c.fillStyle = used ? "rgba(100,100,120,.3)" : "rgba(220,60,70,.6)"; c.fillRect(x - 11, y - 7, 22, 3); c.restore(); }
-        if (s.id === "M") { /* Händler */ c.fillStyle = "#5a3a22"; c.fillRect(x - 16, y - 12, 32, 12); c.fillStyle = "#7a1a1a"; c.beginPath(); c.moveTo(x - 20, y - 26); c.lineTo(x + 20, y - 26); c.lineTo(x + 16, y - 20); c.lineTo(x - 16, y - 20); c.fill(); c.fillStyle = "#3a2a1a"; c.fillRect(x - 16, y - 26, 2, 14); c.fillRect(x + 14, y - 26, 2, 14); Z.drawNPC(c, "A", x + 2, y - 10, t, -1); for (let i = 0; i < 3; i++) { const it = lv.shop && lv.shop[i]; if (it && !it.sold) Z.drawIcon(c, Z.itemDef(it).icon, x - 10 + i * 10, y - 14, 8, Z.itemDef(it).col); } }
-        if (s.id === "S") { /* Segensaltar */ c.fillStyle = "#3a3036"; c.fillRect(x - 9, y - 16, 18, 16); c.fillStyle = "#4a4048"; c.fillRect(x - 11, y - 18, 22, 3); if (!lv.blessTaken) { Z.draw.glow(c, x, y - 26, 20 + Math.sin(t * 3) * 3, "rgba(255,90,60,.55)"); Z.draw.circ(c, x, y - 26, 3, "#ffb090"); } }
+        if (s.id === "K") Z.gfx.requisite(c, "brunnen", x, y, t, lv.fountainUsed ? 1 : 0);
+        if (s.id === "M") { Z.gfx.requisite(c, "stand", x, y, t); Z.drawNPC(c, "A", x + 2, y - 8, t, -1); Z.gfx.requisite(c, "stand_vorn", x, y, t); }
+        if (s.id === "S") Z.gfx.requisite(c, "altar", x, y, t, lv.blessTaken ? 1 : 0);
       }
     }
   };

@@ -51,7 +51,9 @@
     return L;
   }
   function einschlag(x, y, kraft, o) {
-    if (aus() || !Z.level) return; o = o || {}; const k = cl(kraft || 1, 0.4, 2.2), w = Z.world, g = w && w.groundBelow ? w.groundBelow(x, y - 24, 70) : null; if (g != null) y = g; else if (!fest(x, y + 4)) return;
+    if (aus() || !Z.level) return; o = o || {}; const k = cl(kraft || 1, 0.4, 2.2), w = Z.world; let g = null;
+    if (w && w.groundBelow) for (const d of [0, -14, 14, -28, 28]) { g = w.groundBelow(x + d, y - 24, 70); if (g != null) { x += d; break; } } /* steht er an einer Kante oder über einer Leiter: der nächste feste Boden reißt */
+    if (g != null) y = g; else if (!fest(x, y + 4)) return;
     const wenig = lean(), st = Z.gq && Number.isFinite(Z.gq.level) ? Z.gq.level : 2, n = wenig ? 0.35 : st <= 1 ? 0.65 : 1, e = { x, y, k, t: 0, heiss: o.heiss || "#ff8a3a", b: (o.breit || 1), R: risse(x, y, k * (o.breit || 1), wenig), S: [], P: [], B: [], c: rgb(Z.dustCol) };
     for (let i = 0, m = Math.round((3 + 3 * k) * n); i < m; i++) for (const s of [-1, 1]) { const d = (8 + i * 11 + rnd() * 8) * Math.sqrt(k) * e.b; if (fest(x + s * d, y + 6)) e.P.push({ x: x + s * d, b: 9 + rnd() * 10, h: (8 + rnd() * 9) * Math.sqrt(k) * (1 - i / (m + 1.5)), a: s * (0.25 + rnd() * 0.45), v: d * 0.0009, t: 0.55 + rnd() * 0.5 }); }
     for (let i = 0, m = Math.round((6 + 7 * k) * n); i < m; i++) { const r = (1.6 + rnd() * 3.4) * Math.sqrt(k), z = 5 + Math.floor(rnd() * 2), f = []; for (let j = 0; j < z; j++) { const a = j / z * PI * 2 + rnd() * 0.5, q = r * (0.7 + rnd() * 0.5); f.push(Math.cos(a) * q, Math.sin(a) * q); } e.B.push({ x: x + (rnd() - 0.5) * 26 * e.b, y: y - 3, vx: (rnd() - 0.5) * 340 * Math.sqrt(k), vy: -(130 + rnd() * 250) * Math.sqrt(k), w: rnd() * 6, vw: (rnd() - 0.5) * 18, f, r, h: 0.55 + rnd() * 0.5, l: 1.1 + rnd() * 0.7 }); }

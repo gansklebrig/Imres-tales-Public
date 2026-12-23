@@ -48,7 +48,7 @@
     g.addColorStop(0, col); g.addColorStop(1, "rgba(0,0,0,0)");
     c.globalAlpha = a; c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.globalAlpha = 1;
   }
-  const rgba = (hex, a) => { const h = hex.replace("#", ""); const n = parseInt(h.length === 3 ? h.split("").map(x => x + x).join("") : h, 16); return "rgba(" + (n >> 16 & 255) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + a + ")"; };
+  const rgba = Z.U.rgba;
 
   /* Waffe zeichnen: ang = 0 heißt „Spitze nach oben" */
   function drawItem(c, it, x, y, size, ang, alpha) {

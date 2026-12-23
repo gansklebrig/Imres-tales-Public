@@ -94,16 +94,13 @@
   Z.koopSkipPad = g => !!(g && K.src && K.src.kind === "pad" && g.index === K.src.index);
   let padPrev2 = [], anyPrev = {};
   const PADS = () => { try { return navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch (_) { return []; } };
-  function pollP2Pad() {
-    const pads = PADS();
-    /* Spieler-1-Controller = erster verbundener, der nicht Spieler 2 gehört */
-    let p1i = -1; for (const g of pads) if (g && g.connected && !Z.koopSkipPad(g)) { p1i = g.index; break; }
-    K._p1Pad = p1i;
-    /* Beitreten: ein weiterer Controller drückt Start/A (oder irgendeiner, wenn das Pausemenü darauf wartet) */
+  const knoepfe = g => g.buttons.map(b => !!b && (b.pressed || b.value > 0.45));
+  /* Beitreten: ein weiterer Controller drückt Start/A (oder irgendeiner, wenn das Pausemenü darauf wartet) */
+  function beitreten(pads, p1i) {
     let freePad = null;
     for (const g of pads) {
       if (!g || !g.connected) continue;
-      const pr = anyPrev[g.index] || [], now = g.buttons.map(b => !!b && (b.pressed || b.value > 0.45));
+      const pr = anyPrev[g.index] || [], now = knoepfe(g);
       anyPrev[g.index] = now;
       if (K.src && K.src.kind === "pad" && g.index === K.src.index) continue;
       const other = g.index !== p1i || K.wartePad;
@@ -114,31 +111,40 @@
       }
     }
     K._freePad = freePad;
+  }
+  /* Controller von Spieler 2 → gehaltene Tasten (Stick mit Totzone, Steuerkreuz, belegte Knöpfe) */
+  function padLesen(g, now, padH) {
+    const dz = (Z.settings && Z.settings.dead) || 0.35;
+    let ax = g.axes[0] || 0, ay = g.axes[1] || 0; if (Math.hypot(ax, ay) < dz * 0.8) { ax = 0; ay = 0; }
+    padH.left = (Math.abs(ax) > dz && ax < 0 && Math.abs(ax) > Math.abs(ay) * 0.36) || !!now[14];
+    padH.right = (Math.abs(ax) > dz && ax > 0 && Math.abs(ax) > Math.abs(ay) * 0.36) || !!now[15];
+    padH.up = (ay < -0.5 && -ay > Math.abs(ax) * 0.84) || !!now[12];
+    padH.down = (ay > 0.5 && ay > Math.abs(ax) * 0.84) || !!now[13];
+    for (const a in inp.pad) if (ACT.includes(a) && inp.pad[a] != null && now[inp.pad[a]]) padH[a] = true;
+    for (const a in inp.pad2) if (ACT.includes(a) && inp.pad2[a] != null && now[inp.pad2[a]]) padH[a] = true;
+    if (now[9]) padH.pause = true;
+    return ax;
+  }
+  /* Figurenwahl mit Steuerkreuz oder Stick; padPrev2 = Knöpfe des letzten Bilds */
+  function padWahl(now, ax) {
+    const pe = i => now[i] && !padPrev2[i];
+    if (pe(14) || (ax < -0.6 && !K.choose.ax)) chooseInput("left");
+    if (pe(15) || (ax > 0.6 && !K.choose.ax)) chooseInput("right");
+    K.choose && (K.choose.ax = Math.abs(ax) > 0.6);
+    if (pe(0) || pe(9)) chooseInput("use"); else if (pe(1)) chooseInput("back");
+  }
+  function pollP2Pad() {
+    const pads = PADS();
+    /* Spieler-1-Controller = erster verbundener, der nicht Spieler 2 gehört */
+    let p1i = -1; for (const g of pads) if (g && g.connected && !Z.koopSkipPad(g)) { p1i = g.index; break; }
+    K._p1Pad = p1i;
+    beitreten(pads, p1i);
     const src = (K.choose && K.choose.src.kind === "pad") ? K.choose.src : K.src;
     const padH = {}; for (const a of ACT) padH[a] = false;
     if (src && src.kind === "pad") {
       const g = pads.find(x => x && x.index === src.index && x.connected);
       if (!g) { if (K.p2 && K.src === src) leave(L(["Controller von Spieler 2 getrennt.", "Player 2's controller disconnected."])); if (K.choose && K.choose.src === src) K.choose = null, chooseHide(); }
-      else {
-        const now = g.buttons.map(b => !!b && (b.pressed || b.value > 0.45));
-        const dz = (Z.settings && Z.settings.dead) || 0.35;
-        let ax = g.axes[0] || 0, ay = g.axes[1] || 0; if (Math.hypot(ax, ay) < dz * 0.8) { ax = 0; ay = 0; }
-        padH.left = (Math.abs(ax) > dz && ax < 0 && Math.abs(ax) > Math.abs(ay) * 0.36) || !!now[14];
-        padH.right = (Math.abs(ax) > dz && ax > 0 && Math.abs(ax) > Math.abs(ay) * 0.36) || !!now[15];
-        padH.up = (ay < -0.5 && -ay > Math.abs(ax) * 0.84) || !!now[12];
-        padH.down = (ay > 0.5 && ay > Math.abs(ax) * 0.84) || !!now[13];
-        for (const a in inp.pad) if (ACT.includes(a) && inp.pad[a] != null && now[inp.pad[a]]) padH[a] = true;
-        for (const a in inp.pad2) if (ACT.includes(a) && inp.pad2[a] != null && now[inp.pad2[a]]) padH[a] = true;
-        if (now[9]) padH.pause = true;
-        if (K.choose && K.choose.src === src) {
-          const pe = i => now[i] && !padPrev2[i];
-          if (pe(14) || (ax < -0.6 && !K.choose.ax)) chooseInput("left");
-          if (pe(15) || (ax > 0.6 && !K.choose.ax)) chooseInput("right");
-          K.choose && (K.choose.ax = Math.abs(ax) > 0.6);
-          if (pe(0) || pe(9)) chooseInput("use"); else if (pe(1)) chooseInput("back");
-        }
-        K.padObj = g; padPrev2 = now;
-      }
+      else { const now = knoepfe(g), ax = padLesen(g, now, padH); if (K.choose && K.choose.src === src) padWahl(now, ax); K.padObj = g; padPrev2 = now; }
     }
     if (K.choose) { for (const a of ACT) { K.held[a] = false; K.pressed[a] = false; } return; }
     if (K.extInput && K.src && K.src.kind === "net") { let h = null; try { h = K.extInput(); } catch (e) { console.error("koop net", e); } h = h || {}; for (const a of ACT) { const v = !!h[a]; K.pressed[a] = K.pressed[a] || (v && !K.prev[a]); K.held[a] = v; K.prev[a] = v; } return; }
@@ -1237,31 +1243,38 @@
     c.restore();
   }
   function drawBear(c, P, t) {
-    const run = P.onGround && Math.abs(P.vx) > 12, ph = P.anim.run, a = P.act;
-    const l = run ? Math.sin(ph) * 3 : 0;
-    /* Beine */
-    D.limb(c, -7, -6, -7 - l, 0, 3.6, "#4a3020"); D.limb(c, 6, -6, 6 + l, 0, 3.6, "#4a3020");
-    D.limb(c, -4, -6, -4 + l, 0, 3.6, "#5a3a24"); D.limb(c, 8.5, -6, 8.5 - l, 0, 3.6, "#5a3a24");
-    /* Körper */
-    D.ell(c, 0, -10, 11, 6.5, "#6a4a30"); D.ell(c, -2, -12, 8, 4, "#7a5a38");
-    for (let i = 0; i < 4; i++) D.ell(c, -6 + i * 4, -15.5, 1.6, 0.8, "#8fd36b", 0.3); /* Moos/Blätter im Fell */
-    /* Kopf mit Echos Hörnern */
-    c.save(); c.translate(11, -13 + (run ? Math.sin(ph * 2) * 0.6 : 0)); if (a && a.type === "claw") c.rotate(-0.2 + Math.min(1, a.t / 0.15) * 0.3);
-    D.circ(c, 0, 0, 4.6, "#6a4a30"); D.ell(c, 3.6, 1.2, 2.6, 1.8, "#8a6a48"); D.circ(c, 5.8, 0.8, 0.9, "#1a1010");
-    D.circ(c, -2, -3.8, 1.3, "#5a3a24");
-    c.fillStyle = "#ffd27a"; c.fillRect(1.6, -1.6, 1.1, 1);
-    c.strokeStyle = "#5a4a30"; c.lineWidth = 1.3; c.lineCap = "round"; c.beginPath(); c.moveTo(-1, -3.6); c.quadraticCurveTo(-3, -8, -6, -10); c.moveTo(1.4, -3.8); c.quadraticCurveTo(2, -8, 0.5, -11); c.stroke();
+    const { limb, ell, circ, poly, glatt, glow } = D, run = P.onGround && Math.abs(P.vx) > 12, ph = P.anim.run, a = P.act, hieb = a && a.type === "claw" ? Math.min(1, a.t / 0.15) : -1;
+    const FELL = "#6a4a30", DUNKEL = "#452c1c", HELL = "#8a6a48", hub = run ? -Math.abs(Math.cos(ph)) * 1.2 : Math.sin(t * 2.2) * 0.25;
+    const bein = (x, p, hinten, col) => { const fx = x + (run ? Math.sin(ph + p) * 4.4 : 0), fy = run ? -Math.max(0, Math.cos(ph + p)) * 2.4 : 0, kx = (x + fx) / 2 + (hinten ? -1.6 : 1.2); limb(c, x, -8 + hub, kx, -4 + fy * 0.4, 4.6, col); limb(c, kx, -4 + fy * 0.4, fx, -1 + fy, 3.6, col); ell(c, fx + 1, -0.8 + fy, 2.7, 1.2, col); for (let i = 0; i < 3; i++) limb(c, fx + 2 + i * 0.7, -0.9 + fy, fx + 2.9 + i * 0.7, 0.1 + fy, 0.5, "#e8dcc0"); };
+    bein(-6.4, 3.3, true, DUNKEL); bein(6.8, 0.3, false, DUNKEL);
+    /* Leib: hoher Schulterbuckel, struppiger Rücken mit Moos */
+    for (let i = 0; i < 9; i++) { const x = -10 + i * 2.2, y = -13.4 - Math.sin((i + 1) / 10 * Math.PI) * 4.4 + (i > 5 ? -0.8 : 0) + hub; poly(c, [x - 1.2, y + 2, x - 2, y - 1.6, x + 1.6, y + 1.4], DUNKEL); }
+    glatt(c, [-12.6, -8 + hub, -11.6, -13 + hub, -6, -15.8 + hub, 1, -16.6 + hub, 7, -18.4 + hub, 11.4, -15 + hub, 12, -9 + hub, 8.6, -4.8 + hub, 0, -4.2 + hub, -8, -4.6 + hub], FELL);
+    glatt(c, [-3, -8 + hub, 4, -8.4 + hub, 8.4, -7.4 + hub, 5, -5 + hub, -2, -4.8 + hub], HELL); for (let i = 0; i < 5; i++) limb(c, -9 + i * 3.4, -12 + (i % 2) * 2 + hub, -10 + i * 3.4, -9 + (i % 2) * 2 + hub, 0.6, DUNKEL);
+    for (let i = 0; i < 6; i++) ell(c, -8 + i * 3, -15 - Math.sin((i + 1) / 7 * Math.PI) * 2.4 + hub, 1.8, 0.8, i % 2 ? "#7ab060" : "#8fd36b", 0.3 - i * 0.12);
+    bein(-7.8, 0, true, FELL); if (hieb < 0) bein(8.6, 3.4, false, FELL);
+    /* Kopf: Schnauze, kleine Ohren, Echos Geweih */
+    c.save(); c.translate(12.4, -14.6 + hub + (run ? Math.sin(ph * 2) * 0.6 : 0)); if (hieb >= 0) c.rotate(-0.25 + hieb * 0.35);
+    const auf = hieb >= 0 ? 2.2 : 0.5;
+    c.lineCap = "round"; for (const [x0, y0, x1, y1, x2, y2] of [[0.6, -4, 2.8, -8, 1.6, -12.4], [-2, -3.8, -4.6, -7.6, -8, -10.4]]) { let px = x0, py = y0; for (let i = 1; i <= 5; i++) { const u = i / 5, v = 1 - u, X = v * v * x0 + 2 * u * v * x1 + u * u * x2, Y = v * v * y0 + 2 * u * v * y1 + u * u * y2; limb(c, px, py, X, Y, 1.7 - u * 0.7, "#3e332c"); px = X; py = Y; } } limb(c, 2.2, -8, 4.6, -10.4, 0.9, "#3e332c"); limb(c, -4.6, -7.2, -4.8, -10.6, 0.9, "#3e332c");
+    poly(c, [2, 2, 7.6, 1.6, 7, 2.8 + auf, 2.4, 3.4 + auf], "#2a0c0a"); glatt(c, [-1, 2.4, 2.4, 3.4 + auf * 0.7, 7, 2.6 + auf, 6.6, 3.9 + auf, 3, 5 + auf, -1, 4.4], DUNKEL); for (let i = 0; i < 4; i++) limb(c, 3 + i, 3 + auf * 0.9, 3.2 + i, 2 + auf * 0.6, 0.55, "#f0e8d0");
+    circ(c, -2.6, -4, 1.7, DUNKEL); glatt(c, [-5, 1, -4.4, -3, -1, -5, 2.6, -4, 4.4, -1.8, 7.6, -1, 8.4, 0.6, 7, 2.2, 3, 2.4, -1, 4, -4.4, 3.6], FELL); circ(c, 0.6, -4.6, 1.6, FELL); circ(c, 0.7, -4.5, 0.8, HELL);
+    glatt(c, [3.4, 0, 5.6, -1, 8, -0.6, 7.4, 1.8, 4, 2.2], HELL); ell(c, 8, -0.7, 1.2, 0.95, "#1a1010"); for (let i = 0; i < 4; i++) limb(c, 3.6 + i * 1, 2, 3.9 + i * 1, 3.1, 0.55, "#f0e8d0");
+    circ(c, 2.8, -1.6, 0.8, "#ffd27a"); circ(c, 3, -1.6, 0.4, "#1a0e08"); limb(c, 1.4, -2.9, 4, -2.2, 0.8, DUNKEL); if (!lowGfx()) glow(c, 2.8, -1.6, 2.4, "rgba(255,210,120,.5)");
     c.restore();
-    if (a && a.type === "claw" && a.t > 0.08 && a.t < 0.3) { c.save(); c.globalAlpha *= 1 - (a.t - 0.08) / 0.22; for (let i = 0; i < 3; i++) { c.strokeStyle = "rgba(255,240,210,.8)"; c.lineWidth = 1; c.beginPath(); c.arc(14, -10, 10 + i * 3, -1.2, 0.9); c.stroke(); } c.restore(); }
+    if (hieb >= 0) { const w = -1.5 + hieb * 1.9, hx = 9 + Math.cos(w) * 8, hy = -12 + hub + Math.sin(w) * 8; limb(c, 8.4, -11 + hub, (8.4 + hx) / 2 - 0.6, (-11 + hub + hy) / 2 + 0.8, 4.6, FELL); limb(c, (8.4 + hx) / 2 - 0.6, (-11 + hub + hy) / 2 + 0.8, hx, hy, 3.8, FELL); for (let i = -1; i <= 1; i++) limb(c, hx, hy, hx + Math.cos(w + i * 0.4) * 3.6, hy + Math.sin(w + i * 0.4) * 3.6, 0.7, "#e8dcc0"); }
+    if (hieb >= 0 && a.t > 0.08 && a.t < 0.3) { c.save(); c.globalAlpha *= 1 - (a.t - 0.08) / 0.22; for (let i = 0; i < 3; i++) { c.strokeStyle = "rgba(255,240,210,.8)"; c.lineWidth = 1; c.beginPath(); c.arc(14, -10, 10 + i * 3, -1.2, 0.9); c.stroke(); } c.restore(); }
   }
   function drawFox(c, P, t) {
-    const k = 1 - Math.max(0, P.rollT) / 0.3;
+    const { limb, ell, circ, poly, glatt } = D, k = 1 - Math.max(0, P.rollT) / 0.3, s = Math.sin(k * 9), ROT = "#c8641e", DUNKEL = "#3a241a", HELL = "#f4e8d4";
     c.save(); c.rotate(Math.sin(k * PI) * -0.25);
-    D.ell(c, 0, -5, 7, 3.4, "#d8782a"); D.ell(c, 0.5, -4, 5, 2, "#f0e0c8");
-    D.poly(c, [-6, -6, -14, -9 + Math.sin(t * 20), -12, -4], "#d8782a"); D.poly(c, [-12.5, -8.6, -14.6, -9.4, -13.4, -6.4], "#fff0e0");
-    D.circ(c, 7, -7, 2.8, "#d8782a"); D.poly(c, [8.5, -7.5, 12, -6.4, 8.6, -5.4], "#e89a4a"); D.poly(c, [5.6, -9, 6.6, -12.4, 7.8, -9.4], "#c06a20");
-    c.fillStyle = "#1a1010"; c.fillRect(7.6, -8, 0.9, 0.9);
-    D.limb(c, -3, -3, -5 - Math.sin(k * 9) * 2, 0, 1.4, "#a85a20"); D.limb(c, 3, -3, 5 + Math.sin(k * 9) * 2, 0, 1.4, "#a85a20");
+    glatt(c, [-6, -6, -9, -8.6 + s * 0.4, -13, -9.4 + s, -17, -7 + s * 1.4, -17, -7 + s * 1.4, -13, -4.8 + s, -8.6, -4], ROT); glatt(c, [-13.6, -9 + s, -17, -7 + s * 1.4, -17, -7 + s * 1.4, -13.4, -5.2 + s, -14.4, -7 + s], HELL);
+    limb(c, -3.6, -4, -6.6 - s * 2.4, -1.4, 1.6, DUNKEL); limb(c, 4, -4, 7.4 + s * 2.4, -1.2, 1.5, DUNKEL);
+    glatt(c, [-7, -4.6, -6, -7.4, -1, -8.4, 4, -8.2, 7, -6.8, 6, -4, 2, -2.8, -3.6, -2.8], ROT); glatt(c, [-1, -4, 4, -5, 7, -5.4, 5, -3, 1, -2.6], HELL);
+    limb(c, -4.6, -4, -8 - s * 2.8, -0.4, 1.7, ROT); limb(c, -8 - s * 2.8, -0.4, -9 - s * 2.8, 0.2, 1.1, DUNKEL); limb(c, 3, -4, 6.4 + s * 2.8, -0.6, 1.6, ROT); limb(c, 6.4 + s * 2.8, -0.6, 7.4 + s * 2.8, 0, 1.1, DUNKEL);
+    c.save(); c.translate(7.6, -8); glatt(c, [-2, -1.4, -3, -4.6, -2, -6.4, -2, -6.4, -0.2, -4, 0.4, -2], DUNKEL);
+    glatt(c, [-2.8, 0.4, -2, -2.2, 0.6, -2.8, 2.6, -1.4, 6, 0.6, 6, 0.6, 3, 1.6, 0, 2.4, -2, 2], ROT); glatt(c, [-0.6, 1.2, 2, 0.4, 5.8, 0.6, 3, 1.6, 0.4, 2.3], HELL); circ(c, 5.8, 0.5, 0.6, "#140c0a");
+    glatt(c, [-0.6, -2.2, -0.8, -4.8, 0.6, -6.8, 0.6, -6.8, 1.8, -4.4, 1.6, -2], ROT); circ(c, 1.8, -0.5, 0.6, "#ffd27a"); limb(c, 1.9, -0.9, 1.9, -0.1, 0.3, "#140c0a"); c.restore();
     c.restore();
   }
   function drawBody(c, P, t, id) {

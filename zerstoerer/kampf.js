@@ -260,14 +260,9 @@
     const ladderHere = hereCol != null, ladderBelow = belowCol != null;
     return { hereCol, belowCol, ladderHere, ladderBelow };
   }
-  /* Leiter greifen, klettern, abspringen, von ihr aus angreifen; true = hängt noch daran */
-  function leiter(P, dt, h) {
-    const cx = P.x + P.w / 2;
-    const { hereCol, belowCol, ladderHere, ladderBelow } = leiterGreifen(P, cx);
-    /* W16 Leiter: Greifsperre nach dem Loslassen (Absprung/Rolle/Fallenlassen), damit ein gehaltenes Hoch die Figur nicht
-       im selben Augenblick wieder an dieselbe Leiter klebt. ladNoTx = gesperrte Spalte, ladNo = Restzeit. */
-    if (P.ladNo > 0) P.ladNo -= dt; else P.ladNoTx = null;
-    if (P.ladHov > 0) P.ladHov -= dt;
+  /* Leiter fassen: mittig an die Spalte, wenn kein Fels im Weg ist */
+  function leiterFassen(P, g) {
+    const { hereCol, belowCol, ladderHere, ladderBelow } = g;
     const ladAtk = ["a1", "a2", "s1", "s2"].some(s => P.buf[s] > 0); /* W16 Leiter: Hoch + Angriff neben der Leiter = Aufwärtsangriff, nicht Greifen */
     if (!P.climbing && (!P.act || P.act.phase === "post") && P.rollT <= 0 && P.hurtT <= 0 && !P.plunge && !P.grapple && !P.ledge && !P.shadowForm && !ladAtk) {
       if ((inp.held.up && ladderHere) || (inp.held.down && P.onGround && ladderBelow && !ladderHere)) {
@@ -283,58 +278,79 @@
         }
       }
     }
-    const tcx = P.climbing && P.ladTx != null ? P.ladTx : Math.floor(cx / T);
-    if (P.climbing) {
-      const v = (inp.held.down ? 1 : 0) - (inp.held.up ? 1 : 0);
-      P.vy = v * C.CLIMB; P.vx = 0; P.anim.climb = (P.anim.climb || 0) + Math.abs(v) * dt * 8;
-      if (h) P.face = h; /* W16 Leiter: Links/Rechts dreht die Blickrichtung, ohne loszulassen */
-      const nextY = P.y + P.vy * dt;
-      const stillLadder = W.isLadder(tcx, Math.floor((nextY + P.h - 2) / T)) || W.isLadder(tcx, Math.floor((nextY + P.h * 0.5) / T));
-      if (!stillLadder && v < 0) { /* oben angekommen: auf die Leiterkante stellen */
-        const top = Math.floor((P.y + P.h - 2) / T); P.y = top * T - P.h; P.climbing = false; P.onGround = true; P.vy = 0;
-      } else if (!stillLadder) { P.climbing = false; }
-      else { const y0 = P.y; P.y = nextY; if (v < 0) Z.bewegungsnetz.leiterKopf(P, y0, dt); /* Leiter unter Fels: Kopf stößt an */ if (v > 0) { const fb = Math.floor((P.y + P.h) / T); if (W.solidT(W.tile(tcx, fb))) { P.y = fb * T - P.h; P.climbing = false; P.onGround = true; } } }
-      const letGo = (t) => { P.climbing = false; P.ladNoTx = tcx; P.ladNo = t; }; /* W16 Leiter */
-      /* Leiter → Sprung: über doJump, damit variable Sprunghöhe/Schwebe wie beim Bodensprung greifen (vorher blieb ein alter „losgelassen“-Zustand hängen).
-         W16 Leiter: mit Richtung seitlich weg (voller Laufschwung, Spalte kurz gesperrt), ohne Richtung kurzer Hüpfer nach oben
-         und fallen (mit gehaltenem Hoch: einfach weiterklettern, Nachrunde). Runter + Sprung = fallen lassen. */
-      if (P.climbing && P.jumpBuf > 0) {
-        P.jumpBuf = 0;
-        if (inp.held.down) { letGo(0.16); P.vy = Math.max(P.vy, 60); }
-        else if (!h && inp.held.up) { /* W16 Leiter Nachrunde: Sprung ohne Richtung bei gehaltenem Hoch = weiterklettern (kein Hüpfer–Wiedergreifen–Kreislauf, Luftsprung bleibt) */ }
-        else { letGo(h ? 0.3 : 0.2); P.vx = h * C.RUN; P.face = h || P.face; doJump(P, C.JUMP * (h ? 0.85 : 0.8)); P.coyote = 0; P.airJumps = 1; }
-      }
-      if (P.climbing && h && !inp.held.up && !inp.held.down && P.onGround) P.climbing = false;
-      /* W16 Leiter: seitlich auf einen Absatz neben der Leiter treten (Füße höchstens 7 px über/unter dessen Oberkante) */
-      if (P.climbing && h && !inp.held.up && !inp.held.down) {
-        const sx = tcx + h, feet = P.y + P.h;
-        for (const ty of [Math.floor((feet - 7) / T), Math.floor((feet + 7) / T)]) {
-          const top = ty * T; if (Math.abs(feet - top) > 7) continue;
-          if (!(W.solidT(W.tile(sx, ty)) || W.isPlat(sx, ty))) continue;
-          if (!bodyFree(P.x + h * 4, top - P.h, P.w, P.h)) continue;
-          P.y = top - P.h; P.vy = 0; P.onGround = true; letGo(0.25); break;
-        }
-      }
-      /* W16 Leiter: Rolle = seitlicher Absprung mit Ausweichen (kleiner Hopser, Spalte kurz gesperrt) */
-      if (P.climbing && take(P, "roll")) { letGo(0.35); startRoll(P, h || P.face); P.vy = -170; P.airJumps = 1; }
-      /* W16 Leiter: Trank auch an der Leiter */
-      if (P.climbing && take(P, "potion")) {
-        if (P.potions > 0 && P.hp < P.hpMax && P.drinkT <= 0) { P.potions--; P.drinkT = 0.42; A.play("potion"); }
-        else if (P.potions <= 0) { FX.text(P.x + P.w / 2, P.y - 6, L(["Leer", "Empty"]), "#a99a8b"); A.play("ui", { vol: 0.4 }); }
-      }
-      /* W16 Leiter: Angriff/Fähigkeit löst von der Leiter – mit kurzer Schwebe (ladHov), Blick zu Links/Rechts oder zum
-         nächsten Gegner (Zielhilfe im Schacht). Danach greift gehaltenes Hoch die Leiter wieder. Runter + Angriff = Sturzangriff. */
-      if (P.climbing && P.hurtT <= 0) {
-        const ok = s => P.buf[s] > 0 && (s === "a1" || (P.slots[s] && (s[0] === "a" || (P.cd[s] <= 0 && !(P.st.silence > 0)))));
-        if (["a1", "a2", "s1", "s2"].some(ok)) {
-          P.climbing = false; P.ladNoTx = null; P.ladNo = 0; P.ladHov = 0.3; P.ladAtkNow = true; P.usedHover = false; P.vx = 0; P.vy = Math.min(P.vy, 0) * 0.3;
-          if (h) P.face = h;
-          else { const tg = nearestEnemy(P, 110, true); if (tg) P.face = tg.x + tg.w / 2 > P.x + P.w / 2 ? 1 : -1; }
-        }
-      }
-      if (P.climbing) { if (P.anim.climb > 1) { P.anim.climb = 0; } return true; }
+  }
+  /* Klettern: ein Schritt hinauf oder hinab; oben auf die Kante, unten auf den Boden */
+  function leiterKlettern(P, dt, h, tcx) {
+    const v = (inp.held.down ? 1 : 0) - (inp.held.up ? 1 : 0);
+    P.vy = v * C.CLIMB; P.vx = 0; P.anim.climb = (P.anim.climb || 0) + Math.abs(v) * dt * 8;
+    if (h) P.face = h; /* W16 Leiter: Links/Rechts dreht die Blickrichtung, ohne loszulassen */
+    const nextY = P.y + P.vy * dt;
+    const stillLadder = W.isLadder(tcx, Math.floor((nextY + P.h - 2) / T)) || W.isLadder(tcx, Math.floor((nextY + P.h * 0.5) / T));
+    if (!stillLadder && v < 0) { /* oben angekommen: auf die Leiterkante stellen */
+      const top = Math.floor((P.y + P.h - 2) / T); P.y = top * T - P.h; P.climbing = false; P.onGround = true; P.vy = 0;
+    } else if (!stillLadder) { P.climbing = false; }
+    else { const y0 = P.y; P.y = nextY; if (v < 0) Z.bewegungsnetz.leiterKopf(P, y0, dt); /* Leiter unter Fels: Kopf stößt an */ if (v > 0) { const fb = Math.floor((P.y + P.h) / T); if (W.solidT(W.tile(tcx, fb))) { P.y = fb * T - P.h; P.climbing = false; P.onGround = true; } } }
+  }
+  const leiterLos = (P, tcx, t) => { P.climbing = false; P.ladNoTx = tcx; P.ladNo = t; }; /* W16: Spalte t Sekunden gesperrt */
+  /* Leiter → Sprung: über doJump, damit variable Sprunghöhe/Schwebe wie beim Bodensprung greifen (vorher blieb ein alter „losgelassen“-Zustand hängen).
+     W16 Leiter: mit Richtung seitlich weg (voller Laufschwung, Spalte kurz gesperrt), ohne Richtung kurzer Hüpfer nach oben
+     und fallen (mit gehaltenem Hoch: einfach weiterklettern, Nachrunde). Runter + Sprung = fallen lassen. */
+  function leiterSprung(P, h, tcx) {
+    if (P.climbing && P.jumpBuf > 0) {
+      P.jumpBuf = 0;
+      if (inp.held.down) { leiterLos(P, tcx, 0.16); P.vy = Math.max(P.vy, 60); }
+      else if (!h && inp.held.up) { /* W16 Leiter Nachrunde: Sprung ohne Richtung bei gehaltenem Hoch = weiterklettern (kein Hüpfer–Wiedergreifen–Kreislauf, Luftsprung bleibt) */ }
+      else { leiterLos(P, tcx, h ? 0.3 : 0.2); P.vx = h * C.RUN; P.face = h || P.face; doJump(P, C.JUMP * (h ? 0.85 : 0.8)); P.coyote = 0; P.airJumps = 1; }
     }
-    return false;
+  }
+  /* W16 Leiter: seitlich auf einen Absatz neben der Leiter treten (Füße höchstens 7 px über/unter dessen Oberkante) */
+  function leiterAbsatz(P, h, tcx) {
+    if (P.climbing && h && !inp.held.up && !inp.held.down) {
+      const sx = tcx + h, feet = P.y + P.h;
+      for (const ty of [Math.floor((feet - 7) / T), Math.floor((feet + 7) / T)]) {
+        const top = ty * T; if (Math.abs(feet - top) > 7) continue;
+        if (!(W.solidT(W.tile(sx, ty)) || W.isPlat(sx, ty))) continue;
+        if (!bodyFree(P.x + h * 4, top - P.h, P.w, P.h)) continue;
+        P.y = top - P.h; P.vy = 0; P.onGround = true; leiterLos(P, tcx, 0.25); break;
+      }
+    }
+  }
+  /* W16 Leiter: Angriff/Fähigkeit löst von der Leiter – mit kurzer Schwebe (ladHov), Blick zu Links/Rechts oder zum
+     nächsten Gegner (Zielhilfe im Schacht). Danach greift gehaltenes Hoch die Leiter wieder. Runter + Angriff = Sturzangriff. */
+  function leiterAngriff(P, h) {
+    if (P.climbing && P.hurtT <= 0) {
+      const ok = s => P.buf[s] > 0 && (s === "a1" || (P.slots[s] && (s[0] === "a" || (P.cd[s] <= 0 && !(P.st.silence > 0)))));
+      if (["a1", "a2", "s1", "s2"].some(ok)) {
+        P.climbing = false; P.ladNoTx = null; P.ladNo = 0; P.ladHov = 0.3; P.ladAtkNow = true; P.usedHover = false; P.vx = 0; P.vy = Math.min(P.vy, 0) * 0.3;
+        if (h) P.face = h;
+        else { const tg = nearestEnemy(P, 110, true); if (tg) P.face = tg.x + tg.w / 2 > P.x + P.w / 2 ? 1 : -1; }
+      }
+    }
+  }
+  /* Heiltrank (auch an der Leiter); frei = gerade nichts anderes in den Händen */
+  function trinken(P, frei) {
+    if (!take(P, "potion")) return;
+    if (P.potions > 0 && P.hp < P.hpMax && frei) { P.potions--; P.drinkT = 0.42; A.play("potion"); }
+    else if (P.potions <= 0) { FX.text(P.x + P.w / 2, P.y - 6, L(["Leer", "Empty"]), "#a99a8b"); A.play("ui", { vol: 0.4 }); }
+  }
+  /* Leiter greifen, klettern, abspringen, von ihr aus angreifen; true = hängt noch daran */
+  function leiter(P, dt, h) {
+    const cx = P.x + P.w / 2;
+    /* W16 Leiter: Greifsperre nach dem Loslassen (Absprung/Rolle/Fallenlassen), damit ein gehaltenes Hoch die Figur nicht
+       im selben Augenblick wieder an dieselbe Leiter klebt. ladNoTx = gesperrte Spalte, ladNo = Restzeit. */
+    const g = leiterGreifen(P, cx); if (P.ladNo > 0) P.ladNo -= dt; else P.ladNoTx = null;
+    if (P.ladHov > 0) P.ladHov -= dt;
+    leiterFassen(P, g); if (!P.climbing) return false;
+    const tcx = P.ladTx != null ? P.ladTx : Math.floor(cx / T);
+    leiterKlettern(P, dt, h, tcx); leiterSprung(P, h, tcx);
+    if (P.climbing && h && !inp.held.up && !inp.held.down && P.onGround) P.climbing = false;
+    leiterAbsatz(P, h, tcx);
+    /* W16 Leiter: Rolle = seitlicher Absprung mit Ausweichen (kleiner Hopser, Spalte kurz gesperrt) */
+    if (P.climbing && take(P, "roll")) { leiterLos(P, tcx, 0.35); startRoll(P, h || P.face); P.vy = -170; P.airJumps = 1; }
+    if (P.climbing) trinken(P, P.drinkT <= 0);
+    leiterAngriff(P, h); if (!P.climbing) return false;
+    if (P.anim.climb > 1) P.anim.climb = 0;
+    return true;
   }
   /* Runter am Boden halten: kleinere Trefferfläche, langsames Kriechen */
   function ducken(P) {
@@ -367,51 +383,49 @@
       if (P.rollT <= 0) { P.rollCd = C.ROLLCD; P.afterRoll = 2; if (Z.has("klingentanz")) P.st.dance = 2; P.rolls = P.rollCd > 0 && P.rolls === 1 ? 0 : P.rolls; }
     }
   }
+  /* eine Waffenhand: Aufwärtsangriff, Schild, Bogen spannen, Schlag oder Schuss */
+  function waffenhand(P, s) {
+    const it = P.slots[s];
+    const d = it ? Z.WEAPONS[it.id] : s === "a1" ? Z.WEAPONS.faeuste : null;
+    if (!d) { take(P, s); return; }
+    /* W7: Oben + Angriff → Aufwärtsangriff jeder Waffe (aufwaerts.js); Bögen zielen beim Spannen nach oben (fireBow).
+       Leitern haben Vorrang (das Klettern beginnt oben schon, bevor hier etwas ankommt). */
+    if (P.buf[s] > 0 && inp.held.up && Z.upAttack && !(d.kind === "ranged" && d.shoot.charge) &&
+        (!P.act || (P.act.phase === "post" && (P.act.slot !== s || P.act.t > (P.act.def.post || 0.1) * 0.25)) || P.act.type === "shieldDown")) {
+      if (P.act) endAct(P);
+      if (Z.upAttack(P, s, it || null, d)) { P.buf[s] = 0; return; }
+    }
+    if (d.kind === "shield") {
+      const free = !P.act || P.act.phase === "post";
+      if (P.shieldOut && P.shieldOut.slot === s) { take(P, s); return; }
+      if (inp.held[s] && (free || P.act.slot === s)) { if (!P.act || P.act.slot !== s) { startShield(P, s, it || null, d); P.buf[s] = 0; } }
+      else if (P.buf[s] > 0 && !inp.held[s] && free) { P.buf[s] = 0; if (P.act) endAct(P); startBash(P, s, it || null, d); }
+      return;
+    }
+    if (d.kind === "ranged" && d.shoot.charge) {
+      if (P.buf[s] > 0 && (!P.act || P.act.phase === "post")) { P.buf[s] = 0; if (P.act) endAct(P); startCharge(P, s, it, d); }
+      return;
+    }
+    if (P.buf[s] > 0 && (!P.act || (P.act.phase === "post" && P.act.t > (P.act.def.post || 0.1) * 0.25) || (P.act.slot !== s && P.act.phase === "post"))) {
+      P.buf[s] = 0; if (P.act) endAct(P);
+      if (Z.attackMod && Z.attackMod(P, s, it, d)) return;
+      if (d.kind === "melee") startMelee(P, s, it, d);
+      else startShot(P, s, it, d);
+    }
+  }
+  function faehigkeit(P, s) {
+    const it = P.slots[s];
+    if (!it) { take(P, s); return; }
+    if (P.buf[s] > 0 && P.st.silence > 0) { P.buf[s] = 0; if (P.time - (P.silT || 0) > 1) { P.silT = P.time; FX.text(P.x + P.w / 2, P.y - 8, L(["Versiegelt", "Sealed"]), "#9a6aff"); A.play("ui", { vol: 0.3 }); } }
+    if (P.buf[s] > 0 && P.cd[s] <= 0 && (!P.act || P.act.phase === "post")) { P.buf[s] = 0; if (P.act) endAct(P); useSkill(P, s, it); }
+  }
   /* Waffen, Schild, Fähigkeiten, Trank – und der laufende Angriff */
   function angreifen(P, dt, canAct) {
     if (canAct && P.rollT <= 0 && P.drinkT <= 0) {
       const diving = !P.onGround && inp.held.down && !P.plunge && P.vy > -260 && !P.climbing;
-      for (const s of ["a1", "a2"]) {
-        if (diving && P.buf[s] > 0) continue; /* Runter + Angriff in der Luft: Sturzangriff statt normalem Schlag */
-        const it = P.slots[s];
-        const d = it ? Z.WEAPONS[it.id] : s === "a1" ? Z.WEAPONS.faeuste : null;
-        if (!d) { take(P, s); continue; }
-        /* W7: Oben + Angriff → Aufwärtsangriff jeder Waffe (aufwaerts.js); Bögen zielen beim Spannen nach oben (fireBow).
-           Leitern haben Vorrang (das Klettern beginnt oben schon, bevor hier etwas ankommt). */
-        if (P.buf[s] > 0 && inp.held.up && Z.upAttack && !(d.kind === "ranged" && d.shoot.charge) &&
-            (!P.act || (P.act.phase === "post" && (P.act.slot !== s || P.act.t > (P.act.def.post || 0.1) * 0.25)) || P.act.type === "shieldDown")) {
-          if (P.act) endAct(P);
-          if (Z.upAttack(P, s, it || null, d)) { P.buf[s] = 0; continue; }
-        }
-        if (d.kind === "shield") {
-          const free = !P.act || P.act.phase === "post";
-          if (P.shieldOut && P.shieldOut.slot === s) { take(P, s); continue; }
-          if (inp.held[s] && (free || P.act.slot === s)) { if (!P.act || P.act.slot !== s) { startShield(P, s, it || null, d); P.buf[s] = 0; } }
-          else if (P.buf[s] > 0 && !inp.held[s] && free) { P.buf[s] = 0; if (P.act) endAct(P); startBash(P, s, it || null, d); }
-          continue;
-        }
-        if (d.kind === "ranged" && d.shoot.charge) {
-          if (P.buf[s] > 0 && (!P.act || P.act.phase === "post")) { P.buf[s] = 0; if (P.act) endAct(P); startCharge(P, s, it, d); }
-          continue;
-        }
-        if (P.buf[s] > 0 && (!P.act || (P.act.phase === "post" && P.act.t > (P.act.def.post || 0.1) * 0.25) || (P.act.slot !== s && P.act.phase === "post"))) {
-          P.buf[s] = 0; if (P.act) endAct(P);
-          if (Z.attackMod && Z.attackMod(P, s, it, d)) continue;
-          if (d.kind === "melee") startMelee(P, s, it, d);
-          else startShot(P, s, it, d);
-        }
-      }
-      for (const s of ["s1", "s2"]) {
-        const it = P.slots[s];
-        if (!it) { take(P, s); continue; }
-        if (P.buf[s] > 0 && P.st.silence > 0) { P.buf[s] = 0; if (P.time - (P.silT || 0) > 1) { P.silT = P.time; FX.text(P.x + P.w / 2, P.y - 8, L(["Versiegelt", "Sealed"]), "#9a6aff"); A.play("ui", { vol: 0.3 }); } }
-        if (P.buf[s] > 0 && P.cd[s] <= 0 && (!P.act || P.act.phase === "post")) { P.buf[s] = 0; if (P.act) endAct(P); useSkill(P, s, it); }
-      }
-      /* Trank */
-      if (take(P, "potion")) {
-        if (P.potions > 0 && P.hp < P.hpMax && !P.act) { P.potions--; P.drinkT = 0.42; A.play("potion"); }
-        else if (P.potions <= 0) { FX.text(P.x + P.w / 2, P.y - 6, L(["Leer", "Empty"]), "#a99a8b"); A.play("ui", { vol: 0.4 }); }
-      }
+      for (const s of ["a1", "a2"]) if (!(diving && P.buf[s] > 0)) waffenhand(P, s); /* Runter + Angriff in der Luft: Sturzangriff statt normalem Schlag */
+      for (const s of ["s1", "s2"]) faehigkeit(P, s);
+      trinken(P, !P.act);
     }
     if (P.ladAtkNow) { P.ladAtkNow = false; if (P.act && P.act.type === "melee") { P.act.fromLadder = true; const tg = nearestEnemy(P, 110, true); if (tg) P.act.ladDy = U.clamp(tg.y + tg.h / 2 - (P.y + P.h - 15), -26, 26); } } /* W16 Leiter: Zielhilfe im Schacht (meleeHits) */
     if (P.act) updateAct(P, dt);
@@ -1137,52 +1151,65 @@
     const hp0 = P.hp, r = Z.wunde.los({ dmg, o: o || {}, get verlust() { return hp0 - Math.max(0, P.hp); } });
     return r === undefined ? false : r;
   };
-  function verletzen(dmg, o) {
-    const P = Z.player;
-    if (Z.godMode) return false;
-    if (typeof dmg !== "number" || isNaN(dmg)) dmg = 1; else if (dmg === Infinity) dmg = P.hpMax * 10;
-    if (!isFinite(P.hp)) P.hp = P.hpMax;
-    if ((P.iframe > 0 || P.ledge) && !o.force) {
-      if (P.dodgeT > 0 && !P.dodged && !o.hazard) {
-        P.dodged = true; P.counterT = 1.2; P.st.adrenalin = 3; Z.stats.dodges = (Z.stats.dodges || 0) + 1; Z.onPerfectDodge && Z.onPerfectDodge(P);
-        FX.stop(0.04); FX.slowmo(0.3, 0.16); FX.text(P.x + P.w / 2, P.y - 10, L(["Ausgewichen!", "Dodged!"]), "#ffe08a", true);
-        FX.ring(P.x + P.w / 2, P.y + 12, 18, "#ffe08a", 0.25, 2); A.play("parry", { vol: 0.35, rate: 1.6 }); Z.vib("dodge"); /* W20 Steuerung: perfektes Ausweichen */
-      }
-      return false;
+  /* unverwundbar im richtigen Augenblick: perfektes Ausweichen belohnen */
+  function ausgewichen(P, o) {
+    if (P.dodgeT > 0 && !P.dodged && !o.hazard) {
+      P.dodged = true; P.counterT = 1.2; P.st.adrenalin = 3; Z.stats.dodges = (Z.stats.dodges || 0) + 1; Z.onPerfectDodge && Z.onPerfectDodge(P);
+      FX.stop(0.04); FX.slowmo(0.3, 0.16); FX.text(P.x + P.w / 2, P.y - 10, L(["Ausgewichen!", "Dodged!"]), "#ffe08a", true);
+      FX.ring(P.x + P.w / 2, P.y + 12, 18, "#ffe08a", 0.25, 2); A.play("parry", { vol: 0.35, rate: 1.6 }); Z.vib("dodge"); /* W20 Steuerung: perfektes Ausweichen */
     }
-    const fromX = o.x != null ? o.x : P.x + P.w / 2 + P.face;
-    const fromFront = (fromX > P.x + P.w / 2) === (P.face > 0);
-    /* Schild */
-    if (P.act && (P.act.type === "shield" || (P.act.bash && P.act.phase !== "post")) && (fromFront || P.act.d.shield.allround) && !o.unblockable) {
-      const sh = P.act.d.shield;
-      if (P.parryT > 0 && o.parryable !== false) {
-        A.play("parry", { vol: 0.8 }); FX.stop(0.1); FX.flashScreen("#fff3c0", 0.25); FX.ring(P.x + P.w / 2 + P.face * 8, P.y + 12, 26, "#ffe08a", 0.3, 3);
-        FX.burst(P.x + P.w / 2 + P.face * 8, P.y + 12, 14, { col: ["#fff", "#ffd27a"], sp: 160, life: 0.3, size: 2, kind: "spark", add: true });
-        FX.text(P.x + P.w / 2, P.y - 8, L(["Parade!", "Parry!"]), "#ffe08a", true);
-        if (o.attacker && !o.attacker.dead) { addStatus(o.attacker, "stun", sh.parryStun * (Z.has("langerSchatten") ? 1.5 : 1)); Z.hitEnemy(o.attacker, dmgOf(P, P.act.it, sh.bash * 1.5), { kb: 160, src: "parry", crit: true }); }
-        if (o.proj) { o.proj.owner = "p"; o.proj.vx *= -1.3; o.proj.vy *= -0.5; o.proj.dmg = dmgOf(P, P.act.it, 12) * (sh.reflectMul || 1.5); o.proj.hits = new Set(); o.proj.reflected = true; }
-        if (P.act.it && Z.metaLvl(P.act.it.id) >= 3) { if (P.act.it.id === "turmschild") Z.healPlayer(P.hpMax * 0.04); if (P.act.it.id === "goldschild") P.iframe = 2; }
-        if (Z.has("bollwerk")) Z.healPlayer(P.hpMax * 0.03);
-        Z.stats.parries = (Z.stats.parries || 0) + 1; P.act.parried = true; Z.vib("parry"); /* W20 Steuerung */
-        if (Z.shieldHook) Z.shieldHook("parry", P, o);
-        return false;
-      }
-      const through = dmg * Math.min(1, 1 - sh.block + (Z.blockLeak ? Z.blockLeak() : 0));
-      Z.vib("block"); /* W20 Steuerung */ A.play("block", { vol: 0.7 }); FX.burst(P.x + P.w / 2 + P.face * 8, P.y + 12, 8, { col: "#ffe0a0", sp: 110, life: 0.25, size: 1.6, kind: "spark", add: true });
-      P.vx = -P.face * 120; FX.addShake(2); FX.stop(0.04);
-      if (sh.thorns && o.attacker && !o.attacker.dead) Z.hitEnemy(o.attacker, dmg * sh.thorns, { kb: 60, src: "thorns", eff: Z.metaLvl("dornenschild") >= 3 ? { bleed: 1 } : null });
-      if (Z.has("bollwerk")) Z.healPlayer(P.hpMax * 0.03);
-      if (Z.shieldHook && Z.shieldHook("block", P, o, dmg) === "reflect") return false;
-      if (o.proj) o.proj.dead = true;
-      if (through < 1) return false;
-      dmg = through;
-    }
-    /* Ausweichen während der Rolle (iframe) bereits oben. Schaden berechnen */
+  }
+  /* Parade: betäubt den Angreifer, wirft Geschosse zurück */
+  function pariert(P, o, dmg, sh) {
+    A.play("parry", { vol: 0.8 }); FX.stop(0.1); FX.flashScreen("#fff3c0", 0.25); FX.ring(P.x + P.w / 2 + P.face * 8, P.y + 12, 26, "#ffe08a", 0.3, 3);
+    FX.burst(P.x + P.w / 2 + P.face * 8, P.y + 12, 14, { col: ["#fff", "#ffd27a"], sp: 160, life: 0.3, size: 2, kind: "spark", add: true });
+    FX.text(P.x + P.w / 2, P.y - 8, L(["Parade!", "Parry!"]), "#ffe08a", true);
+    if (o.attacker && !o.attacker.dead) { addStatus(o.attacker, "stun", sh.parryStun * (Z.has("langerSchatten") ? 1.5 : 1)); Z.hitEnemy(o.attacker, dmgOf(P, P.act.it, sh.bash * 1.5), { kb: 160, src: "parry", crit: true }); }
+    if (o.proj) { o.proj.owner = "p"; o.proj.vx *= -1.3; o.proj.vy *= -0.5; o.proj.dmg = dmgOf(P, P.act.it, 12) * (sh.reflectMul || 1.5); o.proj.hits = new Set(); o.proj.reflected = true; }
+    if (P.act.it && Z.metaLvl(P.act.it.id) >= 3) { if (P.act.it.id === "turmschild") Z.healPlayer(P.hpMax * 0.04); if (P.act.it.id === "goldschild") P.iframe = 2; }
+    if (Z.has("bollwerk")) Z.healPlayer(P.hpMax * 0.03);
+    Z.stats.parries = (Z.stats.parries || 0) + 1; P.act.parried = true; Z.vib("parry"); /* W20 Steuerung */
+    if (Z.shieldHook) Z.shieldHook("parry", P, o);
+  }
+  /* Schild vor der Brust: 0 = nichts kommt durch, sonst der Rest des Schadens */
+  function geblockt(P, o, dmg) {
+    const sh = P.act.d.shield;
+    if (P.parryT > 0 && o.parryable !== false) { pariert(P, o, dmg, sh); return 0; }
+    const through = dmg * Math.min(1, 1 - sh.block + (Z.blockLeak ? Z.blockLeak() : 0));
+    Z.vib("block"); /* W20 Steuerung */ A.play("block", { vol: 0.7 }); FX.burst(P.x + P.w / 2 + P.face * 8, P.y + 12, 8, { col: "#ffe0a0", sp: 110, life: 0.25, size: 1.6, kind: "spark", add: true });
+    P.vx = -P.face * 120; FX.addShake(2); FX.stop(0.04);
+    if (sh.thorns && o.attacker && !o.attacker.dead) Z.hitEnemy(o.attacker, dmg * sh.thorns, { kb: 60, src: "thorns", eff: Z.metaLvl("dornenschild") >= 3 ? { bleed: 1 } : null });
+    if (Z.has("bollwerk")) Z.healPlayer(P.hpMax * 0.03);
+    if (Z.shieldHook && Z.shieldHook("block", P, o, dmg) === "reflect") return 0;
+    if (o.proj) o.proj.dead = true;
+    return through < 1 ? 0 : through;
+  }
+  function schadenFaktor(P, o) {
     let m = 1;
     if (Z.has("zerbrechlich")) m *= 1.5;
     if (Z.has("steinhaut")) m *= 0.75;
     if (["a1", "a2"].some(s => Z.hasAff(P.slots[s], "gepanzert"))) m *= 0.88;
     if (o.attacker && o.attacker.st.weak > 0) m *= 0.6;
+    return m;
+  }
+  /* kein Leben mehr: einmal „Noch nicht.“ – sonst Tod */
+  function amEnde(P, o) {
+    if (Z.has("nochnicht") && !P.revived) {
+      P.revived = true; P.hp = Math.round(P.hpMax * 0.5); P.iframe = 2.5; P.curse = 0;
+      FX.flashScreen("#ff8a3a", 0.6); FX.text(P.x + P.w / 2, P.y - 16, L(["„Noch nicht.“", '"Not yet."']), "#ffb070", true); A.play("roar", { vol: 0.5 });
+      for (const e of Z.enemies) if (!e.dead && U.dist(P.x, P.y, e.x, e.y) < 120) { addStatus(e, "stun", 1.5); e.vx = U.sign(e.x - P.x) * 250; }
+    } else { P.hp = 0; Z.onPlayerDeath && Z.onPlayerDeath(o); }
+  }
+  function verletzen(dmg, o) {
+    const P = Z.player;
+    if (Z.godMode) return false;
+    if (typeof dmg !== "number" || isNaN(dmg)) dmg = 1; else if (dmg === Infinity) dmg = P.hpMax * 10;
+    if (!isFinite(P.hp)) P.hp = P.hpMax;
+    if ((P.iframe > 0 || P.ledge) && !o.force) { ausgewichen(P, o); return false; }
+    const fromX = o.x != null ? o.x : P.x + P.w / 2 + P.face;
+    const fromFront = (fromX > P.x + P.w / 2) === (P.face > 0);
+    if (P.act && (P.act.type === "shield" || (P.act.bash && P.act.phase !== "post")) && (fromFront || P.act.d.shield.allround) && !o.unblockable) { dmg = geblockt(P, o, dmg); if (!dmg) return false; }
+    const m = schadenFaktor(P, o);
     if (P.curse > 0 && !o.hazard) { dmg = P.hp + 999; FX.text(P.x + P.w / 2, P.y - 12, L(["Fluch!", "Curse!"]), "#c040ff", true); }
     dmg = Math.max(1, Math.round(dmg * m));
     P.hp -= dmg; P.dmgTaken += dmg;
@@ -1198,13 +1225,7 @@
     if (Z.has("dornen") && o.attacker && !o.attacker.dead && o.melee) Z.hitEnemy(o.attacker, dmg * 0.6, { kb: 40, src: "thorns" });
     if (o.eff) for (const k in o.eff) addStatus(P, k, o.eff[k], true);
     if (P.hp <= P.hpMax * 0.3 && Z.has("rexTreue") && !P.rexUsed) { P.rexUsed = true; Z.spawnAlly("rex", P.x, P.y + P.h - 14, { dmg: 10, life: 10 }); A.play("bark"); }
-    if (P.hp <= 0) {
-      if (Z.has("nochnicht") && !P.revived) {
-        P.revived = true; P.hp = Math.round(P.hpMax * 0.5); P.iframe = 2.5; P.curse = 0;
-        FX.flashScreen("#ff8a3a", 0.6); FX.text(P.x + P.w / 2, P.y - 16, L(["„Noch nicht.“", '"Not yet."']), "#ffb070", true); A.play("roar", { vol: 0.5 });
-        for (const e of Z.enemies) if (!e.dead && U.dist(P.x, P.y, e.x, e.y) < 120) { addStatus(e, "stun", 1.5); e.vx = U.sign(e.x - P.x) * 250; }
-      } else { P.hp = 0; Z.onPlayerDeath && Z.onPlayerDeath(o); }
-    }
+    if (P.hp <= 0) amEnde(P, o);
     return true;
   }
 

@@ -137,11 +137,7 @@
     g.globalCompositeOperation = "destination-in"; const gv = g.createLinearGradient(0, 0, 0, 256); gv.addColorStop(0, "rgba(0,0,0,.9)"); gv.addColorStop(0.55, "rgba(0,0,0,.45)"); gv.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gv; g.fillRect(0, 0, 64, 256);
     return (STRAHL = cv);
   }
-  function punktSpr() {
-    if (PUNKT) return PUNKT;
-    const cv = mkCv(16, 16), g = cv.getContext("2d"), gr = g.createRadialGradient(8, 8, 0, 8, 8, 8); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.4, "rgba(255,255,255,.5)"); gr.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = gr; g.fillRect(0, 0, 16, 16); return (PUNKT = cv);
-  }
+  const punktSpr = () => PUNKT || (PUNKT = Z.U.fleck(16, [[0, "rgba(255,255,255,1)"], [0.4, "rgba(255,255,255,.5)"], [1, "rgba(255,255,255,0)"]]));
   /* eingefärbte Fassung (einmal je Farbe) */
   const TON = {};
   function getoent(spr, key, rgb) {
@@ -248,12 +244,7 @@
   /* Silhouetten weichen Figuren und Geschossen: weiches Loch um jede (Puffer in Weltmaß / F) */
   /* Figuren und Geschosse: EIN Durchgang mit vorgezeichnetem weichem Loch-Bildchen (destination-out), keine Verläufe je Figur */
   let LOCH = null;
-  function lochSpr() {
-    if (LOCH) return LOCH;
-    const cv = mkCv(64, 64), g = cv.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(0.5, "rgba(0,0,0,.85)"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-    return (LOCH = cv);
-  }
+  const lochSpr = () => LOCH || (LOCH = Z.U.fleck(64, [[0, "rgba(0,0,0,1)"], [0.5, "rgba(0,0,0,.85)"], [1, "rgba(0,0,0,0)"]]));
   function loecher(g, cam, F) {
     const spr = lochSpr(), W = g.canvas.width, H = g.canvas.height; let n = 0;
     g.globalCompositeOperation = "destination-out"; g.globalAlpha = 1;

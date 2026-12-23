@@ -12,7 +12,7 @@
     const n = parseInt(m[1], 16), f = [(n >> 16) & 255, (n >> 8) & 255, n & 255], hoch = Math.max(f[0], f[1], f[2]), tief = Math.min(f[0], f[1], f[2]);
     if (hoch - tief < 31) return [255, 200, 90]; return f[2] === hoch && f[1] > f[0] - 20 || hoch < 115 ? GLUT : f;
   }
-  const HOF = (() => { const cv = document.createElement("canvas"); cv.width = cv.height = 64; const g = cv.getContext("2d"), v = g.createRadialGradient(32, 32, 0, 32, 32, 32); v.addColorStop(0, "rgba(4,2,6,1)"); v.addColorStop(0.55, "rgba(4,2,6,.55)"); v.addColorStop(1, "rgba(4,2,6,0)"); g.fillStyle = v; g.fillRect(0, 0, 64, 64); return cv; })();
+  const HOF = Z.U.fleck(64, [[0, "rgba(4,2,6,1)"], [0.55, "rgba(4,2,6,.55)"], [1, "rgba(4,2,6,0)"]]);
   function hof(c, x, y, rx, ry, a) { const v = c.globalAlpha; c.globalAlpha = v * a; c.drawImage(HOF, x - rx, y - ry, rx * 2, ry * 2); c.globalAlpha = v; }
   function krone(c, x, y, f, lv) {
     if (lv >= 1) Z.draw.glow(c, x, y - 2, 7, rgba(f, 0.22), 1);

@@ -724,7 +724,7 @@
     front(c, s, t) { c.globalCompositeOperation = "lighter"; const out = Math.min(1, (s.life - s.t) / 3); for (const m of s.m) { const on = clamp((s.t - 0.6 - m.i * 0.45) / 0.4, 0, 1), pul = 0.7 + 0.3 * Math.sin(t * 3 + m.i); glow(c, m.x, m.y - m.h, 9, m.col.replace("#", "") && hexA(m.col), on * pul * 0.6 * out); } },
     light(add, s) { for (const m of s.m) if (s.t > 0.6 + m.i * 0.45) add(m.x, m.y - m.h, 22, m.col, 0.25); },
     at: s => s.m[0] });
-  function hexA(h) { const n = parseInt(h.slice(1), 16); return "rgba(" + (n >> 16) + "," + ((n >> 8) & 255) + "," + (n & 255) + ",1)"; }
+  const hexA = h => Z.U.rgba(h, 1);
 
   /* ======================= ABLAUF ======================= */
   const BYID = {}; for (const d of DEFS) BYID[d.id] = d;

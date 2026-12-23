@@ -394,10 +394,11 @@
     const g = BY[k.g]; if (!g) return;
     const x = k.x, y = k.y, id = g.props[0];
     c.save(); c.globalAlpha = k.alpha;
-    if (g.art === "amboss") { c.fillStyle = "#3a3a40"; c.fillRect(x + 8, y - 7, 6, 7); c.fillRect(x + 4, y - 11, 14, 4); }
+    if (g.art === "amboss") Z.gfx.requisite(c, "anvil", x + 14, y, t);
+    if (g.art === "kaefig" && !k.frei) Z.gfx.requisite(c, "zelle_hinten", x, y, t);
     try { Z.drawNPC(c, id, x, y, t, -1); } catch (_) {}
     if (!k.frei) {
-      if (g.art === "kaefig") { c.strokeStyle = "#5a4a3a"; c.lineWidth = 1.4; for (let i = -3; i <= 3; i++) { c.beginPath(); c.moveTo(x + i * 4, y); c.lineTo(x + i * 4, y - 34); c.stroke(); } c.fillStyle = "#4a3a2a"; c.fillRect(x - 14, y - 36, 28, 3); c.fillRect(x - 14, y - 1.5, 28, 2); }
+      if (g.art === "kaefig") Z.gfx.requisite(c, "zelle", x, y, t);
       else if (g.art === "seil") { c.strokeStyle = "#a08050"; c.lineWidth = 1.6; for (const dy of [10, 15, 20]) { c.beginPath(); c.moveTo(x - 6, y - dy); c.lineTo(x + 6, y - dy - 1.5); c.stroke(); } c.beginPath(); c.moveTo(x + 5, y - 20); c.lineTo(x + 14, y - 40); c.stroke(); }
       else if (g.art === "ranken") { c.strokeStyle = "#5a7a2a"; c.lineWidth = 1.5; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(x - 8 + i * 5, y); c.quadraticCurveTo(x - 10 + i * 6 + Math.sin(t * 2 + i) * 1.5, y - 14, x + 6 - i * 4, y - 22 - i * 2); c.stroke(); } for (let i = 0; i < 5; i++) circ(c, x - 6 + i * 3, y - 12 - (i % 3) * 5, 1.3, "#7a9a3a"); }
       if (!lo() && g.art !== "amboss") { c.globalCompositeOperation = "lighter"; glow(c, x, y - 16, 22 + Math.sin(t * 3) * 3, "rgba(255,190,90,.18)"); c.globalCompositeOperation = "source-over"; }

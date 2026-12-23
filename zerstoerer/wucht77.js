@@ -73,23 +73,24 @@
   /* ---------- 2. Kritische Treffer: Glanzstern + Schnitt ---------- */
   const sterne = [];
   /* ---------- 3. Boss-Zoom-Puls ---------- */
+  /* Ein gemeinsamer Zoom-Puls der Spielleinwand (CSS, kein Kachel-Neubau) für Boss-Treffer hier und Krits/Todesstöße in
+     wucht115.js. zoomPuls(x, y, stärke, dauer) → true, wenn er beginnt; Schalter „Zoom-Puls“ aus beendet ihn sofort. */
   const Zm = { t: 9, dur: 0.26, amp: 0, ox: 50, oy: 50, last: -9, an: false };
-  function zoomPuls(x, y, amp) {
-    if (S().zoom77 === false || ruhig() || Z.shakeK() <= 0 || spielZeit - Zm.last < 0.7) return;
-    const cam = Z.cam; if (!cam || !cam.w) return;
-    Zm.last = spielZeit; Zm.t = 0; Zm.amp = amp * Z.shakeK();
+  function zoomPuls(x, y, amp, dur) {
+    const cam = Z.cam; if (S().zoom77 === false || ruhig() || Z.shakeK() <= 0 || Zm.an || spielZeit - Zm.last < (dur ? 0.6 : 0.7) || !cam || !cam.w) return false;
+    Zm.last = spielZeit; Zm.t = 0; Zm.amp = amp * Z.shakeK(); Zm.dur = dur || 0.26;
     Zm.ox = Math.max(10, Math.min(90, (x - cam.x) / cam.w * 100)); Zm.oy = Math.max(10, Math.min(90, (y - cam.y) / cam.h * 100));
-    stat.zoom++;
+    return true;
   }
   function zoomSetzen(dtReal) {
     const cv = document.getElementById("cv"); if (!cv) return;
-    if (Zm.t >= Zm.dur) { if (Zm.an) { cv.style.transform = ""; cv.style.transformOrigin = ""; Zm.an = false; } return; }
+    if (Zm.t >= Zm.dur || S().zoom77 === false) { Zm.t = 9; if (Zm.an) { cv.style.transform = ""; cv.style.transformOrigin = ""; Zm.an = false; } return; }
     Zm.t += dtReal;
     const u = Math.min(1, Zm.t / Zm.dur), env = u < 0.15 ? u / 0.15 : Math.pow(1 - (u - 0.15) / 0.85, 2);
-    const s = 1 + Zm.amp * env;
     cv.style.transformOrigin = Zm.ox.toFixed(1) + "% " + Zm.oy.toFixed(1) + "%";
-    cv.style.transform = u >= 1 ? "" : "scale(" + s.toFixed(4) + ")"; Zm.an = u < 1;
+    cv.style.transform = u >= 1 ? "" : "scale(" + (1 + Zm.amp * env).toFixed(4) + ")"; Zm.an = u < 1;
   }
+  Z.zoomPuls = zoomPuls;
   Z.haken.aussen("hitEnemy", "w77-wucht", function (a, weiter) {
     const e = a[0], o = a[2] || {};
     const phase0 = e && e.phase;
@@ -108,7 +109,7 @@
         for (let i = T.length - 1; i >= 0 && i >= T.length - 4; i--) { const t = T[i]; if (t.big && t.t < 0.12 && Math.abs(t.x - cx) < 30) { t._bump = Math.max(t._bump || 0, 0.22); break; } }
         if (Z.lightFlash) Z.lightFlash(cx, cy, 44, "#ffe0a0", 0.45, 0.16);
       }
-      if (e.def && e.def.boss && (o.heavy || o.crit || (e.phase !== phase0 && phase0 != null) || e.dead)) zoomPuls(cx, cy, e.dead ? 0.035 : o.crit ? 0.025 : 0.018);
+      if (e.def && e.def.boss && (o.heavy || o.crit || (e.phase !== phase0 && phase0 != null) || e.dead) && zoomPuls(cx, cy, e.dead ? 0.035 : o.crit ? 0.025 : 0.018)) stat.zoom++;
     } catch (err) { if (!stat.f2) { stat.f2 = 1; console.error("W77", err); } }
     return r;
   });

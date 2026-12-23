@@ -246,11 +246,18 @@
     /* Grundlicht: Bosse saufen in dunklen Räumen nicht ab */
     { const h = g.hoehe || e.h, w = g.breite || e.w, m = g.schwebt ? -e.h * 0.5 / B.gr : -h * 0.42, k = d.boss ? 0 : 46 / B.gr, f = g.lichtf || "#f0d0b0"; B.licht((g.mitte || 0) + w * 0.12, m, w * 0.5 + 44 + k, f, (d.boss ? 0.58 : 0.6) * B.al); B.licht(-w * 0.2, m, w * 0.42 + 30 + k, f, (d.boss ? 0.38 : 0.4) * B.al); }
   }
-  BG.zeichne = function (c, e, time, still) {
-    const g = nach(e); if (!g) return false;
-    if (g.variante) { const v = g.variante(e), l = g.varianten || (g.varianten = {}); g.teile = l[v] || (l[v] = g.bau(M, teil, g.look(e))); } /* gleiche Gestalt, andere Farben */
-    if (!g.teile) g.teile = g.bau(M, teil);
-    const d = e.def, S = zustand(e, time), P = Z.player;
+  function boden(c, e, still, g, d) {
+    /* Boden: großer, weicher Schatten; fliegend kleiner und blasser */
+    if (!still) hinter(c, e, g);
+    c.save(); c.translate(B.cx, B.fy); c.globalAlpha *= B.al; c.scale(B.f * B.gr, B.gr);
+    if (B.blitz > 0) blitzOrt(c, e);
+    try { g.zeichne(c, B); } finally { c.restore(); }
+    if (Z.bossWucht && !still) { Z.bossWucht.spurenZeichnen(c, B); Z.bossWucht.landung(B); }
+    if (B.blitz > 0 && e.tref && !still) B.leucht(c, e.tref[0], e.tref[1], 30 + 16 * B.blitz, "#ffd9a0", 0.5 * B.blitz * B.al);
+    grundlicht(e, g, d);
+  }
+  /* Maße, Uhr und Lage des Bosses für dieses Bild; gibt die laufende Szene zurück (Auftritt, Tod) */
+  function umstaende(e, g, d, S, time, still) {
     B.e = e; B.S = S; S.zuletzt = time; B.d = d; B.dt = S.dt; B.t = time; B.still = !!still; B.gr = g.gr || 1; B.ps = still ? Math.max(1.5, (still.ps || 3) * B.gr) : dichte(B.gr); B.g = g;
     B.ruhig = !!(ruhigM && ruhigM.matches) || !!(Z.settings && Z.settings.shake === 0);
     B.stufe = Z.gq && Z.gq.lean ? 0 : Z.gfx && Z.gfx.lq ? Z.gfx.lq() : 2;
@@ -261,28 +268,38 @@
     const sz = Z.w30boss && Z.w30boss.szene ? Z.w30boss.szene(e) : null; if (sz) { S.szene = 1; B.auf = sz.auf; B.cx += sz.versatz.dx; B.fy += sz.versatz.dy; }
     if (B.starr) B.dt = S.dt = 0; if (!B.starr) S.uhr = (S.uhr || 0) + S.dt; B.u = still ? time : S.uhr;
     B.kombo = B.kombo || 0; B.boden = !(d.fly && !e.grounded) || e.onGround; B.luft = !!(d.fly && d.grounded && !e.grounded && !e.onGround) || (!d.fly && e.onGround === false);
-    const wz = drehen(e, g, S);
+    return sz;
+  }
+  /* wie er auf den Helden, Treffer und Atem reagiert */
+  function regung(e, S, P, wz, still) {
     /* Spieler im Koordinatensystem des Bosses */
     B.px = P && !still ? (P.x + P.w / 2 - B.cx) * wz / B.gr : 90; B.py = P && !still ? (P.y + P.h * 0.4 - B.fy) / B.gr : -18;
     B.treffer = B.feder("treffer", 0, 160, 12); if (e.flash > 0 && !(S.pf > 0)) { S.f["treffer'"] = 7; } S.pf = e.flash || 0;
     B.blitz = e.flash > 0 ? Math.min(1, e.flash / 0.07) : 0;
     B.atem = Math.sin(B.u * (B.wut ? 3.1 : 1.6) + 1);
+  }
+  function deckkraft(e, g, S, sz) {
     let al = e.hidden > 0 ? 0.0 : 1; if (e.spawnT > 0) al *= 1 - e.spawnT / 0.4;
     if (e.dead) al *= g.totDauer === 0 ? 1 : 1 - glatt(B.totT, (g.totDauer || 2.4) * 0.62, g.totDauer || 2.4);
     if (sz) al *= sz.versatz.a;
     B.al = B.folge("al", al, e.hidden > 0 ? 14 : 30); if (S.neu) B.al = S.f.al = al;
+  }
+  /* Zerfall: Asche und Glut steigen auf, bevor die Gestalt vergeht */
+  function zerfall(e, g, still) {
+    if (B.tot && g.totDauer > 0 && !still && B.stufe >= 1 && B.totT > g.totDauer - 1.5 && B.totT < g.totDauer) for (let i = 0; i < 3; i++) B.funke(60, (Z.R() - 0.5) * (g.breite || e.w) * 0.8, -Z.R() * (g.hoehe || e.h) * 0.7, { vx: (Z.R() - 0.5) * 24, vy: -24 - Z.R() * 40, life: 1.3, size: 1.4 + Z.R() * 1.6, col: Z.R() < 0.6 ? "#4a403c" : g.asche || "#ffb060", kind: Z.R() < 0.6 ? "dot" : "glow", add: Z.R() > 0.6, g: -16, drag: 0.96 });
+  }
+  BG.zeichne = function (c, e, time, still) {
+    const g = nach(e); if (!g) return false;
+    if (g.variante) { const v = g.variante(e), l = g.varianten || (g.varianten = {}); g.teile = l[v] || (l[v] = g.bau(M, teil, g.look(e))); } /* gleiche Gestalt, andere Farben */
+    if (!g.teile) g.teile = g.bau(M, teil);
+    const d = e.def, S = zustand(e, time), P = Z.player;
+    const sz = umstaende(e, g, d, S, time, still);
+    regung(e, S, P, drehen(e, g, S), still);
+    deckkraft(e, g, S, sz);
     if (B.al <= 0.004) return true;
     sturz(e, still, g, d, S);
-    /* Boden: großer, weicher Schatten; fliegend kleiner und blasser */
-    if (!still) hinter(c, e, g);
-    c.save(); c.translate(B.cx, B.fy); c.globalAlpha *= B.al; c.scale(B.f * B.gr, B.gr);
-    if (B.blitz > 0) blitzOrt(c, e);
-    try { g.zeichne(c, B); } finally { c.restore(); }
-    if (Z.bossWucht && !still) { Z.bossWucht.spurenZeichnen(c, B); Z.bossWucht.landung(B); }
-    if (B.blitz > 0 && e.tref && !still) B.leucht(c, e.tref[0], e.tref[1], 30 + 16 * B.blitz, "#ffd9a0", 0.5 * B.blitz * B.al);
-    grundlicht(e, g, d);
-    /* Zerfall: Asche und Glut steigen auf, bevor die Gestalt vergeht */
-    if (B.tot && g.totDauer > 0 && !still && B.stufe >= 1 && B.totT > g.totDauer - 1.5 && B.totT < g.totDauer) for (let i = 0; i < 3; i++) B.funke(60, (Z.R() - 0.5) * (g.breite || e.w) * 0.8, -Z.R() * (g.hoehe || e.h) * 0.7, { vx: (Z.R() - 0.5) * 24, vy: -24 - Z.R() * 40, life: 1.3, size: 1.4 + Z.R() * 1.6, col: Z.R() < 0.6 ? "#4a403c" : g.asche || "#ffb060", kind: Z.R() < 0.6 ? "dot" : "glow", add: Z.R() > 0.6, g: -16, drag: 0.96 });
+    boden(c, e, still, g, d);
+    zerfall(e, g, still);
     BG.zaehler.bild++; return true;
   };
   let hof = null;

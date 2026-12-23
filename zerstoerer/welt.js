@@ -3478,9 +3478,8 @@
      [{x0,x1,y0,y1}] Aufwindschächte (nur mit glide) }. Nebelgitter und rissige Böden öffnet der Aufrufer über die Kacheln.
      Zwischenknoten (an der Wand, an der Öse, oben im Aufwind) sind keine Stehplätze; sie gehören nur zur Runen-Prüfung.
      Ohne ab läuft die Prüfung genau wie bisher. */
-  function validate(lv, ab, comfy) {
-    /* W13: comfy = „bequeme“ Reichweite für echte Spieler/Handheld: höchstens 4 hoch (5/4/3 weit), waagrecht 5 weit */
-    const UPN = comfy ? 4 : 6, WIDE = comfy ? 5 : 7;
+  /* Kachelgitter der Prüfung: Karte einmal umgesetzt, dazu die Fragen „frei?“, „Stehplatz?“, „wohin falle ich?“ */
+  function pruefGitter(lv) {
     /* Abgrund zählt als unbetretbar, bröckelnde Stege und Fährstrecken wie Stege */
     const W = lv.W, H = lv.H, N = W * H;
     /* Kacheln einmal vorab umsetzen (schneller als je Abfrage über lv.get – die großen Karten haben 2–3× so viele Plätze) */
@@ -3492,25 +3491,25 @@
     const canStand0 = (x, y) => passable(g(x, y)) && g(x, y) !== 2 && g(x, y) !== 8 && passable(g(x, y - 1)) && (g(x, y + 1) === 1 || g(x, y + 1) === 2 || g(x, y + 1) === 7 || g(x, y + 1) === 8 || g(x, y + 1) === 4 || g(x, y) === 4);
     const csA = new Uint8Array(N); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (canStand0(x, y)) csA[y * W + x] = 1;
     const canStand = (x, y) => x >= 0 && y >= 0 && x < W && y < H && csA[y * W + x] === 1;
-    const seen = new Uint8Array(N), q = [], ea = [], eb = [];
-    let from = -1;
-    const push = (x, y) => { if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return; const i = y * W + x; if (!canStand(x, y)) return; if (from >= 0 && from !== i) { ea.push(from); eb.push(i); } if (seen[i]) return; seen[i] = 1; q.push(i); };
     /* freier Körperplatz (2 Kacheln hoch) */
     const body = (x, y) => air(g(x, y)) && air(g(x, y - 1));
     /* Fallen: bis zum ersten Halt; Gefahren (Abgrund, Flüssigkeit) beenden den Fall ohne Halt */
     const fall = (x, y) => { let yy = y; while (yy < H - 1 && passable(g(x, yy + 1)) && g(x, yy + 1) !== 2 && g(x, yy + 1) !== 8 && g(x, yy + 1) !== 4) yy++; return yy; };
     const colFree = (x, ya, yb) => { for (let y = ya; y <= yb; y++) if (!air(g(x, y))) return false; return true; };
-    const RA = ab ? runeMoves(ab, { W, H, g, passable, air, canStand, push, seen, q, fall, colFree, body, setFrom: v => (from = v), edge: (a, b) => { ea.push(a); eb.push(b); } }) : null;
-    push(lv.start.x, lv.start.y);
-    while (q.length) {
-      const i = q.pop(), x = i % W, y = (i / W) | 0; from = i;
-      const virt = RA ? !canStand(x, y) : false;
-      if (RA) RA.node(x, y, virt, i);
-      if (virt) continue;
+    return { W, H, N, g, passable, air, canStand, body, fall, colFree };
+  }
+  /* Bewegungen von einem Platz aus – jede meldet die Plätze, die sie erreicht, an push */
+  function schritte(k, push, comfy) {
+    const { g, passable, air, canStand, body, fall, colFree } = k;
+    /* W13: comfy = „bequeme“ Reichweite für echte Spieler/Handheld: höchstens 4 hoch (5/4/3 weit), waagrecht 5 weit */
+    const UPN = comfy ? 4 : 6, WIDE = comfy ? 5 : 7;
+    const leiter = (x, y) => {
       /* Leiter hinauf / hinunter */
       if (g(x, y) === 4 || g(x, y - 1) === 4) { let yy = y; while (g(x, yy - 1) === 4 || (g(x, yy) === 4 && passable(g(x, yy - 1)))) { yy--; push(x, yy); if (yy < 1) break; } }
       if (g(x, y + 1) === 4) { let yy = y + 1; while (g(x, yy) === 4) { push(x, yy); yy++; } push(x, fall(x, yy - 1)); }
       if (g(x, y) === 4 && g(x, y + 1) === 4) { let yy = y + 1; while (g(x, yy) === 4) { push(x, yy); yy++; } push(x, fall(x, yy - 1)); }
+    };
+    const laufen = (x, y) => {
       /* Laufen und von Kanten fallen (mit etwas Steuerung in der Luft, aber nicht durch Wände) */
       for (let d = -1; d <= 1; d += 2) { /* W39 Leistung: ohne Array je Knoten */
         const nx = x + d;
@@ -3525,8 +3524,12 @@
           if (canStand(fx, fy)) push(fx, fy);
         }
       }
+    };
+    const durchStege = (x, y) => {
       /* Durch Stege fallen */
       if (g(x, y + 1) === 2 || g(x, y + 1) === 8) push(x, fall(x, y + 1));
+    };
+    const hochspringen = (x, y) => {
       /* Springen nach oben: Kopfraum über dem Startplatz frei, dann waagrecht in Zielhöhe (Füße und Kopf frei) */
       for (let dy = 1; dy <= UPN; dy++) {
         if (!passable(g(x, y - dy - 1)) && g(x, y - dy - 1) !== 2) break;
@@ -3539,6 +3542,8 @@
           if (ok) push(tx, ty);
         }
       }
+    };
+    const weitspringen = (x, y) => {
       /* weite Sprünge auf gleicher Höhe / nach unten: über die Lücke in Kopfhöhe, dann senkrecht hinab */
       for (let dx = -WIDE; dx <= WIDE; dx++) {
         if (!dx) continue;
@@ -3548,29 +3553,49 @@
         const tx = x + dx;
         for (let dy = 0; dy <= 4; dy++) { const ty = y + dy; if (!colFree(tx, y - 1, ty)) break; if (canStand(tx, ty)) { push(tx, ty); break; } }
       }
+    };
+    return [leiter, laufen, durchStege, hochspringen, weitspringen];
+  }
+  /* rückwärts über die Kanten: alle Plätze, von denen aus die Zielplätze erreichbar sind */
+  function rueckwaerts(N, ea, eb) {
+    const head = new Int32Array(N).fill(-1), nxt = new Int32Array(ea.length);
+    for (let k = 0; k < ea.length; k++) { nxt[k] = head[eb[k]]; head[eb[k]] = k; }
+    return ziele => {
+      const da = new Uint8Array(N), q = []; for (const id of ziele) if (!da[id]) { da[id] = 1; q.push(id); }
+      while (q.length) { const id = q.pop(); for (let e = head[id]; e >= 0; e = nxt[e]) { const p = ea[e]; if (!da[p]) { da[p] = 1; q.push(p); } } }
+      return da;
+    };
+  }
+  function validate(lv, ab, comfy) {
+    const k = pruefGitter(lv), { W, H, N, g, passable, air, canStand, body, fall, colFree } = k;
+    const seen = new Uint8Array(N), q = [], ea = [], eb = [];
+    let from = -1;
+    const push = (x, y) => { if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return; const i = y * W + x; if (!canStand(x, y)) return; if (from >= 0 && from !== i) { ea.push(from); eb.push(i); } if (seen[i]) return; seen[i] = 1; q.push(i); };
+    const RA = ab ? runeMoves(ab, { W, H, g, passable, air, canStand, push, seen, q, fall, colFree, body, setFrom: v => (from = v), edge: (a, b) => { ea.push(a); eb.push(b); } }) : null;
+    const wege = schritte(k, push, comfy);
+    push(lv.start.x, lv.start.y);
+    while (q.length) {
+      const i = q.pop(), x = i % W, y = (i / W) | 0; from = i;
+      const virt = RA ? !canStand(x, y) : false;
+      if (RA) RA.node(x, y, virt, i);
+      if (!virt) for (let w = 0; w < wege.length; w++) wege[w](x, y);
     }
     from = -1;
     lv.reach = seen;
     if (lv._wantEdges) lv._edges = [ea, eb]; /* Kartengraph-Analyse (Tests): Kachelkanten mitgeben */
-    const exits = lv.doors.filter(d => d.kind === "exit");
-    for (const d of exits) if (!seen[d.y * W + d.x]) return false;
-    /* Rückweg: rückwärts von den Ausgängen über dieselben Kanten */
-    const head = new Int32Array(N).fill(-1), nxt = new Int32Array(ea.length);
-    for (let k = 0; k < ea.length; k++) { nxt[k] = head[eb[k]]; head[eb[k]] = k; }
-    const back = new Uint8Array(N), bq = [];
-    for (const d of exits) { const id = d.y * W + d.x; if (!back[id]) { back[id] = 1; bq.push(id); } }
-    while (bq.length) { const id = bq.pop(); for (let e = head[id]; e >= 0; e = nxt[e]) { const p = ea[e]; if (!back[p]) { back[p] = 1; bq.push(p); } } }
-    lv.back = back; lv.stuck = [];
-    for (let k = 0; k < N; k++) if (seen[k] && !back[k] && (!ab || canStand(k % W, (k / W) | 0))) lv.stuck.push(k); /* mit Runen: nur echte Stehplätze (Zwischenknoten sind Modell, kein Ort) */
+    const exits = lv.doors.filter(d => d.kind === "exit").map(d => d.y * W + d.x), hin = rueckwaerts(N, ea, eb);
+    if (exits.some(id => !seen[id])) return false;
+    /* Rückweg: von jedem erreichten Platz führt ein Weg zu einem Ausgang. Mit Runen zählen nur echte Stehplätze (Zwischenknoten sind Modell, kein Ort) */
+    const ohneWeg = da => { for (let i = 0; i < N; i++) if (seen[i] && !da[i] && (!ab || canStand(i % W, (i / W) | 0))) lv.stuck.push(i); };
+    lv.stuck = []; lv.back = hin(exits); ohneWeg(lv.back);
     if (exits.length && lv.stuck.length) return false;
     /* Wächter: Ausgänge bleiben zu, bis er besiegt ist – sein Raum muss erreichbar sein und man muss von überall
        (auch nach einem Sturz aus dem Kampfraum) wieder hineinkommen */
     if (lv.warden && lv.warden.cell) {
-      const c = lv.warden.cell, wb = new Uint8Array(N), wq = [];
-      for (let y = c.y * CH + 1; y < c.y * CH + CH - 1; y++) for (let x = c.x * CW + 1; x < c.x * CW + CW - 1; x++) { const id = y * W + x; if (seen[id]) { wb[id] = 1; wq.push(id); } }
-      if (wq.length < 6) return false;
-      while (wq.length) { const id = wq.pop(); for (let e = head[id]; e >= 0; e = nxt[e]) { const p = ea[e]; if (!wb[p]) { wb[p] = 1; wq.push(p); } } }
-      for (let k = 0; k < N; k++) if (seen[k] && !wb[k] && (!ab || canStand(k % W, (k / W) | 0))) { lv.stuck.push(k); }
+      const c = lv.warden.cell, raum = [];
+      for (let y = c.y * CH + 1; y < c.y * CH + CH - 1; y++) for (let x = c.x * CW + 1; x < c.x * CW + CW - 1; x++) if (seen[y * W + x]) raum.push(y * W + x);
+      if (raum.length < 6) return false;
+      ohneWeg(hin(raum));
       if (lv.stuck.length) return false;
     }
     return true;
@@ -3766,18 +3791,18 @@
   Z.genPassage = function (fromBiome, toArea) {
     /* Zwischenhalt: Brunnen (K), Händler (M), Segensaltar (S), Ablage für Seelensplitter (A), Tür weiter (D) */
     const rows = [
-      "##########################################",
-      "##########################################",
-      "####....................................##",
-      "###......................................#",
-      "##.......................................#",
-      "##.......................................#",
-      "#........................................#",
-      "#........................................#",
-      "#........................................#",
-      "#...P......K.......M.........S.......D...#",
-      "##########################################",
-      "##########################################"
+      "##############################################",
+      "##############################################",
+      "####........................................##",
+      "###..........................................#",
+      "##...........................................#",
+      "##...........................................#",
+      "#............................................#",
+      "#............................................#",
+      "#............................................#",
+      "#...P......K.......M.........S...........D...#",
+      "##############################################",
+      "##############################################"
     ];
     const lv = fromRows(rows, { biome: "passage", passage: true, from: fromBiome, to: toArea });
     for (const m of lv.marks) {
@@ -3786,8 +3811,8 @@
       else lv.props.push({ kind: "station", id: m.t, x: m.x, y: m.y });
     }
     lv.doors.push({ kind: "entry", x: lv.start.x, y: lv.start.y });
-    lv.decor.push({ kind: "torch", x: 8, y: 6 }, { kind: "torch", x: 24, y: 6 }, { kind: "torch", x: 34, y: 6 }, { kind: "banner", x: 16, y: 4 }, { kind: "chain", x: 20, y: 2 }, { kind: "barrel", x: 22, y: 9 }, { kind: "crate", x: 23, y: 9 });
-    lv.lights = [{ kind: "torch", x: 8, y: 6 }, { kind: "torch", x: 24, y: 6 }, { kind: "torch", x: 34, y: 6 }, { kind: "fountain", x: 11, y: 9 }, { kind: "altar", x: 29, y: 9 }];
+    lv.decor.push({ kind: "torch", x: 8, y: 6 }, { kind: "torch", x: 24, y: 6 }, { kind: "torch", x: 37, y: 6 }, { kind: "banner", x: 16, y: 4 }, { kind: "chain", x: 20, y: 2 }, { kind: "barrel", x: 22, y: 9 }, { kind: "crate", x: 23, y: 9 });
+    lv.lights = [{ kind: "torch", x: 8, y: 6 }, { kind: "torch", x: 24, y: 6 }, { kind: "torch", x: 37, y: 6 }, { kind: "fountain", x: 11, y: 9 }, { kind: "altar", x: 29, y: 9 }];
     return lv;
   };
 

@@ -14,16 +14,7 @@
   const PF = 0.22, PY = 0.14; /* Parallaxe */
 
   /* ======================= FARBEN ======================= */
-  const HX = new Map();
-  function hex(h) {
-    let v = HX.get(h); if (v) return v;
-    let s = h.charAt(0) === "#" ? h.slice(1) : h; if (s.length === 3) s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2];
-    const n = parseInt(s, 16); v = [n >> 16 & 255, n >> 8 & 255, n & 255]; HX.set(h, v); return v;
-  }
-  const cl = v => v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
-  const toHex = (r, g, b) => "#" + ((1 << 24) | (cl(r) << 16) | (cl(g) << 8) | cl(b)).toString(16).slice(1);
-  function mix(a, b, t) { const A = hex(a), B = hex(b); return toHex(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t); }
-  const shade = (h, k) => k >= 0 ? mix(h, "#ffffff", k) : mix(h, "#000000", -k);
+  const { rgb: hex, hex: toHex, mische: mix, toene: shade } = Z.U;
   function rgba(h, a) { const v = hex(h); return "rgba(" + v[0] + "," + v[1] + "," + v[2] + "," + (a < 0 ? 0 : a > 1 ? 1 : a).toFixed(3) + ")"; }
   /* kein Blau: Blauanteil höchstens leicht über Rot (Lila bleibt erlaubt) */
   function nb(h) { const v = hex(h); const m = Math.max(v[0] * 1.25, v[1]); return v[2] > m ? toHex(v[0], v[1], m) : h; }
@@ -44,11 +35,7 @@
   const GLOW = new Map();
   function glowSpr(col, soft) {
     const key = col + (soft ? "s" : ""); let s = GLOW.get(key); if (s) return s;
-    const cv = document.createElement("canvas"); cv.width = cv.height = 64; const c = cv.getContext("2d");
-    const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
-    if (soft) { g.addColorStop(0, rgba(col, 0.55)); g.addColorStop(0.5, rgba(col, 0.25)); g.addColorStop(1, rgba(col, 0)); }
-    else { g.addColorStop(0, rgba(col, 1)); g.addColorStop(0.18, rgba(col, 0.55)); g.addColorStop(0.5, rgba(col, 0.16)); g.addColorStop(1, rgba(col, 0)); }
-    c.fillStyle = g; c.fillRect(0, 0, 64, 64); GLOW.set(key, cv); return cv;
+    s = Z.U.fleck(64, (soft ? [[0, 0.55], [0.5, 0.25], [1, 0]] : [[0, 1], [0.18, 0.55], [0.5, 0.16], [1, 0]]).map(q => [q[0], rgba(col, q[1])])); GLOW.set(key, s); return s;
   }
   /* LIVE: nur beim Zeichnen der Lebendig-Schicht über G.drawScaled (Leuchten in Bildschirmgröße zwischengespeichert) */
   let LIVE = false;
@@ -2050,6 +2037,16 @@
   Z.bilderbuchCovers = () => !!(page && !page.none && page.opaque && page.lvRef === Z.level && page.q === curQ() && Math.abs(page.H - Math.ceil(Z.cam.h + 120)) <= 2);
   Z.bilderbuchPage = () => page;
   Z.bbBauten = () => (page && page.o && page.o.bauten) || [];
+  /* Ausschnitt der Seite eines beliebigen Gebiets/einer Arena als fertiges Bild (Wandbild im Durchgang): Himmel, Seite, eingebackene Lichter */
+  Z.bilderbuchBild = (id, w, h) => {
+    const A = Z.ARENAS && Z.ARENAS[id], B = Z.BIOMES[id] || (A && Z.BIOMES[A.base]); if (!B) return null;
+    const lv = { arena: A ? id : null }, kind = Z.kulisse(B, lv), fn = PAGES[kind]; if (!fn) return null;
+    const H = 460, s = h / H, cv = document.createElement("canvas"), aus = document.createElement("canvas"); cv.width = Math.ceil(PW * s); cv.height = h; aus.width = w; aus.height = h;
+    const c = cv.getContext("2d"); c.scale(cv.width / PW, h / H); const pal = palette(B, kind), o = P(c, Rng((B.name[0].length * 7919) >>> 0), pal, H, s); o.bauten = [];
+    fn(o, H); if (A && ARENA_DAZU[id]) ARENA_DAZU[id](o, H); bakeStatic(o, c);
+    const g = aus.getContext("2d"), q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, pal.sky0); q.addColorStop(0.6, pal.sky1); q.addColorStop(1, pal.sky2); g.fillStyle = q; g.fillRect(0, 0, w, h); g.drawImage(cv, -(cv.width - w) * 0.42, 0);
+    return aus;
+  };
   Z.bilderbuchBuild = () => { build(); return page && page.ms; };
 
   /* ======================= LEBENDIGES ======================= */

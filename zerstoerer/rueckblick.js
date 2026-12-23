@@ -125,7 +125,7 @@
           if (im.src) el.appendChild(im);
         } else if (t === "w") {
           const d = Z.WEAPONS[id] || Z.SKILLS[id]; if (!d || !Z.drawIcon) { el.textContent = "⚔"; return; }
-          const cv = document.createElement("canvas"); cv.width = cv.height = 64; const c = cv.getContext("2d"); c.scale(2, 2); Z.drawIcon(c, d.icon, 16, 17, 22, d.col); el.appendChild(cv);
+          el.appendChild(Z.ui.symbolBild(d.icon, d.col));
         } else el.textContent = SYM[id] || "?";
       } catch (e) { console.error(e); }
     });
