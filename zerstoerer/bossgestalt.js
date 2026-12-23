@@ -239,8 +239,8 @@
     return wz;
   }
   function sturz(e, still, g, d, S) {
-    /* gefallene Flieger stürzen wirklich ab */
-    if (B.tot && (g.schwebt || (d.fly && !e.onGround)) && !still) { if (S.sturz == null) { const w = Z.world, gy = w && w.groundBelow ? w.groundBelow(B.cx, B.fy - 6, 420) : null; S.sturz = gy == null ? 0 : Math.max(0, gy - B.fy); } const f = Math.min(S.sturz, 460 * B.totT * B.totT); if (f >= S.sturz && !S.auf && S.sturz > 6) { S.auf = 1; if (Z.fx) { Z.fx.addShake(9); Z.fx.burst(B.cx, B.fy + f, 16, { col: Z.dustCol || "#8a7a70", sp: 150, ang: -PI / 2, spread: 2.7, life: 0.7, size: 3.4, kind: "smoke", g: 40 }); } if (Z.audio) Z.audio.play("quake", { vol: 0.5 }); } B.fy += f; }
+    /* wer in der Luft stirbt, stürzt wirklich ab: Flieger und wer gerade im Sprung war */
+    if (B.tot && (g.schwebt || (d.fly && !e.onGround) || e.onGround === false) && !still) { if (S.sturz == null) { const w = Z.world, gy = w && w.groundBelow ? w.groundBelow(B.cx, B.fy - 6, 420) : null; S.sturz = gy == null ? 0 : Math.max(0, gy - B.fy); } const f = Math.min(S.sturz, 460 * B.totT * B.totT); if (f >= S.sturz && !S.auf && S.sturz > 6) { S.auf = 1; if (Z.fx) { Z.fx.addShake(9); Z.fx.burst(B.cx, B.fy + f, 16, { col: Z.dustCol || "#8a7a70", sp: 150, ang: -PI / 2, spread: 2.7, life: 0.7, size: 3.4, kind: "smoke", g: 40 }); } if (Z.audio) Z.audio.play("quake", { vol: 0.5 }); } B.fy += f; }
   }
   function grundlicht(e, g, d) {
     /* Grundlicht: Bosse saufen in dunklen Räumen nicht ab */
