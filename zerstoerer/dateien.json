@@ -9754,7 +9754,7 @@
 },
 "zerstoerer.html":{
 "groesse":104862,
-"sha256":"00330a88fd832c1aa514fa3e8c7d6c3aa0a50516a59f0094f79d7df1d83050d0"
+"sha256":"a9fd61b143c5dbd20609e336e118b6dfef056ab15ed12e5e94d8e27bc3647baa"
 },
 "zerstoerer/abenteuer.js":{
 "groesse":144217,
@@ -9849,8 +9849,8 @@
 "sha256":"d0d187b9f31293dadb2cc65cfd75323a430926acdbbbe5fbaa59a9db7abecb1f"
 },
 "zerstoerer/bossriesen.js":{
-"groesse":56587,
-"sha256":"6fd89ec62d61f614440f5434c64f137cc83c7a605d82e74bb61b6f0a8299ab61"
+"groesse":56602,
+"sha256":"a39a0bef1a426aa085577be4f602e4d702e295560c9bab6b8b99beaf41db272c"
 },
 "zerstoerer/bosswucht.js":{
 "groesse":16886,
@@ -10321,5 +10321,5 @@
 "sha256":"5699bde2fa814dc1daf061325464f6dafbf2c1c613bd33b7f27e091a844422f1"
 }
 },
-"stand":265
+"stand":266
 }
